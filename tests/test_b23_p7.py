@@ -170,8 +170,7 @@ async def test_single_changed_contract_touches_only_its_current_row_and_latch(
         await runtime.submit("observation", obs(runtime, 6))
 
     assert runtime.evaluation_stats["evaluated"] == 1
-    assert runtime.evaluation_stats["copied_latches"] == 1
-    assert runtime.evaluation_stats["copied_nodes"] == 1
+    assert runtime.evaluation_copies == {"latches": 1, "nodes": 1}
     for item in config["contracts"][1:]:
         key = item["contract_id"]
         for table in ("contract_state_current", "node_state", "contract_lifecycle"):

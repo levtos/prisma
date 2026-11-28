@@ -165,6 +165,7 @@ async def process_block(runtime: Runtime, first: Work) -> None:
             runtime._observation_models = worker._observation_models
             runtime._field_models = worker._field_models
         runtime.evaluation_stats = worker.evaluation_stats
+        runtime.evaluation_copies = worker.evaluation_copies
     except asyncio.CancelledError:
         error = RuntimeError("observation_block_interrupted")
         runtime.pending_latches = None
