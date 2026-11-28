@@ -242,7 +242,7 @@ class OperationsSettings(Model):
         0.5,
         "s",
         "Eingänge: Sammelzeit",
-        "So lange sammelt Wuschel aufeinanderfolgende Eingänge vor einer gemeinsamen Speicherung.",
+        "So lange bündelt Wuschel höchstens bereits wartende Eingänge für eine gemeinsame Speicherung.",
     )
     observation_block_size: int = setting(
         100,

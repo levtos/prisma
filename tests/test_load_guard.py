@@ -215,8 +215,28 @@ async def test_pending_truth_ages_ignore_timer_and_mqtt_state(runtime, monkeypat
         {"waiting_ms": 100, "active_ms": 700, "unacknowledged_ms": 400}
     )
     assert runtime.load_guard.metrics["pending_truth_ms"] == pytest.approx(700)
+    assert runtime.load_guard.state == "normal"
+    runtime.clock.advance(runtime.operations.load_enter_hold_s)
+    runtime.sample_load()
     assert runtime.load_guard.state == "geschützt"
+    assert (
+        runtime.load_guard.protection(runtime.clock.monotonic())["measurements"][0]["metric"]
+        == "pending_truth_ms"
+    )
     monkeypatch.undo()
+
+
+async def test_single_unacknowledged_projection_does_not_protect(runtime):
+    now = runtime.clock.monotonic()
+    runtime.truth_latency.publish(1, now - 0.514)
+    runtime.sample_load()
+    assert runtime.load_guard.candidate == "geschützt"
+    assert runtime.load_guard.state == "normal"
+    runtime.truth_latency.acknowledge(1, now)
+    runtime.clock.advance(runtime.operations.load_enter_hold_s)
+    runtime.sample_load()
+    assert runtime.load_guard.candidate == "normal"
+    assert runtime.load_guard.state == "normal"
 
 
 async def test_truth_warning_requires_an_unacknowledged_publication(runtime):

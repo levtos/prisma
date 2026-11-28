@@ -131,14 +131,11 @@ async def process_block(runtime: Runtime, first: Work) -> None:
                 or perf_counter() >= deadline
             ):
                 break
-            if runtime.queue.empty() and first.future is not None:
-                break
+            # Drain queued observations in order, but never wait for a future
+            # arrival when this block can already be made durable.
             try:
-                with phase("window_wait"):
-                    work = await asyncio.wait_for(
-                        runtime.queue.get(), max(0, deadline - perf_counter())
-                    )
-            except TimeoutError:
+                work = runtime.queue.get_nowait()
+            except asyncio.QueueEmpty:
                 break
             if work.operation != "observation":
                 runtime._next_work = work

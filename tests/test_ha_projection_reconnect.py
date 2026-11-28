@@ -90,6 +90,8 @@ async def exercise_reconnect(runtime, config, aiohttp_server, *, revision_change
             assert (
                 runtime.snapshot()["contracts"]["fixture.echo"]["fields"]["value"]["value"] is True
             )
+            assert runtime.truth_timings.samples["projection_ack_receive"]
+            assert runtime.truth_timings.samples["projection_ack_resume"]
             # A new publication must also finish on the same replacement connection.
             previous = len(fake.requests)
             entity = "sensor.example_2" if revision_change else "sensor.example_1"

@@ -45,6 +45,8 @@ class WebSocketRequests:
         self.number = 0
         self.lock = asyncio.Lock()
         self.pending: dict[int, asyncio.Future[Any]] = {}
+        self.projection_id: int | None = None
+        self.projection_received_at: float | None = None
 
     async def send(self, request: dict[str, Any], future: asyncio.Future[Any] | None = None) -> int:
         async with self.lock:
@@ -54,6 +56,8 @@ class WebSocketRequests:
             try:
                 message = {**request, "id": self.number}
                 if request["type"] == "traber/project_contracts":
+                    self.projection_id = self.number
+                    self.projection_received_at = None
                     await self.socket.send_json(message, dumps=encode_projection)
                 else:
                     await self.socket.send_json(message)
@@ -783,6 +787,8 @@ class BridgeAdapter:
                             request_error("traber/service_call", message)
                         future = connection.pending[message["id"]]
                         if not future.done():
+                            if message["id"] == connection.projection_id:
+                                connection.projection_received_at = perf_counter()
                             future.set_result(
                                 message.get("result")
                                 if message.get("success")
@@ -992,11 +998,21 @@ class BridgeAdapter:
                         try:
                             with phase("projection_send"):
                                 identifier = await connection.send(payload, future)
+                            ack_started = perf_counter()
                             with phase("projection_ack"):
                                 async with asyncio.timeout(
                                     self.runtime.operations.projection_timeout_s
                                 ):
                                     result = await future
+                            resumed_at = perf_counter()
+                            if (received_at := connection.projection_received_at) is not None:
+                                samples = self.runtime.truth_timings.samples
+                                samples["projection_ack_receive"].append(
+                                    max(0, received_at - ack_started) * 1000
+                                )
+                                samples["projection_ack_resume"].append(
+                                    (resumed_at - received_at) * 1000
+                                )
                             if not isinstance(result, dict) or "applied" not in result:
                                 raise ConnectionError("projection_not_acknowledged")
                             self.runtime.truth_latency.acknowledge(
@@ -1024,6 +1040,8 @@ class BridgeAdapter:
                             )
                             if identifier is not None:
                                 connection.pending.pop(identifier, None)
+                            connection.projection_id = None
+                            connection.projection_received_at = None
                     elif (
                         payload["contracts"] and not self.projection_supported and previous is None
                     ):
