@@ -8,7 +8,8 @@ import hashlib
 import json
 import logging
 import ssl
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from decimal import Decimal
 from itertools import groupby
@@ -226,10 +227,11 @@ class State(BaseModel):
         Only catalog care uses this path. Other operations retain their full clone.
         Never retain this fork across writer operations or expose it to a caller.
         """
-        result = self._fork(set(TABLES))
         for rows in self.tables.values():
             assert isinstance(rows, Rows)
             rows.readonly = True
+            rows.seal(tuple(rows.accessed))
+        result = self._fork(set(TABLES))
         result._catalog_base = self
         return result
 
@@ -247,6 +249,55 @@ class State(BaseModel):
                     dict.__setitem__(rows, key, RowDict(row, Owner(self._changes, table, key)))
                 elif row is base.get(key):
                     rows[key] = copy.deepcopy(row)
+
+    def peek(self, table: str, key: str) -> dict[str, Any] | None:
+        """Read without taking a writable row lease."""
+        return dict.get(dict.__getitem__(self.tables, table), key)
+
+    @contextmanager
+    def savepoint(self) -> Iterator[None]:
+        """Restore only rows first touched by a failed producer."""
+        before: dict[tuple[str, Any], tuple[Rows, Any, bool, bool]] = {}
+
+        def remember(table: str, key: Any) -> None:
+            if (table, key) in before:
+                return
+            rows = self.publications if table == PUBLICATIONS else self.tables[table]
+            assert isinstance(rows, Rows)
+            value = dict.get(rows, key)
+            if value is not None:
+                value = detached(
+                    value, Owner(self._changes, table, key, shared=True), share_frozen=True
+                )
+            before[table, key] = (
+                rows,
+                value,
+                key in self._changes.changed.get(table, ()),
+                key in self._changes.deleted.get(table, ()),
+            )
+
+        assert self._changes.before is None
+        self._changes.before = remember
+        try:
+            yield
+        except BaseException:
+            for (table, key), (rows, value, dirty, deleted) in before.items():
+                if value is None:
+                    dict.pop(rows, key, None)
+                    rows.accessed.discard(key)
+                else:
+                    rows.install(key, value)
+                for journal, present in (
+                    (self._changes.changed, dirty),
+                    (self._changes.deleted, deleted),
+                ):
+                    if present:
+                        journal.setdefault(table, set()).add(key)
+                    elif table in journal:
+                        journal[table].discard(key)
+            raise
+        finally:
+            self._changes.before = None
 
     def committed_copy(self, previous: State, *, retain_history: bool = False) -> State:
         """Independent store snapshot, reusing only the store's own unchanged values.
@@ -295,10 +346,10 @@ class State(BaseModel):
             epoch_id=self.epoch_id,
             tables={},
         )
-        tables: dict[str, dict[str, dict[str, Any]]] = {}
+        tables = self.current_tables()
         deferred: set[str] = set()
         assert isinstance(self.tables, Tables)
-        for name, rows in self.current_tables().items():
+        for name, rows in tables.items():
             changed = self._changes.changed.get(name, set())
             if (
                 defer_sightings
@@ -309,26 +360,31 @@ class State(BaseModel):
             ):
                 # A clean table has no writable row leases. Let both states
                 # materialize their own container only if they access sightings.
-                tables[name] = rows
                 deferred.add(name)
                 self.tables.deferred.add(name)
+        fork_tables = Tables(result._changes, tables, readonly=readonly, deferred=deferred)
+        for name, rows in tables.items():
+            if name in deferred:
                 continue
-            tables[name] = {}
-            for key, row in dict.items(rows):
-                if key in changed:
-                    tables[name][key] = copy.deepcopy(row)
-                elif name not in readonly and isinstance(rows, Rows) and key in rows.accessed:
-                    # A caller may retain this row across a private fork. Copy
-                    # that leased tree so its existing local reference stays
-                    # writable; untouched rows remain structurally shared.
-                    tables[name][key] = detached(row, Owner(result._changes, name, key))
-                else:
-                    if isinstance(row, RowDict):
-                        row.owner.shared = True
-                    tables[name][key] = row
-        object.__setattr__(
-            result, "tables", Tables(result._changes, tables, readonly=readonly, deferred=deferred)
-        )
+            # Each table has a private key map. Only staged writes and live
+            # writable leases need their row values detached for this fork.
+            changed = self._changes.changed.get(name, set())
+            leased = rows.accessed if isinstance(rows, Rows) else set()
+            fork_rows = fork_tables[name]
+            for key in changed | leased:
+                if key not in rows:
+                    continue
+                row = dict.__getitem__(rows, key)
+                dict.__setitem__(
+                    fork_rows,
+                    key,
+                    detached(
+                        row,
+                        Owner(result._changes, name, key, shared=name in readonly),
+                        share_frozen=True,
+                    ),
+                )
+        object.__setattr__(result, "tables", fork_tables)
         result._basis = self._basis
         for name, keys in self._changes.changed.items():
             if name != PUBLICATIONS:
@@ -383,12 +439,20 @@ class State(BaseModel):
                 result[name] = {} if name in ARCHIVE else rows
         return result
 
-    def compact(self) -> None:
+    def compact(self, committed: State | None = None) -> None:
         for name, keys in self._changes.changed.items():
-            if name != PUBLICATIONS:
-                rows = self.tables[name]
-                assert isinstance(rows, Rows)
-                rows.seal(keys)
+            if name in ARCHIVE or name == PUBLICATIONS:
+                continue
+            rows = self.tables[name]
+            assert isinstance(rows, Rows)
+            for key in keys:
+                if key in rows:
+                    persisted = (
+                        dict.get(committed.tables[name], key) if committed is not None else None
+                    )
+                    rows.install(
+                        key, persisted if persisted is not None else dict.__getitem__(rows, key)
+                    )
         # Keep owned current-table containers: copying all their keys would make
         # even an incremental commit grow with the total catalog/sighting stock.
         for name in ARCHIVE:
@@ -400,9 +464,9 @@ class State(BaseModel):
                 if name in {"registry_revision", "runtime_epoch"} and key in rows
                 else {}
             )
-            dict.__setitem__(
-                self.tables, name, Rows(self._changes, name, current, readonly=rows.readonly)
-            )
+            kept = Rows(self._changes, name, current, readonly=rows.readonly)
+            kept.seal(current.keys())
+            dict.__setitem__(self.tables, name, kept)
         object.__setattr__(self, "publications", Rows(self._changes, PUBLICATIONS, {}))
         self._changes.clear()
         self._basis = self.generation
@@ -499,8 +563,8 @@ def encoded_changes(previous: State, state: State, *, verify: bool = False) -> W
         for key in dirty:
             if key not in new:
                 continue
-            value = new[key]
-            if old.get(key) == value:
+            value = dict.__getitem__(new, key)
+            if dict.get(old, key) == value:
                 continue
             if key in old and table in IMMUTABLE:
                 raise ValueError("immutable history")
@@ -512,7 +576,13 @@ def encoded_changes(previous: State, state: State, *, verify: bool = False) -> W
             changes.append(
                 (f"INSERT INTO {table} VALUES ($1,$2::jsonb)" + suffix, (key, canonical(value)))
             )
-            changes.upserts.setdefault(table, {})[key] = value
+            changes.upserts.setdefault(table, {})[key] = (
+                value
+                if table in ARCHIVE
+                else detached(
+                    value, Owner(state._changes, table, key, shared=True), share_frozen=True
+                )
+            )
     for seq in state._changes.changed.get(PUBLICATIONS, set()):
         if seq in state.publications and seq not in previous.publications:
             payload = state.publications[seq]
@@ -536,8 +606,8 @@ def advance_committed(
 ) -> None:
     """Advance the store-owned snapshot in O(written rows), after SQL succeeds.
 
-    Rows are copied into the store's ownership; unchanged store rows are reused.
-    Runtime rows, including their mutation callbacks, are never shared with it.
+    Written rows are sealed once. The runtime can reuse these immutable rows
+    after commit, and both views still take private ownership before editing.
     """
     if not retain_history:
         for table, selected, before in (
@@ -842,7 +912,7 @@ class PostgresStore:
             state.generation += 1
             snapshot_started = perf_counter()
             advance_committed(previous, state, changes)
-            state.compact()
+            state.compact(previous)
             state._catalog_base = None
             self.last_commit_timing = {
                 "commit_ms": (perf_counter() - started) * 1000,
@@ -1182,7 +1252,7 @@ class MemoryStore:
         state.generation += 1
         snapshot_started = perf_counter()
         advance_committed(self.state, state, changes, retain_history=True)
-        state.compact()
+        state.compact(self.state)
         state._catalog_base = None
         self.last_commit_timing = {
             "commit_ms": (perf_counter() - started) * 1000,

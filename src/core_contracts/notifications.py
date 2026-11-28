@@ -1,5 +1,6 @@
 """Two independent problem axes; only desired summaries enter the persisted outbox."""
 
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 from typing import Any
 from uuid import uuid4
@@ -23,9 +24,12 @@ class Notifications(Model):
     max_items: int = Field(default=10, ge=1, le=10)
 
 
-def problems(state: State, axis: str) -> dict[str, dict[str, Any]]:
+def problems(state: State, axis: str, order: Iterable[str]) -> dict[str, dict[str, Any]]:
     found = {}
-    for key, envelope in state.tables["contract_state_current"].items():
+    for key in order:
+        envelope = state.peek("contract_state_current", key)
+        if envelope is None:
+            continue
         for name, field in envelope["fields"].items():
             signal = field["status"] in {"unknown", "unresolved"}
             incomplete = not field.get("configuration", {}).get("complete", True)
@@ -46,6 +50,8 @@ def plan_notices(
     now: datetime,
     installation_id: str | None,
     ingress_slug: str | None = None,
+    *,
+    contract_order: Iterable[str] | None = None,
 ) -> None:
     if installation_id is None:
         return
@@ -56,12 +62,15 @@ def plan_notices(
     from .user_text import user_text
 
     rows, jobs = state.tables["service_state"], state.tables["service_job"]
+    order = tuple(
+        state.tables["contract_state_current"] if contract_order is None else contract_order
+    )
     for axis in ("signal", "configuration"):
         identity = f"notice:{axis}"
         policy = getattr(config.notifications, axis) if config.notifications else NoticeAxis()
         row = rows.setdefault(identity, {"seen": {}, "acknowledged": "", "desired": ""})
         row["eligible_epoch"] = state.epoch_id
-        current = problems(state, axis) if policy.enabled else {}
+        current = problems(state, axis, order) if policy.enabled else {}
         row["seen"] = {key: row["seen"].get(key, now.isoformat()) for key in current}
         eligible = {
             key: item

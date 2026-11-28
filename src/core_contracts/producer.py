@@ -4,7 +4,7 @@ Definitions and lifecycle hooks are pure code. Mutable context belongs to the st
 node or staged latch map, so a failed commit cannot advance a producer's memory.
 """
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, MutableMapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Literal
@@ -33,7 +33,7 @@ class TemporalParameters(Model):
 @dataclass
 class Context:
     clock: Clock
-    latches: dict[str, Bucket]
+    latches: MutableMapping[str, Bucket]
     contract: Contract
     inputs: dict[str, FieldValue]
     node: dict[str, Any]
@@ -105,7 +105,7 @@ class Producer:
     def __call__(
         self,
         clock: Clock,
-        latches: dict[str, Bucket],
+        latches: MutableMapping[str, Bucket],
         contract: Contract,
         inputs: dict[str, FieldValue],
         node: dict[str, Any],

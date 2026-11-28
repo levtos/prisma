@@ -1,7 +1,6 @@
 """Sequential evaluation in a private fork; one durable publication per block."""
 
 import asyncio
-import copy
 import logging
 from collections import deque
 from time import perf_counter
@@ -9,7 +8,7 @@ from time import perf_counter
 from .evidence import Observation
 from .operation_timing import Timing, current, phase
 from .persistence import State
-from .runtime import Runtime, Work
+from .runtime import LatchTransaction, Runtime, Work
 
 LOGGER = logging.getLogger(__name__)
 
@@ -80,6 +79,11 @@ class IngestQueue(asyncio.Queue[Work]):
 
 
 class BlockRuntime(Runtime):
+    _block_latches: LatchTransaction
+
+    def _evaluation_latches(self) -> LatchTransaction:
+        return self._block_latches
+
     async def _commit(
         self,
         state: State,
@@ -89,8 +93,7 @@ class BlockRuntime(Runtime):
         measure_load: bool | None = None,
     ) -> None:
         self.state = state
-        if self.pending_latches is not None:
-            self.latches = self.pending_latches
+        self._commit_latches()
         self._block_refresh.update(self.pending_refresh)
         self._block_changed = True
         self._plan_evaluation(schedule=False)
@@ -102,7 +105,7 @@ async def process_block(runtime: Runtime, first: Work) -> None:
     worker.__dict__ = runtime.__dict__.copy()
     worker.__dict__.pop("process", None)
     worker.state = runtime.state.live_clone()
-    worker.latches = copy.deepcopy(runtime.latches)
+    worker._block_latches = LatchTransaction(runtime.latches)
     worker._observation_models = dict(runtime._observation_models)
     worker._field_models = dict(runtime._field_models)
     worker.pending_latches = None
@@ -141,7 +144,7 @@ async def process_block(runtime: Runtime, first: Work) -> None:
                 runtime._next_work = work
                 break
         if worker._block_changed:
-            runtime.pending_latches = worker.latches
+            runtime.pending_latches = worker._block_latches
             runtime.pending_refresh = worker._block_refresh
             previous_sequence = runtime.state.publication_seq
             await runtime._commit(worker.state, publication=True, measure_load=True)

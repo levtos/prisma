@@ -1,7 +1,7 @@
 """JSON-compatible mutation tracking and lazy ownership for private state forks."""
 
 import copy
-from collections.abc import ItemsView, Iterator, Mapping, ValuesView
+from collections.abc import Callable, ItemsView, Iterator, Mapping, ValuesView
 from dataclasses import dataclass, field
 from typing import Any, Self, SupportsIndex
 
@@ -13,12 +13,17 @@ _MISSING = object()
 class Changes:
     changed: dict[str, set[Any]] = field(default_factory=dict)
     deleted: dict[str, set[Any]] = field(default_factory=dict)
+    before: Callable[[str, Any], None] | None = None
 
     def write(self, table: str, key: Any) -> None:
+        if self.before is not None:
+            self.before(table, key)
         self.changed.setdefault(table, set()).add(key)
         self.deleted.setdefault(table, set()).discard(key)
 
     def delete(self, table: str, key: Any) -> None:
+        if self.before is not None:
+            self.before(table, key)
         self.changed.setdefault(table, set()).discard(key)
         self.deleted.setdefault(table, set()).add(key)
 
@@ -237,33 +242,32 @@ class Rows(MutationDict):
     def __init__(
         self, changes: Changes, name: str, data: Mapping[Any, Any], *, readonly: bool = False
     ) -> None:
-        dict.__init__(self, dict.items(data) if isinstance(data, dict) else data.items())
+        dict.__init__(self, data)
         self.changes, self.name = changes, name
         self.accessed: set[Any] = set()
         self.readonly = readonly
 
     def __getitem__(self, key: Any) -> Any:
         value = dict.__getitem__(self, key)
-        self.accessed.add(key)
-        if (
-            not self.readonly
-            and isinstance(value, RowDict)
-            and (value.owner.changes is not self.changes or value.owner.shared)
-        ):
-            value = RowDict(value, Owner(self.changes, self.name, key))
-            dict.__setitem__(self, key, value)
+        if not self.readonly and isinstance(value, RowDict):
+            self.accessed.add(key)
+            if value.owner.changes is not self.changes or value.owner.shared:
+                value = RowDict(value, Owner(self.changes, self.name, key))
+                dict.__setitem__(self, key, value)
         return value
 
     def __setitem__(self, key: Any, value: Any) -> None:
         # Keep a newly assigned row's local aliases until commit; the row is
         # already dirty. Sealing detaches it before publication/further forks.
-        dict.__setitem__(self, key, value)
         self.changes.write(self.name, key)
+        dict.__setitem__(self, key, value)
 
     def __delitem__(self, key: Any) -> None:
+        if key not in self:
+            raise KeyError(key)
+        self.changes.delete(self.name, key)
         dict.__delitem__(self, key)
         self.accessed.discard(key)
-        self.changes.delete(self.name, key)
 
     def seal(self, keys: Any) -> None:
         for key in keys:
@@ -272,9 +276,9 @@ class Rows(MutationDict):
 
     def install(self, key: Any, value: Any) -> None:
         self.accessed.discard(key)
-        dict.__setitem__(
-            self, key, detached(value, Owner(self.changes, self.name, key, shared=True))
-        )
+        if not isinstance(value, RowDict) or not value.owner.shared:
+            value = detached(value, Owner(self.changes, self.name, key, shared=True))
+        dict.__setitem__(self, key, value)
 
 
 class Tables(MutationDict):

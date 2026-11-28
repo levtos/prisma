@@ -4,7 +4,7 @@ import asyncio
 import copy
 import logging
 from collections import deque
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator, MutableMapping
 from contextvars import ContextVar
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
@@ -54,6 +54,7 @@ from .registry import (
 from .resolver import Bucket
 from .retention import RetentionPolicy
 from .schema import Envelope, TypeRegistry, validate_fields
+from .state_tracking import Changes, Owner, RowDict, detached
 from .statemachine import MachineState
 from .temporal import start_case
 from .truth_latency import TruthLatency
@@ -104,6 +105,57 @@ class EvaluationPlan:
     types: TypeRegistry
     order: list[Contract]
     refresh_fingerprints: dict[str, str]
+
+
+class LatchTransaction(MutableMapping[str, Bucket]):
+    """Keep mutable latch instances private until the owning operation commits."""
+
+    def __init__(self, base: MutableMapping[str, Bucket]) -> None:
+        self.base = base
+        self.staged: dict[str, Bucket] = {}
+        self.removed: set[str] = set()
+        self.copied = 0
+
+    def peek(self, key: str) -> Bucket:
+        if key in self.removed:
+            raise KeyError(key)
+        if key in self.staged:
+            return self.staged[key]
+        return self.base.peek(key) if isinstance(self.base, LatchTransaction) else self.base[key]
+
+    def __getitem__(self, key: str) -> Bucket:
+        if key not in self.staged:
+            self.staged[key] = copy.copy(self.peek(key))
+            self.copied += 1
+        return self.staged[key]
+
+    def __setitem__(self, key: str, value: Bucket) -> None:
+        self.removed.discard(key)
+        self.staged[key] = value
+
+    def __delitem__(self, key: str) -> None:
+        self.peek(key)
+        self.staged.pop(key, None)
+        self.removed.add(key)
+
+    def __iter__(self) -> Iterator[str]:
+        yield from (key for key in self.base if key not in self.removed and key not in self.staged)
+        yield from self.staged
+
+    def __len__(self) -> int:
+        return sum(1 for _ in self)
+
+    def __bool__(self) -> bool:
+        if self.staged:
+            return True
+        if not self.removed:
+            return bool(self.base)
+        return any(key not in self.removed for key in self.base)
+
+    def commit(self) -> None:
+        for key in self.removed:
+            self.base.pop(key, None)
+        self.base.update(self.staged)
 
 
 class Runtime:
@@ -195,7 +247,7 @@ class Runtime:
         self.latches: dict[str, Bucket] = {}
         self.title_sync_plans: dict[str, dict[str, Any]] = {}
         self.catalog_cleanup_plans: dict[str, dict[str, Any]] = {}
-        self.pending_latches: dict[str, Bucket] | None = None
+        self.pending_latches: dict[str, Bucket] | LatchTransaction | None = None
         self.stopping = False
         self.commit_duration = 0.0
         self.commit_samples: deque[tuple[float, float]] = deque()
@@ -485,7 +537,7 @@ class Runtime:
     def _observations(self, state: State) -> dict[str, Observation]:
         return {
             key: self._observation(row)
-            for key, row in state.tables["source_observation_current"].items()
+            for key, row in dict.items(state.tables["source_observation_current"])
         }
 
     @staticmethod
@@ -1667,7 +1719,7 @@ class Runtime:
         for item in contract.inputs:
             ref, field = self._resolve(item.ref, config)
             if field is not None:
-                envelope = state.tables["contract_state_current"].get(ref)
+                envelope = state.peek("contract_state_current", ref)
                 result[item.name] = (
                     self._field(ref + "." + field, envelope["fields"][field])
                     if envelope
@@ -1716,9 +1768,10 @@ class Runtime:
             if origin == "input"
             else None
         )
-        self.pending_latches = copy.deepcopy(
-            self.latches if initial_latches is None else initial_latches
+        latches = LatchTransaction(
+            self._evaluation_latches() if initial_latches is None else initial_latches
         )
+        self.pending_latches = latches
         plan = self._evaluation_plan(state, config)
         fps, types, order = plan.fingerprints, plan.types, plan.order
         profiled_sources = {
@@ -1745,7 +1798,7 @@ class Runtime:
             new_contracts = {c.contract_id: c for c in config.contracts}
             for old in previous_config.contracts:
                 replacement = new_contracts.get(old.contract_id)
-                old_node = state.tables["node_state"].get(old.contract_id, {})
+                old_node = state.peek("node_state", old.contract_id) or {}
                 if old.enabled and (
                     replacement is None
                     or not replacement.enabled
@@ -1758,16 +1811,21 @@ class Runtime:
         affected = affected_sources(
             config, ({trigger_source} if trigger_source else set()) | calendar_changed
         )
-        previous_contracts = state.tables["contract_state_current"]
-        state.tables["contract_state_current"] = {}
+        current_contracts = state.tables["contract_state_current"]
+        removed = current_contracts.keys() - {c.contract_id for c in order if c.enabled}
+        for key in removed:
+            del current_contracts[key]
+        self.evaluation_stats.update(copied_nodes=0, copied_latches=0)
         for contract in order:
             key = contract.contract_id
-            lifecycle = state.tables["contract_lifecycle"].get(key)
+            lifecycle = state.peek("contract_lifecycle", key)
             if not contract.enabled:
-                state.tables["contract_lifecycle"][key] = {
+                disabled = {
                     "ever_active": bool(lifecycle and lifecycle.get("ever_active")),
                     "enabled": False,
                 }
+                if lifecycle != disabled:
+                    state.tables["contract_lifecycle"][key] = disabled
                 continue
             triggered = (affected_contracts is not None and key in affected_contracts) or any(
                 self._resolve(item.ref, config)[0] in affected for item in contract.inputs
@@ -1777,10 +1835,9 @@ class Runtime:
             if (
                 can_reuse
                 and not triggered
-                and key in previous_contracts
-                and state.tables["node_state"].get(key, {}).get("fingerprint") == fps[key]
+                and key in current_contracts
+                and (state.peek("node_state", key) or {}).get("fingerprint") == fps[key]
             ):
-                state.tables["contract_state_current"][key] = previous_contracts[key]
                 self.evaluation_stats["reused"] += 1
                 continue
             inputs = self._inputs(
@@ -1796,11 +1853,11 @@ class Runtime:
                 contract_origin = "input"
             if origin == "tick" and any(
                 datetime.fromisoformat(at) <= now
-                for at in state.tables["node_state"].get(key, {}).get("clock_due", [])
+                for at in (state.peek("node_state", key) or {}).get("clock_due", [])
             ):
                 contract_origin = "input"
-            state.detach_rows("node_state", [key])
-            node = state.tables["node_state"].get(key)
+            original_node = state.peek("node_state", key)
+            node = original_node
             case = start_case(
                 ever_active=bool(lifecycle and lifecycle.get("ever_active")),
                 context=node,
@@ -1808,66 +1865,77 @@ class Runtime:
                 stale=bool(lifecycle and not lifecycle.get("enabled")),
             )
             if node is None or node.get("fingerprint") != fps[key] or case == "stale":
-                node = {"fingerprint": fps[key]}
+                original_node = node = {"fingerprint": fps[key]}
+            owner = Owner(Changes(), "node_state", key)
+            node = (
+                RowDict(node, owner)
+                if isinstance(node, RowDict) and node.owner.shared
+                else detached(node, owner)
+            )
+            self.evaluation_stats["copied_nodes"] += 1
             machine_state: MachineState | None = None
             declaration = types.get(contract.type_id, contract.type_version)
-            original_node = copy.deepcopy(node)
-            original_latches = copy.deepcopy(self.pending_latches)
+            producer_latches = LatchTransaction(latches)
             refresh: set[str] = set()
             try:
-                result, node, machine_state = declaration.evaluate(
-                    self.clock,
-                    self.pending_latches,
-                    contract,
-                    inputs,
-                    node,
-                    state,
-                    contract_origin,
-                    case,
-                    (machine_override or {}).get(key),
-                    **(
-                        {
-                            "reassessment": reassessment,
-                            "event": input_event,
-                            "registry": config,
-                            "observation_references": observation_references,
-                        }
-                        if isinstance(declaration.evaluate, Producer)
-                        else {}
-                    ),
-                )
-                for input_name in node.pop("refresh_requests", []):
-                    if input_name not in declaration.refresh_inputs:
-                        raise ValueError("undeclared refresh capability")
-                    ref = next(i.ref for i in contract.inputs if i.name == input_name)
-                    source_id, field = self._resolve(ref, config)
-                    if field is not None:
-                        raise ValueError("refresh requires source binding")
-                    refresh.add(source_id)
-                fields = validate_fields(
-                    declaration.schema,
-                    {"value": result} if isinstance(result, FieldValue) else result,
-                    now,
-                    inputs,
-                    declaration.grace_outputs,
-                )
-                self.pending_refresh.update(refresh)
+                with state.savepoint():
+                    result, node, machine_state = declaration.evaluate(
+                        self.clock,
+                        producer_latches,
+                        contract,
+                        inputs,
+                        node,
+                        state,
+                        contract_origin,
+                        case,
+                        (machine_override or {}).get(key),
+                        **(
+                            {
+                                "reassessment": reassessment,
+                                "event": input_event,
+                                "registry": config,
+                                "observation_references": observation_references,
+                            }
+                            if isinstance(declaration.evaluate, Producer)
+                            else {}
+                        ),
+                    )
+                    for input_name in node.pop("refresh_requests", []):
+                        if input_name not in declaration.refresh_inputs:
+                            raise ValueError("undeclared refresh capability")
+                        ref = next(i.ref for i in contract.inputs if i.name == input_name)
+                        source_id, field = self._resolve(ref, config)
+                        if field is not None:
+                            raise ValueError("refresh requires source binding")
+                        refresh.add(source_id)
+                    fields = validate_fields(
+                        declaration.schema,
+                        {"value": result} if isinstance(result, FieldValue) else result,
+                        now,
+                        inputs,
+                        declaration.grace_outputs,
+                    )
+                    self.pending_refresh.update(refresh)
+                producer_latches.commit()
             except Exception as error:
                 evaluation_errors.add(key)
                 LOGGER.error(
                     "evaluation_error",
                     extra={"contract_id": key, "error_type": type(error).__name__},
                 )
-                node, self.pending_latches, machine_state = original_node, original_latches, None
+                assert original_node is not None
+                node, machine_state = original_node, None
                 fields = {
                     name: unknown(ReasonCode.EVALUATION_ERROR, key, now)
                     for name in declaration.schema.fields
                 }
+            self.evaluation_stats["copied_latches"] += producer_latches.copied
             from .field_since import track_fields
 
+            previous_envelope = state.peek("contract_state_current", key)
             fields = track_fields(
                 fields,
-                previous_contracts.get(key, {}).get("fields", {}),
+                (previous_envelope or {}).get("fields", {}),
                 now,
                 compatible=case == "valid",
                 restoring=origin == "restore",
@@ -1894,14 +1962,12 @@ class Runtime:
                 epoch_id=state.epoch_id,
                 fixture=declaration.schema.fixture,
             )
-            state.tables["node_state"][key] = node
-            state.tables["contract_lifecycle"][key] = {
-                "ever_active": True,
-                "enabled": True,
-                "start_case": case,
-            }
+            if state.peek("node_state", key) != node:
+                state.tables["node_state"][key] = node
+            lifecycle_data = {"ever_active": True, "enabled": True, "start_case": case}
+            if lifecycle != lifecycle_data:
+                state.tables["contract_lifecycle"][key] = lifecycle_data
             data_envelope = envelope.model_dump(mode="json")
-            previous_envelope = previous_contracts.get(key)
             # Reasons describe an interval; an unchanged reason retains its onset.
             if previous_envelope:
                 for name, field in data_envelope["fields"].items():
@@ -1924,10 +1990,8 @@ class Runtime:
             same = previous_envelope is not None and {
                 k: v for k, v in data_envelope.items() if k not in volatile
             } == {k: v for k, v in previous_envelope.items() if k not in volatile}
-            state.tables["contract_state_current"][key] = (
-                previous_envelope if same and previous_envelope is not None else data_envelope
-            )
             if not same:
+                current_contracts[key] = data_envelope
                 for name, value in fields.items():
                     row = data_envelope["fields"][name]
                     reasons = tuple(
@@ -1941,10 +2005,10 @@ class Runtime:
             if not same:
                 state.tables["contract_state_history"][f"{seq}:{key}"] = data_envelope
             if machine_state:
-                previous_sm = state.tables["sm_instance"].get(key)
+                previous_sm = state.peek("sm_instance", key)
                 data = machine_state.model_dump(mode="json")
-                state.tables["sm_instance"][key] = data
                 if previous_sm != data:
+                    state.tables["sm_instance"][key] = data
                     state.tables["sm_episode"][machine_state.episode_id] = {
                         "contract_id": key,
                         **data,
@@ -1959,7 +2023,7 @@ class Runtime:
                 state.tables["sm_instance"].pop(key, None)
         if (
             state.tables["contract_state_history"]
-            or previous_contracts.keys() != state.tables["contract_state_current"].keys()
+            or removed
             or state.active_revision != self.state.active_revision
             or state.epoch_id != self.state.epoch_id
         ):
@@ -1972,7 +2036,14 @@ class Runtime:
         if self.installation_id and self.first_snapshot and origin not in {"restore", "revision"}:
             from .notifications import plan_notices
 
-            plan_notices(state, config, now, self.installation_id, self.ingress_slug)
+            plan_notices(
+                state,
+                config,
+                now,
+                self.installation_id,
+                self.ingress_slug,
+                contract_order=tuple(contract.contract_id for contract in order),
+            )
         from .refresh_plan import plan_refreshes
 
         plan_refreshes(
@@ -1986,6 +2057,19 @@ class Runtime:
         if (timing := current.get()) is not None and timing.task is asyncio.current_task():
             timing.evaluated += self.evaluation_stats["evaluated"]
         return evaluation_errors
+
+    def _evaluation_latches(self) -> MutableMapping[str, Bucket]:
+        return self.latches
+
+    def _commit_latches(self) -> None:
+        pending = self.pending_latches
+        if isinstance(pending, LatchTransaction):
+            pending.commit()
+            if isinstance(pending.base, dict):
+                self.latches = pending.base
+        elif pending is not None:
+            self.latches = pending
+        self.pending_latches = None
 
     def _dispose(self, contract: Contract, node: dict[str, Any], state: State) -> None:
         config = self.config
@@ -2058,7 +2142,7 @@ class Runtime:
                 # must not mutate a live temporal slot or its dependency trace.
                 context = Context(
                     self.clock,
-                    copy.deepcopy(self.latches),
+                    LatchTransaction(self.latches),
                     contract,
                     inputs,
                     copy.deepcopy(state.tables["node_state"].get(contract.contract_id, {})),
@@ -2154,6 +2238,7 @@ class Runtime:
         started = self.clock.monotonic()
         measured_at = perf_counter()
         with phase("commit_before_store"):
+            current_changes = tuple(state._changes.changed.get("contract_state_current", ()))
             catalog_changed = (
                 state.table_differs(self.state, "catalog_sighting")
                 or state.table_differs(self.state, "catalog_head")
@@ -2173,7 +2258,14 @@ class Runtime:
                     state.detach_rows("service_state", ["notice:signal", "notice:configuration"])
                     state.detach_rows("service_job", state.tables["service_job"])
                     plan_notices(
-                        state, config, self.clock.now_utc(), self.installation_id, self.ingress_slug
+                        state,
+                        config,
+                        self.clock.now_utc(),
+                        self.installation_id,
+                        self.ingress_slug,
+                        contract_order=tuple(
+                            c.contract_id for c in self._evaluation_plan(state, config).order
+                        ),
                     )
         try:
             await self.store.commit(state)
@@ -2201,9 +2293,7 @@ class Runtime:
             elif not previously_needed_ha:
                 self.ha = self.bridge = "disconnected"
                 self.first_snapshot = False
-            if self.pending_latches is not None:
-                self.latches = self.pending_latches
-                self.pending_latches = None
+            self._commit_latches()
             self.persistence = True
             self.confirmed = True
             for source_id in self.pending_refresh:
@@ -2223,8 +2313,11 @@ class Runtime:
             self.service_jobs_changed.set()
             if catalog_changed:
                 self._broadcast({"type": "catalog_changed"})
-            for key, envelope in state.tables["contract_state_current"].items():
-                previous_fields = previous_contracts.get(key, {}).get("fields", {})
+            for key in current_changes:
+                envelope = state.peek("contract_state_current", key)
+                if envelope is None:
+                    continue
+                previous_fields = dict.get(previous_contracts, key, {}).get("fields", {})
                 for name, field in envelope["fields"].items():
                     old = previous_fields.get(name, {}).get("status")
                     if old != field["status"]:
@@ -2334,7 +2427,7 @@ class Runtime:
                     source.source_id,
                     source.freshness.liveness_source or source.source_id,
                 }:
-                    raw = observations.get(bindings.get(measured_source, ""))
+                    raw = dict.get(observations, bindings.get(measured_source, ""))
                     if raw:
                         item = self._observation(raw)
                         for metadata in ((item.value_origin,) if item.value_origin else ()) + tuple(
@@ -2371,7 +2464,7 @@ class Runtime:
                     try:
                         at = callback(
                             contract.parameters,
-                            self.state.tables["node_state"].get(contract.contract_id, {}),
+                            self.state.peek("node_state", contract.contract_id) or {},
                             now,
                         )
                     except ValueError, TypeError, KeyError, AttributeError:
@@ -2393,7 +2486,9 @@ class Runtime:
                 or any(d.machine and d.machine.unknown_deadline for d in config.definitions)
                 or any(source.value_origin for source in config.sources)
                 or bool(self.state.tables["service_state"])
-                or any(node.get("clock_due") for node in self.state.tables["node_state"].values())
+                or any(
+                    node.get("clock_due") for node in dict.values(self.state.tables["node_state"])
+                )
                 or any(
                     c.enabled
                     and c.type_id

@@ -151,11 +151,13 @@ async def test_postgres_writer_crash_mid_block_is_atomic_and_bridge_snapshot_rec
             broken.append(True)
 
         store.before_commit = crash
+        publications = runtime.subscribe()
         open_block = [observation(bool(index % 2)) for index in range(5)]
         for item in open_block:
             runtime.ingest(item)
         await runtime.queue.join()
         assert broken == [True] and not runtime.persistence
+        assert all(event["type"] != "delta" for event in list(publications._queue))
         assert runtime.state.tables["source_observation_current"][binding.binding_id] == expected
         await runtime.stop()
         await store.close()
