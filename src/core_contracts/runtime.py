@@ -204,6 +204,7 @@ class Runtime:
         self._outage_events: deque[Observation] = deque()
         self.reuse_unaffected = True
         self.evaluation_stats = {"evaluated": 0, "reused": 0}
+        self.evaluation_copies = {"nodes": 0, "latches": 0}
         from .observation_block import IngestQueue
 
         self.queue: asyncio.Queue[Work] = IngestQueue(
@@ -1815,7 +1816,7 @@ class Runtime:
         removed = current_contracts.keys() - {c.contract_id for c in order if c.enabled}
         for key in removed:
             del current_contracts[key]
-        self.evaluation_stats.update(copied_nodes=0, copied_latches=0)
+        self.evaluation_copies = {"nodes": 0, "latches": 0}
         for contract in order:
             key = contract.contract_id
             lifecycle = state.peek("contract_lifecycle", key)
@@ -1872,7 +1873,7 @@ class Runtime:
                 if isinstance(node, RowDict) and node.owner.shared
                 else detached(node, owner)
             )
-            self.evaluation_stats["copied_nodes"] += 1
+            self.evaluation_copies["nodes"] += 1
             machine_state: MachineState | None = None
             declaration = types.get(contract.type_id, contract.type_version)
             producer_latches = LatchTransaction(latches)
@@ -1929,7 +1930,7 @@ class Runtime:
                     name: unknown(ReasonCode.EVALUATION_ERROR, key, now)
                     for name in declaration.schema.fields
                 }
-            self.evaluation_stats["copied_latches"] += producer_latches.copied
+            self.evaluation_copies["latches"] += producer_latches.copied
             from .field_since import track_fields
 
             previous_envelope = state.peek("contract_state_current", key)
