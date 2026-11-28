@@ -88,7 +88,9 @@ class WorkJournal:
         metadata: dict[str, Any],
         chunks: AsyncIterator[bytes],
     ) -> dict[str, Any]:
-        digest = hashlib.sha256(canonical(metadata).encode())
+        # Display intent does not change a request's identity, including b34 retries.
+        request = {key: value for key, value in metadata.items() if key != "visible"}
+        digest = hashlib.sha256(canonical(request).encode())
         async with self.admission(job_id, owner, operation, metadata) as new:
             part = 0
             async for piece in chunks:
