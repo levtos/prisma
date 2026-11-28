@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0b35 - Zustandsänderungen schneller speichern
+
+- Wuschel schreibt nur geänderte Zustandszeilen. Ohne Rückstau speichert Wuschel Eingänge sofort.
+- Wuschel schaltet erst nach anhaltender hoher Last auf „geschützt“.
+- Die Katalogübersicht läuft im Verarbeiter. Die Problemliste lädt nur die benötigten Vertragszustände.
+- Unter „Aufträge“ siehst du deine Aktionen. Fertige Aufträge verschwinden nach drei Minuten. Fehlgeschlagene Aufträge zeigen einen Grund und lassen sich ausblenden. [#189](https://github.com/Levtos/wuschel/issues/189)
+
 ## 1.0.0b34 - Weniger Arbeit im Wahrheitsweg
 
 - Wuschel nutzt vorbereitete Daten für MQTT-Meldungen und Katalogabfragen.
