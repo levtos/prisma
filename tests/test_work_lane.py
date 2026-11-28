@@ -439,7 +439,14 @@ async def test_work_list_only_shows_recent_own_actions_and_undismissed_failures(
             )
             return job_id
 
-        auto = await admit("diagnostics/problems", False)
+        # A b34 receipt has no display intent in the persisted request hash.
+        auto = uuid4()
+        route = "diagnostics/problems"
+        metadata = {"method": "GET", "path": route, "long": False}
+        await journal.admit(auto, owner, route, metadata, no_body())
+        assert (await journal.admit(auto, owner, route, {**metadata, "visible": False}, no_body()))[
+            "id"
+        ] == str(auto)
         own = await admit("catalogs/care/inspect", True)
         finished = await admit("catalogs/care/export", True)
         failed = await admit("catalogs/care/inspect", True)
