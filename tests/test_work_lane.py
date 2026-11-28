@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 from urllib.parse import unquote, urlsplit
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import asyncpg
 import pytest
@@ -21,6 +21,7 @@ from core_contracts.security import Tokens
 from core_contracts.work_capacity import READ_CONNECTION_LIMIT, WorkCapacity
 from core_contracts.work_client import WorkClient
 from core_contracts.work_coordinator import Coordinator, Worker
+from core_contracts.work_journal import WorkJournal
 from core_contracts.work_routes import job_route, read_route
 from core_contracts.work_worker import READ_OPERATIONS, WorkerRuntime
 
@@ -193,7 +194,6 @@ async def test_local_routes_and_loop_remain_responsive_with_a_busy_subprocess(
         for path in (
             "bindings",
             "capabilities",
-            "catalogs",
             "contracts",
             "contracts/fixture.synthetic_0",
             "definitions",
@@ -248,6 +248,7 @@ def test_work_pool_capacity_and_protection():
     [
         ("GET", "diagnostics/problems"),
         ("GET", "history/query/contracts"),
+        ("GET", "catalogs"),
         ("GET", "catalogs/care"),
         ("GET", "catalogs/classes/outputs"),
         ("POST", "registry/freshness/proposals"),
@@ -411,6 +412,67 @@ async def test_protected_client_claims_a_prepared_result_when_writer_frees(runti
 
 
 @pytest.mark.postgres
+async def test_work_list_only_shows_recent_own_actions_and_undismissed_failures(database):
+    store = PostgresStore(database, MIGRATIONS, tls=False)
+    await store.open()
+    try:
+        journal = WorkJournal(store._writer())
+        owner, other = "ingress:admin", "token:admin"
+
+        async def no_body():
+            for part in ():
+                yield part
+
+        async def admit(operation, visible, owner_id=owner):
+            job_id = uuid4()
+            await journal.admit(
+                job_id,
+                owner_id,
+                operation,
+                {
+                    "method": "GET",
+                    "path": operation,
+                    "visible": visible,
+                    "long": False,
+                },
+                no_body(),
+            )
+            return job_id
+
+        auto = await admit("diagnostics/problems", False)
+        own = await admit("catalogs/care/inspect", True)
+        finished = await admit("catalogs/care/export", True)
+        failed = await admit("catalogs/care/inspect", True)
+        await admit("catalogs/care/export", True, other)
+        await journal.connection.execute(
+            "UPDATE cc_work_job SET phase='finished', updated_at=clock_timestamp() WHERE id=$1",
+            finished,
+        )
+        await journal.connection.execute(
+            "UPDATE cc_work_job SET phase='failed', error_code='catalog_content_conflict', "
+            "updated_at=clock_timestamp() - interval '2 days' WHERE id=$1",
+            failed,
+        )
+        assert {job["id"] for job in await journal.list(owner)} == set(
+            map(str, [own, finished, failed])
+        )
+        assert await journal.get(auto, owner) is not None
+        await journal.connection.execute(
+            "UPDATE cc_work_job SET updated_at=clock_timestamp() - interval '4 minutes' WHERE id=$1",
+            finished,
+        )
+        await journal.prune()
+        assert {job["id"] for job in await journal.list(owner)} == {str(own), str(failed)}
+        assert (await journal.get(failed, owner))["error"] == "catalog_content_conflict"
+        assert not await journal.dismiss_failure(failed, other)
+        assert await journal.dismiss_failure(failed, owner)
+        assert {job["id"] for job in await journal.list(owner)} == {str(own)}
+        assert await journal.get(failed, owner) is not None
+    finally:
+        await store.close()
+
+
+@pytest.mark.postgres
 @pytest.mark.skipif(sys.platform != "linux", reason="Supervisor process IPC uses Unix sockets")
 @pytest.mark.timeout(90)
 async def test_work_survives_pause_and_isolates_owner(database, runtime, tmp_path, aiohttp_client):
@@ -460,6 +522,15 @@ async def test_work_survives_pause_and_isolates_owner(database, runtime, tmp_pat
             while (result := await client.get(location + "/result", headers=headers)).status == 202:
                 await clock.sleep(0.15)
         assert result.status == 200 and (await result.json())["items"] == []
+
+        catalog_response = await client.get("/api/v1/catalogs", headers=headers)
+        assert catalog_response.status == 202
+        catalog_result = "/api/v1/" + catalog_response.headers["Location"] + "/result"
+        async with asyncio.timeout(30):
+            while (result := await client.get(catalog_result, headers=headers)).status == 202:
+                await clock.sleep(0.15)
+        assert result.status == 200 and await result.json() == []
+        assert (await (await client.get("/api/v1/work/jobs", headers=headers)).json())["jobs"] == []
 
         protected = await asyncpg.connect(
             database, ssl=False, server_settings={"default_transaction_read_only": "on"}

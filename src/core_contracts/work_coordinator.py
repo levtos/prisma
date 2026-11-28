@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -21,7 +22,7 @@ from .setup import Connection
 from .work_artifacts import ARTIFACT_CHUNK, PLAN_KINDS
 from .work_capacity import WORKER_IDLE_S, WorkCapacity
 from .work_journal import JobConflict, WorkJournal
-from .work_process import WorkProcess, exit_with_parent, read_frame, write_frame
+from .work_process import FRAME_LIMIT, WorkProcess, exit_with_parent, read_frame, write_frame
 from .work_routes import WRITE_PLANS, is_long, work_route
 
 WORKER_READY_TIMEOUT = 15
@@ -81,6 +82,17 @@ class Coordinator:
         await worker.child.stop()
         shutil.rmtree(worker.directory, ignore_errors=True)
 
+    @staticmethod
+    def failure_code(body: bytes) -> str | None:
+        try:
+            result = json.loads(body)
+        except ValueError, UnicodeError:
+            return None
+        code = result.get("error") if isinstance(result, dict) else None
+        return (
+            code if isinstance(code, str) and re.fullmatch(r"[a-z][a-z0-9_]{0,79}", code) else None
+        )
+
     async def execute(self, worker: Worker, job_id: UUID, metadata: dict[str, Any]) -> None:
         try:
             async with asyncio.timeout(600 if worker.long else 90):
@@ -93,7 +105,10 @@ class Coordinator:
                 if not isinstance(status, int) or not 200 <= status <= 599:
                     raise ValueError("work_response_invalid")
                 part = 0
+                error_body = bytearray()
                 while piece := await worker.child.receive():
+                    if status >= 400 and len(error_body) < FRAME_LIMIT:
+                        error_body.extend(piece[: FRAME_LIMIT - len(error_body)])
                     await self.journal.append(job_id, "result", part, piece)
                     part += 1
                 plan = None
@@ -122,6 +137,7 @@ class Coordinator:
             await self.journal.complete(
                 job_id,
                 "finished" if status < 400 else "failed",
+                error=self.failure_code(bytes(error_body)) if status >= 400 else None,
                 result_status=status,
                 plan=plan,
             )
@@ -264,6 +280,8 @@ class Coordinator:
         if not job:
             raise web.HTTPNotFound()
         if request.method == "DELETE":
+            if job["phase"] == "failed" and await self.journal.dismiss_failure(job_id, owner):
+                return web.Response(status=204)
             if not await self.journal.cancel(job_id, owner):
                 raise web.HTTPConflict()
             for worker in self.workers:
@@ -310,7 +328,8 @@ class Coordinator:
         job_id = UUID(request.match_info["id"])
         status = int(request.headers["X-Work-Status"])
         replacement = await request.read()
-        await self.journal.seal_receipt(job_id, status, replacement or None)
+        error = self.failure_code(replacement) if status >= 400 and replacement else None
+        await self.journal.seal_receipt(job_id, status, replacement or None, error)
         return web.Response(status=204)
 
     def app(self) -> web.Application:

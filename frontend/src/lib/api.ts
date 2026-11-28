@@ -95,6 +95,7 @@ export interface RequestOptions {
   signal?: AbortSignal;
   interactive?: boolean;
   concurrentDraftRead?: boolean;
+  workIntent?: 'action' | 'background';
 }
 
 /** Same-origin call below the (relative) Ingress prefix. No credentials are kept in the browser. */
@@ -116,6 +117,7 @@ async function request(path: string, options: RequestOptions, reserved = false):
           Prefer: 'respond-async',
           ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
           ...(options.interactive ? { 'X-Wuschel-Interactive': '1' } : {}),
+          ...(options.workIntent ? { 'X-Wuschel-Work-Intent': options.workIntent } : {}),
         },
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
         signal: options.signal,

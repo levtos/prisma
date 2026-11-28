@@ -23,6 +23,19 @@ function jobName(path: string): string {
   return t(jobNames.find(([prefix]) => path.startsWith(prefix))?.[1] ?? 'work.job');
 }
 
+const failureReasons = new Map(Object.entries({
+  active_revision_conflict: 'work.error.registryChanged',
+  catalog_content_conflict: 'work.error.catalogChanged',
+  catalog_definition_conflict: 'work.error.catalogChanged',
+  catalog_cleanup_conflict: 'work.error.catalogChanged',
+  catalog_migration_conflict: 'work.error.catalogChanged',
+  title_sync_plan_conflict: 'work.error.titlePlanChanged',
+  title_sync_mapping_conflict: 'work.error.titleMappingChanged',
+  work_worker_failed: 'work.error.workerFailed',
+  persistence_unavailable: 'work.error.persistence',
+  invalid_request: 'work.error.invalidRequest',
+}));
+
 export default function JobsPage() {
   const query = useOperatingState();
   const work = query.data?.work;
@@ -45,11 +58,11 @@ export default function JobsPage() {
               <div>
                 <p className="font-semibold">{jobName(job.path)}</p>
                 <p className="text-sm text-muted">{t(job.phase === 'running' && job.cancellable === false ? 'work.phase.committing' : `work.phase.${job.phase}`)} · {new Date(job.created_at).toLocaleString('de-DE')}</p>
-                {job.phase === 'failed' && <p className="text-sm">{t('work.jobFailed')}</p>}
+                {job.phase === 'failed' && <p className="text-sm">{t(failureReasons.get(job.error ?? '') ?? 'work.jobFailed')}</p>}
               </div>
-              {(job.cancellable ?? (job.phase === 'waiting' || job.phase === 'running')) && (
+              {(job.phase === 'failed' || (job.cancellable ?? (job.phase === 'waiting' || job.phase === 'running'))) && (
                 <Button variant="secondary" disabled={cancel.isPending || !work.available} onClick={() => cancel.mutate(job.id)}>
-                  {t('work.cancel')}
+                  {t(job.phase === 'failed' ? 'work.dismiss' : 'work.cancel')}
                 </Button>
               )}
             </li>

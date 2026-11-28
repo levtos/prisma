@@ -203,9 +203,19 @@ async def run(
         runtime.job_id = UUID(metadata["job_id"])
         runtime.retention_scheduled = metadata["actor"]["kind"] == "internal"
         async with connection.transaction(isolation="repeatable_read", readonly=True):
-            tables = (
-                {"registry_revision"} if method == "GET" and path.startswith("history/") else None
-            )
+            tables = None
+            if method == "GET":
+                if path.startswith("history/"):
+                    tables = {"registry_revision"}
+                elif path == "diagnostics/problems":
+                    tables = {"contract_state_current"}
+                elif path == "catalogs":
+                    tables = {
+                        "registry_revision",
+                        "catalog_head",
+                        "catalog_sighting",
+                        "service_state",
+                    }
             runtime.state = await store.load_read_state(connection, tables=tables)
             plans = (
                 runtime.title_sync_plans

@@ -64,7 +64,7 @@ export default function DraftPage() {
   const [exportError, setExportError] = useState('');
   const active = useActiveRevision();
   useEffect(() => { if (new URLSearchParams(query).get('continue') === '1' && doc.draft?.draft_id === draftId && !doc.dirty) setContinuing(true); }, [query, doc.draft?.draft_id, doc.dirty, draftId]);
-  const effect = useQuery({ queryKey: ['draft-effect', draftId, doc.draft?.draft_version, active.data?.revision], queryFn: () => api<import('./authoring').ActivationPreview>(`registry/drafts/${draftId}/activation-preview`, { method: 'POST', body: {} }), enabled: doc.draft?.draft_id === draftId && !doc.dirty && doc.validation.result?.valid === true && !doc.validation.stale && doc.draft.lifecycle !== 'completed' && doc.draft.lifecycle !== 'continued' });
+  const effect = useQuery({ queryKey: ['draft-effect', draftId, doc.draft?.draft_version, active.data?.revision], queryFn: () => api<import('./authoring').ActivationPreview>(`registry/drafts/${draftId}/activation-preview`, { method: 'POST', body: {}, workIntent: 'background' }), enabled: doc.draft?.draft_id === draftId && !doc.dirty && doc.validation.result?.valid === true && !doc.validation.stale && doc.draft.lifecycle !== 'completed' && doc.draft.lifecycle !== 'continued' });
   useEffect(() => { void recoverActivation(draftId).then(result => { if (result) { doc.close(); void server.refetch(); } }).catch(() => undefined); }, [draftId]);
   const isOpen = doc.draft?.draft_id === draftId;
   const autoOpened = useRef<string | null>(null);

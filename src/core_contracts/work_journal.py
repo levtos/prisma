@@ -15,6 +15,10 @@ from .model import canonical
 from .work_artifacts import ARTIFACT_CHUNK, PLAN_KINDS
 
 _ARTIFACT_QUERY = "SELECT content FROM cc_work_artifact WHERE job_id=$1 AND kind=$2 AND part=$3"
+_VISIBLE = (
+    "owner != 'internal:system' AND COALESCE(metadata->>'visible', "
+    "CASE WHEN metadata->>'method'='GET' THEN 'false' ELSE 'true' END)='true'"
+)
 
 
 class JobConflict(ValueError):
@@ -206,14 +210,17 @@ class WorkJournal:
                 "ORDER BY phase!='committing',created_at,id LIMIT 1) RETURNING id,prepared_operation"
             )
 
-    async def seal_receipt(self, job_id: UUID, status: int, replacement: bytes | None) -> None:
+    async def seal_receipt(
+        self, job_id: UUID, status: int, replacement: bytes | None, error: str | None
+    ) -> None:
         async with self.lock, self.connection.transaction():
             updated = await self.connection.fetchval(
-                "UPDATE cc_work_job SET phase=$2, result_status=$3, updated_at=clock_timestamp() "
-                "WHERE id=$1 AND phase='committing' RETURNING id",
+                "UPDATE cc_work_job SET phase=$2, result_status=$3, error_code=$4, "
+                "updated_at=clock_timestamp() WHERE id=$1 AND phase='committing' RETURNING id",
                 job_id,
                 "finished" if status < 400 else "failed",
                 status,
+                error,
             )
             if updated is None:
                 return
@@ -246,8 +253,11 @@ class WorkJournal:
     async def list(self, owner: str) -> list[dict[str, Any]]:
         async with self.lock:
             rows = await self.connection.fetch(
-                "SELECT * FROM cc_work_job WHERE owner=$1 AND phase!='receiving' "
-                "ORDER BY phase NOT IN ('waiting','running','prepared','committing'), created_at DESC LIMIT 100",
+                f"SELECT * FROM cc_work_job WHERE owner=$1 AND phase!='receiving' AND ({_VISIBLE}) "
+                "AND metadata->>'dismissed' IS DISTINCT FROM 'true' "
+                "AND (phase NOT IN ('finished','cancelled') "
+                "OR updated_at >= clock_timestamp() - interval '3 minutes') "
+                "ORDER BY phase NOT IN ('waiting','running','prepared','committing'), created_at DESC",
                 owner,
             )
         return [public_job(row) for row in rows]
@@ -272,6 +282,17 @@ class WorkJournal:
                 )
             )
 
+    async def dismiss_failure(self, job_id: UUID, owner: str) -> bool:
+        async with self.lock:
+            return bool(
+                await self.connection.fetchval(
+                    "UPDATE cc_work_job SET metadata=metadata || '{\"dismissed\":true}'::jsonb "
+                    "WHERE id=$1 AND owner=$2 AND phase='failed' RETURNING id",
+                    job_id,
+                    owner,
+                )
+            )
+
     async def cancel_plan(self, kind: str, key: str, owner: str) -> None:
         if kind not in PLAN_KINDS or len(key) > 64 or not key:
             return
@@ -288,6 +309,8 @@ class WorkJournal:
             await self.connection.execute(
                 "DELETE FROM cc_work_job WHERE id IN (SELECT id FROM cc_work_job "
                 "WHERE phase IN ('finished','failed','cancelled') "
+                f"AND NOT (phase='failed' AND ({_VISIBLE}) "
+                "AND metadata->>'dismissed' IS DISTINCT FROM 'true') "
                 "AND updated_at < clock_timestamp() - interval '24 hours' LIMIT 100)"
             )
 

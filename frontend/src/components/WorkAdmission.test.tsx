@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { expect, it } from 'vitest';
 import { ActionCancelled } from '@/lib/api';
+import JobsPage from '@/features/jobs/JobsPage';
 import { validateConfig } from '@/lib/queries';
 import { installFakeApi, reply, sampleConfig } from '../../test/fakeApi';
 import { wrap } from '../../test/harness';
@@ -44,6 +45,26 @@ it('waits for the persisted result without a load dialog or a second validation 
   expect(await screen.findByText('Geprüft', undefined, { timeout: 3000 })).toBeVisible();
   expect(fake.calls.filter(call => call.path === 'registry/validate')).toHaveLength(1);
   expect(fake.calls.some(call => call.path.startsWith('operations/wait'))).toBe(false);
+});
+
+it('shows the failure reason and lets you dismiss the finished failure', async () => {
+  const fake = installFakeApi();
+  let dismissed = false;
+  fake.routes.push({ match: /^system\/state$/, respond: () => reply(200, {
+    work: { available: true, jobs: dismissed ? [] : [{
+      id: jobId, path: 'catalogs/care/write', phase: 'failed', cancellable: false,
+      created_at: '2026-01-01T12:00:00+00:00', error: 'catalog_content_conflict', status: 409,
+    }] },
+  }) });
+  fake.routes.push({ match: new RegExp(`^work/jobs/${jobId}$`), respond: () => {
+    dismissed = true;
+    return new Response(null, { status: 204 });
+  } });
+  wrap(<JobsPage />);
+  expect(await screen.findByText('Der Katalog wurde zwischenzeitlich geändert.')).toBeVisible();
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Ausblenden' }));
+  expect(await screen.findByText('Es gibt keine Aufträge.')).toBeVisible();
+  expect(fake.calls.some(call => call.path === `work/jobs/${jobId}` && call.method === 'DELETE')).toBe(true);
 });
 
 it('ends the request on server cancellation without sending the action again', async () => {

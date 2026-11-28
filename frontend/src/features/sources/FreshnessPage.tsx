@@ -26,7 +26,7 @@ export default function FreshnessPage() {
   const [assigning, setAssigning] = useState<JsonObject | null>(null); const [choices, setChoices] = useState<FreshnessChoices>({});
   const [error, setError] = useState(''); const [saved, setSaved] = useState(false);
   const [typeEditor, setTypeEditor] = useState<{ base: JsonObject; mode: 'manage' | 'confirm' | 'share' } | null>(null);
-  const resolution = useQuery({ queryKey: ['freshness', config], enabled: !!config, retry: false, queryFn: () => api<{ templates: Record<string, Usage> }>('registry/freshness', { method: 'POST', body: config! }) });
+  const resolution = useQuery({ queryKey: ['freshness', config], enabled: !!config, retry: false, queryFn: () => api<{ templates: Record<string, Usage> }>('registry/freshness', { method: 'POST', body: config!, workIntent: 'background' }) });
   const templates = asArray(config?.freshness_templates).filter(isObject);
   const sources = asArray(config?.sources).filter(isObject).filter(source => source.origin !== 'manual');
   const unconfirmed = sources.filter(source => !source.sensor_kind || !source.sensor_kind_origin);

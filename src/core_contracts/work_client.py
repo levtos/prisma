@@ -291,6 +291,11 @@ class WorkClient:
                 if key in request.headers
             },
             "service": service,
+            "visible": (
+                request.headers.get("X-Wuschel-Work-Intent") == "action"
+                if request.method == "GET"
+                else request.headers.get("X-Wuschel-Work-Intent") != "background"
+            ),
         }
         headers["X-Work-Id"] = str(key)
         headers["X-Work-Request"] = json.dumps(metadata, ensure_ascii=True, separators=(",", ":"))

@@ -33,7 +33,7 @@ const explain: Record<Proposal['basis'], string> = {
 function useProposals(base: Registry, enabled = true) {
   return useQuery({
     queryKey: ['sensor-kind-proposals', base],
-    queryFn: () => api<ProposalResult>('registry/freshness/proposals', { method: 'POST', body: base }),
+    queryFn: () => api<ProposalResult>('registry/freshness/proposals', { method: 'POST', body: base, workIntent: 'background' }),
     enabled,
     retry: false,
   });
@@ -185,7 +185,7 @@ export function shareIdenticalRule(config: Registry, group: IdenticalGroup, name
 export function ShareSensorRules({ base, onClose, onSaved }: EditorProps) {
   const query = useQuery({
     queryKey: ['freshness', base],
-    queryFn: () => api<{ identical_own_rules: IdenticalGroup[] }>('registry/freshness', { method: 'POST', body: base }),
+    queryFn: () => api<{ identical_own_rules: IdenticalGroup[] }>('registry/freshness', { method: 'POST', body: base, workIntent: 'background' }),
     retry: false,
   });
   const groups = query.data?.identical_own_rules ?? [];
