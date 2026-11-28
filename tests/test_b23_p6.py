@@ -103,6 +103,46 @@ async def test_observation_block_cannot_publish_before_commit_and_control_stays_
     assert runtime.snapshot()["contracts"]["fixture.echo"]["fields"]["value"]["value"] is True
 
 
+async def test_idle_observations_commit_without_waiting_and_backlog_stays_bounded(runtime, config):
+    await activate(runtime, config)
+    runtime.operations = runtime.operations.model_copy(
+        update={"observation_block_window_s": 60, "observation_block_size": 2}
+    )
+    publications = runtime.subscribe()
+
+    def current_value(event):
+        assert event["type"] == "delta"
+        return event["contracts"]["fixture.echo"]["fields"]["value"]["value"]
+
+    def enqueue(value):
+        runtime.clock.advance(0.1)
+        runtime.ingest(obs(runtime, value))
+
+    enqueue(True)
+    async with asyncio.timeout(5):
+        assert current_value(await publications.get()) is True
+    await runtime.queue.join()
+    sequence = runtime.state.publication_seq
+
+    for value in (False, True, False):
+        enqueue(value)
+    await runtime.queue.join()
+    # With a bound of two, the first two transitions are durable in order
+    # but only the second becomes visible. The third forms a new block.
+    first, last = publications.get_nowait(), publications.get_nowait()
+    assert first["prev_seq"] == sequence
+    assert first["publication_seq"] == sequence + 2
+    assert current_value(first) is True
+    assert last["prev_seq"] == sequence + 2
+    assert current_value(last) is False
+    assert publications.empty()
+    committed = runtime.store.state.tables["contract_state_history"]
+    assert [
+        committed[f"{n}:fixture.echo"]["fields"]["value"]["value"]
+        for n in range(sequence + 1, sequence + 4)
+    ] == [False, True, False]
+
+
 async def test_configuration_indexes_are_reused_and_invalidated(runtime, config, monkeypatch):
     import core_contracts.revision_plan as revision_plan
 

@@ -7,6 +7,7 @@ from .operations import OperationsSettings
 
 LoadState = Literal["normal", "angespannt", "geschützt"]
 STATES: tuple[LoadState, ...] = ("normal", "angespannt", "geschützt")
+PENDING_TRUTH_PROTECTED_MS = 500
 
 
 class LoadGuard:
@@ -60,7 +61,7 @@ class LoadGuard:
         }
         if pending_ms is not None:
             self.metrics["pending_truth_ms"] = pending_ms
-            if pending_ms >= 500:
+            if pending_ms >= PENDING_TRUTH_PROTECTED_MS:
                 levels["pending_truth_ms"] = 2
         level = max(levels.values(), default=0)
         self.reasons = [
@@ -74,8 +75,6 @@ class LoadGuard:
             if level > STATES.index(self.state)
             else self.settings.load_recover_hold_s
         )
-        if pending_ms is not None and pending_ms >= 500:
-            hold = 0
         if target == self.state or now - self.candidate_since < hold:
             return False
         self.state, self.changed_at = target, now
@@ -86,7 +85,12 @@ class LoadGuard:
             {"metric": key, "value": value, "threshold": threshold}
             for key, value in self.metrics.items()
             if value is not None
-            and value >= (threshold := getattr(self.settings, f"load_{key}_protected"))
+            and value
+            >= (
+                threshold := PENDING_TRUTH_PROTECTED_MS
+                if key == "pending_truth_ms"
+                else getattr(self.settings, f"load_{key}_protected")
+            )
         ]
         if not measurements:
             measurements.append(
