@@ -375,15 +375,19 @@ class State(BaseModel):
                 if key not in rows:
                     continue
                 row = dict.__getitem__(rows, key)
-                dict.__setitem__(
-                    fork_rows,
-                    key,
-                    detached(
+                # Read leases can keep their original immutable value in the fork.
+                # A mutation through a retained alias is recorded in changed.
+                original = row.owner.original if isinstance(row, RowDict) else None
+                fork_row = (
+                    original
+                    if original is not None and key not in changed
+                    else detached(
                         row,
                         Owner(result._changes, name, key, shared=name in readonly),
                         share_frozen=True,
-                    ),
+                    )
                 )
+                dict.__setitem__(fork_rows, key, fork_row)
         object.__setattr__(result, "tables", fork_tables)
         result._basis = self._basis
         for name, keys in self._changes.changed.items():

@@ -79,6 +79,31 @@ async def test_reads_do_not_dirty_rows_and_successful_commit_detaches_local_alia
     assert encoded_changes(store.state, fork, verify=True) == []
 
 
+def test_live_fork_does_not_detach_clean_row_leases(monkeypatch):
+    from core_contracts import persistence
+
+    state = State()
+    rows = state.tables["service_state"]
+    rows.update({f"synthetic_{i}": {"nested": {"count": 1}} for i in range(100)})
+    state.clean()
+    leases = list(rows.values())
+    leases[0]["nested"]["count"] = 2
+    detached_keys = []
+    detach = persistence.detached
+
+    def counted(value, owner, **kwargs):
+        if owner.table == "service_state":
+            detached_keys.append(owner.key)
+        return detach(value, owner, **kwargs)
+
+    monkeypatch.setattr(persistence, "detached", counted)
+    fork = state.live_clone()
+    assert detached_keys == ["synthetic_0"]
+    assert fork.peek("service_state", "synthetic_0")["nested"]["count"] == 2
+    leases[1]["nested"]["count"] = 3
+    assert fork.peek("service_state", "synthetic_1")["nested"]["count"] == 1
+
+
 async def test_failed_commit_keeps_basis_and_all_dirty_mutations_for_retry():
     store = MemoryStore()
     store.verify_changes = True

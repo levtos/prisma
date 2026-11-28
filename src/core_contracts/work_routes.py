@@ -5,6 +5,7 @@ import re
 READ_ROUTES = {
     "GET": frozenset(
         {
+            "catalogs",
             "catalogs/entries",
             "catalogs/care",
             "catalogs/care/queue",

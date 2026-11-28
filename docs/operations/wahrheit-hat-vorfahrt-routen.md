@@ -26,7 +26,7 @@ CI prüft das Budget für jeden verbleibenden Pfad.
 | --- | --- |
 | POST `portable/export`, `portable/preview` | Paket lesen und serialisieren bzw. gegen einen unveränderlichen Stand prüfen. Originale Prüfsummen und Auflösungen beibehalten. |
 | POST `portable/stage` | Importpaket streng parsen, Plan und Entwurf vorbereiten. Übernehmen schreibt Entwurf und Importbeleg zusammen. Der anschließende Import in den aktiven Stand verwendet den vorhandenen Entwurfsabschluss und die Aktivierung unten. |
-| GET `catalogs/entries` | Bestandsabhängige Katalogliste aus einer festen Sicht aufbereiten. |
+| GET `catalogs`, `catalogs/entries` | Katalogübersicht mit Eintragszahlen und Katalogliste aus einer festen Sicht im Verarbeiter aufbereiten. |
 | GET `catalogs/care`, `catalogs/care/queue`, `catalogs/care/detail`, `catalogs/care/inspect`, `catalogs/care/export` | Pflegeübersichten einschließlich „Alle Kataloge“, Suche, Facetten, Varianten und Strukturexport im Verarbeiter aufbereiten. |
 | POST `catalogs/classes/migration` · GET `catalogs/classes/rollback`, `catalogs/classes/outputs` | Paket, Hindernisse, Vorschau, Rücknahmebestand und auswählbare Vertragsausgaben aus einer Sicht bilden. Übernahme und Rücknahme laufen über portable Stage/Entwurfsaktivierung. |
 | POST `catalogs/preview`, `catalogs/care/preview`, `catalogs/scope/preview`, `catalogs/cleanup/preview` | Einzelpflege, Pflege im Zusammenhang, Geltungsbereich und Bereinigung vorbereiten. |
@@ -36,11 +36,16 @@ CI prüft das Budget für jeden verbleibenden Pfad.
 | POST `title-import/preview`, `title-import/stage` | Übergangsformat im Verarbeiter einlesen und Paket/Entwurf vorbereiten. Übernehmen wie bei `portable/stage`. |
 | GET `history/query/{kind}`, `history/rollups`, `history/{id}` | Historienabfragen mit eigenem Lesebudget und eigener Verbindung. `kind` umfasst `contracts`, `observations`, `transitions`, `episodes`, `deadlines`, `commands`, `gaps`, `diagnostics`, `revisions`, `activations`. Bestehende Filter, Cursor und Antwortformate bleiben erhalten. Alte unpaginierte Abfrage intern abschnittsweise streamen. |
 | POST `history/retention/preview`, `history/retention/run` | Aufbewahrungsplan bilden. Beim Ausführen Löschabschnitte mit begrenzter Größe unter der bestehenden Aufbewahrungsregel durch den Schreiber übernehmen. |
-| GET `diagnostics/problems` | Bestandsabhängige Problemliste auf einer festen Sicht erzeugen. |
+| GET `diagnostics/problems` | Problemliste aus der festen Sicht der aktuellen Vertragszustände erzeugen. Der Betriebszustand wird getrennt übergeben. |
 | POST `registry/freshness`, `registry/freshness/proposals` | Aktualität und Vorschläge auf einer festen Sicht auswerten. Erforderliche Entitätsmetadaten liefert der bestehende HA-Adapter. |
 | POST `registry/validate`, `registry/drafts/{id}/validate`, `registry/drafts/{id}/activation-preview` | Explizite Entwurfsvalidierung und Aktivierungsvorschau vorbereiten. |
 | POST `registry/drafts/{id}/complete`, `registry/drafts/{id}/reconcile`, `registry/drafts/{id}/continuations` | Längere Entwurfsprüfung und Vorbereitung. Lesen, Anlegen und direktes Bearbeiten bleiben beim Hauptprozess. Schreibschritte prüfen Sitzung, Entwurf und Basis seriell. |
 | PUT `registry/continuations/{id}/decisions`, POST `registry/continuations/{id}/finish` | Entwurfsvorbereitung für geänderte Entscheidungen und Abschluss. Übernehmen prüft Sitzungsrolle, -version und Basis. |
+
+Die Liste „Aufträge“ zeigt ausdrücklich gestartete Aktionen. Automatische Leseanfragen
+lassen sich weiterhin über ihren Beleg abrufen. Abgeschlossene und abgebrochene Aufträge
+verlassen die Liste nach drei Minuten. Fehlgeschlagene Aufträge bleiben mit Grund sichtbar,
+bis du sie ausblendest.
 
 ## Interne Operationen und periodische Arbeit
 
@@ -69,7 +74,7 @@ CI prüft das Budget für jeden verbleibenden Pfad.
 | GET `manual-restarts/preview/{id}` | Bestehende lokale Einzelvorschau. Die Auslösung bleibt ein zeitkritischer Eingang. |
 | PUT `operations/settings`; POST `operations/settings/reset` | Bestehende Eingabeprüfung, atomare Dateioperationen und Vorbelegung im Hauptprozess. Wirksamkeit nach bisheriger Neustartregel. |
 | POST `setup/reachability`, `setup/provision`, `setup/import`, `setup/connect`, `setup/bridge_configure`, `setup/finish`; GET `setup/bridge` | Bestehender privilegierter Einrichtungsweg im Hauptprozess. Initiale Wahrheit nur über denselben Schreiber. Freigaben und Schutzregeln gelten weiter. |
-| GET `catalogs`, `catalogs/entry`, `catalogs/history`, `catalogs/revision` | Bestehende Katalogdefinitionen, Einzelansichten und Revisionsseiten lokal ausliefern. |
+| GET `catalogs/entry`, `catalogs/history`, `catalogs/revision` | Einzelansichten und Revisionsseiten lokal ausliefern. |
 | GET `diagnostics/contracts/{id}`, `sources/calendar-status`, `evidence/{id}`, `evidence/reference/{id}` | Gezielte Diagnose und Belegsuche lokal. Die bestehenden Beleg- und Aufbewahrungsfehler gelten weiter. |
 | GET `ha/entities`, `ha/contexts` | Entitätensuche und Herkunftsübersicht lokal. Zulässige HA-Metadaten liefert der vorhandene Adapter. |
 | GET, POST `registry/drafts`, GET, PUT, DELETE `registry/drafts/{id}`, GET `registry/continuations/{id}`, POST `registry/continuations/{id}/cancel` | Bedienung, Bearbeiten und Abbruch bleiben bei ausgefallenem Koordinator verfügbar. |

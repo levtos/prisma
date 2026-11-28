@@ -38,6 +38,7 @@ class Owner:
     table: str
     key: Any
     shared: bool = False
+    original: RowDict | None = field(default=None, repr=False)
 
     def touch(self) -> None:
         if self.shared:
@@ -252,7 +253,8 @@ class Rows(MutationDict):
         if not self.readonly and isinstance(value, RowDict):
             self.accessed.add(key)
             if value.owner.changes is not self.changes or value.owner.shared:
-                value = RowDict(value, Owner(self.changes, self.name, key))
+                original = value if value.owner.shared else value.owner.original
+                value = RowDict(value, Owner(self.changes, self.name, key, original=original))
                 dict.__setitem__(self, key, value)
         return value
 

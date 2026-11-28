@@ -218,7 +218,7 @@ export function useDraftMutations() {
 
 /** Validation without saving; the same validator serves drafts and imports. */
 export const validateConfig = (config: Registry, interactive = false, signal?: AbortSignal) =>
-  api<ValidationResult>('registry/validate', { method: 'POST', body: config, interactive, signal });
+  api<ValidationResult>('registry/validate', { method: 'POST', body: config, interactive, signal, workIntent: interactive ? 'action' : 'background' });
 
 export function useActivation() {
   const client = useQueryClient();

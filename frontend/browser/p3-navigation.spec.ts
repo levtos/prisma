@@ -45,6 +45,7 @@ test('Back restores filters and the main scroll position in Firefox', async ({ p
   await expect(collapse).toBeVisible();
   await expect(page.getByRole('link', { name: 'Synthetic entry 030', exact: true })).toBeAttached();
   await page.getByLabel('Kategorie', { exact: true }).selectOption('media');
+  await expect(page).toHaveURL(/category=media/);
   await page.getByLabel('Verträge suchen', { exact: true }).fill('Synthetic entry');
   await expect(page).toHaveURL(/category=media/);
   await expect(page).toHaveURL(/q=Synthetic(?:\+|%20)entry/);
