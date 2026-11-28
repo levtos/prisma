@@ -6,6 +6,7 @@ from contextvars import ContextVar
 import pytest
 
 from core_contracts.persistence import MemoryStore, State, encoded_changes
+from core_contracts.state_tracking import RowDict
 
 from .conftest import activate
 from .test_b23_acceptance import scale_runtime
@@ -112,6 +113,70 @@ async def test_editing_a_popped_row_cannot_cancel_its_pending_delete():
     await store.commit(staged)
     assert await store.get("service_state", "synthetic") is None
     assert state.tables["service_state"]["synthetic"]["nested"]["count"] == 1
+
+
+@pytest.mark.parametrize("scale", [1, 3])
+async def test_single_changed_contract_touches_only_its_current_row_and_latch(
+    runtime, config, monkeypatch, scale
+):
+    contract = config["contracts"][0]
+    contract.update(
+        type_id="test.boolean",
+        parameters={"operator": "bucket", "lower": 3, "upper": 5, "initial": False},
+    )
+    for index in range(34 * scale - 1):
+        source_id = f"source.unrelated_{index}"
+        config["sources"].append(
+            {
+                **config["sources"][0],
+                "source_id": source_id,
+                "physical_source_key": f"physical.unrelated_{index}",
+            }
+        )
+        config["bindings"].append(
+            {
+                **config["bindings"][0],
+                "binding_id": f"binding.unrelated_{index}",
+                "source_id": source_id,
+                "adapter": {"kind": "ha_state", "ha_entity_id": f"sensor.unrelated_{index}"},
+            }
+        )
+        config["contracts"].append(
+            {
+                **contract,
+                "contract_id": f"fixture.unrelated_{index}",
+                "inputs": [{"name": "a", "ref": source_id}],
+            }
+        )
+    await activate(runtime, config)
+    await runtime.submit("observation", obs(runtime, 2))
+    runtime.clock.advance(0.1)
+    prior = runtime.state
+    latches = dict(runtime.latches)
+    assert len(latches) == 34 * scale
+    assert isinstance(prior.peek("contract_state_current", "fixture.unrelated_0"), RowDict)
+    commit = runtime.store.commit
+
+    async def checked(next_state):
+        assert next_state._changes.changed["contract_state_current"] == {"fixture.echo"}
+        assert not next_state._changes.deleted.get("contract_state_current")
+        batch = encoded_changes(runtime.store.state, next_state, verify=True)
+        assert batch.upserts["contract_state_current"].keys() == {"fixture.echo"}
+        assert set(batch.upserts.get("node_state", ())) <= {"fixture.echo"}
+        await commit(next_state)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(runtime.store, "commit", checked)
+        await runtime.submit("observation", obs(runtime, 6))
+
+    assert runtime.evaluation_stats["evaluated"] == 1
+    assert runtime.evaluation_copies == {"latches": 1, "nodes": 1}
+    for item in config["contracts"][1:]:
+        key = item["contract_id"]
+        for table in ("contract_state_current", "node_state", "contract_lifecycle"):
+            assert runtime.state.peek(table, key) is prior.peek(table, key)
+        assert runtime.latches[key] is latches[key]
+    assert runtime.snapshot()["contracts"]["fixture.echo"]["fields"]["value"]["value"] is True
 
 
 async def test_live_size_full_comparison_equivalence_for_observations_and_management(monkeypatch):
