@@ -96,7 +96,6 @@ class BlockRuntime(Runtime):
         self._commit_latches()
         self._block_refresh.update(self.pending_refresh)
         self._block_changed = True
-        self._plan_evaluation(schedule=False)
 
 
 async def process_block(runtime: Runtime, first: Work) -> None:

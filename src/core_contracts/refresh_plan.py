@@ -54,13 +54,8 @@ class RefreshPlan(Model):
         return self
 
 
-def _field(state: State, config: RegistryConfig, ref: str) -> dict[str, Any] | None:
-    from .registry import resolve_ref
-
-    try:
-        key, field = resolve_ref(ref, config)
-    except ValueError:
-        return None
+def _field(state: State, resolved: tuple[str, str | None]) -> dict[str, Any] | None:
+    key, field = resolved
     value = state.tables["contract_state_current"].get(key, {}).get("fields", {}).get(field)
     return value if isinstance(value, dict) else None
 
@@ -105,19 +100,27 @@ def _quota(state: State, profile: str, entity: str, now: datetime) -> bool:
 
 def plan_refreshes(
     state: State,
-    config: RegistryConfig,
+    structure: Any,
     now: datetime,
     origin: str,
     connected: bool,
     fingerprints: dict[str, str],
+    *,
+    affected: set[str] | None,
+    due_refreshes: set[str],
 ) -> None:
     rows, jobs = state.tables["service_state"], state.tables["service_job"]
-    bindings = {binding.source_id: binding for binding in config.bindings}
+    bindings = structure.refresh_bindings
     active = set()
-    for contract in config.contracts:
+    for contract in structure.refresh_contracts:
         plan = contract.refresh_plan
-        if plan is None or not contract.enabled:
-            continue
+        assert plan is not None
+        if affected is not None and contract.contract_id not in due_refreshes:
+            refs = (plan.trigger_ref, plan.stop_when.reference() if plan.stop_when else None)
+            if not any(
+                ref is not None and structure.references[ref][0] in affected for ref in refs
+            ) and affected.isdisjoint(plan.targets):
+                continue
         key = f"refresh:{contract.contract_id}"
         active.add(key)
         signature = checksum(
@@ -127,7 +130,7 @@ def plan_refreshes(
                 "targets": {target: fingerprints[target] for target in plan.targets},
             }
         )
-        trigger = _field(state, config, plan.trigger_ref)
+        trigger = _field(state, structure.references[plan.trigger_ref])
         high = _boolean(trigger)
         row = rows.get(key, {})
         if row.get("fingerprint") != signature:
@@ -176,7 +179,7 @@ def plan_refreshes(
         if (
             now >= datetime.fromisoformat(run["end_at"])
             or plan.stop_when
-            and _boolean(_field(state, config, plan.stop_when.reference())) is True
+            and _boolean(_field(state, structure.references[plan.stop_when.reference()])) is True
         ):
             run["status"] = "stopped"
             row.pop("next_at", None)
@@ -273,20 +276,29 @@ def plan_refreshes(
             if number not in run["consumed"]
         ]
         row["next_at"] = min([datetime.fromisoformat(run["end_at"]), *future]).isoformat()
-    for key, row in rows.items():
-        if key.startswith("refresh:") and key not in active:
-            if row.get("run"):
-                row["run"]["status"] = "cancelled"
-            row.pop("next_at", None)
-    for job in jobs.values():
-        if job["kind"] != "refresh" or job["status"] not in {"planned", "sent"}:
+    if affected is None:
+        for key in list(rows):
+            if key.startswith("refresh:") and key not in active:
+                row = rows[key]
+                if row.get("run"):
+                    row["run"]["status"] = "cancelled"
+                row.pop("next_at", None)
+    if not active and affected is not None:
+        return
+    for key, job in dict.items(jobs):
+        if (
+            job["kind"] != "refresh"
+            or job["status"] not in {"planned", "sent"}
+            or affected is not None
+            and job["state_key"] not in active
+        ):
             continue
-        row = rows.get(job["state_key"], {})
+        row = state.peek("service_state", job["state_key"]) or {}
         if (
             row.get("fingerprint") != job["fingerprint"]
             or (row.get("run") or {}).get("status") != "running"
         ):
-            job["status"] = "cancelled"
+            jobs[key]["status"] = "cancelled"
 
 
 def complete_refresh(state: State, job: dict[str, Any], response: dict[str, Any]) -> None:

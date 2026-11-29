@@ -4,7 +4,7 @@ import asyncio
 import copy
 import logging
 from collections import deque
-from collections.abc import Awaitable, Callable, Iterator, MutableMapping
+from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping, MutableMapping
 from contextvars import ContextVar
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
@@ -21,6 +21,7 @@ from .calendar_inputs import project
 from .clock import Alarm, Clock
 from .declarative import GuardEvaluationError
 from .errors import AuthoringError, RegistryValidationError
+from .evaluation_deadlines import DeadlineOwner, EvaluationDeadlines
 from .evidence import Observation, assess, is_new, is_older
 from .ha_context import MANUAL_CHANGE_TYPE, ContextIndex, EngineRegistration
 from .load_guard import LoadGuard
@@ -43,13 +44,11 @@ from .quality import FieldValue, ReasonCode, unknown
 from .registry import (
     Contract,
     RegistryConfig,
-    affected_sources,
     fingerprints,
     legacy_context_compatibility,
     observation_fingerprints,
     registry_types,
     resolve_ref,
-    topological,
 )
 from .resolver import Bucket
 from .retention import RetentionPolicy
@@ -62,6 +61,38 @@ from .validation_cache import ValidationCache
 
 LOGGER = logging.getLogger(__name__)
 _measure_commit_load: ContextVar[bool] = ContextVar("measure_commit_load", default=False)
+
+
+class ObservationRows(Mapping[str, Observation]):
+    def __init__(
+        self, rows: dict[str, dict[str, Any]], parse: Callable[[dict[str, Any]], Observation]
+    ) -> None:
+        self.rows = rows
+        self.parse = parse
+
+    def __getitem__(self, key: str) -> Observation:
+        row = dict.get(self.rows, key)
+        if row is None:
+            raise KeyError(key)
+        return self.parse(row)
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self.rows)
+
+    def __len__(self) -> int:
+        return len(self.rows)
+
+    def evidence(self, references: Iterable[str]) -> list[Observation]:
+        found: dict[str, Observation] = {}
+        for reference in set(references):
+            parts = reference.split(":", 5 if reference.startswith("v2:") else 2)
+            observation = self.get(parts[-1]) if len(parts) in {3, 6} else None
+            if observation is not None and observation.reference == reference:
+                found[observation.binding_id] = observation
+        if len(found) < 2:
+            return list(found.values())
+        # Preserve the staged order for sources with tied ingest sequences.
+        return [found[key] for key in self.rows if key in found]
 
 
 class CommandOrigin(Model):
@@ -238,6 +269,9 @@ class Runtime:
         self.overflow_bindings: set[str] = set()
         self.overflow_serial = 0
         self.next_evaluation: datetime | None = None
+        self._deadlines: EvaluationDeadlines | None = None
+        self._deadline_clock = clock.now_utc()
+        self._clock_due_contracts: set[str] = set()
         self.evaluation_alarm: Alarm | None = None
         self.catalog_alarm: Alarm | None = None
         self.last_clock = clock.now_utc()
@@ -495,17 +529,18 @@ class Runtime:
             tuple((key, id(value)) for key, value in self.types.types.items()),
         )
         if key not in self._plans:
-            lineage = fingerprints(config, self.types)
+            # Refresh jobs keep their original lineage across fingerprint upgrades.
+            legacy = (
+                legacy_context_compatibility(config, self.types)
+                if config.fingerprint_version == 4
+                else None
+            )
+            lineage = fingerprints(config, self.types, legacy=legacy)
             self._plans[key] = EvaluationPlan(
                 fingerprints=lineage,
                 types=registry_types(config, self.types),
-                order=topological(config),
-                # Refresh jobs keep their original lineage across fingerprint upgrades.
-                refresh_fingerprints=(
-                    legacy_context_compatibility(config, self.types)
-                    if config.fingerprint_version == 4
-                    else lineage
-                ),
+                order=self._structure(config).order,
+                refresh_fingerprints=lineage if legacy is None else legacy,
             )
             if len(self._plans) > 4:
                 self._plans.pop(next(iter(self._plans)))
@@ -535,20 +570,8 @@ class Runtime:
         state.tables["source_observation_current"][observation.binding_id] = row
         self._observation_models[observation.binding_id] = (row.copy(), observation)
 
-    def _observations(self, state: State) -> dict[str, Observation]:
-        return {
-            key: self._observation(row)
-            for key, row in dict.items(state.tables["source_observation_current"])
-        }
-
-    @staticmethod
-    def _evidence_index(
-        observations: dict[str, Observation],
-    ) -> dict[str, tuple[int, Observation]]:
-        return {
-            observation.reference: (index, observation)
-            for index, observation in enumerate(observations.values())
-        }
+    def _observations(self, state: State) -> ObservationRows:
+        return ObservationRows(state.tables["source_observation_current"], self._observation)
 
     def _field(self, key: str, row: dict[str, Any]) -> FieldValue:
         cached = self._field_models.get(key)
@@ -828,8 +851,22 @@ class Runtime:
             "started_at": self.clock.now_utc().isoformat(),
             "ended_at": None,
         }
-        for observation_data in state.tables["source_observation_current"].values():
-            await self._record_observation(state, Observation.model_validate(observation_data))
+        await self._record_observations(
+            state,
+            (
+                Observation.model_validate(row)
+                for row in state.tables["source_observation_current"].values()
+            ),
+        )
+        config = (
+            self.config
+            if state.active_revision == self.state.active_revision
+            else self._config(state)
+        )
+        planned_at = perf_counter()
+        if config:
+            await asyncio.to_thread(self._evaluation_plan, state, config)
+        timings["restore_plan"] = (perf_counter() - planned_at) * 1000
         await self._restore_hooks("jobs", state)
         await self._restore_hooks("observations", state, reason)
         for node in state.tables["node_state"].values():
@@ -838,11 +875,6 @@ class Runtime:
                     context["restore_pending"] = copy.deepcopy(context["temporal"])
         timings["restore_observations"] = (perf_counter() - started) * 1000
         started = perf_counter()
-        config = (
-            self.config
-            if state.active_revision == self.state.active_revision
-            else self._config(state)
-        )
         if config:
             self._evaluate(state, config, origin="restore", initial_latches={})
         else:
@@ -1129,91 +1161,10 @@ class Runtime:
             self.resubscribe.set()
             self.mqtt_revision_changed.set()
             return None
-        if operation == "bridge_state":
-            previous_bridge = self.bridge
-            previous_state = (self.bridge, self.ha)
-            self.bridge, self.ha = payload
-            if previous_state != payload:
-                self.ha_changed_at = self.clock.now_utc()
-            self.dependency_connections["ha"] = self.bridge == "connected"
-            self._broadcast(self.service_state())
-            if previous_state != payload and self.persistence and self.config:
-                staged = self.state.clone()
-                if self.bridge == "connected":
-                    for key, calendar_cache in staged.tables["service_state"].items():
-                        if key.startswith("calendar:"):
-                            calendar_cache["next_at"] = self.clock.now_utc().isoformat()
-                bindings = {
-                    b.binding_id for b in self.config.bindings if b.adapter.kind.startswith("ha_")
-                }
-                if self.bridge == "unavailable" and previous_bridge != "unavailable":
-                    self._gap(staged, "ha_disconnect")
-                    self._invalidate(staged, self.config, bindings)
-                self._evaluate(staged, self.config, origin="revision")
-                try:
-                    await self._commit(staged, publication=True)
-                    self._broadcast(self.service_state())
-                except Exception as error:
-                    LOGGER.warning(
-                        "transport_status_uncommitted", extra={"error_type": type(error).__name__}
-                    )
+        if operation in {"bridge_state", "mqtt_state"}:
+            await self._transport_changed(operation, payload)
             return None
-        if operation == "mqtt_state":
-            config = self.config
-            previous_mqtt = self.mqtt
-            self.mqtt = str(payload)
-            self.dependency_connections["mqtt"] = self.mqtt == "connected"
-            self._broadcast(self.service_state())
-            mqtt_dependencies = (
-                {d.dependency_id for d in config.dependencies if d.kind == "mqtt"}
-                if config
-                else set()
-            )
-            mqtt_sources = (
-                {s.source_id for s in config.sources if s.dependency_id in mqtt_dependencies}
-                if config
-                else set()
-            )
-            if (
-                self.mqtt == "disconnected"
-                and previous_mqtt == "connected"
-                and self.persistence
-                and self.config
-            ):
-                staged = self.state.clone()
-                bindings = {b.binding_id for b in self.config.bindings if b.adapter.kind == "mqtt"}
-                self._gap(staged, "mqtt_disconnect")
-                self._invalidate(staged, self.config, bindings)
-                for binding_id in bindings:
-                    if binding_id in staged.tables["source_observation_current"]:
-                        staged.tables["source_observation_current"][binding_id]["availability"] = (
-                            "unavailable"
-                        )
-                self._evaluate(staged, self.config, origin="revision")
-                try:
-                    await self._commit(staged, publication=True)
-                except Exception as error:
-                    LOGGER.warning(
-                        "transport_status_uncommitted", extra={"error_type": type(error).__name__}
-                    )
-            elif (
-                self.mqtt != previous_mqtt
-                and self.persistence
-                and self.config
-                and any(
-                    b.adapter.kind == "connectivity" and b.source_id in mqtt_sources
-                    for b in self.config.bindings
-                )
-            ):
-                staged = self.state.clone()
-                self._evaluate(staged, self.config, origin="revision")
-                try:
-                    await self._commit(staged, publication=True)
-                except Exception as error:
-                    LOGGER.warning(
-                        "transport_status_uncommitted", extra={"error_type": type(error).__name__}
-                    )
-            return None
+
         if operation == "snapshot_complete":
             self.first_snapshot = True
             self._broadcast(self.service_state())
@@ -1261,7 +1212,13 @@ class Runtime:
                 self._plan_evaluation()
             clock_went_back = now < self.last_clock
             self.last_clock = now
-            if not clock_went_back and (self.next_evaluation is None or now < self.next_evaluation):
+            if (
+                not clock_went_back
+                and now >= self._deadline_clock
+                and (self.next_evaluation is None or now < self.next_evaluation)
+            ):
+                self.evaluation_stats = {"evaluated": 0, "reused": 0}
+                self.evaluation_copies = {"nodes": 0, "latches": 0}
                 return None
         care_started = self.clock.monotonic()
         state = (
@@ -1339,16 +1296,18 @@ class Runtime:
             from .manual_entry import enter
 
             return await enter(self, state, payload)
+        changed_sources: set[str] = set()
         if operation == "snapshot":
             bindings = self._structure(config).bindings if config else {}
+            accepted: list[Observation] = []
             for obs in payload:
                 if obs.binding_id in bindings and not self._older_than_stored(state, obs):
                     with phase("hook_frame"):
                         self._hooks(slots.OBSERVATION, "frame", state, obs)
-                    state.tables["source_observation_current"][obs.binding_id] = (
-                        obs.storage_document()
-                    )
-                    await self._record_observation(state, obs)
+                    self._remember_observation(state, obs)
+                    accepted.append(obs)
+                    changed_sources.add(bindings[obs.binding_id].source_id)
+            await self._record_observations(state, accepted)
         elif operation == "observation":
             obs = payload
             if config is None:
@@ -1417,6 +1376,7 @@ class Runtime:
                 self._hooks(slots.OBSERVATION, "frame", state, obs)
             self._remember_observation(state, obs)
             await self._record_observation(state, obs)
+            changed_sources.add(structure.bindings[obs.binding_id].source_id)
         elif operation != "tick":
             raise ValueError("unknown runtime operation")
         if config:
@@ -1430,19 +1390,20 @@ class Runtime:
                 config,
                 origin=origin,
                 trigger_source=payload.source_id if operation == "observation" else None,
+                changed_sources=changed_sources,
             )
             # Timer evaluation is bounded by current state; persist only actual
             # context/evidence/quality changes, including due temporal operations.
             if (
                 self._block_active
                 and operation == "observation"
-                or state.tables != self.state.tables
+                or state.differs(self.state)
                 or state.publication_seq != self.state.publication_seq
             ):
                 await self._commit(state, publication=True)
             else:
                 self.pending_latches = None
-                self._plan_evaluation(schedule=not self._block_active)
+                self._plan_evaluation(evaluated_at=state._evaluated_at)
         elif operation != "tick":
             await self._commit(state)
         if operation == "snapshot" and snapshot_complete:
@@ -1451,6 +1412,63 @@ class Runtime:
                 await self._commit(self.state.clone())
             self._broadcast(self.service_state())
         return None
+
+    async def _transport_changed(self, operation: str, payload: Any) -> None:
+        now = self.clock.now_utc()
+        config = self.config
+        ha = operation == "bridge_state"
+        if ha:
+            previous = self.bridge
+            changed = (self.bridge, self.ha) != payload
+            self.bridge, self.ha = payload
+            if changed:
+                self.ha_changed_at = now
+            self.dependency_connections["ha"] = self.bridge == "connected"
+        else:
+            previous = self.mqtt
+            self.mqtt = str(payload)
+            changed = previous != self.mqtt
+            self.dependency_connections["mqtt"] = self.mqtt == "connected"
+        self._broadcast(self.service_state())
+        if not changed or not self.persistence or config is None:
+            return
+        structure = self._structure(config)
+        roots = set(structure.transports.get("ha" if ha else "mqtt", ()))
+        lost = (
+            (self.bridge == "unavailable" and previous != "unavailable")
+            if ha
+            else (self.mqtt == "disconnected" and previous == "connected")
+        )
+        if not ha and not lost and not structure.mqtt_connectivity:
+            return
+        staged = self.state.live_clone()
+        if ha and self.bridge == "connected":
+            for binding in structure.calendar_bindings.values():
+                if calendar_cache := staged.tables["service_state"].get(
+                    f"calendar:{binding.binding_id}"
+                ):
+                    calendar_cache["next_at"] = now.isoformat()
+                    roots.add(binding.source_id)
+        if lost:
+            bindings = structure.ha_bindings if ha else structure.mqtt_bindings
+            self._gap(staged, "ha_disconnect" if ha else "mqtt_disconnect")
+            self._invalidate(staged, config, bindings)
+            roots.update(structure.bindings[key].source_id for key in bindings)
+            if not ha:
+                staged.detach_rows("source_observation_current", bindings)
+                for binding_id in bindings:
+                    if row := staged.tables["source_observation_current"].get(binding_id):
+                        row["availability"] = "unavailable"
+        self._evaluate(staged, config, origin="revision", changed_sources=roots)
+        try:
+            await self._commit(staged, publication=True)
+        except Exception as error:
+            LOGGER.warning(
+                "transport_status_uncommitted", extra={"error_type": type(error).__name__}
+            )
+        else:
+            if ha:
+                self._broadcast(self.service_state())
 
     async def _register_engine_context(
         self, state: State, payload: dict[str, Any], now: datetime
@@ -1512,13 +1530,24 @@ class Runtime:
                 observation.storage_document()
             )
 
+    async def _record_observations(self, state: State, observations: Iterable[Observation]) -> None:
+        history = state.tables["source_observation_history"]
+        pending: dict[str, Observation] = {}
+        for observation in observations:
+            if observation.reference not in history:
+                pending.setdefault(observation.reference, observation)
+        if not pending:
+            return
+        existing = await self.store.observation_history_keys(list(pending))
+        for reference, observation in pending.items():
+            if reference not in existing:
+                history[reference] = observation.storage_document()
+
     def _invalidate(self, state: State, config: RegistryConfig, bindings: set[str]) -> None:
-        affected = {b.source_id for b in config.bindings if b.binding_id in bindings}
-        affected = affected_sources(config, affected)
-        for contract in topological(config):
-            if not any(resolve_ref(i.ref, config)[0] in affected for i in contract.inputs):
-                continue
-            affected.add(contract.contract_id)
+        structure = self._structure(config)
+        roots = {structure.bindings[key].source_id for key in bindings if key in structure.bindings}
+        for contract in structure.selected(structure.affected(roots)):
+            state.detach_rows("node_state", [contract.contract_id])
             node = state.tables["node_state"].get(contract.contract_id, {})
             if contract.type_id == MANUAL_CHANGE_TYPE:
                 node.pop("manual_change", None)
@@ -1605,7 +1634,7 @@ class Runtime:
         state: State,
         *,
         trigger_source: str | None = None,
-        observations: dict[str, Observation] | None = None,
+        observations: Mapping[str, Observation] | None = None,
     ) -> dict[str, FieldValue]:
         now = self.clock.now_utc()
         structure = self._structure(config)
@@ -1741,32 +1770,40 @@ class Runtime:
         trigger_source: str | None = None,
         initial_latches: dict[str, Bucket] | None = None,
         affected_contracts: set[str] | None = None,
+        changed_sources: set[str] | None = None,
         reassessment: bool = False,
     ) -> set[str]:
         """Return transaction-local failures after discarding their staged producer effects."""
         evaluation_errors: set[str] = set()
-        # Care forks share evidence and unrelated nodes read-only. These existing
-        # planners and sensor assessments can mutate nested service rows.
-        state.detach_rows(
-            "service_state",
-            (key for key in state.tables["service_state"] if not key.startswith("catalog_")),
-        )
-        state.detach_rows("service_job", state.tables["service_job"])
-        self._hooks(slots.AFTER_EVALUATE, "prepare", state, config, self.clock.now_utc())
-        calendar_changed = self._calendar_observations(state, config, origin)
-        observations = self._observations(state)
-        observation_references = self._evidence_index(observations)
+        structure = self._structure(config)
         now, seq = self.clock.now_utc(), state.publication_seq + 1
-        input_event = (
-            next(
-                (
-                    observation
-                    for observation in observations.values()
-                    if observation.source_id == trigger_source
-                ),
-                None,
+        state._evaluated_at = now
+        roots = ({trigger_source} if trigger_source is not None else set()) | (
+            changed_sources or set()
+        )
+        timer_roots = self._due_roots(state, config, now)
+        incremental = (
+            self.reuse_unaffected
+            and (
+                changed_sources is not None
+                or affected_contracts is not None
+                or origin == "input"
+                and trigger_source is not None
             )
-            if origin == "input"
+            and machine_override is None
+            and state.active_revision == self.state.active_revision
+            and timer_roots is not None
+        )
+        state.allow_row_mutations("service_state", "service_job")
+        evaluated_sources = roots | (timer_roots or set()) if incremental else None
+        self._hooks(
+            slots.AFTER_EVALUATE, "prepare", state, config, now, structure, evaluated_sources
+        )
+        calendar_changed = self._calendar_observations(state, config, origin, evaluated_sources)
+        observations = self._observations(state)
+        input_event = (
+            observations.get(structure.by_source.get(trigger_source, ""))
+            if origin == "input" and trigger_source is not None
             else None
         )
         latches = LatchTransaction(
@@ -1775,27 +1812,17 @@ class Runtime:
         self.pending_latches = latches
         plan = self._evaluation_plan(state, config)
         fps, types, order = plan.fingerprints, plan.types, plan.order
-        profiled_sources = {
-            f"sensor:{source.source_id}" for source in config.sources if source.sensor_profile
-        }
-        for sensor_key in list(state.tables["service_state"]):
-            if sensor_key.startswith("sensor:") and sensor_key not in profiled_sources:
-                del state.tables["service_state"][sensor_key]
+        if not incremental:
+            for sensor_key in list(state.tables["service_state"]):
+                if (
+                    sensor_key.startswith("sensor:")
+                    and sensor_key not in structure.profiled_sources
+                ):
+                    del state.tables["service_state"][sensor_key]
         self.evaluation_stats = {"evaluated": 0, "reused": 0}
-        can_reuse = (
-            self.reuse_unaffected
-            and origin == "input"
-            and trigger_source is not None
-            and machine_override is None
-            and state.active_revision == self.state.active_revision
-            and now >= self.last_clock
-            and (self.next_evaluation is None or self.next_evaluation > now)
-        )
-        if affected_contracts is not None:
-            can_reuse = True
         self.pending_refresh = set()
         previous_config = self.config
-        if previous_config:
+        if previous_config and not incremental:
             new_contracts = {c.contract_id: c for c in config.contracts}
             for old in previous_config.contracts:
                 replacement = new_contracts.get(old.contract_id)
@@ -1809,15 +1836,20 @@ class Runtime:
                     old_node = state.tables["node_state"].get(old.contract_id, {})
                     self._dispose(old, old_node, state)
                     old_node.pop("trace", None)
-        affected = affected_sources(
-            config, ({trigger_source} if trigger_source else set()) | calendar_changed
-        )
+        affected = structure.affected(roots | calendar_changed | (affected_contracts or set()))
         current_contracts = state.tables["contract_state_current"]
-        removed = current_contracts.keys() - {c.contract_id for c in order if c.enabled}
-        for key in removed:
-            del current_contracts[key]
+        if incremental:
+            assert timer_roots is not None
+            selected = structure.selected(affected | structure.affected(timer_roots))
+            self.evaluation_stats["reused"] = structure.enabled_contracts - len(selected)
+            removed: set[str] = set()
+        else:
+            selected = order
+            removed = current_contracts.keys() - {c.contract_id for c in order if c.enabled}
+            for key in removed:
+                del current_contracts[key]
         self.evaluation_copies = {"nodes": 0, "latches": 0}
-        for contract in order:
+        for contract in selected:
             key = contract.contract_id
             lifecycle = state.peek("contract_lifecycle", key)
             if not contract.enabled:
@@ -1828,19 +1860,7 @@ class Runtime:
                 if lifecycle != disabled:
                     state.tables["contract_lifecycle"][key] = disabled
                 continue
-            triggered = (affected_contracts is not None and key in affected_contracts) or any(
-                self._resolve(item.ref, config)[0] in affected for item in contract.inputs
-            )
-            if triggered:
-                affected.add(key)
-            if (
-                can_reuse
-                and not triggered
-                and key in current_contracts
-                and (state.peek("node_state", key) or {}).get("fingerprint") == fps[key]
-            ):
-                self.evaluation_stats["reused"] += 1
-                continue
+            triggered = key in affected
             inputs = self._inputs(
                 contract,
                 config,
@@ -1895,7 +1915,7 @@ class Runtime:
                                 "reassessment": reassessment,
                                 "event": input_event,
                                 "registry": config,
-                                "observation_references": observation_references,
+                                "evidence_lookup": observations.evidence,
                             }
                             if isinstance(declaration.evaluate, Producer)
                             else {}
@@ -2043,17 +2063,26 @@ class Runtime:
                 now,
                 self.installation_id,
                 self.ingress_slug,
-                contract_order=tuple(contract.contract_id for contract in order),
+                contract_order=structure.contract_ids,
+                contract_names=structure.contract_names,
             )
         from .refresh_plan import plan_refreshes
 
         plan_refreshes(
             state,
-            config,
+            structure,
             now,
             origin,
             self.bridge == "connected" and self.bridge_protocol_selected == 2,
             plan.refresh_fingerprints,
+            affected=affected | structure.affected(timer_roots or set()) if incremental else None,
+            due_refreshes={
+                key.removeprefix("refresh:")
+                for kind, key in self._deadlines.due(now)
+                if kind == "service" and key.startswith("refresh:")
+            }
+            if self._deadlines is not None and incremental
+            else set(),
         )
         if (timing := current.get()) is not None and timing.task is asyncio.current_task():
             timing.evaluated += self.evaluation_stats["evaluated"]
@@ -2152,7 +2181,7 @@ class Runtime:
                     "valid",
                     None,
                     registry=config,
-                    observation_references=self._evidence_index(observations),
+                    evidence_lookup=observations.evidence,
                 )
                 machine = compile_machine(
                     definition, evaluation=Evaluation(definition, inputs, now, context)
@@ -2256,18 +2285,21 @@ class Runtime:
                 from .notifications import plan_notices
 
                 if self.first_snapshot or not self.requires_ha_snapshot:
-                    state.detach_rows("service_state", ["notice:signal", "notice:configuration"])
-                    state.detach_rows("service_job", state.tables["service_job"])
+                    state.allow_row_mutations("service_state", "service_job")
+                    structure = self._structure(config)
                     plan_notices(
                         state,
                         config,
                         self.clock.now_utc(),
                         self.installation_id,
                         self.ingress_slug,
-                        contract_order=tuple(
-                            c.contract_id for c in self._evaluation_plan(state, config).order
-                        ),
+                        contract_order=structure.contract_ids,
+                        contract_names=structure.contract_names,
                     )
+            deadline_changes = {
+                name: state.dirty_keys(name)
+                for name in ("node_state", "service_state", "source_observation_current")
+            }
         try:
             await self.store.commit(state)
         except Exception:
@@ -2310,7 +2342,8 @@ class Runtime:
                     (self.clock.monotonic(), (perf_counter() - measured_at) * 1000)
                 )
                 self._expire_commit_samples()
-            self._plan_evaluation()
+            self._plan_evaluation(changes=deadline_changes, evaluated_at=state._evaluated_at)
+            state._evaluated_at = None
             self.service_jobs_changed.set()
             if catalog_changed:
                 self._broadcast({"type": "catalog_changed"})
@@ -2345,20 +2378,25 @@ class Runtime:
                     }
                 )
 
-    def _calendar_observations(self, state: State, config: RegistryConfig, origin: str) -> set[str]:
+    def _calendar_observations(
+        self, state: State, config: RegistryConfig, origin: str, sources: set[str] | None = None
+    ) -> set[str]:
         changed: set[str] = set()
         now = self.clock.now_utc()
-        for binding in config.bindings:
+        structure = self._structure(config)
+        synthesized = structure.synthesized
+        bindings = (
+            synthesized.values()
+            if sources is None
+            else (synthesized[key] for key in sources if key in synthesized)
+        )
+        for binding in bindings:
             calendar = binding.adapter.calendar
-            if calendar is None and binding.adapter.kind != "connectivity":
-                continue
             if calendar is not None:
                 value, _ = project(calendar, now)
             else:
-                source = next(s for s in config.sources if s.source_id == binding.source_id)
-                kind = next(
-                    d.kind for d in config.dependencies if d.dependency_id == source.dependency_id
-                )
+                source = structure.sources[binding.source_id]
+                kind = structure.dependencies[source.dependency_id].kind
                 if kind == "mqtt":
                     value = (
                         "ready"
@@ -2403,112 +2441,164 @@ class Runtime:
             changed.add(binding.source_id)
         return changed
 
-    @timed_sync
-    def _plan_evaluation(self, *, schedule: bool = True) -> None:
-        now = self.clock.now_utc()
-        due: list[datetime] = []
-        for order in sorted(slots.NEXT_DUE):
-            hook = slots.NEXT_DUE[order]
-            if hook.phase == "evaluation":
-                due.extend(hook.handler(self.state))
-        config = self.config
-        if config:
-            if config.history_retention:
-                due.append(self.next_retention)
-            due.extend(
-                project(binding.adapter.calendar, now)[1]
-                for binding in config.bindings
-                if binding.adapter.calendar is not None
+    def _due_roots(self, state: State, config: RegistryConfig, now: datetime) -> set[str] | None:
+        index = self._deadlines
+        if (
+            index is None
+            or index.revision != (state.active_revision, state.epoch_id)
+            or now < self._deadline_clock
+        ):
+            return None
+        due = index.due(now)
+        if not due and self.next_evaluation is not None and self.next_evaluation <= now:
+            return None
+        roots = {key for kind, key in due if kind in {"source", "contract"}}
+        bindings = self._structure(config).bindings
+        for kind, key in due:
+            if kind == "service":
+                row = state.peek("service_state", key) or {}
+                if bound := bindings.get(row.get("binding_id", "")):
+                    roots.add(bound.source_id)
+        return roots
+
+    def _source_deadlines(
+        self, config: RegistryConfig, key: str, now: datetime
+    ) -> Iterator[datetime]:
+        structure = self._structure(config)
+        source = structure.sources[key]
+        binding = structure.synthesized.get(key)
+        if binding is not None and binding.adapter.calendar is not None:
+            yield project(binding.adapter.calendar, now)[1]
+        for measured in {key, source.freshness.liveness_source or key}:
+            raw = self.state.peek(
+                "source_observation_current", structure.by_source.get(measured, "")
             )
-            types = self._evaluation_plan(self.state, config).types
-            bindings = {b.source_id: b.binding_id for b in config.bindings}
-            observations = self.state.tables["source_observation_current"]
-            for source in config.sources:
-                for measured_source in {
-                    source.source_id,
-                    source.freshness.liveness_source or source.source_id,
-                }:
-                    raw = dict.get(observations, bindings.get(measured_source, ""))
-                    if raw:
-                        item = self._observation(raw)
-                        for metadata in ((item.value_origin,) if item.value_origin else ()) + tuple(
-                            point.value_origin for point in item.forecast
-                        ):
-                            due.extend(
-                                at for at in (metadata.valid_from, metadata.valid_until) if at
+            if not raw:
+                continue
+            item = self._observation(raw)
+            metadata = ((item.value_origin,) if item.value_origin else ()) + tuple(
+                point.value_origin for point in item.forecast
+            )
+            for value in metadata:
+                if value.valid_from:
+                    yield value.valid_from
+                if value.valid_until:
+                    yield value.valid_until
+                if value.issued_at and source.freshness.interval_s:
+                    yield value.issued_at + timedelta(
+                        seconds=source.freshness.interval_s, microseconds=1
+                    )
+            if stamp := item.measurement:
+                yield stamp - timedelta(seconds=source.freshness.future_tolerance_s)
+                if item.manual:
+                    yield item.manual.valid_from
+                    if item.manual.valid_until:
+                        yield item.manual.valid_until
+                if source.freshness.interval_s is not None:
+                    yield stamp + timedelta(
+                        seconds=source.freshness.interval_s,
+                        microseconds=0 if item.adapter == "manual" else 1,
+                    )
+
+    def _deadline_values(
+        self, owner: DeadlineOwner, config: RegistryConfig, now: datetime
+    ) -> Iterable[datetime]:
+        kind, key = owner
+        if kind == "source":
+            return self._source_deadlines(config, key, now)
+        if kind == "service":
+            return (
+                at
+                for hook in slots.NEXT_DUE.values()
+                if hook.phase == "evaluation"
+                for at in hook.handler(self.state, key)
+            )
+        if kind == "retention":
+            return (self.next_retention,) if config.history_retention else ()
+        structure = self._structure(config)
+        position = structure.contract_rank.get(key)
+        if position is None:
+            return ()
+        contract = structure.order[position]
+        node = self.state.peek("node_state", key) or {}
+        if node.get("clock_due"):
+            self._clock_due_contracts.add(key)
+        else:
+            self._clock_due_contracts.discard(key)
+        types = self._evaluation_plan(self.state, config).types
+        callback = types.get(contract.type_id, contract.type_version).next_due
+        if callback and contract.enabled:
+            try:
+                if at := callback(contract.parameters, node, now):
+                    return (at,)
+            except ValueError, TypeError, KeyError, AttributeError:
+                # A scheduling hint must not undo a durable publication.
+                pass
+        return ()
+
+    @timed_sync
+    def _plan_evaluation(
+        self,
+        *,
+        changes: Mapping[str, set[str]] | None = None,
+        evaluated_at: datetime | None = None,
+    ) -> None:
+        now, config = self.clock.now_utc(), self.config
+        through = evaluated_at if evaluated_at is not None else now
+        index = self._deadlines
+        revision = (self.state.active_revision, self.state.epoch_id)
+        if config is not None:
+            structure = self._structure(config)
+            if index is None or index.revision != revision or now < self._deadline_clock:
+                index = self._deadlines = EvaluationDeadlines(revision)
+                self._clock_due_contracts.clear()
+                owners = (
+                    {("source", key) for key in structure.sources}
+                    | {("contract", key) for key in structure.contract_rank}
+                    | {("service", key) for key in self.state.tables["service_state"]}
+                )
+            else:
+                owners = index.due(evaluated_at) if evaluated_at is not None else set()
+                if changes is not None:
+                    owners.update(("contract", key) for key in changes["node_state"])
+                    owners.update(("service", key) for key in changes["service_state"])
+                    for key in changes["source_observation_current"]:
+                        binding = structure.bindings.get(key)
+                        if binding is not None:
+                            owners.update(
+                                ("source", key) for key in structure.measured_by[binding.source_id]
                             )
-                            if metadata.issued_at and source.freshness.interval_s:
-                                due.append(
-                                    metadata.issued_at
-                                    + timedelta(seconds=source.freshness.interval_s, microseconds=1)
-                                )
-                        stamp = item.measurement
-                        if stamp:
-                            due.append(
-                                stamp - timedelta(seconds=source.freshness.future_tolerance_s)
-                            )
-                            if manual := item.manual:
-                                due.append(manual.valid_from)
-                                if manual.valid_until:
-                                    due.append(manual.valid_until)
-                            if source.freshness.interval_s is not None:
-                                due.append(
-                                    stamp
-                                    + timedelta(
-                                        seconds=source.freshness.interval_s,
-                                        microseconds=0 if raw.get("adapter") == "manual" else 1,
-                                    )
-                                )
-            for contract in config.contracts:
-                callback = types.get(contract.type_id, contract.type_version).next_due
-                if callback and contract.enabled:
-                    try:
-                        at = callback(
-                            contract.parameters,
-                            self.state.peek("node_state", contract.contract_id) or {},
-                            now,
-                        )
-                    except ValueError, TypeError, KeyError, AttributeError:
-                        # Invalid persisted context is already degraded by evaluation;
-                        # a scheduling hint must never undo a committed publication.
-                        at = None
-                    if at:
-                        due.append(at)
-        self.next_evaluation = min((at for at in due if at > now), default=None)
-        if not schedule:
-            return
+            owners.add(("retention", "history"))
+            for owner in owners:
+                index.replace(owner, self._deadline_values(owner, config, through), through)
+            self.next_evaluation = index.next()
+        else:
+            self._deadlines = None
+            self.next_evaluation = None
+        self._deadline_clock = now
         if self.evaluation_alarm:
             self.evaluation_alarm.cancel()
         if (
             self.next_evaluation
             and config
             and (
-                any(b.adapter.calendar or b.adapter.kind == "manual" for b in config.bindings)
-                or any(d.machine and d.machine.unknown_deadline for d in config.definitions)
-                or any(source.value_origin for source in config.sources)
-                or bool(self.state.tables["service_state"])
-                or any(
-                    node.get("clock_due") for node in dict.values(self.state.tables["node_state"])
-                )
-                or any(
-                    c.enabled
-                    and c.type_id
-                    in {"opening.dual_contact", "opening.single_contact", "opening_zone.facts"}
-                    for c in config.contracts
-                )
+                structure.scheduled_alarms
+                or self.state.tables["service_state"]
+                or self._clock_due_contracts
             )
         ):
             self.evaluation_alarm = self.clock.call_at_utc(self.next_evaluation, self.tick)
 
     def snapshot(self, contracts: list[str] | None = None) -> dict[str, Any]:
         items = self.state.tables["contract_state_current"]
+        selected = set(contracts) if contracts is not None else None
         return {
             "type": "snapshot",
             "publication_seq": self.state.publication_seq,
             "epoch_id": self.state.epoch_id,
             "registry_revision": self.state.active_revision,
             "publication_confirmed": self.confirmed,
-            "contracts": {k: v for k, v in items.items() if contracts is None or k in contracts},
+            "contracts": {k: v for k, v in dict.items(items) if selected is None or k in selected},
         }
 
     def subscribe(self, max_queue: int | None = None) -> asyncio.Queue[dict[str, Any]]:

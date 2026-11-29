@@ -1,4 +1,4 @@
-"""Deterministic work counters for the hot paths covered by #189 step 1."""
+"""Deterministic work counters for the truth path covered by #189."""
 
 import ast
 import inspect
@@ -8,7 +8,7 @@ from textwrap import dedent
 import aiohttp
 import pytest
 
-from core_contracts import registry, slots
+from core_contracts import registry, revision_plan, slots
 from core_contracts import runtime as lane
 from core_contracts.adapters.ha import BridgeAdapter
 from core_contracts.adapters.mqtt import MQTTAdapter
@@ -29,6 +29,8 @@ def watch_work(monkeypatch):
     counts = Counter()
     validate = RegistryConfig.model_validate
     fingerprints = registry.fingerprints
+    registry_types = lane.registry_types
+    build = revision_plan.build
     rows_init = Rows.__init__
     rows_get = Rows.__getitem__
     entry_get = RowDict.__getitem__
@@ -40,6 +42,14 @@ def watch_work(monkeypatch):
     def counted_fingerprints(*args, **kwargs):
         counts["fingerprints"] += 1
         return fingerprints(*args, **kwargs)
+
+    def counted_types(*args, **kwargs):
+        counts["registry_types"] += 1
+        return registry_types(*args, **kwargs)
+
+    def counted_build(*args, **kwargs):
+        counts["revision_builds"] += 1
+        return build(*args, **kwargs)
 
     def counted_table(self, changes, name, data, **kwargs):
         if name == "catalog_sighting":
@@ -65,6 +75,8 @@ def watch_work(monkeypatch):
     monkeypatch.setattr(RegistryConfig, "model_validate", staticmethod(counted_validate))
     monkeypatch.setattr(registry, "fingerprints", counted_fingerprints)
     monkeypatch.setattr(lane, "fingerprints", counted_fingerprints)
+    monkeypatch.setattr(lane, "registry_types", counted_types)
+    monkeypatch.setattr(revision_plan, "build", counted_build)
     monkeypatch.setattr(Rows, "__init__", counted_table)
     monkeypatch.setattr(Rows, "__getitem__", counted_row)
     monkeypatch.setattr(RowDict, "__getitem__", counted_entry)
@@ -108,6 +120,8 @@ async def test_shadow_single_event_work_is_independent_of_unrelated_inventory(
                 runtime.snapshot()["contracts"]["fixture.echo"]["fields"]["value"]["value"] is True
             )
             assert counts["sighting_rows"] == counts["title_rows"] == 0
+            assert counts["registry_types"] == counts["revision_builds"] == 0
+            assert runtime.evaluation_stats["evaluated"] == 1
 
             await ha_state(runtime, bridge, "binary_sensor.shadow_media", "on")
             counts.clear()
@@ -117,9 +131,14 @@ async def test_shadow_single_event_work_is_independent_of_unrelated_inventory(
                 == "boost"
             )
             assert counts["registry_validations"] == 0
-            # Tick evaluation is recorded as a baseline for step 3.
+            assert counts["registry_types"] == counts["revision_builds"] == 0
+            assert runtime.next_evaluation is None or runtime.next_evaluation > clock.now_utc()
+            counts.clear()
             await runtime.submit("tick")
-            print(f"shadow scale={scale} tick_evaluated={runtime.truth_timings.tick_evaluated}")
+            assert runtime.evaluation_stats["evaluated"] == 0
+            assert runtime.truth_timings.tick_evaluated == 0
+            assert counts["registry_types"] == counts["revision_builds"] == 0
+            print(f"shadow scale={scale} idle_tick_evaluated=0")
     finally:
         await runtime.stop()
 

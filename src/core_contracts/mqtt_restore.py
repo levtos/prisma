@@ -99,14 +99,17 @@ def restore(
 
 async def restore_observations(runtime: Runtime, state: State, reason: Any) -> None:
     if reason == "process_restart":
-        config = runtime.config
+        config = (
+            runtime.config
+            if state.active_revision == runtime.state.active_revision
+            else runtime._config(state)
+        )
+        plan = runtime._structure(config) if config else None
+        lineage = runtime._evaluation_plan(state, config).fingerprints if config else {}
         for binding_id, observation in list(state.tables["source_observation_current"].items()):
-            if observation["adapter"] == "mqtt" and config:
+            if observation["adapter"] == "mqtt" and plan is not None:
                 restored = restore(
-                    Observation.model_validate(observation),
-                    runtime._structure(config),
-                    runtime._evaluation_plan(state, config).fingerprints,
-                    runtime.clock.now_utc(),
+                    Observation.model_validate(observation), plan, lineage, runtime.clock.now_utc()
                 )
                 state.tables["source_observation_current"][binding_id] = restored.storage_document()
             elif observation["adapter"] not in {"ha_calendar", "manual"}:

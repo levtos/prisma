@@ -166,6 +166,7 @@ class State(BaseModel):
     _catalog_base: State | None = PrivateAttr(default=None)
     _changes: Changes = PrivateAttr(default_factory=Changes)
     _basis: int | None = PrivateAttr(default=None)
+    _evaluated_at: datetime | None = PrivateAttr(default=None)
 
     def model_post_init(self, context: Any) -> None:
         object.__setattr__(self, "tables", Tables(self._changes, self.tables))
@@ -420,6 +421,23 @@ class State(BaseModel):
         result._catalog_base = self
         return result
 
+    def allow_row_mutations(self, *tables: str) -> None:
+        """Enable lazy writable leases for these tables on the current fork."""
+        for table in tables:
+            rows = self.tables[table]
+            assert isinstance(rows, Rows)
+            rows.readonly = False
+
+    def dirty_keys(self, table: str) -> set[str]:
+        return self._changes.changed.get(table, set()) | self._changes.deleted.get(table, set())
+
+    def differs(self, previous: State) -> bool:
+        return any(
+            self.table_differs(previous, name)
+            for name in self._changes.changed.keys() | self._changes.deleted.keys()
+            if name != PUBLICATIONS
+        )
+
     def table_differs(self, previous: State, table: str) -> bool:
         # A live block can make several related forks before its one commit.
         # Their journal preserves edits from every intermediate fork.
@@ -491,6 +509,7 @@ class Store(Protocol):
     async def probe(self) -> None: ...
     async def close(self) -> None: ...
     async def get(self, table: str, key: str) -> dict[str, Any] | None: ...
+    async def observation_history_keys(self, keys: list[str]) -> set[str]: ...
     async def work_plan(self, kind: str, key: str, owner: str) -> dict[str, Any] | None: ...
     async def work_title_progress(self, key: str, owner: str) -> dict[str, Any] | None: ...
     async def rows(
@@ -934,6 +953,14 @@ class PostgresStore:
         value = await self.pool.fetchval(f"SELECT payload FROM {table} WHERE key=$1", key)
         return json.loads(value) if value is not None else None
 
+    async def observation_history_keys(self, keys: list[str]) -> set[str]:
+        if self.pool is None:
+            raise PersistenceUnavailable("persistence_unavailable")
+        records = await self.pool.fetch(
+            "SELECT key FROM source_observation_history WHERE key=ANY($1::text[])", keys
+        )
+        return {row["key"] for row in records}
+
     async def work_plan(self, kind: str, key: str, owner: str) -> dict[str, Any] | None:
         from .work_artifacts import load_plan
 
@@ -1269,6 +1296,10 @@ class MemoryStore:
     async def get(self, table: str, key: str) -> dict[str, Any] | None:
         await self.probe()
         return copy.deepcopy(self.state.tables[table].get(key))
+
+    async def observation_history_keys(self, keys: list[str]) -> set[str]:
+        await self.probe()
+        return self.state.tables["source_observation_history"].keys() & keys
 
     async def work_plan(self, kind: str, key: str, owner: str) -> dict[str, Any] | None:
         return None
