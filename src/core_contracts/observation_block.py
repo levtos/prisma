@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from collections import deque
+from collections import ChainMap, deque
 from time import perf_counter
 
 from .evidence import Observation
@@ -105,8 +105,10 @@ async def process_block(runtime: Runtime, first: Work) -> None:
     worker.__dict__.pop("process", None)
     worker.state = runtime.state.live_clone()
     worker._block_latches = LatchTransaction(runtime.latches)
-    worker._observation_models = dict(runtime._observation_models)
-    worker._field_models = dict(runtime._field_models)
+    observations = ChainMap({}, runtime._observation_models)
+    fields = ChainMap({}, runtime._field_models)
+    worker._observation_models = observations
+    worker._field_models = fields
     worker.pending_latches = None
     worker.pending_refresh = set()
     worker._block_refresh = set()
@@ -158,8 +160,8 @@ async def process_block(runtime: Runtime, first: Work) -> None:
                 ]
                 if observed:
                     runtime.truth_latency.publish(runtime.state.publication_seq, min(observed))
-            runtime._observation_models = worker._observation_models
-            runtime._field_models = worker._field_models
+            runtime._observation_models.update(observations.maps[0])
+            runtime._field_models.update(fields.maps[0])
         runtime.evaluation_stats = worker.evaluation_stats
         runtime.evaluation_copies = worker.evaluation_copies
     except asyncio.CancelledError:

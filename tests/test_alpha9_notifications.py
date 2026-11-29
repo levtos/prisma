@@ -73,9 +73,15 @@ async def test_empty_claim_does_not_fork_and_next_claim_is_durable(runtime, conf
     }
     await runtime._commit(staged)
     runtime.bridge = "connected"
-    with patch.object(State, "clone", autospec=True, side_effect=State.clone) as clone:
+    with (
+        patch.object(State, "clone", autospec=True, side_effect=State.clone) as clone,
+        patch.object(
+            State, "live_clone", autospec=True, side_effect=State.live_clone
+        ) as live_clone,
+    ):
         job = await runtime.submit("service_claim")
-        clone.assert_called_once()
+        clone.assert_not_called()
+        live_clone.assert_called_once()
     assert job["status"] == "sent"
     assert await runtime.store.get("service_job", "shadow") == job
 

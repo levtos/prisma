@@ -226,8 +226,8 @@ class Runtime:
         self._config_cache: tuple[int, str, RegistryConfig | None] | None = None
         self._plans: dict[tuple[Any, ...], EvaluationPlan] = {}
         self._structures: dict[int, Any] = {}
-        self._observation_models: dict[str, tuple[dict[str, Any], Observation]] = {}
-        self._field_models: dict[str, tuple[dict[str, Any], FieldValue]] = {}
+        self._observation_models: MutableMapping[str, tuple[dict[str, Any], Observation]] = {}
+        self._field_models: MutableMapping[str, tuple[dict[str, Any], FieldValue]] = {}
         self._block_active = False
         self._block_changed = False
         self._block_refresh: set[str] = set()
@@ -864,16 +864,20 @@ class Runtime:
             else self._config(state)
         )
         planned_at = perf_counter()
+        observations_before_plan = (planned_at - started) * 1000
         if config:
             await asyncio.to_thread(self._evaluation_plan, state, config)
-        timings["restore_plan"] = (perf_counter() - planned_at) * 1000
+        started = perf_counter()
+        timings["restore_plan"] = (started - planned_at) * 1000
         await self._restore_hooks("jobs", state)
         await self._restore_hooks("observations", state, reason)
         for node in state.tables["node_state"].values():
             for context in self._temporal_contexts(node):
                 if "temporal" in context:
                     context["restore_pending"] = copy.deepcopy(context["temporal"])
-        timings["restore_observations"] = (perf_counter() - started) * 1000
+        timings["restore_observations"] = (
+            observations_before_plan + (perf_counter() - started) * 1000
+        )
         started = perf_counter()
         if config:
             self._evaluate(state, config, origin="restore", initial_latches={})
@@ -1209,7 +1213,7 @@ class Runtime:
                         if self.retention_receipt["selected"] == policy.batch_size
                         else policy.interval_s
                     )
-                self._plan_evaluation()
+                self._plan_evaluation(changes={})
             clock_went_back = now < self.last_clock
             self.last_clock = now
             if (
@@ -2549,7 +2553,12 @@ class Runtime:
         revision = (self.state.active_revision, self.state.epoch_id)
         if config is not None:
             structure = self._structure(config)
-            if index is None or index.revision != revision or now < self._deadline_clock:
+            if (
+                index is None
+                or index.revision != revision
+                or now < self._deadline_clock
+                or (changes is None and evaluated_at is None)
+            ):
                 index = self._deadlines = EvaluationDeadlines(revision)
                 self._clock_due_contracts.clear()
                 owners = (
@@ -2560,9 +2569,9 @@ class Runtime:
             else:
                 owners = index.due(evaluated_at) if evaluated_at is not None else set()
                 if changes is not None:
-                    owners.update(("contract", key) for key in changes["node_state"])
-                    owners.update(("service", key) for key in changes["service_state"])
-                    for key in changes["source_observation_current"]:
+                    owners.update(("contract", key) for key in changes.get("node_state", ()))
+                    owners.update(("service", key) for key in changes.get("service_state", ()))
+                    for key in changes.get("source_observation_current", ()):
                         binding = structure.bindings.get(key)
                         if binding is not None:
                             owners.update(
