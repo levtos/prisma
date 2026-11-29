@@ -100,6 +100,7 @@ def test_route_manifest_matches_core_and_extensions(runtime, tmp_path):
         "evidence/{id}",
         "history/{id}",
         "registry/revisions/{id}",
+        "registry/objects/{kind}/{id}",
         "registry/activation-requests/{id}",
         "registry/continuations/{id}",
         "registry/drafts/{id}",

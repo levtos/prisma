@@ -24,7 +24,13 @@ from .b38_backup import B38_OBJECT_MIGRATION
 from .history import CONTRACT_SQL, HISTORY_TABLES, TIME_SQL, HistoryQuery, page, timestamp
 from .model import canonical, checksum
 from .object_migration import prepare_object_storage
-from .object_storage import load_catalog_snapshot, load_registry_document
+from .object_storage import (
+    ObjectKey,
+    ObjectRow,
+    load_catalog_snapshot,
+    load_registry_document,
+    read_object,
+)
 from .operations import OperationsSettings
 from .retention import (
     EvidenceOutsideRetention,
@@ -989,6 +995,11 @@ class PostgresStore:
             raise PersistenceUnavailable("persistence_unavailable")
         value = await self.pool.fetchval(f"SELECT payload FROM {table} WHERE key=$1", key)
         return json.loads(value) if value is not None else None
+
+    async def get_object(self, target: ObjectKey) -> ObjectRow | None:
+        if not self.object_storage or self.pool is None:
+            raise PersistenceUnavailable("persistence_unavailable")
+        return await read_object(self.pool, target)
 
     async def observation_history_keys(self, keys: list[str]) -> set[str]:
         if self.pool is None:

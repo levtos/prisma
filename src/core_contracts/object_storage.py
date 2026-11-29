@@ -100,7 +100,9 @@ class ConfigurationConflict(ValueError):
         self.actual_version = actual_version
 
 
-async def read_object(connection: asyncpg.Connection[Any], target: ObjectKey) -> ObjectRow | None:
+async def read_object(
+    connection: asyncpg.Connection[Any] | asyncpg.Pool[Any], target: ObjectKey
+) -> ObjectRow | None:
     arguments = (target.scope, target.key) if target.scope else (target.key,)
     predicate = "catalog_key=$1 AND key=$2" if target.scope else "key=$1"
     row = await connection.fetchrow(
