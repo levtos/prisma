@@ -20,8 +20,11 @@ from typing import Any, Protocol, Self
 import asyncpg
 from pydantic import BaseModel, Field, PrivateAttr
 
+from .b38_backup import B38_OBJECT_MIGRATION
 from .history import CONTRACT_SQL, HISTORY_TABLES, TIME_SQL, HistoryQuery, page, timestamp
-from .model import canonical
+from .model import canonical, checksum
+from .object_migration import prepare_object_storage
+from .object_storage import load_catalog_snapshot, load_registry_document
 from .operations import OperationsSettings
 from .retention import (
     EvidenceOutsideRetention,
@@ -757,11 +760,13 @@ class PostgresStore:
         *,
         tls: ssl.SSLContext | bool = True,
         operations: OperationsSettings | None = None,
+        object_storage: bool = False,
     ) -> None:
         self.dsn = dsn
         self.migrations = migrations
         self.tls = tls
         self.operations = operations or OperationsSettings()
+        self.object_storage = object_storage
         self.writer: asyncpg.Connection[Any] | None = None
         self.pool: asyncpg.Pool[Any] | asyncpg.Connection[Any] | None = None
         self._committed = State()
@@ -820,6 +825,8 @@ class PostgresStore:
             "(version integer PRIMARY KEY, checksum text NOT NULL)"
         )
         known = {int(p.name.split("_")[0]): p for p in self.migrations.glob("[0-9]*.sql")}
+        if self.object_storage:
+            known[B38_OBJECT_MIGRATION] = self.migrations / "b38" / "012_object_storage.sql"
         if not known or sorted(known) != list(range(1, max(known) + 1)):
             raise ValueError("invalid migration sequence")
         applied = {
@@ -829,6 +836,9 @@ class PostgresStore:
         if applied.keys() - known.keys():
             raise ValueError("newer_database_schema")
         for version, path in sorted(known.items()):
+            if self.object_storage and version == B38_OBJECT_MIGRATION:
+                await prepare_object_storage(connection, path)
+                continue
             sql = path.read_text(encoding="utf-8").replace("\r\n", "\n")
             digest = hashlib.sha256(sql.encode()).hexdigest()
             if version in applied:
@@ -872,13 +882,34 @@ class PostgresStore:
 
     @staticmethod
     async def load_read_state(
-        connection: asyncpg.Connection[Any], *, tables: set[str] | None = None
+        connection: asyncpg.Connection[Any],
+        *,
+        tables: set[str] | None = None,
+        object_storage: bool = False,
     ) -> State:
         """Load state within the caller's PostgreSQL snapshot."""
         raw = await connection.fetchval("SELECT value FROM cc_meta WHERE key='runtime'")
         state = State.model_validate(json.loads(raw) if raw is not None else {})
+        if object_storage:
+            version = await connection.fetchval(
+                "SELECT registry_version FROM cc_object_state WHERE singleton"
+            )
+            if version != state.active_revision:
+                raise ValueError("object_storage_registry_version_mismatch")
         for table in TABLES:
             if tables is not None and table not in tables:
+                continue
+            if object_storage and table == "registry_revision":
+                if state.active_revision:
+                    document = await load_registry_document(connection)
+                    state.tables[table][str(state.active_revision)] = {
+                        "revision": state.active_revision,
+                        "config": document,
+                        "checksum": checksum(document),
+                    }
+                continue
+            if object_storage and table == "catalog_head":
+                state.tables[table] = await load_catalog_snapshot(connection)
                 continue
             if table == "registry_revision":
                 rows = await connection.fetch(
@@ -901,7 +932,7 @@ class PostgresStore:
         await self.probe()
         connection = self._writer()
         async with connection.transaction(isolation="repeatable_read", readonly=True):
-            state = await self.load_read_state(connection)
+            state = await self.load_read_state(connection, object_storage=self.object_storage)
         self._committed = state.clone()
         self._committed.clean()
         return state
@@ -918,6 +949,12 @@ class PostgresStore:
             changes = await asyncio.to_thread(
                 encoded_changes, previous, state, verify=self.verify_changes
             )
+            if self.object_storage and (
+                state.active_revision != previous.active_revision
+                or {"registry_revision", "catalog_head"}
+                & (changes.upserts.keys() | changes.deletes.keys())
+            ):
+                raise ValueError("object_storage_legacy_write")
             changes_ms = (perf_counter() - changes_started) * 1000
             sql_started = perf_counter()
             async with connection.transaction():
@@ -987,6 +1024,37 @@ class PostgresStore:
         )
         entries = [json.loads(row["payload"]) for row in rows]
         return {row["identity"]: row["entry"] for row in entries}
+
+    async def verify_object_catalog_history(self, catalog: str, revision: int) -> None:
+        """Compare stored head rows with their history in PostgreSQL at startup."""
+        if self.pool is None:
+            raise PersistenceUnavailable("persistence_unavailable")
+        if revision < 0:
+            raise ValueError("revision_not_found")
+        result = await self.pool.fetchrow(
+            """WITH history AS (
+                   SELECT DISTINCT ON (payload->>'identity')
+                       payload->>'identity' AS key, payload->'entry' AS entry
+                   FROM catalog_entry_revision
+                   WHERE payload->>'catalog'=$1 AND (payload->>'revision')::bigint <= $2
+                   ORDER BY payload->>'identity', (payload->>'revision')::bigint DESC
+               ), current_entries AS (
+                   SELECT key,payload FROM cc_object_catalog_entry WHERE catalog_key=$1
+               )
+               SELECT ($2=0 OR EXISTS (
+                   SELECT FROM catalog_content_revision WHERE key=$1 || ':' || $2::text
+               )) AS revision_exists, NOT EXISTS (
+                   SELECT FROM history AS h FULL JOIN current_entries AS c USING(key)
+                   WHERE h.key IS NULL OR c.key IS NULL OR h.entry IS DISTINCT FROM c.payload
+               ) AS matches""",
+            catalog,
+            revision,
+        )
+        assert result is not None
+        if not result["revision_exists"]:
+            raise ValueError("revision_not_found")
+        if not result["matches"]:
+            raise ValueError("catalog_restore_incompatible")
 
     async def catalog_revisions(
         self, catalog: str, before: int, limit: int = 100

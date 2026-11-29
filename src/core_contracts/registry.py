@@ -1,8 +1,9 @@
 """Stable identities, strict validation, graph ordering and semantic fingerprints."""
 
 import re
-from collections.abc import Iterator
-from functools import cache, lru_cache
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
+from dataclasses import dataclass
+from functools import cache, lru_cache, partial
 from itertools import islice
 from typing import Annotated, Any, Literal, Self
 
@@ -422,27 +423,50 @@ def safe_document(value: Any, depth: int = 0) -> None:
         raise ValueError("credential URL")
 
 
-def resolve_ref(ref: str, config: RegistryConfig) -> tuple[str, str | None]:
-    if ref in {s.source_id for s in config.sources}:
+ReferenceResolver = Callable[[str], tuple[str, str | None]]
+
+
+def resolve_indexed_ref(
+    ref: str, *, source_ids: Collection[str], contract_ids: Collection[str]
+) -> tuple[str, str | None]:
+    if ref in source_ids:
         return ref, None
-    for contract in sorted(config.contracts, key=lambda c: len(c.contract_id), reverse=True):
-        if ref == contract.contract_id:
-            return contract.contract_id, "value"
-        if ref.startswith(contract.contract_id + "."):
-            return contract.contract_id, ref[len(contract.contract_id) + 1 :]
+    candidate = ref
+    while candidate:
+        if candidate in contract_ids:
+            return candidate, "value" if candidate == ref else ref[len(candidate) + 1 :]
+        candidate = candidate.rpartition(".")[0]
     raise ValueError("unknown reference")
 
 
-def required_sources(config: RegistryConfig) -> set[str]:
+def resolve_ref(ref: str, config: RegistryConfig) -> tuple[str, str | None]:
+    if any(source.source_id == ref for source in config.sources):
+        return ref, None
+    return resolve_indexed_ref(
+        ref,
+        source_ids=(),
+        contract_ids={c.contract_id for c in config.contracts},
+    )
+
+
+def required_sources(
+    config: RegistryConfig, *, resolve: ReferenceResolver | None = None
+) -> set[str]:
     """Sources reachable from enabled producers, including source monitors/liveness."""
-    needed = {
-        resolve_ref(i.ref, config)[0]
-        for c in config.contracts
-        if c.enabled
-        for i in c.inputs
-        if resolve_ref(i.ref, config)[1] is None
-    }
     sources = {s.source_id: s for s in config.sources}
+    if resolve is None:
+        resolve = partial(
+            resolve_indexed_ref,
+            source_ids=sources,
+            contract_ids={c.contract_id for c in config.contracts},
+        )
+    needed = set()
+    for contract in config.contracts:
+        if contract.enabled:
+            for item in contract.inputs:
+                source_id, field = resolve(item.ref)
+                if field is None:
+                    needed.add(source_id)
     dependencies = {d.dependency_id: d for d in config.dependencies}
     pending = list(needed)
     while pending:
@@ -478,8 +502,15 @@ def affected_sources(config: RegistryConfig, changed: set[str]) -> set[str]:
         result = expanded
 
 
-def topological(config: RegistryConfig) -> list[Contract]:
+def topological(
+    config: RegistryConfig, *, resolve: ReferenceResolver | None = None
+) -> list[Contract]:
     contracts = {c.contract_id: c for c in config.contracts}
+    lookup: ReferenceResolver = resolve or partial(
+        resolve_indexed_ref,
+        source_ids={s.source_id for s in config.sources},
+        contract_ids=contracts,
+    )
     visiting: set[str] = set()
     done: set[str] = set()
     ordered: list[Contract] = []
@@ -491,7 +522,7 @@ def topological(config: RegistryConfig) -> list[Contract]:
             return
         visiting.add(key)
         for item in contracts[key].inputs:
-            ref, field = resolve_ref(item.ref, config)
+            ref, field = lookup(item.ref)
             if field is not None:
                 visit(ref)
         visiting.remove(key)
@@ -501,6 +532,26 @@ def topological(config: RegistryConfig) -> list[Contract]:
     for key in contracts:
         visit(key)
     return ordered
+
+
+def _legacy_contract_fingerprint(
+    contract: Contract, types: TypeRegistry, *, modern: bool, inputs: list[str]
+) -> str:
+    description = types.get(contract.type_id, contract.type_version).description()
+    if "definition" in description:
+        description["definition"] = {
+            k: v
+            for k, v in description["definition"].items()
+            if k not in {"lifecycle", "reactivation_note"}
+        }
+    return semantic_fingerprint(
+        {
+            **({"fingerprint_version": 2} if modern else {}),
+            "definition": description,
+            "contract": contract.model_dump(mode="json", exclude={"enabled", "ha_projection"}),
+            "inputs": inputs,
+        }
+    )
 
 
 def fingerprints(
@@ -534,6 +585,11 @@ def fingerprints(
     base_sources = dict(result)
     dependencies = {d.dependency_id: d for d in config.dependencies}
     sources = {s.source_id: s for s in config.sources}
+    lookup: ReferenceResolver = partial(
+        resolve_indexed_ref,
+        source_ids=sources,
+        contract_ids={c.contract_id for c in config.contracts},
+    )
 
     @cache
     def monitored_fingerprint(key: str) -> str:
@@ -570,21 +626,12 @@ def fingerprints(
 
     for key in sources:
         result[key] = monitored_fingerprint(key)
-    for contract in topological(config):
-        description = types.get(contract.type_id, contract.type_version).description()
-        if "definition" in description:
-            description["definition"] = {
-                k: v
-                for k, v in description["definition"].items()
-                if k not in {"lifecycle", "reactivation_note"}
-            }
-        result[contract.contract_id] = semantic_fingerprint(
-            {
-                **({"fingerprint_version": 2} if config.fingerprint_version >= 2 else {}),
-                "definition": description,
-                "contract": contract.model_dump(mode="json", exclude={"enabled", "ha_projection"}),
-                "inputs": [result[resolve_ref(i.ref, config)[0]] for i in contract.inputs],
-            }
+    for contract in topological(config, resolve=lookup):
+        result[contract.contract_id] = _legacy_contract_fingerprint(
+            contract,
+            types,
+            modern=config.fingerprint_version >= 2,
+            inputs=[result[lookup(item.ref)[0]] for item in contract.inputs],
         )
     return result
 
@@ -682,44 +729,101 @@ def context_compatibility(
     resolved = registry_types(config, types)
     contracts = {c.contract_id: c for c in config.contracts}
     sources = {s.source_id: s for s in config.sources}
+    lookup: ReferenceResolver = partial(
+        resolve_indexed_ref, source_ids=sources, contract_ids=contracts
+    )
     for contract in config.contracts:
-        description = resolved.get(contract.type_id, contract.type_version).description()
-        if "definition" in description:
-            description["definition"] = {
-                k: v
-                for k, v in description["definition"].items()
-                if k not in {"display_name", "description", "lifecycle", "reactivation_note"}
-            }
-        interfaces = []
-        for item in contract.inputs:
-            ref, field = resolve_ref(item.ref, config)
-            if field is None:
-                source = sources[ref]
-                interface: Any = {
-                    "schema": source.value_schema.model_dump(mode="json")
-                    if source.value_schema
-                    else source.source_type,
-                    "identity": result[ref],
-                }
-            else:
-                parent = contracts[ref]
-                interface = (
-                    resolved.get(parent.type_id, parent.type_version)
-                    .schema.fields[field]
-                    .model_dump(mode="json")
-                )
-            interfaces.append({"name": item.name, "ref": item.ref, "schema": interface})
-        result[contract.contract_id] = semantic_fingerprint(
-            {
-                "context_algorithm": "direct-interface-v1",
-                "definition": description,
-                "contract": contract.model_dump(
-                    mode="json", exclude={"enabled", "ha_projection", "display_name", "description"}
-                ),
-                "inputs": interfaces,
-            }
+        result[contract.contract_id] = _direct_contract_fingerprint(
+            contract, resolved, contracts, sources, lookup, result
         )
     return result
+
+
+def _direct_contract_fingerprint(
+    contract: Contract,
+    types: TypeRegistry,
+    contracts: Mapping[str, Contract],
+    sources: Mapping[str, Source],
+    resolve: ReferenceResolver,
+    current: Mapping[str, str],
+) -> str:
+    description = types.get(contract.type_id, contract.type_version).description()
+    if "definition" in description:
+        description["definition"] = {
+            k: v
+            for k, v in description["definition"].items()
+            if k not in {"display_name", "description", "lifecycle", "reactivation_note"}
+        }
+    interfaces = []
+    for item in contract.inputs:
+        ref, field = resolve(item.ref)
+        if field is None:
+            source = sources[ref]
+            interface: Any = {
+                "schema": source.value_schema.model_dump(mode="json")
+                if source.value_schema
+                else source.source_type,
+                "identity": current[ref],
+            }
+        else:
+            parent = contracts[ref]
+            interface = (
+                types.get(parent.type_id, parent.type_version)
+                .schema.fields[field]
+                .model_dump(mode="json")
+            )
+        interfaces.append({"name": item.name, "ref": item.ref, "schema": interface})
+    return semantic_fingerprint(
+        {
+            "context_algorithm": "direct-interface-v1",
+            "definition": description,
+            "contract": contract.model_dump(
+                mode="json", exclude={"enabled", "ha_projection", "display_name", "description"}
+            ),
+            "inputs": interfaces,
+        }
+    )
+
+
+@dataclass(frozen=True)
+class ContractFingerprintDelta:
+    context: dict[str, str]
+    refresh: dict[str, str]
+
+
+def contract_fingerprint_delta(
+    selected: Iterable[Contract],
+    *,
+    contracts: Mapping[str, Contract],
+    sources: Mapping[str, Source],
+    types: TypeRegistry,
+    fingerprint_version: int,
+    current_refresh: Mapping[str, str],
+) -> ContractFingerprintDelta:
+    """Recompute an already planned contract closure in dependency order.
+
+    Sources, bindings and types must be unchanged. The caller uses the existing
+    revision-local type registry and commits these maps only with the object delta.
+    """
+    lookup: ReferenceResolver = partial(
+        resolve_indexed_ref, source_ids=sources, contract_ids=contracts
+    )
+    refresh: dict[str, str] = {}
+    context: dict[str, str] = {}
+    for contract in selected:
+        inputs = []
+        for item in contract.inputs:
+            upstream, _ = lookup(item.ref)
+            inputs.append(refresh[upstream] if upstream in refresh else current_refresh[upstream])
+        key = contract.contract_id
+        refresh[key] = _legacy_contract_fingerprint(
+            contract, types, modern=fingerprint_version >= 2, inputs=inputs
+        )
+        if fingerprint_version == 4:
+            context[key] = _direct_contract_fingerprint(
+                contract, types, contracts, sources, lookup, current_refresh
+            )
+    return ContractFingerprintDelta(context if fingerprint_version == 4 else refresh, refresh)
 
 
 def changed_paths(before: Any, after: Any, path: str = "") -> Iterator[str]:

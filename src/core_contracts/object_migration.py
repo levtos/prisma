@@ -13,21 +13,9 @@ import asyncpg
 
 from .b38_backup import B38_OBJECT_MIGRATION, MIGRATION_STATEMENT_TIMEOUT, backup_b37
 from .model import canonical, checksum
-from .object_storage import DEFAULT_CHANGE_RETENTION_DAYS, ObjectKind
+from .object_storage import COLLECTIONS, DEFAULT_CHANGE_RETENTION_DAYS, ObjectKind
 
 LOGGER = logging.getLogger(__name__)
-COLLECTIONS: tuple[tuple[str, ObjectKind, tuple[str, ...]], ...] = (
-    ("dependencies", ObjectKind.DEPENDENCY, ("dependency_id",)),
-    ("sources", ObjectKind.SOURCE, ("source_id",)),
-    ("bindings", ObjectKind.BINDING, ("binding_id",)),
-    ("contracts", ObjectKind.CONTRACT, ("contract_id",)),
-    ("catalogs", ObjectKind.CATALOG, ("catalog_id", "version")),
-    ("catalog_classes", ObjectKind.CATALOG_CLASS, ("class_key",)),
-    ("definitions", ObjectKind.DEFINITION, ("type_id", "type_version")),
-    ("sensor_kinds", ObjectKind.SENSOR_KIND, ("sensor_kind",)),
-    ("freshness_templates", ObjectKind.FRESHNESS_TEMPLATE, ("template_id",)),
-    ("context_producers", ObjectKind.CONTEXT_PRODUCER, ("producer_id",)),
-)
 
 
 @dataclass(frozen=True)

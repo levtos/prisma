@@ -1,33 +1,41 @@
 """Synthetic PostgreSQL evidence for the b38 storage and b37 return path."""
 
+import asyncio
 import json
 import os
 import shutil
 import subprocess
 import sys
+from time import perf_counter
 from urllib.parse import urlsplit
 
 import asyncpg
 import pytest
 
 from core_contracts.b38_backup import B37_TABLES, restore_b37
-from core_contracts.clock import FakeClock
+from core_contracts.clock import FakeClock, SystemClock
+from core_contracts.extensions.catalog.managed_catalog import identity
 from core_contracts.model import canonical, checksum
-from core_contracts.object_migration import COLLECTIONS, prepare_object_storage
+from core_contracts.object_migration import prepare_object_storage
 from core_contracts.object_storage import (
+    COLLECTIONS,
     ObjectChange,
     ObjectConflict,
     ObjectKey,
     ObjectKind,
     apply_object_changes,
+    load_catalog_snapshot,
+    load_registry_document,
     read_object,
 )
 from core_contracts.persistence import PostgresStore
 from core_contracts.runtime import Runtime
 from core_contracts.testing.contract_types import type_registry
+from core_contracts.text_rules import normalize_key
 
 from .conftest import activate
 from .test_core import NOW
+from .test_managed_catalog import configured, request
 from .test_postgres import MIGRATIONS
 from .test_postgres import database as database
 from .test_runtime import obs
@@ -110,6 +118,8 @@ async def test_migration_retries_and_verifies_every_row(database, b37_schema, co
             (draft["draft_id"], i) for i, draft in enumerate(drafts)
         )
         assert json.loads(await writer.fetchval("SELECT payload FROM catalog_head")) == head
+        assert await load_registry_document(writer) == config
+        assert await load_catalog_snapshot(writer) == {catalog: head}
         assert (
             json.loads(await writer.fetchval("SELECT payload FROM registry_revision"))["config"]
             == config
@@ -261,3 +271,133 @@ async def test_b37_restart_after_documented_rollback_command(database, b37_schem
     finally:
         await restarted.stop()
         await store.close()
+
+
+async def _measured_start(store):
+    clock = SystemClock()
+    ready = asyncio.Event()
+    stopped = False
+    max_lag = 0.0
+
+    async def measure_loop():
+        nonlocal max_lag
+        ready.set()
+        while not stopped:
+            before = perf_counter()
+            await clock.sleep(0.01)
+            max_lag = max(max_lag, perf_counter() - before - 0.01)
+
+    sampler = asyncio.create_task(measure_loop())
+    await ready.wait()
+    start = perf_counter()
+    try:
+        await store.open()
+        runtime = Runtime(store, FakeClock(NOW), type_registry())
+        await runtime.start()
+    except BaseException:
+        await store.close()
+        raise
+    finally:
+        total = perf_counter() - start
+        stopped = True
+        await sampler
+    return runtime, round(total * 1000, 2), round(max_lag * 1000, 2)
+
+
+async def test_startup_from_10_000_entry_rows_preserves_runtime_values(
+    database, config, record_property
+):
+    legacy = PostgresStore(database, MIGRATIONS, tls=False)
+    await legacy.open()
+    runtime = Runtime(legacy, FakeClock(NOW), type_registry())
+    await runtime.start()
+    try:
+        await activate(runtime, configured(config))
+        await runtime.submit("observation", obs(runtime))
+        await runtime.submit("catalog_write", {"request": request(runtime)})
+        catalog = checksum(["example.titles", 1])
+        header = dict(runtime.state.tables["catalog_head"][catalog])
+        sample = next(iter(header["entries"].values()))
+        entries = dict(header["entries"])
+        history = []
+        for index in range(9_999):
+            key = f"Synthetic startup {index}"
+            ref = identity(sample["scope"], sample["media_type"], sample["signal_type"], key)
+            entries[ref] = {**sample, "key": key, "normalized_key": normalize_key(key)}
+            history.append(
+                (
+                    f"{catalog}:{header['revision']}:{ref}",
+                    canonical(
+                        {
+                            "catalog": catalog,
+                            "revision": header["revision"],
+                            "identity": ref,
+                            "entry": entries[ref],
+                        }
+                    ),
+                )
+            )
+        await legacy.writer.execute(
+            "UPDATE catalog_head SET payload=$2 WHERE key=$1",
+            catalog,
+            canonical({**header, "entries": entries}),
+        )
+        await legacy.writer.executemany(
+            "INSERT INTO catalog_entry_revision VALUES ($1,$2)", history
+        )
+    finally:
+        await runtime.stop()
+        await legacy.close()
+
+    reference, legacy_ms, legacy_lag = await _measured_start(legacy)
+    try:
+        reference.clock.advance(1)
+        observation = obs(reference).model_copy(update={"ingest_seq": 2})
+        await reference.submit("observation", observation)
+        expected_field = reference.snapshot()["contracts"]["fixture.echo"]["fields"]["value"]
+        assert expected_field["value"] is True
+    finally:
+        await reference.stop()
+        await legacy.close()
+
+    rows = PostgresStore(database, MIGRATIONS, tls=False, object_storage=True)
+    start_migration = perf_counter()
+    await rows.open()
+    migration_ms = (perf_counter() - start_migration) * 1000
+    try:
+        # Deliberately damage the legacy head inside the isolated test database.
+        # Startup must take the complete catalog from the verified row storage.
+        await rows.writer.execute("UPDATE catalog_head SET payload='{\"entries\":{}}'")
+    finally:
+        await rows.close()
+
+    restarted, row_ms, row_lag = await _measured_start(rows)
+    try:
+        assert restarted.state.tables["catalog_head"][catalog]["entries"] == entries
+        restarted.clock.advance(2)
+        await restarted.submit("observation", obs(restarted).model_copy(update={"ingest_seq": 3}))
+        actual = restarted.snapshot()["contracts"]["fixture.echo"]["fields"]["value"]
+        assert {field: actual[field] for field in ("value", "status", "quality")} == {
+            field: expected_field[field] for field in ("value", "status", "quality")
+        }
+        staged = restarted.state.clone()
+        staged.tables["catalog_head"][catalog] = {"entries": {}}
+        with pytest.raises(ValueError, match="object_storage_legacy_write"):
+            await rows.commit(staged)
+        with pytest.raises(ValueError, match="revision_not_found"):
+            await rows.verify_object_catalog_history(catalog, 2)
+        await rows.writer.execute(
+            "UPDATE cc_object_catalog_entry SET payload='{}' WHERE catalog_key=$1 AND key=$2",
+            catalog,
+            next(iter(entries)),
+        )
+        with pytest.raises(ValueError, match="catalog_restore_incompatible"):
+            await rows.verify_object_catalog_history(catalog, 1)
+    finally:
+        await restarted.stop()
+        await rows.close()
+    record_property("b37_format_start_ms", legacy_ms)
+    record_property("b37_format_loop_lag_ms", legacy_lag)
+    record_property("b38_format_start_ms", row_ms)
+    record_property("b38_format_loop_lag_ms", row_lag)
+    record_property("b38_migration_open_ms", round(migration_ms, 2))

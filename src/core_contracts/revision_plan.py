@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from . import slots
@@ -10,15 +11,13 @@ from .registry import (
     Contract,
     RegistryConfig,
     Source,
-    resolve_ref,
+    required_sources,
+    resolve_indexed_ref,
     topological,
 )
 
 if TYPE_CHECKING:
     from .runtime import Runtime
-
-
-from .registry import required_sources
 
 
 @dataclass
@@ -89,10 +88,14 @@ def build(config: RegistryConfig) -> RevisionPlan:
         if adapter.mqtt_topic and adapter.kind == "mqtt":
             mqtt_by_topic[adapter.mqtt_topic].append(binding)
     dependencies = {item.dependency_id: item for item in config.dependencies}
+    resolve = partial(
+        resolve_indexed_ref,
+        source_ids=sources,
+        contract_ids={contract.contract_id for contract in config.contracts},
+    )
     references = {
-        item.ref: resolve_ref(item.ref, config)
-        for contract in config.contracts
-        for item in contract.inputs
+        ref: resolve(ref)
+        for ref in {item.ref for contract in config.contracts for item in contract.inputs}
     }
     refresh_contracts = tuple(
         item for item in config.contracts if item.enabled and item.refresh_plan is not None
@@ -102,9 +105,13 @@ def build(config: RegistryConfig) -> RevisionPlan:
         plan = contract.refresh_plan
         for ref in (plan.trigger_ref, plan.stop_when.reference() if plan.stop_when else None):
             if ref is not None and ref not in references:
-                references[ref] = resolve_ref(ref, config)
+                references[ref] = resolve(ref)
     calendar_bindings = {b.source_id: b for b in config.bindings if b.adapter.kind == "ha_calendar"}
-    required = required_sources(config)
+
+    def lookup(ref: str) -> tuple[str, str | None]:
+        return references[ref]
+
+    required = required_sources(config, resolve=lookup)
     protected = {
         source.source_id
         for source in config.sources
@@ -123,7 +130,7 @@ def build(config: RegistryConfig) -> RevisionPlan:
             )
         return isinstance(node, (list, tuple)) and any(event_rule(value) for value in node)
 
-    order = topological(config)
+    order = topological(config, resolve=lookup)
     dependents: defaultdict[str, set[str]] = defaultdict(set)
     contract_dependents: defaultdict[str, set[str]] = defaultdict(set)
     measured_by: defaultdict[str, set[str]] = defaultdict(set)
