@@ -8,12 +8,14 @@ loop; only immutable historical reads cross that boundary.
 import asyncio
 import copy
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from time import perf_counter
 from typing import TYPE_CHECKING, Any
 
 from . import slots
+from .object_storage import ObjectKey
 from .operation_timing import Timing, current
 from .persistence import State, Store
 from .registry import (
@@ -122,7 +124,10 @@ class Planner(Runtime):
         publication: bool = False,
         resync: bool = False,
         measure_load: bool | None = None,
+        object_versions: Mapping[ObjectKey, int | None] | None = None,
     ) -> None:
+        if object_versions is not None:
+            raise RuntimeError("management_object_commit_requires_writer")
         if self.preparation.staged is not None:
             raise RuntimeError("management_multiple_commits")
         self.preparation.staged = state

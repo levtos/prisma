@@ -3,7 +3,7 @@
 import asyncio
 import copy
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 from uuid import uuid4
 
 from core_contracts import slots
@@ -21,6 +21,7 @@ from core_contracts.extensions.catalog.catalog_care import all_rows
 from core_contracts.extensions.catalog.managed_catalog import definition, head, head_key
 from core_contracts.history import HistoryQuery
 from core_contracts.model import canonical
+from core_contracts.object_storage import ObjectKey, ObjectKind
 
 LIMIT = 100_000
 PLAN_SECONDS = 30 * 60
@@ -30,10 +31,27 @@ def basis(state: Any, catalog: str) -> dict[str, Any]:
     return {
         "registry_version": state.active_revision,
         "catalog_revision": state.tables["catalog_head"].get(catalog, {}).get("revision", 0),
-        "counter_reset": state.tables["service_state"]
-        .get("catalog_counter_epoch", {})
-        .get("request_id"),
+        "counter_reset": counter_reset(state),
     }
+
+
+def counter_reset(state: Any) -> str | None:
+    return cast(
+        str | None, state.tables["service_state"].get("catalog_counter_epoch", {}).get("request_id")
+    )
+
+
+def object_versions(plan: dict[str, Any]) -> dict[ObjectKey, int | None] | None:
+    before = plan["basis"]
+    if "definition_version" not in before:
+        return None
+    catalog = plan["catalog"]
+    versions = {ObjectKey(ObjectKind.CATALOG, catalog): before["definition_version"]}
+    versions.update(
+        (ObjectKey(ObjectKind.CATALOG_ENTRY, key, catalog), version)
+        for key, version in before["entry_versions"].items()
+    )
+    return versions
 
 
 def transitions(
@@ -242,7 +260,7 @@ async def preview(runtime: Any, body: dict[str, Any]) -> dict[str, Any]:
     else:
         if len(runtime.catalog_cleanup_plans) >= 16:
             raise ValueError("catalog_cleanup_limit")
-        state = await runtime.submit("catalog_cleanup_snapshot")
+        state, definition_row_version = await runtime.submit("catalog_cleanup_snapshot", body)
         config = runtime._config(state)
         catalog = definition(config, body["catalog_id"], body["definition_version"])
         now = runtime.clock.now_utc()
@@ -289,7 +307,14 @@ async def preview(runtime: Any, body: dict[str, Any]) -> dict[str, Any]:
         plan = {
             "plan_id": str(uuid4()),
             "owner": checksum(body.get("_actor")),
-            "basis": basis(state, head_key(catalog)),
+            "basis": (
+                {
+                    "definition_version": definition_row_version,
+                    "counter_reset": counter_reset(state),
+                }
+                if definition_row_version is not None
+                else basis(state, head_key(catalog))
+            ),
             "rows": rows,
             "at": now.isoformat(),
             "catalog": head_key(catalog),
@@ -318,7 +343,16 @@ async def preview(runtime: Any, body: dict[str, Any]) -> dict[str, Any]:
     if type(reset) is not bool:
         raise ValueError("catalog_cleanup_invalid")
     plan.update(selected=sorted(set(selected)), reset=reset)
-    plan["digest"] = checksum([plan["basis"], plan["selected"], reset])
+    digest_basis = plan["basis"]
+    if "definition_version" in digest_basis:
+        # A persisted entry is protected. Each eligible selection must still
+        # have no editable row when its virtual sighting is removed.
+        digest_basis["entry_versions"] = dict.fromkeys(plan["selected"])
+        if not reset:
+            digest_basis = {
+                key: value for key, value in digest_basis.items() if key != "counter_reset"
+            }
+    plan["digest"] = checksum([digest_basis, plan["selected"], reset])
     offset = body.get("offset", 0)
     if type(offset) is not int or offset < 0:
         raise ValueError("catalog_cleanup_invalid")
@@ -361,22 +395,20 @@ def apply(
     ):
         raise ValueError("catalog_cleanup_conflict")
     before = plan["basis"]
-    current = basis(state, plan["catalog"])
-    if not isinstance(before, dict):
+    using_objects = getattr(runtime.store, "object_storage", False) is True
+    if not isinstance(before, dict) or using_objects != ("definition_version" in before):
         raise ValueError("catalog_cleanup_conflict")
-    values = (
-        ("registry_version", "catalog_revision", "counter_reset")
-        if plan["reset"]
-        else (
-            "registry_version",
-            "catalog_revision",
-        )
-    )
-    if any(before.get(key) != current[key] for key in values):
+    if using_objects:
+        current = {"counter_reset": counter_reset(state)} if plan["reset"] else {}
+    else:
+        current = basis(state, plan["catalog"])
+        if not plan["reset"]:
+            current.pop("counter_reset")
+    if any(before.get(key) != value for key, value in current.items()):
         raise AuthoringError(
             "catalog_cleanup_conflict",
             catalog=plan["catalog"],
-            expected=before,
+            expected={key: before.get(key) for key in current},
             actual=current,
         )
     cutoff = datetime.fromisoformat(plan["at"])
