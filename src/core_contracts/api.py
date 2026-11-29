@@ -20,7 +20,7 @@ from .capabilities import capabilities, configuration_schema, describe_types, re
 from .history import HISTORY_TABLES, HistoryQuery
 from .model import canonical
 from .operations import OperationsFile
-from .registry import RegistryConfig, fingerprints, registry_types
+from .registry import RegistryConfig
 from .retention import EvidenceOutsideRetention
 from .runtime import Runtime
 from .security import RateLimiter, Tokens
@@ -654,7 +654,11 @@ class API:
         elif path == "registry/validate" and method == "POST":
             result = await runtime.submit("validate", await request.json())
         elif path == "definitions" and method == "GET":
-            result = [d.model_dump(mode="json") for d in config.definitions] if config else []
+            return await self.configuration_metadata(
+                path,
+                config,
+                lambda: [d.model_dump(mode="json") for d in config.definitions] if config else [],
+            )
         elif path == "editorial" and method == "GET":
             from .editorial import CATEGORIES
 
@@ -722,9 +726,12 @@ class API:
             result = runtime.snapshot()["contracts"]
         elif path.startswith("contracts/") and method == "GET":
             key = path.removeprefix("contracts/")
-            if config and any(c.contract_id == key and not c.enabled for c in config.contracts):
-                return web.json_response({"error": "contract_disabled"}, status=409)
-            result = state.tables["contract_state_current"].get(key)
+            if config:
+                structure = runtime._structure(config)
+                position = structure.contract_rank.get(key)
+                if position is not None and not structure.order[position].enabled:
+                    return web.json_response({"error": "contract_disabled"}, status=409)
+            result = state.peek("contract_state_current", key)
             if result is None:
                 raise web.HTTPNotFound()
         elif path == "snapshot" and method == "GET":
@@ -735,9 +742,9 @@ class API:
         elif path == "commands" and method == "POST":
             result = await runtime.submit("command", await request.json())
         elif path.startswith("manual-restarts/preview/") and method == "GET":
-            result = await runtime.submit(
-                "manual_restart_preview", path.removeprefix("manual-restarts/preview/")
-            )
+            from .manual_restart import preview as restart_preview
+
+            result = restart_preview(runtime, state, path.removeprefix("manual-restarts/preview/"))
         elif path.startswith("manual-sources/") and method in {"GET", "POST"}:
             parts = path.split("/")
             if len(parts) == 3 and parts[2] == "observations" and method == "POST":
@@ -802,18 +809,17 @@ class API:
             }
         elif path.startswith("diagnostics/contracts/") and method == "GET":
             key = path.removeprefix("diagnostics/contracts/")
-            contract = (
-                next((c for c in config.contracts if c.contract_id == key), None)
-                if config
-                else None
-            )
-            if contract is None or config is None:
+            if config is None:
                 raise web.HTTPNotFound()
-            declaration = registry_types(config, runtime.types).get(
-                contract.type_id, contract.type_version
-            )
-            node = state.tables["node_state"].get(key, {})
-            expected = fingerprints(config, runtime.types)[key]
+            structure = runtime._structure(config)
+            position = structure.contract_rank.get(key)
+            if position is None:
+                raise web.HTTPNotFound()
+            contract = structure.order[position]
+            plan = runtime._evaluation_plan(state, config)
+            declaration = plan.types.get(contract.type_id, contract.type_version)
+            node = state.peek("node_state", key) or {}
+            expected = plan.fingerprints[key]
             # Temporal contexts contain prior raw values: expose timing/identity
             # only, never dump node_state into a diagnostic response.
             temporal = []
@@ -850,7 +856,7 @@ class API:
             result = {
                 "contract_id": key,
                 "registry_revision": state.active_revision,
-                "start_case": state.tables["contract_lifecycle"].get(key, {}).get("start_case"),
+                "start_case": (state.peek("contract_lifecycle", key) or {}).get("start_case"),
                 "fingerprint": node.get("fingerprint"),
                 "expected_fingerprint": expected,
                 "fingerprint_compatible": node.get("fingerprint") == expected,
@@ -944,7 +950,13 @@ class API:
                     {"error": "evidence_not_found", "reference": reference}, status=404
                 )
         elif path in {"sources", "bindings"} and method == "GET":
-            result = [v.model_dump(mode="json") for v in getattr(config, path)] if config else []
+            return await self.configuration_metadata(
+                path,
+                config,
+                lambda: (
+                    [v.model_dump(mode="json") for v in getattr(config, path)] if config else []
+                ),
+            )
         elif path.startswith("evidence/") and method == "GET":
             source_id = path.removeprefix("evidence/")
             result = [
@@ -958,11 +970,12 @@ class API:
         elif path in {"registry/active", "registry/active/export"} and method == "GET":
             if path.endswith("export") and config is None:
                 return web.json_response({"error": "no_active_registry"}, status=409)
-            result = (
-                config.model_dump(mode="json")
-                if path.endswith("export") and config
-                else state.tables["registry_revision"].get(str(state.active_revision))
-            )
+            if path.endswith("export") and config:
+                return await self.configuration_metadata(
+                    path, config, lambda: config.model_dump(mode="json")
+                )
+            row = state.peek("registry_revision", str(state.active_revision))
+            return await self.configuration_metadata(path, config, lambda: row)
         elif path == "registry/revisions" and method == "GET":
             result = await runtime.store.rows("registry_revision")
         elif path.startswith("registry/revisions/") and method == "GET":

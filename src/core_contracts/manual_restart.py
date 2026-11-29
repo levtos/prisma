@@ -12,7 +12,6 @@ from .registry import (
     RegistryConfig,
     fingerprints,
     registry_types,
-    resolve_ref,
 )
 
 if TYPE_CHECKING:
@@ -45,14 +44,16 @@ class RestartRequest(Model):
 
 
 def preview(runtime: Runtime, state: State, contract_id: str) -> dict[str, Any]:
-    config = runtime._config(state)
-    contract = (
-        next((c for c in config.contracts if c.contract_id == contract_id), None)
-        if config
-        else None
+    config = (
+        runtime.config
+        if state.active_revision == runtime.state.active_revision
+        else runtime._config(state)
     )
+    structure = runtime._structure(config) if config else None
+    position = structure.contract_rank.get(contract_id) if structure else None
+    contract = structure.order[position] if structure is not None and position is not None else None
     declaration = (
-        registry_types(config, runtime.types).get(contract.type_id, contract.type_version)
+        runtime._evaluation_plan(state, config).types.get(contract.type_id, contract.type_version)
         if config and contract
         else None
     )
@@ -61,7 +62,7 @@ def preview(runtime: Runtime, state: State, contract_id: str) -> dict[str, Any]:
         if declaration and declaration.machine_factory and contract
         else None
     )
-    current = state.tables["node_state"].get(contract_id, {}).get("machine")
+    current = (state.peek("node_state", contract_id) or {}).get("machine")
     reason = (
         "not_supported"
         if not machine
@@ -73,18 +74,13 @@ def preview(runtime: Runtime, state: State, contract_id: str) -> dict[str, Any]:
     )
     direct: list[str] = []
     indirect: list[str] = []
-    if config:
-        graph = {
-            c.contract_id: {resolve_ref(i.ref, config)[0] for i in c.inputs}
-            for c in config.contracts
-        }
-        direct = sorted(key for key, refs in graph.items() if contract_id in refs)
+    if structure:
+        direct = sorted(structure.contract_dependents.get(contract_id, ()))
         visited = {contract_id, *direct}
         queue = list(direct)
         while queue:
-            current_id = queue.pop(0)
-            for key, refs in graph.items():
-                if current_id in refs and key not in visited:
+            for key in structure.contract_dependents.get(queue.pop(), ()):
+                if key not in visited:
                     visited.add(key)
                     indirect.append(key)
                     queue.append(key)
@@ -223,7 +219,7 @@ async def operation_manual_restart_preview(
 
 
 slots.OPERATIONS["manual_restart_preview"] = slots.Operation(
-    operation_manual_restart_preview, state="full", early=False, heavy=True
+    operation_manual_restart_preview, state="none", early=False
 )
 
 

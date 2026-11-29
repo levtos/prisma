@@ -7,6 +7,7 @@ READ_ROUTES = {
         {
             "catalogs",
             "catalogs/entries",
+            "catalogs/revision",
             "catalogs/care",
             "catalogs/care/queue",
             "catalogs/care/detail",
@@ -15,6 +16,7 @@ READ_ROUTES = {
             "catalogs/classes/rollback",
             "catalogs/classes/outputs",
             "diagnostics/problems",
+            "registry/revisions",
             "title-sync/mapping",
             "title-sync/page",
             "title-sync/diff",
@@ -94,6 +96,7 @@ def read_route(method: str, path: str) -> bool:
             path == "history/rollups"
             or _HISTORY_QUERY.fullmatch(path) is not None
             or re.fullmatch(r"history/[^/]+", path) is not None
+            or re.fullmatch(r"registry/revisions/[^/]+", path) is not None
         )
     return method == "POST" and _DRAFT_PREVIEW.fullmatch(path) is not None
 

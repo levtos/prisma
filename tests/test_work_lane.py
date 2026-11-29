@@ -18,6 +18,7 @@ from core_contracts.operations import OperationsSettings
 from core_contracts.persistence import PostgresStore
 from core_contracts.runtime import Work
 from core_contracts.security import Tokens
+from core_contracts.setup import Setup
 from core_contracts.work_capacity import READ_CONNECTION_LIMIT, WorkCapacity
 from core_contracts.work_client import WorkClient
 from core_contracts.work_coordinator import Coordinator, Worker
@@ -52,7 +53,6 @@ def test_route_manifest_matches_core_and_extensions(runtime, tmp_path):
         "registry/active",
         "registry/active/export",
         "registry/drafts",
-        "registry/revisions",
         "registry/rollback",
         "registry/schema",
         "snapshot",
@@ -74,6 +74,7 @@ def test_route_manifest_matches_core_and_extensions(runtime, tmp_path):
         "portable/stage",
         "registry/freshness",
         "registry/freshness/proposals",
+        "registry/revisions",
         "registry/validate",
     }
     assert LOGICAL_ROUTES == local_core | work_core
@@ -135,10 +136,13 @@ def test_route_manifest_matches_core_and_extensions(runtime, tmp_path):
         "/api/v1/{path}",
     }
     assert not job_route("PUT", "work/jobs/../../pressure")
+    assert read_route("GET", "registry/revisions")
+    assert read_route("GET", "registry/revisions/1")
+    assert read_route("GET", "catalogs/revision")
 
 
 async def test_local_routes_and_loop_remain_responsive_with_a_busy_subprocess(
-    runtime, config, tmp_path, aiohttp_client
+    runtime, config, tmp_path, aiohttp_client, monkeypatch
 ):
     sources = [
         {
@@ -168,9 +172,33 @@ async def test_local_routes_and_loop_remain_responsive_with_a_busy_subprocess(
     ]
     await activate(runtime, config)
     tokens = Tokens(tmp_path / "secrets")
-    api = API(runtime, tokens, "synthetic")
-    api.auth_limiter.limit = api.limiter.limit = 1000
-    client = await aiohttp_client(api.application())
+    frontend = tmp_path / "frontend"
+    frontend.mkdir()
+    (frontend / "index.html").write_text("<h1>Wuschel</h1>", encoding="utf-8")
+    setup = Setup(tmp_path, None)
+    work = WorkClient(runtime.clock)
+
+    async def jobs(request, path):
+        return web.json_response({"jobs": []})
+
+    monkeypatch.setattr(work, "jobs", jobs)
+    monkeypatch.delenv("SUPERVISOR_TOKEN", raising=False)
+    runtime.entity_discovery = AsyncMock(
+        return_value=[{"entity_id": f"sensor.synthetic_{i:04}"} for i in range(800)]
+    )
+    api = API(
+        runtime,
+        tokens,
+        "synthetic",
+        work=work,
+        setup=setup,
+        frontend=frontend,
+        ingress_address="127.0.0.1",
+    )
+    api.auth_limiter.limit = api.job_poll_limiter.limit = api.limiter.limit = 2000
+    client = await aiohttp_client(api.application(ingress=True))
+    draft = await runtime.submit("draft_create", {"config": config, "expected_active_revision": 1})
+    draft_id = draft["draft_id"]
     headers = {"Authorization": "Bearer " + tokens.values["admin"]}
     clock = asyncio.get_running_loop()
     lag = []
@@ -191,37 +219,78 @@ async def test_local_routes_and_loop_remain_responsive_with_a_busy_subprocess(
         "from time import monotonic\nend = monotonic() + 12\nwhile monotonic() < end:\n    pass\n",
     )
     try:
-        for path in (
-            "bindings",
-            "capabilities",
-            "contracts",
-            "contracts/fixture.synthetic_0",
-            "definitions",
-            "diagnostics",
-            "editorial",
-            "info",
-            "operations/settings",
-            "reasons",
-            "registry/active",
-            "registry/active/export",
-            "registry/drafts",
-            "registry/revisions",
-            "registry/schema",
-            "snapshot",
-            "sources",
-            "sources/calendar-status",
-            "system/state",
-            "tokens",
-            "types",
-        ):
+        local_reads = {
+            "/": {200},
+            "/health/live": {200},
+            "/health/ready": {200, 503},
+            **{
+                "/api/v1/" + path: {200}
+                for path in (
+                    "bindings",
+                    "capabilities",
+                    "contracts",
+                    "contracts/fixture.synthetic_0",
+                    "definitions",
+                    "diagnostics",
+                    "diagnostics/contracts/fixture.synthetic_0?include_inputs=1",
+                    "editorial",
+                    "evidence/source.synthetic_0",
+                    "ha/contexts",
+                    "ha/entities",
+                    "info",
+                    "manual-restarts/preview/fixture.synthetic_0",
+                    "operations/settings",
+                    "reasons",
+                    "registry/activation-requests/synthetic",
+                    "registry/active",
+                    "registry/active/export",
+                    "registry/drafts",
+                    f"registry/drafts/{draft_id}",
+                    "registry/schema",
+                    "setup/bridge",
+                    "setup/status",
+                    "snapshot",
+                    "snapshot?contracts=fixture.synthetic_0",
+                    "sources",
+                    "sources/calendar-status",
+                    "system/state",
+                    "tokens",
+                    "types",
+                    "work/jobs",
+                    "work/jobs/00000000-0000-0000-0000-000000000189",
+                    "work/jobs/00000000-0000-0000-0000-000000000189/result",
+                )
+            },
+            "/api/v1/operations/wait": {204},
+            "/api/v1/commands/synthetic": {404},
+            "/api/v1/evidence/reference/synthetic": {404},
+            "/api/v1/manual-sources/source.synthetic_0/requests/synthetic": {404},
+            "/api/v1/registry/continuations/synthetic": {400},
+            "/api/v1/catalogs/entry?catalog_id=synthetic&definition_version=1&identity=missing": {
+                400
+            },
+            "/api/v1/catalogs/history?catalog_id=synthetic&definition_version=1": {400},
+        }
+        for path, statuses in local_reads.items():
             times = []
             for _ in range(20):
                 started = clock.time()
-                response = await client.get("/api/v1/" + path, headers=headers)
-                assert response.status == 200
+                response = await client.get(path, headers=headers)
+                assert response.status in statuses, (path, response.status)
                 await response.read()
                 times.append(clock.time() - started)
             assert sorted(times)[18] <= 0.05, (path, times)
+        async with client.ws_connect("/api/v1/ws", headers=headers) as socket:
+            await socket.send_json({"type": "hello", "protocol_version": 1})
+            assert (await socket.receive_json())["type"] == "welcome"
+            assert (await socket.receive_json())["type"] == "service_state"
+            times = []
+            for _ in range(20):
+                started = clock.time()
+                await socket.send_json({"type": "subscribe"})
+                assert (await socket.receive_json())["type"] == "snapshot"
+                times.append(clock.time() - started)
+            assert sorted(times)[18] <= 0.05, ("ws", times)
         assert child.returncode is None
         assert lag and max(lag) <= 1
     finally:
@@ -281,7 +350,6 @@ def test_registered_operations_have_a_closed_classification():
         "activate",
         "rollback",
         "audit",
-        "catalog_revision",
         "catalog_tick",
         "draft_create",
         "draft_delete",
