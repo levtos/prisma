@@ -18,7 +18,7 @@ from .registry import (
     RegistryConfig,
     diff,
     registry_types,
-    resolve_ref,
+    resolve_indexed_ref,
     topological,
 )
 from .schema import TypeRegistry
@@ -233,6 +233,10 @@ def validate_document(
     sources = {s.source_id: s for s in config.sources}
     dependencies = {d.dependency_id: d for d in config.dependencies}
     contracts = {c.contract_id: c for c in config.contracts}
+
+    def resolve(ref: str) -> tuple[str, str | None]:
+        return resolve_indexed_ref(ref, source_ids=sources, contract_ids=contracts)
+
     catalogs = {c.catalog_id for c in config.catalogs}
     from .rules.catalog_models import ManagedCatalog
 
@@ -562,7 +566,7 @@ def validate_document(
             )
             for reference in references:
                 try:
-                    refresh_parent, refresh_field = resolve_ref(reference, config)
+                    refresh_parent, refresh_field = resolve(reference)
                     refresh_contract = next(
                         item for item in config.contracts if item.contract_id == refresh_parent
                     )
@@ -679,7 +683,7 @@ def validate_document(
         for position, item in enumerate(contract.inputs):
             location = path + f"/inputs/{position}/ref"
             try:
-                ref, field = resolve_ref(item.ref, config)
+                ref, field = resolve(item.ref)
             except ValueError:
                 add("input_reference", location, "unknown reference", key)
                 continue
@@ -790,11 +794,11 @@ def validate_document(
         )
     # Missing references have already been reported. A graph walk must not mask them.
     try:
-        ordered = topological(config)
+        ordered = topological(config, resolve=resolve)
         depths: dict[str, int] = {}
         for contract in ordered:
             depths[contract.contract_id] = 1 + max(
-                (depths.get(resolve_ref(item.ref, config)[0], 0) for item in contract.inputs),
+                (depths.get(resolve(item.ref)[0], 0) for item in contract.inputs),
                 default=0,
             )
         if config.fingerprint_version >= 2 and max(depths.values(), default=0) > 64:
@@ -815,7 +819,7 @@ def validate_document(
                 stack.append(key)
                 for item in contracts[key].inputs:
                     try:
-                        target, field = resolve_ref(item.ref, config)
+                        target, field = resolve(item.ref)
                     except ValueError:
                         continue
                     if field is not None:
@@ -833,7 +837,7 @@ def validate_document(
                 )
                 for input_index, item in enumerate(contracts[left].inputs):
                     try:
-                        target_id, _ = resolve_ref(item.ref, config)
+                        target_id, _ = resolve(item.ref)
                     except ValueError:
                         continue
                     if target_id == right:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import dataclass
 from datetime import datetime
@@ -39,6 +40,19 @@ OBJECT_TABLES = (
     "cc_object_catalog_state",
     "cc_object_change",
     *(kind.table for kind in ObjectKind),
+)
+
+COLLECTIONS: tuple[tuple[str, ObjectKind, tuple[str, ...]], ...] = (
+    ("dependencies", ObjectKind.DEPENDENCY, ("dependency_id",)),
+    ("sources", ObjectKind.SOURCE, ("source_id",)),
+    ("bindings", ObjectKind.BINDING, ("binding_id",)),
+    ("contracts", ObjectKind.CONTRACT, ("contract_id",)),
+    ("catalogs", ObjectKind.CATALOG, ("catalog_id", "version")),
+    ("catalog_classes", ObjectKind.CATALOG_CLASS, ("class_key",)),
+    ("definitions", ObjectKind.DEFINITION, ("type_id", "type_version")),
+    ("sensor_kinds", ObjectKind.SENSOR_KIND, ("sensor_kind",)),
+    ("freshness_templates", ObjectKind.FRESHNESS_TEMPLATE, ("template_id",)),
+    ("context_producers", ObjectKind.CONTEXT_PRODUCER, ("producer_id",)),
 )
 
 
@@ -84,6 +98,54 @@ async def read_object(connection: asyncpg.Connection[Any], target: ObjectKey) ->
         f"SELECT row_version,payload FROM {target.kind.table} WHERE {predicate}", *arguments
     )
     return None if row is None else ObjectRow(row["row_version"], json.loads(row["payload"]))
+
+
+async def load_registry_document(connection: asyncpg.Connection[Any]) -> dict[str, Any]:
+    """Assemble a startup/export document from a consistent database snapshot."""
+    settings = await read_object(connection, ObjectKey(ObjectKind.SETTINGS, "settings"))
+    if settings is None:
+        raise ValueError("object_storage_settings_missing")
+    document: dict[str, Any] = dict(settings.payload["values"])
+    fields = set(settings.payload["collections"])
+    map_entries = await connection.fetch(
+        "SELECT e.catalog_key,e.key,e.payload FROM cc_object_catalog_entry AS e"
+        " JOIN cc_object_catalog AS c ON c.key=e.catalog_key WHERE c.payload->>'kind'='map'"
+    )
+    entries = await asyncio.to_thread(_group_entries, map_entries)
+    for field, kind, _ in COLLECTIONS:
+        rows = await connection.fetch(f"SELECT key,payload FROM {kind.table} ORDER BY position,key")
+        objects = []
+        for row in rows:
+            payload = json.loads(row["payload"])
+            if kind == ObjectKind.CATALOG and payload["kind"] == "map":
+                payload["entries"] = entries.get(row["key"], {})
+            objects.append(payload)
+        if objects or field in fields:
+            document[field] = objects
+    return document
+
+
+def _group_entries(rows: list[asyncpg.Record]) -> dict[str, dict[str, Any]]:
+    entries: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        entries.setdefault(row["catalog_key"], {})[row["key"]] = json.loads(row["payload"])
+    return entries
+
+
+async def load_catalog_snapshot(
+    connection: asyncpg.Connection[Any],
+) -> dict[str, dict[str, Any]]:
+    """Populate the truth path's managed catalog cache once at startup."""
+    headers = await connection.fetch("SELECT key,payload FROM cc_object_catalog_state")
+    rows = await connection.fetch(
+        "SELECT e.catalog_key,e.key,e.payload FROM cc_object_catalog_entry AS e"
+        " JOIN cc_object_catalog_state AS c ON c.key=e.catalog_key"
+    )
+    entries = await asyncio.to_thread(_group_entries, rows)
+    return {
+        row["key"]: {**json.loads(row["payload"]), "entries": entries.get(row["key"], {})}
+        for row in headers
+    }
 
 
 async def _store(
