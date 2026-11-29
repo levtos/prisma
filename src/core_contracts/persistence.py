@@ -836,14 +836,14 @@ class PostgresStore:
         if applied.keys() - known.keys():
             raise ValueError("newer_database_schema")
         for version, path in sorted(known.items()):
-            if self.object_storage and version == B38_OBJECT_MIGRATION:
-                await prepare_object_storage(connection, path)
-                continue
             sql = path.read_text(encoding="utf-8").replace("\r\n", "\n")
             digest = hashlib.sha256(sql.encode()).hexdigest()
             if version in applied:
                 if digest != applied[version]:
                     raise ValueError("migration_checksum_mismatch")
+                continue
+            if self.object_storage and version == B38_OBJECT_MIGRATION:
+                await prepare_object_storage(connection, path)
                 continue
             async with connection.transaction():
                 await connection.execute(sql)

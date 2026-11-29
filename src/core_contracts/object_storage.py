@@ -112,16 +112,19 @@ async def load_registry_document(connection: asyncpg.Connection[Any]) -> dict[st
         " JOIN cc_object_catalog AS c ON c.key=e.catalog_key WHERE c.payload->>'kind'='map'"
     )
     entries = await asyncio.to_thread(_group_entries, map_entries)
-    for field, kind, _ in COLLECTIONS:
-        rows = await connection.fetch(f"SELECT key,payload FROM {kind.table} ORDER BY position,key")
-        objects = []
-        for row in rows:
-            payload = json.loads(row["payload"])
-            if kind == ObjectKind.CATALOG and payload["kind"] == "map":
-                payload["entries"] = entries.get(row["key"], {})
-            objects.append(payload)
-        if objects or field in fields:
-            document[field] = objects
+    query = " UNION ALL ".join(
+        f"SELECT '{field}' AS collection,key,payload,position FROM {kind.table}"
+        for field, kind, _ in COLLECTIONS
+    )
+    rows = await connection.fetch(query + " ORDER BY collection,position,key")
+    for field in fields:
+        document[field] = []
+    for row in rows:
+        field = row["collection"]
+        payload = json.loads(row["payload"])
+        if field == "catalogs" and payload["kind"] == "map":
+            payload["entries"] = entries.get(row["key"], {})
+        document.setdefault(field, []).append(payload)
     return document
 
 
@@ -136,15 +139,21 @@ async def load_catalog_snapshot(
     connection: asyncpg.Connection[Any],
 ) -> dict[str, dict[str, Any]]:
     """Populate the truth path's managed catalog cache once at startup."""
-    headers = await connection.fetch("SELECT key,payload FROM cc_object_catalog_state")
     rows = await connection.fetch(
-        "SELECT e.catalog_key,e.key,e.payload FROM cc_object_catalog_entry AS e"
-        " JOIN cc_object_catalog_state AS c ON c.key=e.catalog_key"
+        """SELECT h.key,h.payload,
+                  COALESCE((
+                      SELECT json_object_agg(e.key,e.payload)
+                      FROM cc_object_catalog_entry AS e WHERE e.catalog_key=h.key
+                  ), '{}'::json) AS entries
+           FROM cc_object_catalog_state AS h"""
     )
-    entries = await asyncio.to_thread(_group_entries, rows)
+    return await asyncio.to_thread(_decode_catalog_snapshot, rows)
+
+
+def _decode_catalog_snapshot(rows: list[asyncpg.Record]) -> dict[str, dict[str, Any]]:
     return {
-        row["key"]: {**json.loads(row["payload"]), "entries": entries.get(row["key"], {})}
-        for row in headers
+        row["key"]: {**json.loads(row["payload"]), "entries": json.loads(row["entries"])}
+        for row in rows
     }
 
 
