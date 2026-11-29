@@ -1,7 +1,7 @@
 {
   "name": "wuschel-workbench",
   "private": true,
-  "version": "1.0.0b36",
+  "version": "1.0.0b37",
   "type": "module",
   "scripts": {
     "dev": "vite",

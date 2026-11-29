@@ -7,7 +7,7 @@ import { Field, Input, Select } from '@/components/ui/form';
 import { Notice } from '@/components/ui/layout';
 import { useOptionalWorkingDocument } from '@/features/authoring/WorkingDocument';
 import { IssueList } from '@/features/registry/IssueList';
-import { api, describeError } from '@/lib/api';
+import { ApiError, api, describeError } from '@/lib/api';
 import type { Draft, Registry, ValidationResult } from '@/lib/types';
 import { uuid } from '@/lib/uuid';
 import { t } from '@/i18n';
@@ -167,10 +167,10 @@ export function CatalogClasses({ config, revision, catalogs }: { config?: Regist
     setOpen(true);
   };
   const current = baseRevision === revision;
-  const execute = async (action: () => Promise<void>) => {
+  const execute = async (action: () => Promise<void>, describe = describeError) => {
     setBusy(true); setError('');
     try { await action(); }
-    catch (failure) { setError(describeError(failure)); }
+    catch (failure) { setError(describe(failure)); }
     finally { setBusy(false); }
   };
   const refresh = () => {
@@ -193,6 +193,15 @@ export function CatalogClasses({ config, revision, catalogs }: { config?: Regist
     await queryClient.invalidateQueries({ queryKey: ['registry', 'drafts'] });
     working?.requestOpen(draft);
     setReceipt(draft.draft_id); setPlan(null); setDirty(false);
+  }, failure => {
+    if (failure instanceof ApiError && failure.code === 'work_worker_failed') {
+      return t('b31.classes.stageWorkerFailed', { code: failure.failureReason ?? failure.code });
+    }
+    if (failure instanceof ApiError && failure.issues.some(issue => issue.path && issue.path !== '/')) {
+      return describeError(failure);
+    }
+    const reason = describeError(failure, t('b31.classes.stageFailed'));
+    return reason ? t('b31.classes.stageRetry', { reason }) : '';
   });
   const rollback = () => execute(async () => {
     if (!undo || !current) return;

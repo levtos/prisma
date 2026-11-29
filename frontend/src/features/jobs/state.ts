@@ -11,6 +11,7 @@ export interface WorkJob {
   cancellable?: boolean;
   created_at: string;
   error: string | null;
+  failure_reason?: string;
   status: number | null;
 }
 

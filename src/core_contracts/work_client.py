@@ -62,6 +62,18 @@ class WorkClient:
             finally:
                 await runner.cleanup()
 
+    @staticmethod
+    async def consume_worker_failures(child: WorkProcess) -> None:
+        while True:
+            try:
+                warning = json.loads(await child.receive())
+            except EOFError:
+                return
+            LOGGER.warning(
+                "work_worker_failed",
+                extra={key: warning[key] for key in ("job_id", "operation", "phase", "error_code")},
+            )
+
     async def entities(self, request: web.Request) -> web.Response:
         if self.discovery is None:
             raise web.HTTPServiceUnavailable()
@@ -103,7 +115,7 @@ class WorkClient:
                         retention = group.create_task(self.queue_scheduled_retention())
                         self.ready.set()
                         delay = 0.25
-                        await child.process.wait()
+                        await self.consume_worker_failures(child)
                         pressure.cancel()
                         status.cancel()
                         commits.cancel()

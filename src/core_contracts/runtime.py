@@ -20,7 +20,7 @@ from . import slots
 from .calendar_inputs import project
 from .clock import Alarm, Clock
 from .declarative import GuardEvaluationError
-from .errors import AuthoringError, RegistryValidationError
+from .errors import AuthoringError, RegistryValidationError, diagnostic_code
 from .evaluation_deadlines import DeadlineOwner, EvaluationDeadlines
 from .evidence import Observation, assess, is_new, is_older
 from .ha_context import MANUAL_CHANGE_TYPE, ContextIndex, EngineRegistration
@@ -1942,7 +1942,11 @@ class Runtime:
                 evaluation_errors.add(key)
                 LOGGER.error(
                     "evaluation_error",
-                    extra={"contract_id": key, "error_type": type(error).__name__},
+                    extra={
+                        "contract_id": key,
+                        "error_type": type(error).__name__,
+                        "error_code": diagnostic_code(error, location=True),
+                    },
                 )
                 assert original_node is not None
                 node, machine_state = original_node, None

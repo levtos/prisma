@@ -163,15 +163,19 @@ class WorkJournal:
         error: str | None = None,
         result_status: int | None = None,
         plan: tuple[str, str, str] | None = None,
+        failure_reason: str | None = None,
     ) -> None:
         async with self.lock, self.connection.transaction():
             updated = await self.connection.fetchval(
                 "UPDATE cc_work_job SET phase=$2, error_code=$3, result_status=$4, "
+                "metadata=CASE WHEN $5::text IS NULL THEN metadata "
+                "ELSE metadata || jsonb_build_object('failure_reason',$5::text) END, "
                 "updated_at=clock_timestamp() WHERE id=$1 AND phase='running' RETURNING id",
                 job_id,
                 phase,
                 error,
                 result_status,
+                failure_reason,
             )
             if updated is not None and plan is not None:
                 kind, key, owner = plan
@@ -329,6 +333,7 @@ def public_job(row: asyncpg.Record) -> dict[str, Any]:
         "created_at": created_at.isoformat(),
         "updated_at": updated_at.isoformat(),
         "error": row["error_code"],
+        **({"failure_reason": metadata["failure_reason"]} if "failure_reason" in metadata else {}),
         "status": row["result_status"],
         "path": metadata["path"],
     }

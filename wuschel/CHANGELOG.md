@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0b37 - Klassen-Umzug und Wiedergabe korrigiert
+
+- Wuschel schließt die Lesetransaktion vor der Berechnung großer Katalog-Entwürfe.
+- Bei einem Abbruch siehst du den Fehlercode. Deine Eingaben bleiben für einen weiteren Versuch erhalten.
+- Wuschel wertet wiederholte Meldungen zum selben Titel auch nach dem Katalogabgleich aus. [#203](https://github.com/Levtos/wuschel/issues/203)
+
 ## 1.0.0b36 - Fällige Verträge gezielt auswerten
 
 - Wuschel bewertet beim Zeittakt fällige Verträge und ihre Abhängigkeiten. Bei neuen Zuständen berechnet Wuschel die betroffenen Vertragswerte.

@@ -162,12 +162,16 @@ async def accepted(client, headers, clock, method, path, body=None, *, result_st
     async with asyncio.timeout(180):
         while True:
             async with client.get(location + "/result", headers=headers) as response:
-                value = await response.json()
+                try:
+                    value = await response.json()
+                except ValueError:
+                    pytest.fail(f"{path} returned non-JSON status {response.status}")
                 if response.status != 202:
                     assert response.status == result_status, (
                         path,
                         response.status,
                         value.get("error"),
+                        value.get("failure_reason"),
                     )
                     return value
             await clock.sleep(0.2)

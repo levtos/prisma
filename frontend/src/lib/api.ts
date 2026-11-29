@@ -39,6 +39,7 @@ export class ApiError extends Error {
   readonly changedEntries: ChangedEntry[];
   measurements?: LoadMeasurement[];
   waitSeconds?: number;
+  failureReason?: string;
   beforeExecution = false;
   constructor(status: number, code: string, issues: Issue[], detail: string, changedEntries: ChangedEntry[] = []) {
     super(detail);
@@ -71,6 +72,7 @@ interface ErrorBody {
   issues?: Issue[];
   measurements?: LoadMeasurement[];
   wait_seconds?: number;
+  failure_reason?: string;
   details?: { location?: (string | number)[]; type?: string }[] | { changed_entries?: ChangedEntry[] };
 }
 
@@ -140,6 +142,7 @@ async function request(path: string, options: RequestOptions, reserved = false):
       body?.details && !Array.isArray(body.details) ? body.details.changed_entries ?? [] : []);
     error.measurements = body?.measurements;
     error.waitSeconds = body?.wait_seconds;
+    error.failureReason = body?.failure_reason;
     throw error;
   }
   return response;
@@ -226,13 +229,13 @@ const MESSAGES: Record<string, string> = {
   rate_limited: uiText("lib.api.zu_viele_anfragen_weitere_anfragen_warten_diese__545695"),
 };
 
-export function describeError(error: unknown): string {
+export function describeError(error: unknown, fallback = uiText('alpha9.form.unavailable')): string {
   if (error instanceof ActionCancelled) return '';
   if (error instanceof ApiError) {
     if (error.code === 'ingress_session_expired') return uiText('b22.connection.reload');
     if (error.kind === 'auth') return uiText("lib.api.keine_berechtigung_fur_diese_aktion_a1a527");
     if (error.kind === 'rate_limited') return MESSAGES.rate_limited!;
-    return MESSAGES[error.code] ?? (hasTranslation(`codes.${error.code}`) ? uiText(`codes.${error.code}`) : uiText('alpha9.form.unavailable'));
+    return MESSAGES[error.code] ?? (hasTranslation(`codes.${error.code}`) ? uiText(`codes.${error.code}`) : fallback);
   }
-  return uiText('alpha9.form.unavailable');
+  return fallback;
 }
