@@ -420,6 +420,8 @@ explizit abgewiesen; Clock-/Temporal-/Deadline-Scheduling wird dadurch nicht bes
 `safe_default`, `hold_last`, freie Ausdrücke, Secrets.
 
 ### 10.3 Revisionen, Drafts, Validierung, Aktivierung, Rollback
+
+> **Ersetzt durch [ADR 0035](../adr/0035-objektweises-speichern.md)** für Verträge, Quellen, Verknüpfungen, Abhängigkeiten, Kataloge, Klassen und Katalogeinträge: objektweises Speichern mit Vorschau, kein Gesamtstand-Entwurf, kein Rollback. Für Vorlagen gilt dieser Abschnitt weiter.
 - Die aktive Registry liegt in PostgreSQL. Revisionen sind unveränderlich, fortlaufend und mit SHA-256
   über die kanonische Serialisierung versehen. Es gibt genau eine aktive Revision.
 - Drafts sind persistiert, haben OCC (`draft_version`) und werden **nie ausgewertet**.
