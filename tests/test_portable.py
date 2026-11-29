@@ -8,6 +8,7 @@ from core_contracts.portable_stage_work import prepare_stage
 from tests.conftest import activate, activate_draft
 
 from .test_managed_catalog import configured, request
+from .test_runtime import obs
 
 
 async def export(runtime, **kwargs):
@@ -87,6 +88,46 @@ async def test_plan_and_activation_races_leave_contents_unchanged(runtime, confi
     await runtime.submit("catalog_write", {"request": request(runtime, revision=1)})
     # Identical request changes no head, so activation remains valid.
     await activate_draft(runtime, imported, expected_active_revision=1)
+
+
+async def test_import_and_activation_allow_runtime_context_changes(runtime, config):
+    await activate(runtime, config)
+    await runtime.submit("observation", obs(runtime))
+    package = await export(runtime)
+    initial = await plan(runtime, package)
+    assert initial["context_effects"] == []
+
+    runtime.state = runtime.state.clone()
+    original = runtime.state.tables["node_state"]["fixture.echo"]
+    runtime.state.tables["node_state"]["fixture.echo"] = {
+        **original,
+        "fingerprint": "unproven-synthetic-context",
+        "temporal": {},
+    }
+    updated = await plan(runtime, package)
+    assert updated["context_effects"] != initial["context_effects"]
+    assert updated["plan_digest"] == initial["plan_digest"]
+    draft = await stage(runtime, package, initial)
+
+    comparison = await runtime.submit("draft_preview", {"draft_id": draft["draft_id"]})
+    assert comparison["context_effects"]
+    runtime.state = runtime.state.clone()
+    runtime.state.tables["node_state"]["fixture.echo"] = original
+    refreshed = await runtime.submit("draft_preview", {"draft_id": draft["draft_id"]})
+    assert refreshed["context_effects"] == []
+    assert refreshed["comparison_digest"] == comparison["comparison_digest"]
+    await runtime.submit(
+        "activate",
+        {
+            "draft_id": draft["draft_id"],
+            "draft_version": draft["draft_version"],
+            "request_id": str(uuid4()),
+            "comparison_digest": comparison["comparison_digest"],
+            "confirmations": comparison["required_confirmations"],
+            "expected_active_revision": 1,
+        },
+    )
+    assert runtime.state.active_revision == 2
 
 
 @pytest.mark.asyncio
