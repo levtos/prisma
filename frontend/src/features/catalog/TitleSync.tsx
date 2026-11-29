@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '@/i18n';
 import { codeLabel } from '@/i18n/codes';
 import { api, describeError } from '@/lib/api';
@@ -26,72 +26,127 @@ interface Row { catalog_id: string; old_class: string; new_class: string; master
   after: { key: string; display_name: string; reviewed_at?: string; hidden_at?: string;
     tc_metadata?: { artist?: string; title?: string; telemetry?: { seen_count: number; first_seen?: string; last_seen?: string } } } }
 interface Page extends Preview { items: Row[] }
+interface SyncSession {
+  runId: string;
+  requestId: string;
+  expected: number;
+  preview: Page | null;
+  complete: boolean;
+  error: string;
+  message: string;
+  work?: { token: string; startedAt: number };
+  cancelToken?: string;
+}
 export interface SyncCatalog { catalog_id: string; version: number; device_scope?: string | null; display_name?: string }
 const date = (value?: string) => value ? new Date(value).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : t('b18.empty');
+const sessionKey = ['title-sync-session'] as const;
+const idle: SyncSession = { runId: '', requestId: '', expected: 0, preview: null, complete: false, error: '', message: '' };
+
+function Elapsed({ since }: { since: number }) {
+  const seconds = () => Math.max(0, Math.floor((Date.now() - since) / 1000));
+  const [elapsed, setElapsed] = useState(seconds);
+  useEffect(() => {
+    setElapsed(seconds());
+    const timer = window.setInterval(() => setElapsed(seconds()), 250);
+    return () => window.clearInterval(timer);
+  }, [since]);
+  return <span role="timer" aria-live="off">{t('b38.elapsed', { seconds: elapsed })}</span>;
+}
 
 export function TitleSync({ catalogs }: { catalogs: SyncCatalog[] }) {
-  const active = useActiveRevision(); const cache = useQueryClient();
-  const [open, setOpen] = useState(false); const [preview, setPreview] = useState<Preview | null>(null);
-  const [items, setItems] = useState<Row[]>([]); const [mapping, setMapping] = useState<Mapping | null>(null);
-  const [dirty, setDirty] = useState(false); const [busy, setBusy] = useState(false); const [complete, setComplete] = useState(false);
-  const [error, setError] = useState(''); const [message, setMessage] = useState('');
+  const active = useActiveRevision();
+  const cache = useQueryClient();
+  const { data: session = idle } = useQuery<SyncSession>({ queryKey: sessionKey, queryFn: skipToken, gcTime: Infinity });
+  const [open, setOpen] = useState(() => !!cache.getQueryData<SyncSession>(sessionKey)?.runId);
+  const [mappingEdit, setMappingEdit] = useState<Mapping | null>(null);
   const [device, setDevice] = useState(''); const [change, setChange] = useState('');
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
-  const requestId = useRef(uuid()); const sequence = useRef(0); const runId = useRef('');
-  const readController = useRef<AbortController | null>(null);
-  const expected = useRef(0);
-  const release = (id: string) => api('title-sync/cancel', { method: 'POST', body: { plan_id: id } });
-  useEffect(() => () => { ++sequence.current; readController.current?.abort(); if (runId.current) void release(runId.current).catch(() => {}); }, []);
-  const loadPage = async (id: string, signal?: AbortSignal) => api<Page>(`title-sync/page?${new URLSearchParams({ plan_id: id })}`, { signal });
-  const read = async (edit = false) => {
-    const serial = ++sequence.current; setBusy(true); setError(''); setMessage(''); setOpen(true);
-    const controller = new AbortController(); readController.current = controller;
-    expected.current = active.data?.revision ?? 0;
-    try {
-      if (!edit && runId.current) await release(runId.current);
-      if (serial !== sequence.current) return;
-      const id = edit ? preview!.plan_id : uuid(); runId.current = id;
-      const result = await api<Preview>('title-sync/preview', { method: 'POST', interactive: true, signal: controller.signal, body: {
-        expected_active_revision: expected.current,
-        ...(edit && mapping ? { plan_id: id, mapping, expected_mapping_version: preview!.mapping_version } : { run_id: id }),
-      } });
-      if (serial !== sequence.current) { void release(result.plan_id).catch(() => {}); return; }
-      runId.current = result.plan_id;
-      const page = await loadPage(result.plan_id, controller.signal);
-      if (serial !== sequence.current) return;
-      setPreview(page); setItems(page.items); setMapping(page.mapping); setDirty(false); setComplete(false);
-      requestId.current = uuid(); setDevice(''); setChange('');
-    } catch (failure) { if (serial === sequence.current) { setError(describeError(failure)); if (!edit) setPreview(null); void cache.invalidateQueries({ queryKey: ['registry', 'active'] }); } }
-    finally { if (serial === sequence.current) setBusy(false); }
+  const { preview, complete, error, message, work } = session;
+  const busy = work !== undefined || session.cancelToken !== undefined;
+  const items = complete ? [] : preview?.items ?? [];
+  const mapping = mappingEdit ?? preview?.mapping ?? null;
+  const dirty = mappingEdit !== null;
+  const loadPage = (id: string) => api<Page>(`title-sync/page?${new URLSearchParams({ plan_id: id })}`);
+  const currentWork = (token: string) => cache.getQueryData<SyncSession>(sessionKey)?.work?.token === token;
+  const finish = (token: string, patch: Partial<SyncSession>) => {
+    cache.setQueryData<SyncSession>(sessionKey, previous =>
+      previous?.work?.token === token ? { ...previous, ...patch, work: undefined } : previous);
   };
+
+  const read = async (edit = false) => {
+    const previous = cache.getQueryData<SyncSession>(sessionKey);
+    if (previous?.work || previous?.cancelToken || (edit && (!preview || !mapping))) return;
+    setOpen(true);
+    const id = edit && preview ? preview.plan_id : uuid();
+    const expected = active.data?.revision ?? 0;
+    const token = uuid();
+    cache.setQueryData<SyncSession>(sessionKey, {
+      ...session, runId: id, expected, error: '', message: '', work: { token, startedAt: Date.now() },
+    });
+    try {
+      const result = await api<Preview>('title-sync/preview', { method: 'POST', interactive: true, body: {
+        expected_active_revision: expected,
+        ...(edit && preview && mapping ? { plan_id: id, mapping, expected_mapping_version: preview.mapping_version } : { run_id: id }),
+      } });
+      if (!currentWork(token)) return;
+      cache.setQueryData<SyncSession>(sessionKey, previous =>
+        previous?.work?.token === token ? { ...previous, runId: result.plan_id } : previous);
+      const page = await loadPage(result.plan_id);
+      if (!currentWork(token)) return;
+      finish(token, { preview: page, complete: false, requestId: uuid() });
+    } catch (failure) {
+      finish(token, { error: describeError(failure), ...(edit ? {} : { preview: null }) });
+      void cache.invalidateQueries({ queryKey: ['registry', 'active'] });
+    }
+  };
+  useEffect(() => { setMappingEdit(null); setDevice(''); setChange(''); }, [session.requestId]);
+
   const apply = async () => {
-    if (!preview || dirty || !preview.can_apply || complete || expected.current !== active.data?.revision) return;
-    const serial = sequence.current; setBusy(true); setError(''); setMessage('');
+    const previous = cache.getQueryData<SyncSession>(sessionKey);
+    if (!preview || dirty || !preview.can_apply || complete || session.expected !== active.data?.revision
+      || previous?.work || previous?.cancelToken) return;
+    const token = uuid();
+    cache.setQueryData<SyncSession>(sessionKey, {
+      ...session, error: '', message: '', work: { token, startedAt: Date.now() },
+    });
     try {
       const result = await api<{ changed: number; complete: boolean; page: number }>('title-sync/apply', { method: 'POST', interactive: true, body: {
-        plan_id: preview.plan_id, plan_digest: preview.plan_digest, request_id: requestId.current,
+        plan_id: preview.plan_id, plan_digest: preview.plan_digest, request_id: session.requestId,
       } });
-      if (serial !== sequence.current) return;
-      setMessage(t(result.complete ? 'b18.finished' : 'b18.pageSaved', { page: result.page }));
-      if (result.complete) { setComplete(true); setItems([]); setPreview({ ...preview, can_apply: false }); }
+      if (!currentWork(token)) return;
+      const progress = t(result.complete ? 'b18.finished' : 'b18.pageSaved', { page: result.page });
+      if (result.complete) finish(token, { complete: true, message: progress });
       else {
         const next = await loadPage(preview.plan_id);
-        if (serial !== sequence.current) return;
-        setPreview(next); setMapping(next.mapping); setItems(next.items); requestId.current = uuid();
+        finish(token, { preview: next, message: progress, requestId: uuid() });
       }
       await cache.invalidateQueries({ queryKey: ['catalog-entries'] });
       await cache.invalidateQueries({ queryKey: ['catalog-history'] });
-    } catch (failure) { if (serial === sequence.current) { setError(describeError(failure)); void cache.invalidateQueries({ queryKey: ['registry', 'active'] }); } }
-    finally { if (serial === sequence.current) setBusy(false); }
+    } catch (failure) {
+      finish(token, { error: describeError(failure) });
+      void cache.invalidateQueries({ queryKey: ['registry', 'active'] });
+    }
   };
   const abort = async () => {
-    ++sequence.current; readController.current?.abort(); setError(''); const id = runId.current; runId.current = '';
-    setBusy(false); setOpen(false); setPreview(null); setItems([]);
-    if (id) { try { await release(id); } catch (failure) { setOpen(true); setError(describeError(failure)); } }
+    const snapshot = cache.getQueryData<SyncSession>(sessionKey) ?? idle;
+    setOpen(false);
+    if (!snapshot.runId || snapshot.cancelToken) return;
+    const token = uuid();
+    cache.setQueryData<SyncSession>(sessionKey, { ...snapshot, cancelToken: token });
+    try {
+      await api('title-sync/cancel', { method: 'POST', body: { plan_id: snapshot.runId } });
+      cache.setQueryData<SyncSession>(sessionKey, previous => previous?.cancelToken === token ? idle : previous);
+    } catch (failure) {
+      if (cache.getQueryData<SyncSession>(sessionKey)?.cancelToken === token) {
+        cache.setQueryData<SyncSession>(sessionKey, previous =>
+          previous?.cancelToken === token ? { ...previous, cancelToken: undefined, error: describeError(failure) } : previous);
+        setOpen(true);
+      }
+    }
   };
   const update = (key: string, patch: Partial<Target>) => {
     const value = mapping ?? { mappings: {}, standalone: [] };
-    setMapping({ ...value, mappings: { ...value.mappings, [key]: { catalog_id: '', definition_version: 1, scope: catalogs.find(c => c.catalog_id === patch.catalog_id)?.device_scope ?? '', profile: 'music', ...value.mappings[key], ...patch } } }); setDirty(true);
+    setMappingEdit({ ...value, mappings: { ...value.mappings, [key]: { catalog_id: '', definition_version: 1, scope: catalogs.find(c => c.catalog_id === patch.catalog_id)?.device_scope ?? '', profile: 'music', ...value.mappings[key], ...patch } } });
   };
   const locked = busy || complete || (preview?.page ?? 1) > 1;
   const filtered = items.filter(row => (!device || row.catalog_id === device) && (!change || row.change === change));
@@ -116,7 +171,7 @@ export function TitleSync({ catalogs }: { catalogs: SyncCatalog[] }) {
         )}</ul></Notice>}
         {!!preview.error_groups.length && <section aria-label={t('b18.findings')}>{preview.error_groups.map((group, index) => <details key={index} onToggle={event => { const shown = event.currentTarget.open; setExpanded(previous => ({ ...previous, [index]: shown })); }}><summary>{contextName(group.context)} · {codeLabel(group.reason)} · {t('b18.findingCount', { n: group.count })}</summary>
         {expanded[index] && <ul>{group.details.map((finding, i) => <li key={i}>{finding.key ? titleLabel({ key: finding.key }) : t('b18.sourceRow', { n: finding.row })}
-          {finding.standalone_key && group.reason === 'title_sync_variant_override' && <Button disabled={locked} onClick={() => { if (mapping) { setMapping({ ...mapping, standalone: [...mapping.standalone, finding.standalone_key!] }); setDirty(true); } }}>{t('b17.standalone')}</Button>}</li>)}</ul>}
+          {finding.standalone_key && group.reason === 'title_sync_variant_override' && <Button disabled={locked} onClick={() => { if (mapping) setMappingEdit({ ...mapping, standalone: [...mapping.standalone, finding.standalone_key!] }); }}>{t('b17.standalone')}</Button>}</li>)}</ul>}
       </details>)}</section>}
       <Notice tone="warn">{t('b18.tcWins')}</Notice>
       <div className="flex flex-wrap gap-4">
@@ -134,12 +189,15 @@ export function TitleSync({ catalogs }: { catalogs: SyncCatalog[] }) {
     </>}
     <div className="sticky bottom-0 z-10 space-y-3 border-t border-line bg-panel p-3">
       <div className="flex flex-wrap gap-3">
-        <Button variant="primary" disabled={busy || dirty || !preview?.can_apply || !items.length || complete || expected.current !== active.data?.revision} onClick={() => void apply()}>{t('b18.applyPage')}</Button>
+        <Button variant="primary" disabled={busy || dirty || !preview?.can_apply || !items.length || complete || session.expected !== active.data?.revision} onClick={() => void apply()}>{t('b18.applyPage')}</Button>
         <Button disabled={busy} onClick={() => void read()}>{t('b17.syncAgain')}</Button>
-        <Button onClick={() => void abort()}>{t('b18.abort')}</Button>
+        <Button onClick={() => setOpen(false)}>{t('alpha7.restart.close')}</Button>
+        <Button disabled={session.cancelToken !== undefined} onClick={() => void abort()}>{t('b18.abort')}</Button>
       </div><div aria-live="polite">{busy && <p role="status">{t('b18.busy')}</p>}{error && <Notice tone="bad">{error}</Notice>}{message && <Notice tone="ok">{message}</Notice>}</div>
+      {work && <Elapsed key={work.token} since={work.startedAt} />}
     </div>
   </section>;
   const host = document.getElementById('title-sync-panel');
-  return <><Button variant="primary" disabled={busy || !catalogs.length || active.data === undefined} onClick={() => void read()}>{t('b17.sync')}</Button>{host && panel ? createPortal(panel, host) : panel}</>;
+  return <><Button variant="primary" disabled={!session.runId && (!catalogs.length || active.data === undefined)}
+    onClick={() => { if (session.runId) setOpen(true); else void read(); }}>{t(session.runId && !open ? 'b38.showSync' : 'b17.sync')}</Button>{host && panel ? createPortal(panel, host) : panel}</>;
 }
