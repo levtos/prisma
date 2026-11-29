@@ -16,6 +16,7 @@ import pytest
 from core_contracts.b38_backup import B37_TABLES, restore_b37
 from core_contracts.clock import FakeClock, SystemClock
 from core_contracts.extensions.catalog.managed_catalog import identity
+from core_contracts.ha_projection import snapshot as ha_snapshot
 from core_contracts.model import canonical, checksum
 from core_contracts.object_migration import prepare_object_storage
 from core_contracts.object_storage import (
@@ -38,6 +39,7 @@ from core_contracts.text_rules import normalize_key
 
 from .conftest import activate
 from .test_core import NOW
+from .test_declarative import definition, registry
 from .test_managed_catalog import configured, request
 from .test_postgres import MIGRATIONS
 from .test_postgres import database as database
@@ -404,13 +406,15 @@ async def _measured_start(store):
 
 
 async def test_startup_from_10_000_entry_rows_preserves_runtime_values(
-    database, config, record_property
+    database, config, record_property, monkeypatch
 ):
     legacy = PostgresStore(database, MIGRATIONS, tls=False)
     await legacy.open()
     runtime = Runtime(legacy, FakeClock(NOW), type_registry())
     await runtime.start()
     try:
+        registry(config, definition())
+        config["contracts"][0]["ha_projection"] = True
         await activate(runtime, configured(config))
         await runtime.submit("observation", obs(runtime))
         await runtime.submit("catalog_write", {"request": request(runtime)})
@@ -455,6 +459,11 @@ async def test_startup_from_10_000_entry_rows_preserves_runtime_values(
         await reference.submit("observation", observation)
         expected_field = reference.snapshot()["contracts"]["fixture.echo"]["fields"]["value"]
         assert expected_field["value"] is True
+        expected_projection = [
+            {key: value for key, value in row.items() if key != "since_at"}
+            for row in ha_snapshot(reference, include_fields=False)["contracts"]
+        ]
+        assert len(expected_projection) == 1
     finally:
         await reference.stop()
         await legacy.close()
@@ -470,6 +479,10 @@ async def test_startup_from_10_000_entry_rows_preserves_runtime_values(
     finally:
         await rows.close()
 
+    async def require_database_comparison(*_args):
+        raise AssertionError("row startup read the complete catalog history")
+
+    monkeypatch.setattr(rows, "managed_entries", require_database_comparison)
     restarted, row_ms, row_lag = await _measured_start(rows)
     try:
         assert restarted.state.tables["catalog_head"][catalog]["entries"] == entries
@@ -479,6 +492,10 @@ async def test_startup_from_10_000_entry_rows_preserves_runtime_values(
         assert {field: actual[field] for field in ("value", "status", "quality")} == {
             field: expected_field[field] for field in ("value", "status", "quality")
         }
+        assert [
+            {key: value for key, value in row.items() if key != "since_at"}
+            for row in ha_snapshot(restarted, include_fields=False)["contracts"]
+        ] == expected_projection
         staged = restarted.state.clone()
         staged.tables["catalog_head"][catalog] = {"entries": {}}
         with pytest.raises(ValueError, match="object_storage_legacy_write"):

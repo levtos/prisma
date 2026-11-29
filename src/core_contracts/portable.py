@@ -756,7 +756,10 @@ def preview(
 
             effects.extend(context_effects(probe, active, planned, runtime.types, latches))
         result["context_effects"] = effects
-    result["plan_digest"] = checksum(result)
+    # Effects explain the preview, but describe runtime state that can change before saving.
+    result["plan_digest"] = checksum(
+        {key: value for key, value in result.items() if key != "context_effects"}
+    )
     return result
 
 

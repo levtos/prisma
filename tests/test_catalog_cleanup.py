@@ -139,22 +139,24 @@ async def test_unselected_new_and_changed_sightings_do_not_block_cleanup_and_are
     assert all(row["seen_count"] == 0 for row in runtime.state.tables["catalog_sighting"].values())
 
 
-async def test_selected_sighting_changed_since_preview_conflicts_with_named_entry(runtime, config):
+async def test_selected_sighting_after_preview_keeps_its_new_playback(runtime, config):
     catalog = await populated(runtime, config)
     first = next(iter(runtime.state.tables["catalog_sighting"].values()))
     plan = await runtime.submit(
-        "catalog_cleanup_preview", initial(catalog, selected=[first["identity"]])
+        "catalog_cleanup_preview",
+        initial(catalog, selected=[first["identity"]], reset_counters=False),
     )
+    runtime.clock.advance(1)
     state = runtime.state.clone()
-    state.tables["catalog_sighting"][head_key(catalog) + ":" + first["identity"]]["seen_count"] += 1
+    key = head_key(catalog) + ":" + first["identity"]
+    state.tables["catalog_sighting"][key]["seen_count"] += 1
+    state.tables["catalog_sighting"][key]["last_seen"] = runtime.clock.now_utc().isoformat()
+    state.tables["catalog_head"]["unrelated"] = {"revision": 100}
     await runtime._commit(state)
-    before = runtime.state.model_dump()
-    with pytest.raises(ValueError, match="catalog_cleanup_conflict") as caught:
-        await runtime.submit("catalog_cleanup_apply", application(plan))
-    assert caught.value.details["changed_entries"] == [
-        {"identity": first["identity"], "key": first["key"]}
-    ]
-    assert runtime.state.model_dump() == before
+    answer = await runtime.submit("catalog_cleanup_apply", application(plan))
+    assert answer["removed"] == 0
+    assert runtime.state.tables["catalog_sighting"][key]["seen_count"] == 2
+    assert runtime.state.tables["catalog_head"]["unrelated"]["revision"] == 100
 
 
 async def test_real_unselected_playback_after_preview_survives_cleanup_with_zero_counter(
@@ -180,7 +182,7 @@ async def test_real_unselected_playback_after_preview_survives_cleanup_with_zero
     assert remaining[0]["key"] == canonical(["Synthetic Artist A", "Synthetic New Playback"])
 
 
-async def test_selected_playback_change_returns_http_409_with_named_entry(
+async def test_cleanup_api_accepts_the_plan_and_preserves_recent_playback(
     runtime, config, aiohttp_client, tmp_path
 ):
     from tests.test_beta_media import observe
@@ -194,7 +196,7 @@ async def test_selected_playback_change_returns_http_409_with_named_entry(
     _, client, headers = await api_client(runtime, aiohttp_client, tmp_path)
     response = await client.post(
         "/api/v1/catalogs/cleanup/preview",
-        json=initial(catalog, selected=[first["identity"]]),
+        json=initial(catalog, selected=[first["identity"]], reset_counters=False),
         headers=headers,
     )
     assert response.status == 200
@@ -203,17 +205,14 @@ async def test_selected_playback_change_returns_http_409_with_named_entry(
     await observe(runtime, "applicable", True)
     await advance(runtime, 2)
     assert next(iter(runtime.state.tables["catalog_sighting"].values()))["seen_count"] == 2
-    before = runtime.state.model_dump()
     response = await client.post(
         "/api/v1/catalogs/cleanup/apply", json=application(plan), headers=headers
     )
-    assert response.status == 409
+    assert response.status == 200
     body = await response.json()
-    assert body["error"] == "catalog_cleanup_conflict"
-    assert body["details"]["changed_entries"] == [
-        {"identity": first["identity"], "key": first["key"]}
-    ]
-    assert runtime.state.model_dump() == before
+    assert body["removed"] == 0
+    remaining = next(iter(runtime.state.tables["catalog_sighting"].values()))
+    assert remaining["identity"] == first["identity"] and remaining["seen_count"] == 2
 
 
 async def test_cleanup_commit_failure_leaves_runtime_content_and_counts_unchanged(runtime, config):

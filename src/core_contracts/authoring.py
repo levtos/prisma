@@ -195,7 +195,7 @@ def comparison(runtime: Any, state: Any, draft: dict[str, Any]) -> dict[str, Any
     }
     result["comparison_digest"] = checksum(
         {
-            "result": result,
+            "result": {key: value for key, value in result.items() if key != "context_effects"},
             "draft": draft,
             "heads": state.tables["catalog_head"],
             "editorial": state.tables["editorial_current"],

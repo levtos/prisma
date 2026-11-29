@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from core_contracts import slots
 from core_contracts.model import checksum, semantic_fingerprint
-from core_contracts.persistence import PostgresStore, State
+from core_contracts.persistence import State
 from core_contracts.quality import FieldValue
 
 if TYPE_CHECKING:
@@ -559,7 +559,7 @@ async def verify_stored_heads(store: Any, state: State, config: Any) -> None:
     for catalog in config.catalogs:
         if isinstance(catalog, ManagedCatalog):
             current = head(state, catalog)
-            if isinstance(store, PostgresStore) and store.object_storage:
+            if getattr(store, "object_storage", False):
                 await store.verify_object_catalog_history(head_key(catalog), current["revision"])
                 continue
             history = await historical_entries(store, catalog, current["revision"])
