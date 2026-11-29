@@ -3,6 +3,7 @@ import { api, describeError } from '@/lib/api';
 import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { PageHeader, Panel } from '@/components/ui/layout';
+import { ElapsedTime } from '@/components/ElapsedTime';
 import { useOperatingState } from './state';
 
 const jobNames: Array<[string, string]> = [
@@ -58,6 +59,9 @@ export default function JobsPage() {
               <div>
                 <p className="font-semibold">{jobName(job.path)}</p>
                 <p className="text-sm text-muted">{t(job.phase === 'running' && job.cancellable === false ? 'work.phase.committing' : `work.phase.${job.phase}`)} · {new Date(job.created_at).toLocaleString('de-DE')}</p>
+                {(job.phase === 'waiting' || job.phase === 'running') && <p className="text-sm text-muted">
+                  <ElapsedTime since={Date.parse(job.created_at)} />
+                </p>}
                 {job.phase === 'failed' && <p className="text-sm">{t(failureReasons.get(job.error ?? '') ?? 'work.jobFailed')}{job.failure_reason && ` ${t('work.error.code', { code: job.failure_reason })}`}</p>}
               </div>
               {(job.phase === 'failed' || (job.cancellable ?? (job.phase === 'waiting' || job.phase === 'running'))) && (

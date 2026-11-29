@@ -4,6 +4,7 @@
 
 - Bei der Umstellung sichert Wuschel den bisherigen Datenbankstand automatisch. Ein geprüfter Befehl stellt ihn für b37 wieder her.
 - Der Titelabgleich zeigt, wie lange er läuft. Beim Schließen oder Seitenwechsel arbeitet er weiter.
+- In der Auftragsübersicht siehst du, wie lange wartende und laufende Aufträge schon offen sind.
 - Wuschel übernimmt die aktive Konfiguration und die Katalogeinträge in einzelne Zeilen. Offene Altentwürfe bleiben im Archiv erhalten. [#208](https://github.com/Levtos/wuschel/issues/208)
 
 ## 1.0.0b37 - Klassen-Umzug und Wiedergabe korrigiert

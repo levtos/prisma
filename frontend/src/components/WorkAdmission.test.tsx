@@ -67,6 +67,23 @@ it('shows the failure reason and lets you dismiss the finished failure', async (
   expect(fake.calls.some(call => call.path === `work/jobs/${jobId}` && call.method === 'DELETE')).toBe(true);
 });
 
+it('shows elapsed time for queued and running work', async () => {
+  const fake = installFakeApi();
+  const started = Date.now();
+  fake.routes.push({ match: /^system\/state$/, respond: () => reply(200, {
+    work: { available: true, jobs: [
+      { id: jobId, path: 'catalogs/care/write', phase: 'waiting', created_at: new Date(started - 60_000).toISOString() },
+      { id: 'running', path: 'title-sync/preview', phase: 'running', created_at: new Date(started - 10_000).toISOString() },
+      { id: 'failed', path: 'portable/preview', phase: 'failed', created_at: new Date(started).toISOString() },
+    ] },
+  }) });
+  wrap(<JobsPage />);
+  const timers = await screen.findAllByRole('timer');
+  expect(timers).toHaveLength(2);
+  expect(timers[0]).toHaveTextContent(/6\d s vergangen/);
+  expect(timers[1]).toHaveTextContent(/1\d s vergangen/);
+});
+
 it('ends the request on server cancellation without sending the action again', async () => {
   const fake = mount();
   fake.routes.push({ match: result, respond: () => reply(409, { error: 'work_cancelled' }) });

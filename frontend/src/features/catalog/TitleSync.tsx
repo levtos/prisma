@@ -9,6 +9,7 @@ import { useActiveRevision } from '@/lib/queries';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/form';
 import { Notice } from '@/components/ui/layout';
+import { ElapsedTime } from '@/components/ElapsedTime';
 import { titleKeyParts, titleLabel } from './titleLabel';
 import { catalogLabel, catalogValue, contextLabel } from './catalogLabels';
 
@@ -41,17 +42,6 @@ export interface SyncCatalog { catalog_id: string; version: number; device_scope
 const date = (value?: string) => value ? new Date(value).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : t('b18.empty');
 const sessionKey = ['title-sync-session'] as const;
 const idle: SyncSession = { runId: '', requestId: '', expected: 0, preview: null, complete: false, error: '', message: '' };
-
-function Elapsed({ since }: { since: number }) {
-  const seconds = () => Math.max(0, Math.floor((Date.now() - since) / 1000));
-  const [elapsed, setElapsed] = useState(seconds);
-  useEffect(() => {
-    setElapsed(seconds());
-    const timer = window.setInterval(() => setElapsed(seconds()), 250);
-    return () => window.clearInterval(timer);
-  }, [since]);
-  return <span role="timer" aria-live="off">{t('b38.elapsed', { seconds: elapsed })}</span>;
-}
 
 export function TitleSync({ catalogs }: { catalogs: SyncCatalog[] }) {
   const active = useActiveRevision();
@@ -194,7 +184,7 @@ export function TitleSync({ catalogs }: { catalogs: SyncCatalog[] }) {
         <Button onClick={() => setOpen(false)}>{t('alpha7.restart.close')}</Button>
         <Button disabled={session.cancelToken !== undefined} onClick={() => void abort()}>{t('b18.abort')}</Button>
       </div><div aria-live="polite">{busy && <p role="status">{t('b18.busy')}</p>}{error && <Notice tone="bad">{error}</Notice>}{message && <Notice tone="ok">{message}</Notice>}</div>
-      {work && <Elapsed key={work.token} since={work.startedAt} />}
+      {work && <ElapsedTime key={work.token} since={work.startedAt} />}
     </div>
   </section>;
   const host = document.getElementById('title-sync-panel');
