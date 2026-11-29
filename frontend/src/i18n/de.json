@@ -3812,6 +3812,8 @@
   "b18.finished": "Der Durchlauf ist abgeschlossen. Es sind keine weiteren Seiten zu übernehmen.",
   "b18.pageSaved": "Seite {page} wurde übernommen. Prüfe jetzt die nächste Seite.",
   "b18.busy": "Der Abgleich wird bearbeitet. Andere Funktionen bleiben erreichbar.",
+  "b38.elapsed": "{seconds} s vergangen",
+  "b38.showSync": "Abgleich anzeigen",
   "b18.mappingHint": "Bestätigte Zuordnungen werden mit der ersten erfolgreich übernommenen Seite gespeichert. Vorher kannst du sie mit demselben gelesenen TC-Stand neu prüfen. Danach startest du für Änderungen einen neuen Durchlauf.",
   "b18.findings": "Nicht zuordenbare Titel",
   "b18.findingCount": "{n} Einträge",

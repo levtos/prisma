@@ -174,6 +174,43 @@ it('keeps a failed page and its request ID until manual retry, then shows the ne
   expect(fake.activations).toHaveLength(0);
 });
 
+it('continues on close and navigation, restores progress and shows the finished preview', async () => {
+  const fake = installFakeApi({ revisions: [{ revision: 4, config: emptyRegistry(), checksum: 'synthetic', created_at: preview.at }] });
+  let finish!: (value: Response) => void;
+  fake.routes.push({ match: /^title-sync\/preview$/, respond: () => new Promise(resolve => { finish = resolve; }) });
+  pages(fake);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = (show: boolean) => <QueryClientProvider client={client}>
+    {show ? <TitleSync catalogs={[{ catalog_id: 'synthetic.music', version: 1 }]} /> : <p>Andere Seite</p>}
+  </QueryClientProvider>;
+  const { rerender } = render(view(true));
+  const user = userEvent.setup();
+  const start = screen.getByRole('button', { name: 'Mit Title Classifier abgleichen' });
+  await waitFor(() => expect(start).toBeEnabled());
+  await user.click(start);
+  await waitFor(() => expect(finish).toBeTypeOf('function'));
+  expect(await screen.findByRole('timer')).toBeVisible();
+  const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 4_000);
+  try {
+    expect(await screen.findByText(/4 s vergangen|5 s vergangen/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Schließen' }));
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+    expect(fake.calls.filter(call => call.path === 'title-sync/cancel')).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Abgleich anzeigen' }));
+    expect(await screen.findByRole('timer')).toBeVisible();
+    rerender(view(false));
+    await act(async () => finish(reply(200, preview)));
+    await waitFor(() => expect(fake.calls.some(call => call.path.startsWith('title-sync/page'))).toBe(true));
+    rerender(view(true));
+    expect(await screen.findByRole('table')).toBeVisible();
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+    expect(fake.calls.filter(call => call.path === 'title-sync/preview')).toHaveLength(1);
+    expect(fake.calls.filter(call => call.path === 'title-sync/cancel')).toHaveLength(0);
+  } finally {
+    now.mockRestore();
+  }
+});
+
 it('opens the complete catalog page and bulk editor on an insecure context using getRandomValues', async () => {
   const random = vi.fn(crypto.getRandomValues.bind(crypto));
   vi.stubGlobal('crypto', { getRandomValues: random });
