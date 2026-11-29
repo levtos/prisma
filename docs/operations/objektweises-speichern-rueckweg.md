@@ -1,0 +1,38 @@
+# Von Wuschel b38 auf b37 zurückgehen
+
+Beim ersten Start mit vorhandenem b37-Datenstand legt Wuschel vor der
+Zeilenmigration Kopien seiner Tabellen in derselben PostgreSQL-Datenbank
+an. Die Tabellen haben das Präfix `cc_pre_b38_`. Dazu gehören Wahrheiten,
+Konfiguration, Kataloge, Aufträge und die Versionsliste des Datenbankschemas.
+Im Startlog erscheinen die kopierten Tabellen und die Anzahl der überprüften
+Objekte. Für Kopien und Archiv muss genügend Platz in der Datenbank sein.
+
+1. Wuschel kontrolliert stoppen. Der Rückweg-Befehl übernimmt dieselbe
+   Schreibersperre wie Wuschel und beendet sich andernfalls mit
+   `b38_restore_writer_running`.
+2. Im ausgecheckten b38-Quellstand eine Shell mit `PGHOST`, `PGPORT`,
+   `PGDATABASE`, `PGUSER` und den üblichen TLS-Einstellungen für dieselbe
+   Wuschel-Datenbank öffnen. Zugangsdaten über `PGPASSFILE` aus einer
+   geschützten Datei beziehen. Den Datenbankbenutzer verwenden, dem die
+   Wuschel-Tabellen gehören.
+3. Den Wiederherstellungsbefehl ausführen.
+
+   ```sh
+   uv run --frozen python -m core_contracts.b38_backup --confirm
+   ```
+
+4. Der Befehl meldet bei Erfolg `b37_restored archive=<ID>`. Er bewahrt den
+   vorherigen b38-Datenstand unter `cc_b38_<ID>_` und die b37-Sicherung unter
+   `cc_b37_<ID>_` auf. Danach die App **1.0.0b37** wieder starten und die
+   Vertragswerte prüfen. Die aktive Datenbank steht dann auf dem Zeitpunkt
+   unmittelbar vor dem b38-Datenumzug.
+
+Zusätzlich kannst du bei gestoppter App einen externen Dump erzeugen und
+getrennt von der Datenbank aufbewahren. Verwende einen geschützten
+PostgreSQL-Service-Eintrag, der auf die Wuschel-Datenbank zeigt.
+
+```sh
+pg_dump --dbname=service=wuschel --format=custom --file=wuschel-pre-b38.dump
+```
+
+Siehe auch den [allgemeinen Backup- und Restore-Ablauf](../operations.md#konsistentes-backup-und-restore).
