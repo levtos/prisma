@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0b38 - Objektweises Speichern (in Vorbereitung)
+
+- Bei der Umstellung sichert Wuschel den bisherigen Datenbankstand automatisch. Ein geprüfter Befehl stellt ihn für b37 wieder her.
+- Wuschel übernimmt die aktive Konfiguration und die Katalogeinträge in einzelne Zeilen. Offene Altentwürfe bleiben im Archiv erhalten. [#208](https://github.com/Levtos/wuschel/issues/208)
+
 ## 1.0.0b37 - Klassen-Umzug und Wiedergabe korrigiert
 
 - Wuschel schließt die Lesetransaktion vor der Berechnung großer Katalog-Entwürfe.

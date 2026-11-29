@@ -42,14 +42,15 @@ berücksichtigen nur wirkliche Vorlagenentwürfe. Alte Revisions- und
 Katalogkopfdokumente werden nach der Umstellung unverändert aufbewahrt.
 
 Der Rückweg braucht einen eigenen Startnachweis. b37 lehnt eine neuere
-Migrationsnummer als `newer_database_schema` ab. Für den Entwurf ist deshalb
-ein Rückweg über den b37-Datenbankstand von vor der Umstellung vorgesehen.
-Für den Nachweis sichern wir einen synthetischen b37-Bestand, migrieren
-eine Kopie und starten b37 wieder auf dem gesicherten Stand. Der erhaltene
-Altbestand allein reicht dafür nicht. Die Live-Anleitung muss den PostgreSQL-
-Stand für den Rückweg benennen. Ein Supervisor-Backup allein enthält eine
-externe Datenbank nicht. Der Rückweg enthält nur den Stand vor b38. Eingaben
-nach der Umstellung wären anschließend erneut zu erfassen.
+Migrationsnummer als `newer_database_schema` ab. Die Migration kopiert
+deshalb die Wuschel-Tabellen einschließlich der Migrationshistorie in
+derselben Datenbank, bevor sie diese verändert. Die Aufteilung und
+Archivierung folgen auf diese Sicherung. Der Betreiber verwendet den
+[Rückweg-Befehl](objektweises-speichern-rueckweg.md). Der Test führt
+denselben Befehl an einem synthetischen Bestand aus und prüft den Start
+mit b37 samt Vertragswert. Die Rückkehr setzt den aktiven Datenstand auf
+den Sicherungszeitpunkt. Der Befehl bewahrt spätere Eingaben und Zustände
+als Datenbankarchiv.
 
 Jede erfolgreiche fachliche Speicherung erhöht den bestehenden globalen
 Konfigurationsstand einmal. Die Nummer bleibt in Beobachtungen, Plänen und
@@ -107,6 +108,12 @@ Der bestehende Wahrheitsweg übernimmt den vorbereiteten Strukturdelta und
 wertet die betroffenen Verträge und ihre abhängigen Verträge mit dem
 aktuellen Laufzeitkontext aus. Fristen und Beobachtungen behalten ihre
 Reihenfolge. Belege und sichtbare Projektion folgen dem dauerhaften Commit.
+Auch im Arbeitsspeicher übernimmt der Schreiber nur die geänderten Objekte
+und Indexeinträge. Pro Speicherung messen die Tests neu validierte Objekte,
+neu berechnete Fingerabdrücke sowie neue Einträge im Struktur-, Fristen- und
+Katalogindex. Bei 300 Verträgen darf eine Einzeländerung diese Arbeit nur
+für die bearbeitete Zeile und ihre tatsächlich betroffenen Abhängigkeiten
+auslösen. Die vollständige Validierung bleibt beim Start und im Vergleichstest.
 Für Traber werden betroffene Ausgabezeilen neu aufgebaut. Ein geänderter
 globaler Stand allein löst keinen HA-Neuaufbau aus. Die Menge der referenzierten
 HA-Entitäten bestimmt, ob das Abo angepasst wird. Wiederanlauf und
@@ -184,6 +191,9 @@ auf ausdrücklichen Klick im dafür vorgesehenen Auftragszustand ab.
   Katalog messen. Ziele sind unter 100 ms beim Öffnen, unter 1 s für
   Vorschau plus Einzeländerung sowie unter 5 s für einen Wechsel über
   5.000 Einträge.
+  Den Wiederanlauf mit 10.000 oder mehr Einträgen getrennt von der einmaligen
+  Migration messen. Referenz für das Startziel ist die b37-Live-Messung
+  mit 7,0 s gesamt und 1,6 s Startstall.
 - **Veröffentlichung.** Volle CI und Claude-Durchsicht des Endstands vor
   Image-Publikation und Store-Promotion. Der Versions-PR enthält den
   vollständigen b38-Changelog. Nach der veröffentlichten Beta prüft Benni
