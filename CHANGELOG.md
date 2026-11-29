@@ -6,6 +6,7 @@
 - Der Titelabgleich zeigt, wie lange er läuft. Beim Schließen oder Seitenwechsel arbeitet er weiter.
 - In der Auftragsübersicht siehst du, wie lange wartende und laufende Aufträge schon offen sind.
 - Wuschel übernimmt die aktive Konfiguration und die Katalogeinträge in einzelne Zeilen. Offene Altentwürfe bleiben im Archiv erhalten. [#208](https://github.com/Levtos/wuschel/issues/208)
+- Wuschel lädt ein geöffnetes Objekt zusammen mit seiner Zeilenversion direkt aus dem Speicher.
 - Beim Neustart lädt Wuschel Register und Kataloge aus den Zeilen. Vertragsverweise löst Wuschel über einen Index auf.
 - Wuschel prüft beim Speichern die betroffenen Zeilenversionen und protokolliert die Änderungen. Die Einträge im Änderungsprotokoll bleiben standardmäßig 30 Tage erhalten.
 

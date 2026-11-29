@@ -42,6 +42,7 @@ from .test_managed_catalog import configured, request
 from .test_postgres import MIGRATIONS
 from .test_postgres import database as database
 from .test_runtime import obs
+from .test_workbench_api import api_client
 
 pytestmark = pytest.mark.postgres
 OBJECT_SCHEMA = MIGRATIONS / "b38" / "012_object_storage.sql"
@@ -499,3 +500,65 @@ async def test_startup_from_10_000_entry_rows_preserves_runtime_values(
     record_property("b38_format_start_ms", row_ms)
     record_property("b38_format_loop_lag_ms", row_lag)
     record_property("b38_migration_open_ms", round(migration_ms, 2))
+
+
+async def test_object_http_reads_one_key_and_its_version(
+    database, config, aiohttp_client, tmp_path, monkeypatch
+):
+    legacy = PostgresStore(database, MIGRATIONS, tls=False)
+    await legacy.open()
+    runtime = Runtime(legacy, FakeClock(NOW), type_registry())
+    await runtime.start()
+    try:
+        await activate(runtime, configured(config))
+        await runtime.submit("catalog_write", {"request": request(runtime)})
+        catalog = checksum(["example.titles", 1])
+        entry_id = next(iter(runtime.state.tables["catalog_head"][catalog]["entries"]))
+    finally:
+        await runtime.stop()
+        await legacy.close()
+
+    rows = PostgresStore(database, MIGRATIONS, tls=False, object_storage=True)
+    await rows.open()
+    runtime = Runtime(rows, FakeClock(NOW), type_registry())
+    await runtime.start()
+    try:
+        api, client, admin = await api_client(runtime, aiohttp_client, tmp_path)
+        calls = []
+        get_object = rows.get_object
+
+        async def counted(key):
+            calls.append(key)
+            return await get_object(key)
+
+        def no_full_read(*_args):
+            raise AssertionError("opening an object read the configuration document")
+
+        with monkeypatch.context() as context:
+            context.setattr(Runtime, "config", property(no_full_read))
+            context.setattr(rows, "get_object", counted)
+            root = "/api/v1/registry/objects"
+            denied = await client.get(
+                f"{root}/contract/fixture.echo",
+                headers={"Authorization": "Bearer " + api.tokens.values["consumer"]},
+            )
+            assert denied.status == 403 and not calls
+            response = await client.get(f"{root}/contract/fixture.echo", headers=admin)
+            assert response.status == 200
+            body = await response.json()
+            assert body["row_version"] == 1 and body["payload"]["contract_id"] == "fixture.echo"
+            assert calls == [ObjectKey(ObjectKind.CONTRACT, "fixture.echo")]
+            response = await client.get(
+                f"{root}/catalog-entry/{entry_id}?catalog=example.titles&version=1", headers=admin
+            )
+            assert response.status == 200
+            assert (await response.json())["row_version"] == 1
+            assert calls[-1] == ObjectKey(ObjectKind.CATALOG_ENTRY, entry_id, catalog)
+            missing = await client.get(f"{root}/contract/fixture.missing", headers=admin)
+            assert missing.status == 404
+            malformed = await client.get(f"{root}/catalog/example.titles", headers=admin)
+            assert malformed.status == 400
+            assert len(calls) == 3
+    finally:
+        await runtime.stop()
+        await rows.close()

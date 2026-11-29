@@ -18,7 +18,8 @@ from . import __version__, slots
 from .authoring import AuthoringError
 from .capabilities import capabilities, configuration_schema, describe_types, reasons
 from .history import HISTORY_TABLES, HistoryQuery
-from .model import canonical
+from .model import canonical, checksum
+from .object_storage import ObjectKey, ObjectKind
 from .operations import OperationsFile
 from .registry import RegistryConfig
 from .retention import EvidenceOutsideRetention
@@ -86,6 +87,7 @@ PARAMETERIZED_ROUTES = (
     (r"evidence/.+", "evidence/{id}"),
     (r"history/.+", "history/{id}"),
     (r"registry/revisions/.+", "registry/revisions/{id}"),
+    (r"registry/objects/[^/]+/[^/]+", "registry/objects/{kind}/{id}"),
     (r"registry/activation-requests/.+", "registry/activation-requests/{id}"),
     (r"work/jobs/[0-9A-Fa-f-]{36}(?:/result)?", "work/jobs/{id}"),
     (r"registry/continuations/[^/]+(?:/(decisions|finish|cancel))?", "registry/continuations/{id}"),
@@ -525,8 +527,11 @@ class API:
 
     async def dispatch(self, request: web.Request) -> web.StreamResponse:
         path, method = request.match_info["path"], request.method
-        runtime, state, config = self.runtime, self.runtime.state, self.runtime.config
         self.authorize(request, path, method)
+        runtime = self.runtime
+        if path.startswith("registry/objects/") and method == "GET":
+            return await self.read_registry_object(request, path)
+        state, config = runtime.state, runtime.config
         if self.work:
             if job_route(method, path):
                 return await self.work.jobs(request, path)
@@ -1152,6 +1157,37 @@ class API:
         else:
             raise web.HTTPNotFound()
         return web.Response(text=canonical(result), content_type="application/json")
+
+    async def read_registry_object(self, request: web.Request, path: str) -> web.Response:
+        store = self.runtime.store
+        parts = path.split("/")
+        if len(parts) != 4 or not getattr(store, "object_storage", False):
+            raise web.HTTPNotFound()
+        try:
+            kind = ObjectKind(parts[2].replace("-", "_"))
+        except ValueError:
+            raise web.HTTPNotFound() from None
+        key = parts[3]
+        scope = ""
+        if kind in {ObjectKind.CATALOG, ObjectKind.DEFINITION, ObjectKind.CATALOG_ENTRY}:
+            try:
+                version = int(request.query["version"])
+                if version < 1:
+                    raise ValueError()
+                if kind == ObjectKind.CATALOG_ENTRY:
+                    scope = checksum([request.query["catalog"], version])
+                else:
+                    key = checksum([key, version])
+            except KeyError, ValueError:
+                raise web.HTTPBadRequest() from None
+        target = ObjectKey(kind, key, scope)
+        row = await store.get_object(target)
+        if row is None:
+            raise web.HTTPNotFound()
+        return web.Response(
+            text=canonical({"payload": row.payload, "row_version": row.version}),
+            content_type="application/json",
+        )
 
     async def websocket(self, request: web.Request) -> web.WebSocketResponse:
         socket = web.WebSocketResponse(max_msg_size=64_000, heartbeat=30)
