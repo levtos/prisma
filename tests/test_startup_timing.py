@@ -6,13 +6,41 @@ from uuid import uuid4
 
 import pytest
 
+from core_contracts import reconfiguration, registry
+from core_contracts import runtime as lane
 from core_contracts.api import API
 from core_contracts.app import JsonFormatter, TextFormatter
 from core_contracts.clock import FakeClock
+from core_contracts.freshness_templates import upgrade_document
 from core_contracts.persistence import MemoryStore, PersistenceUnavailable
 from core_contracts.runtime import Runtime
 from core_contracts.security import Tokens
 from core_contracts.testing.contract_types import type_registry
+
+from .conftest import activate
+
+
+async def test_restart_reuses_one_lineage_for_context_migration_and_observations(
+    runtime, config, monkeypatch
+):
+    await activate(runtime, upgrade_document(config))
+    await runtime.stop()
+    original = registry.legacy_context_compatibility
+    calls = []
+
+    def record(config, types):
+        calls.append(config.fingerprint_version)
+        return original(config, types)
+
+    monkeypatch.setattr(lane, "legacy_context_compatibility", record)
+    monkeypatch.setattr(registry, "legacy_context_compatibility", record)
+    monkeypatch.setattr(reconfiguration, "legacy_context_compatibility", record)
+    restarted = Runtime(runtime.store, runtime.clock, runtime.types)
+    try:
+        await restarted.start()
+        assert calls == [4]
+    finally:
+        await restarted.stop()
 
 
 async def test_memory_start_logs_exactly_one_private_numeric_timing(caplog):
