@@ -84,6 +84,8 @@ class JsonFormatter(logging.Formatter):
                         "epoch_id",
                         "revision",
                         "operation",
+                        "job_id",
+                        "phase",
                         "operation_active",
                         "route",
                         "request_run_ms",

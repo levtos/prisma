@@ -262,10 +262,12 @@ def offer(
             "fingerprint"
         ]
     if pending.get("identity") == key and pending.get("session") == session and same_candidate:
-        pending["expires"] = expires.isoformat() if expires else None
+        # The nested candidate can still belong to the committed tracker.
+        refreshed = {**pending, "expires": expires.isoformat() if expires else None}
         if hierarchy:
-            pending["hierarchy"] = hierarchy
-            pending["display_name"] = hierarchy["display_metadata"].get("title", "")
+            refreshed["hierarchy"] = hierarchy
+            refreshed["display_name"] = hierarchy["display_metadata"].get("title", "")
+        tracker["pending"] = refreshed
         return
     delay = hierarchy.get("stability_s", STABLE_SECONDS) if hierarchy else STABLE_SECONDS
     if (

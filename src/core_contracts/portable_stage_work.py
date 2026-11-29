@@ -37,15 +37,16 @@ async def prepare_stage(
             raise ValueError("import_plan_conflict")
         return previous["result"], None
 
-    state = runtime.state.catalog_clone()
     package = request_package(payload)
+    restored = await runtime._portable_numbers(payload, package)
+    state = runtime.state.catalog_clone()
     draft = stage(
         runtime,
         state,
         payload,
         payload.get("_actor"),
         runtime.clock.now_utc(),
-        restored=await runtime._portable_numbers(payload, package),
+        restored=restored,
         verified_package=package,
     )
     return draft, seal_stage(request_id, digest, draft)

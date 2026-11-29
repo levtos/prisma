@@ -2,7 +2,10 @@
 
 import asyncio
 import sys
+from functools import partial
+from io import BytesIO
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 from urllib.parse import unquote, urlsplit
 from uuid import UUID, uuid4
@@ -11,23 +14,31 @@ import asyncpg
 import pytest
 from aiohttp import web
 
-from core_contracts import slots
+from core_contracts import slots, work_worker
 from core_contracts.api import API, LOGICAL_ROUTES, PARAMETERIZED_ROUTES
+from core_contracts.app import JsonFormatter, apply_work
 from core_contracts.clock import SystemClock
+from core_contracts.extensions.catalog.managed_catalog import head, prepare
+from core_contracts.model import canonical
 from core_contracts.operations import OperationsSettings
 from core_contracts.persistence import PostgresStore
-from core_contracts.runtime import Work
+from core_contracts.rules.catalog_models import CatalogWrite, EntryChange
+from core_contracts.runtime import Runtime, Work
 from core_contracts.security import Tokens
 from core_contracts.setup import Setup
 from core_contracts.work_capacity import READ_CONNECTION_LIMIT, WorkCapacity
 from core_contracts.work_client import WorkClient
-from core_contracts.work_coordinator import Coordinator, Worker
+from core_contracts.work_coordinator import Coordinator, FailureLog, Worker
 from core_contracts.work_journal import WorkJournal
+from core_contracts.work_process import WorkProcess, encode_frame
 from core_contracts.work_routes import job_route, read_route
 from core_contracts.work_worker import READ_OPERATIONS, WorkerRuntime
 
 from .conftest import activate
+from .test_beta_media import configuration
+from .test_managed_catalog import change
 from .test_postgres import database as database
+from .test_truth_lane_acceptance import accepted, worker_config
 
 MIGRATIONS = Path(__file__).resolve().parents[1] / "migrations"
 
@@ -301,6 +312,79 @@ async def test_local_routes_and_loop_remain_responsive_with_a_busy_subprocess(
         await asyncio.gather(sampler, return_exceptions=True)
 
 
+@pytest.mark.parametrize(
+    ("path", "expected_operation"),
+    [
+        ("portable/stage", "portable/stage"),
+        ("registry/drafts/SyntheticPrivateTitle/validate", "registry/drafts/{id}/validate"),
+    ],
+)
+async def test_worker_crash_reaches_application_log_once_without_payload(
+    tmp_path, monkeypatch, caplog, path, expected_operation
+):
+    private_value = "SyntheticPrivateTitle"
+    request = BytesIO(
+        encode_frame(b"{}") + encode_frame(private_value.encode()) + encode_frame(b"")
+    )
+    worker_stdout = BytesIO()
+
+    async def crash(*args):
+        raise RuntimeError(private_value)
+
+    monkeypatch.setattr(work_worker, "run", crash)
+    monkeypatch.setattr(
+        work_worker,
+        "sys",
+        SimpleNamespace(
+            stdin=SimpleNamespace(buffer=request), stdout=SimpleNamespace(buffer=worker_stdout)
+        ),
+    )
+    with pytest.raises(SystemExit, match="2"):
+        await work_worker.serve({}, tmp_path)
+    assert worker_stdout.getvalue() == encode_frame(b"ready")
+
+    child = AsyncMock(spec=WorkProcess)
+    child.receive.side_effect = EOFError
+    child.process = SimpleNamespace(returncode=2, wait=AsyncMock(return_value=2))
+    journal = MagicMock(spec=WorkJournal)
+
+    async def request_parts(*args):
+        yield private_value.encode()
+
+    journal.artifact.side_effect = request_parts
+    coordinator = Coordinator(journal, {}, WorkCapacity(4, 2, 2), tmp_path)
+    job_id = uuid4()
+    worker = Worker(child, 0, tmp_path, job=job_id)
+    await coordinator.execute(worker, job_id, {"path": path, "method": "POST"})
+    (warning,) = caplog.records
+    reason = "RuntimeError@test_work_lane.crash"
+    assert warning.levelname == "WARNING"
+    assert (warning.msg, warning.job_id, warning.operation, warning.phase, warning.error_code) == (
+        "work_worker_failed",
+        str(job_id),
+        expected_operation,
+        "response",
+        reason,
+    )
+    journal.complete.assert_awaited_once_with(
+        job_id, "failed", error="work_worker_failed", failure_reason=reason
+    )
+    assert private_value not in JsonFormatter().format(warning)
+
+    coordinator_stdout = BytesIO()
+    from core_contracts import work_coordinator
+
+    monkeypatch.setattr(
+        work_coordinator, "sys", SimpleNamespace(stdout=SimpleNamespace(buffer=coordinator_stdout))
+    )
+    FailureLog().emit(warning)
+    child.receive.side_effect = [coordinator_stdout.getvalue()[4:], EOFError]
+    caplog.clear()
+    await WorkClient.consume_worker_failures(child)
+    (forwarded,) = caplog.records
+    assert JsonFormatter().format(forwarded) == JsonFormatter().format(warning)
+
+
 def test_work_pool_capacity_and_protection():
     capacity = WorkCapacity.for_cpus(4)
     assert (capacity.cpus, capacity.needed, capacity.maximum) == (4, 3, 6)
@@ -544,6 +628,103 @@ async def test_work_list_only_shows_recent_own_actions_and_undismissed_failures(
         assert {job["id"] for job in await journal.list(owner)} == {str(own)}
         assert await journal.get(failed, owner) is not None
     finally:
+        await store.close()
+
+
+@pytest.mark.postgres
+@pytest.mark.skipif(sys.platform != "linux", reason="Supervisor process IPC uses Unix sockets")
+@pytest.mark.timeout(90)
+async def test_classes_move_stages_live_size_inventory(
+    database, runtime, config, tmp_path, aiohttp_client
+):
+    settings = OperationsSettings(work_max_workers=1, database_idle_transaction_timeout_s=5)
+    store = PostgresStore(database, MIGRATIONS, tls=False, operations=settings)
+    await store.open()
+    clock = SystemClock()
+    persistent = Runtime(store, clock, runtime.types, operations=settings)
+    persistent.installation_id = str(uuid4())
+    await persistent.start()
+    work = WorkClient(clock, apply=partial(apply_work, persistent))
+    tokens = Tokens(tmp_path / "secrets")
+    client = await aiohttp_client(
+        API(persistent, tokens, persistent.installation_id, work=work).application()
+    )
+    headers = {"Authorization": "Bearer " + tokens.values["admin"], "X-Authoring-Protocol": "2"}
+    clock_task = asyncio.create_task(clock.run())
+    work_task = asyncio.create_task(
+        work.supervise(worker_config(database, settings, persistent.installation_id))
+    )
+    try:
+        await activate(persistent, configuration(config, "media.homepods_class"))
+        revision = persistent.state.active_revision
+        state = persistent.state.catalog_clone()
+        sizes = {"media.homepods": 12_000, "media.ps5": 20, "media.pc": 12}
+        for catalog in persistent.config.catalogs:
+            size = sizes.get(catalog.catalog_id)
+            if size is None:
+                continue
+            scope = catalog.catalog_id.removeprefix("media.")
+            media_type = "music" if scope == "homepods" else "game"
+            write = CatalogWrite.model_construct(
+                catalog_id=catalog.catalog_id,
+                definition_version=catalog.version,
+                expected_active_revision=revision,
+                expected_content_revision=0,
+                request_id=str(uuid4()),
+                reason="Synthetic classes move",
+                changes=tuple(
+                    EntryChange.model_validate(
+                        change(
+                            canonical(["Synthetic Artist", f"Synthetic Track {index:05}"]),
+                            scope=scope,
+                            media_type=media_type,
+                            classification="boost"
+                            if catalog.catalog_id == "media.homepods" and index < 7000
+                            else None,
+                        )
+                    )
+                    for index in range(size)
+                ),
+            )
+            prepare(state, persistent.config, write, None, clock.now_utc(), expanded_limit=100_000)
+        await persistent._commit(state)
+        await asyncio.wait_for(work.ready.wait(), 30)
+        migration = await accepted(
+            client,
+            headers,
+            clock,
+            "POST",
+            "catalogs/classes/migration",
+            {"expected_active_revision": revision},
+        )
+        assert not migration["preview"]["unresolved"]
+        moves = {row["catalog_id"]: row for row in migration["preview"]["catalog_migrations"]}
+        assert {key: moves[key]["entries"] for key in sizes} == sizes
+        assert moves["media.homepods"]["before"]["boost"] == 7000
+        draft = await accepted(
+            client,
+            headers,
+            clock,
+            "POST",
+            "portable/stage",
+            {
+                "package": migration["package"],
+                "resolutions": migration["resolutions"],
+                "plan_digest": migration["preview"]["plan_digest"],
+                "request_id": str(uuid4()),
+            },
+        )
+        persisted = await store.get("registry_draft", draft["draft_id"])
+        assert persisted == draft
+        assert persisted["portable"]["status"] == "prepared"
+        assert persistent.state.active_revision == revision
+        homepods = next(c for c in persistent.config.catalogs if c.catalog_id == "media.homepods")
+        assert len(head(persistent.state, homepods)["entries"]) == 12_000
+    finally:
+        work_task.cancel()
+        clock_task.cancel()
+        await asyncio.gather(work_task, clock_task, return_exceptions=True)
+        await persistent.stop()
         await store.close()
 
 

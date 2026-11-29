@@ -17,6 +17,7 @@ from typing import Any, BinaryIO
 from .model import canonical
 
 FRAME_LIMIT = 128 * 1024
+WORKER_FAILURE_FILE = "failure-code"
 _HEADER = struct.Struct("!I")
 
 

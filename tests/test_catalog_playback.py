@@ -308,6 +308,34 @@ async def player_event(runtime, adapter, artist, title, state="playing", **attri
     await runtime.queue.join()
 
 
+async def test_repeated_music_report_after_title_sync_preserves_pending_hierarchy(
+    runtime, config, caplog
+):
+    from .test_title_sync import apply, inspect, mapping, observed
+
+    await activate(runtime, player_document(config))
+    await observe(runtime, "applicable", True)
+    artist, base_title = "Synthetic Artist", "Synthetic Track"
+    row = observed(base_title, artist=artist, album="Synthetic Album")
+    settings = mapping()
+    target = next(iter(settings["mappings"].values()))
+    target.update(catalog_id="media.homepods", scope="homepods")
+    plan = await inspect(runtime, [row], settings)
+    assert plan["can_apply"], plan["errors"]
+    assert (await apply(runtime, plan))["changed"] > 0
+
+    title = f"{base_title} (Live)"
+    async with aiohttp.ClientSession() as session:
+        adapter = BridgeAdapter(runtime, session, "ws://unused/websocket", "")
+        await player_event(runtime, adapter, artist, title, media_album_name="Synthetic Album")
+        runtime.clock.advance(0.1)
+        await player_event(runtime, adapter, artist, title, media_album_name="Synthetic Album")
+
+    assert not [record for record in caplog.records if record.msg == "evaluation_error"]
+    await advance(runtime, 2)
+    assert counts(runtime)[canonical([artist, title])] == 1
+
+
 @pytest.mark.parametrize("ended_state", ["idle", "off"])
 async def test_catalog_frame_pause_repeat_seek_and_new_start(runtime, config, ended_state):
     await activate(runtime, player_document(config))

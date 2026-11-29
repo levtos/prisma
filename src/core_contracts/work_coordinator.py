@@ -2,12 +2,14 @@
 
 import asyncio
 import json
+import logging
 import os
 import re
 import shutil
 import sys
 import tempfile
 from collections.abc import AsyncIterator
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -16,15 +18,24 @@ from uuid import UUID
 import asyncpg
 from aiohttp import web
 
+from .errors import diagnostic_code
 from .model import canonical, checksum
 from .operations import OperationsSettings
 from .setup import Connection
 from .work_artifacts import ARTIFACT_CHUNK, PLAN_KINDS
 from .work_capacity import WORKER_IDLE_S, WorkCapacity
 from .work_journal import JobConflict, WorkJournal
-from .work_process import FRAME_LIMIT, WorkProcess, exit_with_parent, read_frame, write_frame
-from .work_routes import WRITE_PLANS, is_long, work_route
+from .work_process import (
+    FRAME_LIMIT,
+    WORKER_FAILURE_FILE,
+    WorkProcess,
+    exit_with_parent,
+    read_frame,
+    write_frame,
+)
+from .work_routes import WRITE_PLANS, is_long, read_operation, work_route
 
+LOGGER = logging.getLogger(__name__)
 WORKER_READY_TIMEOUT = 15
 MAX_BODY = 50 * 1024 * 1024
 TITLE_BODY = 102 * 1024 * 1024
@@ -94,16 +105,19 @@ class Coordinator:
         )
 
     async def execute(self, worker: Worker, job_id: UUID, metadata: dict[str, Any]) -> None:
+        phase = "request"
         try:
             async with asyncio.timeout(600 if worker.long else 90):
                 await worker.child.send(canonical({**metadata, "job_id": str(job_id)}).encode())
                 async for piece in self.journal.artifact(job_id, "request"):
                     await worker.child.send(piece)
                 await worker.child.send(b"")
+                phase = "response"
                 envelope = json.loads(await worker.child.receive())
-                status = envelope["status"]
+                status = envelope.get("status") if isinstance(envelope, dict) else None
                 if not isinstance(status, int) or not 200 <= status <= 599:
                     raise ValueError("work_response_invalid")
+                phase = "result"
                 part = 0
                 error_body = bytearray()
                 while piece := await worker.child.receive():
@@ -111,6 +125,7 @@ class Coordinator:
                         error_body.extend(piece[: FRAME_LIMIT - len(error_body)])
                     await self.journal.append(job_id, "result", part, piece)
                     part += 1
+                phase = "plan"
                 plan = None
                 commit = envelope.get("commit")
                 if commit is not None:
@@ -131,6 +146,7 @@ class Coordinator:
                         await self.journal.append(job_id, "plan", part, piece)
                         part += 1
                     plan = (kind, key, checksum(metadata["actor"]))
+            phase = "journal"
             if commit is not None:
                 await self.journal.prepare_commit(job_id, commit)
                 return
@@ -148,9 +164,34 @@ class Coordinator:
             else:
                 await self.journal.complete(job_id, "cancelled")
             raise
-        except OSError, EOFError, ValueError, TimeoutError:
+        except (OSError, EOFError, ValueError, TypeError) as error:
+            # The pipe can close just before the event loop records the exit status.
+            if isinstance(error, (EOFError, BrokenPipeError, ConnectionResetError)):
+                with suppress(TimeoutError):
+                    await asyncio.wait_for(worker.child.process.wait(), timeout=0.25)
+            exit_code = worker.child.process.returncode
             await worker.child.stop()
-            await self.journal.complete(job_id, "failed", error="work_worker_failed")
+            reason = diagnostic_code(error) if exit_code is None else f"exit_{exit_code}"
+            with suppress(OSError, UnicodeError):
+                reported = (worker.directory / WORKER_FAILURE_FILE).read_text(encoding="ascii")
+                if len(reported) <= 160 and re.fullmatch(
+                    r"[A-Za-z_][\w]*(?:@[\w]+\.[\w]+)?", reported
+                ):
+                    reason = reported
+            method, path = metadata["method"], metadata["path"]
+            operation = path if (method, path) in WRITE_PLANS else read_operation(method, path)
+            LOGGER.warning(
+                "work_worker_failed",
+                extra={
+                    "job_id": str(job_id),
+                    "operation": operation or "unknown",
+                    "phase": phase,
+                    "error_code": reason,
+                },
+            )
+            await self.journal.complete(
+                job_id, "failed", error="work_worker_failed", failure_reason=reason
+            )
         finally:
             worker.job = None
             worker.task = None
@@ -293,7 +334,17 @@ class Coordinator:
             if job["phase"] in {"waiting", "running"}:
                 return web.json_response(job, status=202)
             if job["status"] is None:
-                return web.json_response({"error": job["error"] or "work_cancelled"}, status=409)
+                return web.json_response(
+                    {
+                        "error": job["error"] or "work_cancelled",
+                        **(
+                            {"failure_reason": job["failure_reason"]}
+                            if "failure_reason" in job
+                            else {}
+                        ),
+                    },
+                    status=409,
+                )
             response = web.StreamResponse(
                 status=job["status"], headers={"Content-Type": "application/json"}
             )
@@ -379,7 +430,20 @@ async def run(configuration: dict[str, Any], socket: Path) -> None:
         await connection.close()
 
 
+class FailureLog(logging.Handler):
+    """Forward only the coordinator's value-free warning over its private pipe."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if record.msg == "work_worker_failed":
+            fields = {
+                key: record.__dict__[key] for key in ("job_id", "operation", "phase", "error_code")
+            }
+            write_frame(sys.stdout.buffer, canonical(fields).encode())
+
+
 def main() -> None:
+    LOGGER.addHandler(FailureLog())
+    LOGGER.propagate = False
     exit_with_parent(int(sys.argv[1]))
     if os.name == "posix":
         os.umask(0o077)

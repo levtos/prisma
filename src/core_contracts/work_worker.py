@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import tempfile
+from contextlib import AsyncExitStack, suppress
 from datetime import datetime
 from pathlib import Path
 from typing import Any, BinaryIO, cast
@@ -19,6 +20,7 @@ from . import wiring  # noqa: F401
 from .api import API
 from .clock import SystemClock
 from .contract_types import type_registry
+from .errors import diagnostic_code
 from .model import Model, canonical, checksum
 from .operations import OperationsSettings
 from .persistence import PostgresStore, State
@@ -44,7 +46,13 @@ from .wiring import (
 )
 from .work_artifacts import load_plan
 from .work_capacity import effective_cpu_count
-from .work_process import FRAME_LIMIT, exit_with_parent, read_frame, write_frame
+from .work_process import (
+    FRAME_LIMIT,
+    WORKER_FAILURE_FILE,
+    exit_with_parent,
+    read_frame,
+    write_frame,
+)
 from .work_routes import WRITE_PLANS, work_route
 
 READ_OPERATIONS = frozenset(
@@ -81,12 +89,22 @@ class WorkerRuntime(Runtime):
     service_snapshot: dict[str, Any] | None = None
     prepared_work: Model | None = None
     job_id: UUID
+    read_snapshot: AsyncExitStack
     retention_scheduled = False
 
     def service_state(self) -> dict[str, Any]:
         return (
             self.service_snapshot if self.service_snapshot is not None else super().service_state()
         )
+
+    async def _portable_numbers(
+        self, request: dict[str, Any], package: dict[str, Any]
+    ) -> dict[str, Any]:
+        restored = await super()._portable_numbers(request, package)
+        # Preview and stage need only the captured state from this point.
+        # The serial writer rechecks the draft and catalog versions at publication.
+        await self.read_snapshot.aclose()
+        return restored
 
     async def submit(self, operation: str, payload: Any = None) -> Any:
         if operation == "portable_stage":
@@ -203,7 +221,11 @@ async def run(
         runtime.installation_id = configuration["installation_id"]
         runtime.job_id = UUID(metadata["job_id"])
         runtime.retention_scheduled = metadata["actor"]["kind"] == "internal"
-        async with connection.transaction(isolation="repeatable_read", readonly=True):
+        async with AsyncExitStack() as snapshot:
+            await snapshot.enter_async_context(
+                connection.transaction(isolation="repeatable_read", readonly=True)
+            )
+            runtime.read_snapshot = snapshot
             tables = None
             if method == "GET":
                 if path.startswith("history/"):
@@ -275,6 +297,9 @@ async def run(
                         headers=metadata["headers"],
                         data=data,
                     ) as response:
+                        # The internal API constructs its response after reading
+                        # the snapshot. Sending frames needs no database session.
+                        await snapshot.aclose()
                         plan_info = None
                         artifact = None
                         if response.status < 400 and plan_kind is not None and plans:
@@ -310,24 +335,23 @@ async def serve(configuration: dict[str, Any], directory: Path) -> None:
     write_frame(output, b"ready")
     while True:
         try:
-            metadata = json.loads(await asyncio.to_thread(read_frame, source))
+            try:
+                envelope = await asyncio.to_thread(read_frame, source)
+            except EOFError:
+                return
+            metadata = json.loads(envelope)
             with tempfile.TemporaryFile(mode="w+b", dir=directory) as body:
                 while part := await asyncio.to_thread(read_frame, source):
                     body.write(part)
                 body.seek(0)
                 await run(metadata, cast(BinaryIO, body), configuration, directory)
-        except EOFError:
-            return
-        except (
-            OSError,
-            ValueError,
-            RuntimeError,
-            asyncpg.PostgresError,
-            aiohttp.ClientError,
-        ) as error:
-            # A partial reply cannot be replaced. Exit so the coordinator records
-            # a crash rather than interpreting two different response envelopes.
-            sys.stderr.write(type(error).__name__ + "\n")
+        except Exception as error:
+            # A partial reply cannot be replaced. The private side channel stays
+            # readable even if a response frame was truncated by the crash.
+            with suppress(OSError):
+                (directory / WORKER_FAILURE_FILE).write_text(
+                    diagnostic_code(error, location=True), encoding="ascii"
+                )
             raise SystemExit(2) from None
 
 
