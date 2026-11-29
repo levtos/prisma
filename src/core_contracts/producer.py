@@ -4,8 +4,8 @@ Definitions and lifecycle hooks are pure code. Mutable context belongs to the st
 node or staged latch map, so a failed commit cannot advance a producer's memory.
 """
 
-from collections.abc import Callable, Iterable, Mapping, MutableMapping
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterable, MutableMapping
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
@@ -44,16 +44,10 @@ class Context:
     reassessment: bool = False
     event: Observation | None = None
     registry: RegistryConfig | None = None
-    observation_references: Mapping[str, tuple[int, Observation]] = field(default_factory=dict)
+    evidence_lookup: Callable[[Iterable[str]], list[Observation]] | None = None
 
     def evidence_observations(self, references: Iterable[str]) -> list[Observation]:
-        matches = [
-            row
-            for ref in set(references)
-            if (row := self.observation_references.get(ref)) is not None
-        ]
-        # Preserve the order of the staged observation table for tied ingest sequences.
-        return [observation for _, observation in sorted(matches, key=lambda item: item[0])]
+        return self.evidence_lookup(references) if self.evidence_lookup else []
 
     @property
     def now(self) -> datetime:
@@ -117,7 +111,7 @@ class Producer:
         reassessment: bool = False,
         event: Observation | None = None,
         registry: RegistryConfig | None = None,
-        observation_references: Mapping[str, tuple[int, Observation]] | None = None,
+        evidence_lookup: Callable[[Iterable[str]], list[Observation]] | None = None,
     ) -> tuple[dict[str, FieldValue], dict[str, Any], MachineState | None]:
         ctx = Context(
             clock,
@@ -132,7 +126,7 @@ class Producer:
             reassessment,
             event,
             registry,
-            observation_references if observation_references is not None else {},
+            evidence_lookup,
         )
         if node.get("producer_epoch") != state.epoch_id:
             self.init(ctx)

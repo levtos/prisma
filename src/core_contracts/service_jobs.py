@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo
 
 from .calendar_cache import normalize_events
 from .calendar_coverage import status as coverage_status
-from .registry import Binding
+from .registry import Binding, Source
 
 
 def calendar_error_code(value: Any) -> str:
@@ -86,13 +86,10 @@ def calendar_status(
     ]
 
 
-def calendar_key(
-    binding: Binding, config: RegistryConfig, now: datetime
-) -> tuple[str, datetime, datetime]:
+def calendar_key(binding: Binding, source: Source, now: datetime) -> tuple[str, datetime, datetime]:
     adapter = binding.adapter
     assert adapter.window
     start, end = adapter.window.bounds(now)
-    source = next(source for source in config.sources if source.source_id == binding.source_id)
     return (
         checksum(
             {
@@ -107,17 +104,35 @@ def calendar_key(
     )
 
 
-def plan_calendars(state: State, config: RegistryConfig, now: datetime) -> None:
+def plan_calendars(
+    state: State,
+    config: RegistryConfig,
+    now: datetime,
+    structure: Any = None,
+    source_ids: set[str] | None = None,
+) -> None:
+    if structure is None:
+        from .revision_plan import build
+
+        structure = build(config)
     rows, jobs = state.tables["service_state"], state.tables["service_job"]
     active = set()
-    for binding in config.bindings:
+    previous_jobs = set()
+    if source_ids is None:
+        bindings = structure.calendar_bindings.values()
+    else:
+        bindings = (
+            structure.calendar_bindings[key]
+            for key in sorted(source_ids & structure.calendar_bindings.keys())
+        )
+    for binding in bindings:
         adapter = binding.adapter
-        if adapter.kind != "ha_calendar":
-            continue
         identity = f"calendar:{binding.binding_id}"
         active.add(identity)
-        key, start, end = calendar_key(binding, config, now)
+        key, start, end = calendar_key(binding, structure.sources[binding.source_id], now)
         row = rows.get(identity, {})
+        if row.get("job_id"):
+            previous_jobs.add(row["job_id"])
         if row.get("cache_key") != key:
             zone = ZoneInfo("Europe/Berlin")
             tomorrow = now.astimezone(zone).date() + timedelta(days=1)
@@ -162,48 +177,52 @@ def plan_calendars(state: State, config: RegistryConfig, now: datetime) -> None:
         row["job_id"] = identifier
     from .calendar_coverage import plan as plan_coverage
 
-    plan_coverage(state, config, now)
-    for identity in list(rows):
-        if identity.startswith("calendar:") and identity not in active:
-            del rows[identity]
-    for job in jobs.values():
-        if job["kind"] != "calendar":
+    plan_coverage(state, structure.coverages, now, source_ids)
+    if source_ids is None:
+        for identity in list(rows):
+            if identity.startswith("calendar:") and identity not in active:
+                del rows[identity]
+        previous_jobs.update(key for key, job in dict.items(jobs) if job["kind"] == "calendar")
+    for key in previous_jobs:
+        prior = jobs.get(key)
+        if not prior:
             continue
-        row = rows.get(job["state_key"], {})
-        if job["status"] in {"planned", "sent"} and (
-            job["revision"] != state.active_revision or row.get("job_id") != job["job_id"]
+        row = state.peek("service_state", prior["state_key"]) or {}
+        if prior["status"] in {"planned", "sent"} and (
+            prior["revision"] != state.active_revision or row.get("job_id") != prior["job_id"]
         ):
-            job["status"] = "cancelled"
-    finished = [
-        identifier for identifier, job in jobs.items() if job["status"] not in {"planned", "sent"}
-    ]
-    for identifier in finished[:-256]:
-        del jobs[identifier]
+            prior["status"] = "cancelled"
+    if source_ids is None or previous_jobs:
+        prune_completed_jobs(state)
+
+
+def prune_completed_jobs(state: State) -> None:
+    jobs = state.tables["service_job"]
+    finished = [key for key, job in dict.items(jobs) if job["status"] not in {"planned", "sent"}]
+    for key in finished[:-256]:
+        del jobs[key]
 
 
 def complete_calendar(
     state: State,
-    config: RegistryConfig,
+    structure: Any,
     job: dict[str, Any],
     response: dict[str, Any],
     now: datetime,
 ) -> Observation | None:
+    binding = structure.bindings.get(job["binding_id"])
+    if binding is None:
+        return None
+    source = structure.sources[binding.source_id]
     if job.get("coverage"):
         from .calendar_coverage import complete as complete_coverage
 
-        complete_coverage(state, config, job, response, now)
+        complete_coverage(state, binding, source, job, response, now)
         return None
     row = state.tables["service_state"].get(job["state_key"], {})
-    binding = next(
-        (binding for binding in config.bindings if binding.binding_id == job["binding_id"]), None
-    )
-    if (
-        binding is None
-        or job["revision"] != state.active_revision
-        or row.get("job_id") != job["job_id"]
-    ):
+    if job["revision"] != state.active_revision or row.get("job_id") != job["job_id"]:
         return None
-    key, start, end = calendar_key(binding, config, now)
+    key, start, end = calendar_key(binding, source, now)
     if key != job["cache_key"]:
         return None
     adapter = binding.adapter
@@ -231,9 +250,6 @@ def complete_calendar(
                     "next_at": (now + timedelta(seconds=adapter.refresh_s)).isoformat(),
                 }
             )
-            source = next(
-                source for source in config.sources if source.source_id == binding.source_id
-            )
             observation = Observation.model_validate(
                 {
                     "source_id": source.source_id,
@@ -255,7 +271,7 @@ def complete_calendar(
                     "observation_kind": "report",
                     "epoch_id": state.epoch_id,
                     "ingest_seq": state.generation + 1,
-                    "reference_version": 2 if config.fingerprint_version >= 2 else 1,
+                    "reference_version": 2 if structure.config.fingerprint_version >= 2 else 1,
                     "registry_revision": state.active_revision,
                 }
             )
@@ -287,9 +303,14 @@ def restore_jobs(state: State, now: datetime) -> None:
                     row["retry_at"] = (now + timedelta(seconds=30)).isoformat()
 
 
-def due_dates(state: State) -> list[datetime]:
+def due_dates(state: State, key: str | None = None) -> list[datetime]:
     dates: list[datetime] = []
-    for row in state.tables["service_state"].values():
+    rows = (
+        dict.values(state.tables["service_state"])
+        if key is None
+        else [state.peek("service_state", key) or {}]
+    )
+    for row in rows:
         dates.extend(datetime.fromisoformat(value) for value in row.get("deadlines", []))
         for name in ("next_at", "expires_at", "day_change_at"):
             if row.get(name):
@@ -327,7 +348,7 @@ async def operation_service_claim(
     )
     if key is None:
         return None
-    state = state.clone()
+    state = state.live_clone()
     job = state.tables["service_job"][key]
     job["status"] = "sent"
     job["sent_at"] = now.isoformat()
@@ -348,11 +369,14 @@ async def operation_service_complete(
     now: datetime,
     config: RegistryConfig | None,
 ) -> Any:
-    from .service_jobs import complete_calendar
+    from .operation_timing import phase
 
-    job = state.tables["service_job"].get(payload["job_id"])
+    job = state.peek("service_job", payload["job_id"])
     if job is None or job["status"] != "sent":
         return None
+    with phase("service_complete_fork"):
+        state = state.live_clone()
+    job = state.tables["service_job"][payload["job_id"]]
     job["status"] = "finished"
     job["completed_at"] = now.isoformat()
     if job["kind"] == "notice":
@@ -364,7 +388,7 @@ async def operation_service_complete(
 
         complete_refresh(state, job, payload["response"])
     service_observation = (
-        complete_calendar(state, config, job, payload["response"], now)
+        complete_calendar(state, runtime._structure(config), job, payload["response"], now)
         if config and job["kind"] == "calendar"
         else None
     )
@@ -381,22 +405,20 @@ async def operation_service_complete(
         or (runtime.next_evaluation is not None and runtime.next_evaluation <= now)
     )
     if config is not None and publication:
-        coverage_source = next(
-            (
-                b.source_id
-                for b in config.bindings
-                if job.get("coverage") and b.binding_id == job["binding_id"]
-            ),
-            None,
+        binding = runtime._structure(config).bindings.get(job.get("binding_id", ""))
+        source_id = (
+            binding.source_id
+            if binding and (service_observation is not None or job.get("coverage"))
+            else None
         )
-        runtime._evaluate(
-            state,
-            config,
-            origin="input" if service_observation or coverage_source else "timer",
-            trigger_source=service_observation.source_id
-            if service_observation
-            else coverage_source,
-        )
+        with phase("service_complete_evaluation"):
+            runtime._evaluate(
+                state,
+                config,
+                origin="input" if source_id else "timer",
+                trigger_source=source_id,
+                changed_sources={source_id} if source_id else set(),
+            )
     calendar_row = state.tables["service_state"].get(job.get("state_key", ""), {})
     warn_calendar_failure = (
         job["kind"] == "calendar"
@@ -406,6 +428,7 @@ async def operation_service_complete(
     )
     if warn_calendar_failure:
         calendar_row["failure_warning_emitted"] = True
+    prune_completed_jobs(state)
     previous_due = runtime.next_evaluation
     await runtime._commit(state, publication=publication)
     if not publication and previous_due is not None and previous_due <= runtime.clock.now_utc():
@@ -425,7 +448,7 @@ async def operation_service_complete(
 
 
 slots.OPERATIONS["service_complete"] = slots.Operation(
-    operation_service_complete, state="full", early=False
+    operation_service_complete, state="none", early=False
 )
 
 

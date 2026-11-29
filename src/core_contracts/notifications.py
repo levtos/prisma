@@ -52,11 +52,12 @@ def plan_notices(
     ingress_slug: str | None = None,
     *,
     contract_order: Iterable[str] | None = None,
+    contract_names: dict[str, str] | None = None,
 ) -> None:
     if installation_id is None:
         return
     if config.notifications is None and not any(
-        key.startswith("notice:") for key in state.tables["service_state"]
+        state.peek("service_state", f"notice:{axis}") for axis in ("signal", "configuration")
     ):
         return
     from .user_text import user_text
@@ -107,9 +108,13 @@ def plan_notices(
         row["next_at"] = due.isoformat()
         if now < due or existing.get("status") == "planned":
             continue
-        names = {
-            item.contract_id: item.display_name or item.contract_id for item in config.contracts
-        }
+        names = (
+            contract_names
+            if contract_names is not None
+            else {
+                item.contract_id: item.display_name or item.contract_id for item in config.contracts
+            }
+        )
         lines = []
         if digest:
             maximum = config.notifications.max_items if config.notifications else 10

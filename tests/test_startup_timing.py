@@ -36,6 +36,7 @@ async def test_memory_start_logs_exactly_one_private_numeric_timing(caplog):
             "restore_authoring",
             "restore_contexts",
             "restore_observations",
+            "restore_plan",
             "restore_evaluation",
             "first_commit",
             "total",

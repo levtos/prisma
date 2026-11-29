@@ -503,9 +503,11 @@ def topological(config: RegistryConfig) -> list[Contract]:
     return ordered
 
 
-def fingerprints(config: RegistryConfig, types: TypeRegistry) -> dict[str, str]:
+def fingerprints(
+    config: RegistryConfig, types: TypeRegistry, *, legacy: dict[str, str] | None = None
+) -> dict[str, str]:
     if config.fingerprint_version == 4:
-        return context_compatibility(config, types)
+        return context_compatibility(config, types, legacy=legacy)
     types = registry_types(config, types)
     result: dict[str, str] = {}
     for source in config.sources:
@@ -650,11 +652,9 @@ def assessment_fingerprints(config: RegistryConfig) -> dict[str, str]:
 
 def legacy_context_compatibility(config: RegistryConfig, types: TypeRegistry) -> dict[str, str]:
     """The b15 algorithm, retained for evidence lineage and verified stored-state migration."""
-    import copy
-
-    from .freshness_templates import upgrade_document
-
-    document = upgrade_document(storage_document(config))
+    # storage_document already owns its serialized rows. The v3 projection
+    # discards template selections, including those an upgrade would add.
+    document = storage_document(config)
     # Reuse the proven transitive v3 graph and type/parameter compatibility.
     document["config_schema_version"] = 3
     document["fingerprint_version"] = 3
@@ -667,16 +667,18 @@ def legacy_context_compatibility(config: RegistryConfig, types: TypeRegistry) ->
         row.pop("sensor_kind", None)
         row.pop("sensor_kind_origin", None)
         row.pop("display_name", None)
-        rule = copy.deepcopy(source.freshness.model_dump(mode="json"))
+        rule = source.freshness.model_dump(mode="json")
         if rule["mode"] in {"report_heartbeat", "periodic_ttl"}:
             rule["interval_s"] = 1.0
         row["freshness"] = rule
     return fingerprints(RegistryConfig.model_validate(document), types)
 
 
-def context_compatibility(config: RegistryConfig, types: TypeRegistry) -> dict[str, str]:
+def context_compatibility(
+    config: RegistryConfig, types: TypeRegistry, *, legacy: dict[str, str] | None = None
+) -> dict[str, str]:
     """Own definition and direct field interface; input history is checked per slot."""
-    result = legacy_context_compatibility(config, types)
+    result = legacy_context_compatibility(config, types) if legacy is None else legacy.copy()
     resolved = registry_types(config, types)
     contracts = {c.contract_id: c for c in config.contracts}
     sources = {s.source_id: s for s in config.sources}

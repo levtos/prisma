@@ -263,10 +263,11 @@ async def exercise(runtime, bridge, peer, mqtt, seconds):
                             for k, v in tables["service_state"].items()
                             if k.startswith("notice:")
                         },
-                        **{
-                            name: tables[name]
-                            for name in ("node_state", "sm_instance", "service_job")
+                        "node_state": {
+                            key: comparable_node(node) for key, node in tables["node_state"].items()
                         },
+                        "sm_instance": tables["sm_instance"],
+                        "service_job": tables["service_job"],
                     }
                 ),
                 "projections": checksum(peer.projections),
@@ -335,6 +336,19 @@ async def exercise(runtime, bridge, peer, mqtt, seconds):
         )
     await checkpoint("service-claims")
     return trace
+
+
+def comparable_node(node):
+    # These two diagnostic fields describe when the producer actually ran.
+    # Compare the complete trace content and all persisted producer state.
+    if "trace" not in node:
+        return node
+    return {
+        **node,
+        "trace": {
+            key: value for key, value in node["trace"].items() if key not in {"at", "origin"}
+        },
+    }
 
 
 def assert_reference(trace):

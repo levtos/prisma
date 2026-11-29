@@ -5,6 +5,7 @@ Only coverage dates survive; distant appointment contents never enter the fact c
 """
 
 from calendar import monthrange
+from collections.abc import Iterable
 from datetime import datetime, time, timedelta
 from typing import Any
 from uuid import uuid4
@@ -46,19 +47,22 @@ def horizon(now: datetime, months: int) -> tuple[datetime, datetime]:
     )
 
 
-def plan(state: Any, config: Any, now: datetime) -> None:
+def plan(
+    state: Any, coverages: dict[str, tuple[Any, Any]], now: datetime, source_ids: set[str] | None
+) -> None:
     rows, jobs = state.tables["service_state"], state.tables["service_job"]
     active = set()
-    for source in config.sources:
-        if not source.calendar_coverage_months:
-            continue
-        binding = next(
-            b
-            for b in config.bindings
-            if b.source_id == source.source_id and b.adapter.kind == "ha_calendar"
-        )
+    previous_jobs = set()
+    selected: Iterable[tuple[Any, Any]]
+    if source_ids is None:
+        selected = coverages.values()
+    else:
+        selected = (coverages[key] for key in sorted(source_ids & coverages.keys()))
+    for source, binding in selected:
         key = PREFIX + binding.binding_id
         active.add(key)
+        if (previous := rows.get(key, {})).get("job_id"):
+            previous_jobs.add(previous["job_id"])
         signature = identity(
             binding, source.calendar_coverage_months, source.calendar_max_gap_months
         )
@@ -111,28 +115,30 @@ def plan(state: Any, config: Any, now: datetime) -> None:
             "created_at": now.isoformat(),
         }
         row["job_id"] = identifier
-    for key in list(rows):
-        if key.startswith(PREFIX) and key not in active:
-            del rows[key]
-    for job in jobs.values():
-        if job.get("coverage") and job["status"] in {"planned", "sent"}:
+    if source_ids is None:
+        for key in list(rows):
+            if key.startswith(PREFIX) and key not in active:
+                del rows[key]
+        previous_jobs.update(key for key, job in dict.items(jobs) if job.get("coverage"))
+    for key in previous_jobs:
+        job = jobs.get(key)
+        if job and job["status"] in {"planned", "sent"}:
             row = rows.get(job["state_key"], {})
             if job["revision"] != state.active_revision or row.get("job_id") != job["job_id"]:
                 job["status"] = "cancelled"
 
 
 def complete(
-    state: Any, config: Any, job: dict[str, Any], response: dict[str, Any], now: datetime
+    state: Any,
+    binding: Any,
+    source: Any,
+    job: dict[str, Any],
+    response: dict[str, Any],
+    now: datetime,
 ) -> None:
     row = state.tables["service_state"].get(job["state_key"], {})
-    binding = next((b for b in config.bindings if b.binding_id == job["binding_id"]), None)
-    if (
-        binding is None
-        or job["revision"] != state.active_revision
-        or row.get("job_id") != job["job_id"]
-    ):
+    if job["revision"] != state.active_revision or row.get("job_id") != job["job_id"]:
         return
-    source = next(s for s in config.sources if s.source_id == binding.source_id)
     max_gap_months = source.calendar_max_gap_months
     if (
         not source.calendar_coverage_months

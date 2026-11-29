@@ -302,7 +302,11 @@ async def test_z11_verified_b15_start_keeps_state_or_honest_unknown(
     runtime, config, monkeypatch, damaged
 ):
     with monkeypatch.context() as patch:
-        patch.setattr(registry_module, "context_compatibility", legacy_context_compatibility)
+        patch.setattr(
+            registry_module,
+            "context_compatibility",
+            lambda configuration, types, **_: legacy_context_compatibility(configuration, types),
+        )
         await ready(runtime, config)
         doc = storage_document(runtime.config)
         doc["definitions"].append(

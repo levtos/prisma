@@ -185,6 +185,7 @@ class StallSampler:
         self.count = 0
         self.peak_ms = 0.0
         self.stack: list[str] = []
+        self.sampled_heartbeat: float | None = None
         self.thread = Thread(target=self.run, name="wuschel-stall-sampler", daemon=True)
 
     def run(self) -> None:
@@ -207,7 +208,12 @@ class StallSampler:
                         )
                         frame = frame.f_back
                     self.stack = stack
+                    self.sampled_heartbeat = heartbeat
                 self.peak_ms = max(self.peak_ms, elapsed * 1000)
+
+    def stack_at(self, heartbeat: float) -> list[str]:
+        with self.lock:
+            return self.stack if self.sampled_heartbeat == heartbeat else []
 
     def take(self) -> dict[str, Any]:
         with self.lock:

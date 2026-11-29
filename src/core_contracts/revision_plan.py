@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from . import slots
 from .registry import (
     Binding,
+    Contract,
     RegistryConfig,
     Source,
     resolve_ref,
@@ -34,6 +35,42 @@ class RevisionPlan:
     required: set[str]
     protected: set[str]
     requires_ha: bool
+    order: list[Contract]
+    contract_rank: dict[str, int]
+    enabled_contracts: int
+    dependents: dict[str, set[str]]
+    measured_by: dict[str, set[str]]
+    synthesized: dict[str, Binding]
+    transports: dict[str, set[str]]
+    ha_bindings: set[str]
+    mqtt_bindings: set[str]
+    mqtt_connectivity: bool
+    calendar_bindings: dict[str, Binding]
+    coverages: dict[str, tuple[Source, Binding]]
+    refresh_contracts: tuple[Contract, ...]
+    refresh_bindings: dict[str, Binding]
+    contract_ids: tuple[str, ...]
+    contract_names: dict[str, str]
+    profiled_sources: set[str]
+    scheduled_alarms: bool
+
+    def affected(self, roots: set[str]) -> set[str]:
+        affected = set(roots)
+        pending = list(roots)
+        while pending:
+            for dependent in self.dependents.get(pending.pop(), ()):
+                if dependent not in affected:
+                    affected.add(dependent)
+                    pending.append(dependent)
+        return affected
+
+    def selected(self, keys: set[str]) -> list[Contract]:
+        return [
+            self.order[index]
+            for index in sorted(
+                self.contract_rank[key] for key in keys if key in self.contract_rank
+            )
+        ]
 
 
 def build(config: RegistryConfig) -> RevisionPlan:
@@ -56,6 +93,16 @@ def build(config: RegistryConfig) -> RevisionPlan:
         for contract in config.contracts
         for item in contract.inputs
     }
+    refresh_contracts = tuple(
+        item for item in config.contracts if item.enabled and item.refresh_plan is not None
+    )
+    for contract in refresh_contracts:
+        assert contract.refresh_plan is not None
+        plan = contract.refresh_plan
+        for ref in (plan.trigger_ref, plan.stop_when.reference() if plan.stop_when else None):
+            if ref is not None and ref not in references:
+                references[ref] = resolve_ref(ref, config)
+    calendar_bindings = {b.source_id: b for b in config.bindings if b.adapter.kind == "ha_calendar"}
     required = required_sources(config)
     protected = {
         source.source_id
@@ -75,7 +122,33 @@ def build(config: RegistryConfig) -> RevisionPlan:
             )
         return isinstance(node, (list, tuple)) and any(event_rule(value) for value in node)
 
-    for contract in topological(config):
+    order = topological(config)
+    dependents: defaultdict[str, set[str]] = defaultdict(set)
+    measured_by: defaultdict[str, set[str]] = defaultdict(set)
+    transports: defaultdict[str, set[str]] = defaultdict(set)
+    for source in config.sources:
+        key = source.source_id
+        dependency = dependencies[source.dependency_id]
+        measured_by[key].add(key)
+        if liveness := source.freshness.liveness_source:
+            measured_by[liveness].add(key)
+        reference = source.sensor_profile.stuck.reference if source.sensor_profile else None
+        for ref in (
+            source.freshness.liveness_source,
+            dependency.source_id,
+            reference.ref if reference else None,
+        ):
+            if ref:
+                dependents[ref].add(key)
+        connectivity = any(b.adapter.kind == "connectivity" for b in source_bindings[key])
+        if connectivity or dependency.kind != "ha" or dependency.monitor != "internal":
+            transports[dependency.kind].add(key)
+        if connectivity and dependency.kind != "mqtt":
+            transports["ha"].add(key)
+    for contract in order:
+        if contract.enabled:
+            for item in contract.inputs:
+                dependents[references[item.ref][0]].add(contract.contract_id)
         reached = set().union(
             *(upstream.get(references[item.ref][0], set()) for item in contract.inputs)
         )
@@ -144,6 +217,49 @@ def build(config: RegistryConfig) -> RevisionPlan:
         required,
         protected,
         requires_ha,
+        order,
+        {contract.contract_id: index for index, contract in enumerate(order)},
+        sum(contract.enabled for contract in order),
+        dict(dependents),
+        dict(measured_by),
+        {
+            b.source_id: b
+            for b in config.bindings
+            if b.adapter.calendar is not None or b.adapter.kind == "connectivity"
+        },
+        dict(transports),
+        {b.binding_id for b in config.bindings if b.adapter.kind.startswith("ha_")},
+        {b.binding_id for b in config.bindings if b.adapter.kind == "mqtt"},
+        any(
+            b.adapter.kind == "connectivity"
+            and dependencies[sources[b.source_id].dependency_id].kind == "mqtt"
+            for b in config.bindings
+        ),
+        calendar_bindings,
+        {
+            s.source_id: (s, calendar_bindings[s.source_id])
+            for s in config.sources
+            if s.calendar_coverage_months
+        },
+        refresh_contracts,
+        {
+            target: bindings[by_source[target]]
+            for contract in refresh_contracts
+            if contract.refresh_plan
+            for target in contract.refresh_plan.targets
+        },
+        tuple(contract.contract_id for contract in order),
+        {c.contract_id: c.display_name or c.contract_id for c in order},
+        {f"sensor:{s.source_id}" for s in config.sources if s.sensor_profile},
+        any(b.adapter.calendar or b.adapter.kind == "manual" for b in config.bindings)
+        or any(d.machine and d.machine.unknown_deadline for d in config.definitions)
+        or any(s.value_origin for s in config.sources)
+        or any(
+            c.enabled
+            and c.type_id
+            in {"opening.dual_contact", "opening.single_contact", "opening_zone.facts"}
+            for c in order
+        ),
     )
 
 
