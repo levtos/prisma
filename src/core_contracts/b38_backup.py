@@ -130,6 +130,7 @@ async def restore_b37(connection: asyncpg.Connection[Any]) -> int:
         await connection.execute(
             "TRUNCATE " + ", ".join(B37_TABLES), timeout=MIGRATION_STATEMENT_TIMEOUT
         )
+        await connection.execute("DROP INDEX IF EXISTS cc_object_discovered_master")
         # The index is copied exactly, including rows whose original trigger would reinsert them.
         await connection.execute(
             "ALTER TABLE source_observation_history DISABLE TRIGGER cc_observation_insert"

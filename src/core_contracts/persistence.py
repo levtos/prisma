@@ -25,10 +25,12 @@ from .history import CONTRACT_SQL, HISTORY_TABLES, TIME_SQL, HistoryQuery, page,
 from .model import canonical, checksum
 from .object_migration import prepare_object_storage
 from .object_storage import (
+    CatalogEditorRows,
     ObjectKey,
     ObjectRow,
     load_catalog_snapshot,
     load_registry_document,
+    read_catalog_editor_rows,
     read_object,
 )
 from .operations import OperationsSettings
@@ -1000,6 +1002,13 @@ class PostgresStore:
         if not self.object_storage or self.pool is None:
             raise PersistenceUnavailable("persistence_unavailable")
         return await read_object(self.pool, target)
+
+    async def catalog_editor_rows(self, catalog: str, key: str) -> CatalogEditorRows:
+        if not self.object_storage or not isinstance(self.pool, asyncpg.Pool):
+            raise PersistenceUnavailable("persistence_unavailable")
+        async with self.pool.acquire() as connection:
+            async with connection.transaction(isolation="repeatable_read", readonly=True):
+                return await read_catalog_editor_rows(connection, catalog, key)
 
     async def observation_history_keys(self, keys: list[str]) -> set[str]:
         if self.pool is None:

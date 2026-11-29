@@ -12,6 +12,7 @@ from enum import StrEnum
 from typing import Any
 
 import asyncpg
+from asyncpg.pool import PoolConnectionProxy
 
 from .model import canonical
 
@@ -76,6 +77,15 @@ class ObjectRow:
 
 
 @dataclass(frozen=True)
+class CatalogEditorRows:
+    active_revision: int
+    content_revision: int
+    entry_version: int | None
+    entries: dict[str, Any]
+    sightings: dict[str, Any]
+
+
+@dataclass(frozen=True)
 class ObjectChange:
     target: ObjectKey
     expected_version: int | None
@@ -101,7 +111,8 @@ class ConfigurationConflict(ValueError):
 
 
 async def read_object(
-    connection: asyncpg.Connection[Any] | asyncpg.Pool[Any], target: ObjectKey
+    connection: asyncpg.Connection[Any] | asyncpg.Pool[Any] | PoolConnectionProxy[Any],
+    target: ObjectKey,
 ) -> ObjectRow | None:
     arguments = (target.scope, target.key) if target.scope else (target.key,)
     predicate = "catalog_key=$1 AND key=$2" if target.scope else "key=$1"
@@ -139,6 +150,59 @@ async def read_objects(
                 row["row_version"], json.loads(row["payload"])
             )
     return found
+
+
+async def read_catalog_editor_rows(
+    connection: PoolConnectionProxy[Any], catalog: str, key: str
+) -> CatalogEditorRows:
+    versions = await connection.fetchrow(
+        "SELECT registry_version,"
+        " COALESCE((SELECT (payload->>'revision')::bigint"
+        " FROM cc_object_catalog_state WHERE key=$1),0) AS catalog_revision"
+        " FROM cc_object_state WHERE singleton",
+        catalog,
+    )
+    if versions is None:
+        raise RuntimeError("object_storage_not_initialized")
+
+    async def candidate(identity: str) -> tuple[ObjectRow | None, dict[str, Any] | None]:
+        row = await read_object(connection, ObjectKey(ObjectKind.CATALOG_ENTRY, identity, catalog))
+        if row is not None:
+            return row, None
+        sighting = await connection.fetchval(
+            """SELECT s.payload FROM catalog_sighting AS s
+               WHERE s.key=$1 || ':' || $2 AND s.payload->>'catalog'=$1
+               AND (s.payload->>'master_key' IS NOT NULL
+                   OR s.payload->>'hierarchy_master'='true'
+                   OR EXISTS (
+                       SELECT FROM catalog_sighting AS child
+                       WHERE child.payload->>'catalog'=$1
+                       AND child.payload->>'master_key' IS NOT NULL
+                       AND child.payload->>'master_identity'=$2
+                   ))""",
+            catalog,
+            identity,
+        )
+        return None, json.loads(sighting) if sighting is not None else None
+
+    entry, sighting = await candidate(key)
+    entries = {key: entry.payload} if entry is not None else {}
+    sightings = {key: sighting} if sighting is not None else {}
+    selected = entries.get(key) or sightings.get(key)
+    if selected and not selected.get("tombstone") and (master := selected.get("master_identity")):
+        if master != key:
+            master_entry, master_sighting = await candidate(master)
+            if master_entry is not None:
+                entries[master] = master_entry.payload
+            elif master_sighting is not None:
+                sightings[master] = master_sighting
+    return CatalogEditorRows(
+        versions["registry_version"],
+        versions["catalog_revision"],
+        entry.version if entry is not None else None,
+        entries,
+        sightings,
+    )
 
 
 async def load_registry_document(connection: asyncpg.Connection[Any]) -> dict[str, Any]:

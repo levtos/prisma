@@ -236,12 +236,22 @@ async def dispatch(self: Any, request: web.Request, *, cache: CatalogReadCache) 
             {"request": await self.object_body(request), "_actor": request["actor"]},
         )
     elif path == "catalogs/entry" and method == "GET":
-        from core_contracts.extensions.catalog.managed_catalog import definition, entry_view
+        from core_contracts.extensions.catalog.managed_catalog import (
+            definition,
+            entry_view,
+            head_key,
+            row_entry_view,
+        )
 
         catalog = definition(
             config, request.query["catalog_id"], int(request.query["definition_version"])
         )
-        result = entry_view(state, catalog, request.query["identity"])
+        key = request.query["identity"]
+        if getattr(runtime.store, "object_storage", False) is True:
+            rows = await runtime.store.catalog_editor_rows(head_key(catalog), key)
+            result = row_entry_view(rows, catalog, key)
+        else:
+            result = entry_view(state, catalog, key)
     elif path == "catalogs/history" and method == "GET":
         from core_contracts.extensions.catalog.managed_catalog import definition, head, head_key
 
