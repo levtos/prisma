@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections import defaultdict
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
@@ -91,6 +93,13 @@ class ObjectConflict(ValueError):
         self.actual_version = actual_version
 
 
+class ConfigurationConflict(ValueError):
+    def __init__(self, expected_version: int, actual_version: int) -> None:
+        super().__init__("configuration_version_conflict")
+        self.expected_version = expected_version
+        self.actual_version = actual_version
+
+
 async def read_object(connection: asyncpg.Connection[Any], target: ObjectKey) -> ObjectRow | None:
     arguments = (target.scope, target.key) if target.scope else (target.key,)
     predicate = "catalog_key=$1 AND key=$2" if target.scope else "key=$1"
@@ -98,6 +107,36 @@ async def read_object(connection: asyncpg.Connection[Any], target: ObjectKey) ->
         f"SELECT row_version,payload FROM {target.kind.table} WHERE {predicate}", *arguments
     )
     return None if row is None else ObjectRow(row["row_version"], json.loads(row["payload"]))
+
+
+async def read_objects(
+    connection: asyncpg.Connection[Any], targets: Iterable[ObjectKey]
+) -> dict[ObjectKey, ObjectRow]:
+    """Read exactly the supplied keys, with one query per touched table."""
+    groups: defaultdict[ObjectKind, list[ObjectKey]] = defaultdict(list)
+    for target in dict.fromkeys(targets):
+        groups[target.kind].append(target)
+    found = {}
+    for kind, keys in groups.items():
+        if kind == ObjectKind.CATALOG_ENTRY:
+            rows = await connection.fetch(
+                "SELECT e.catalog_key,e.key,e.row_version,e.payload"
+                " FROM unnest($1::text[],$2::text[]) AS k(catalog_key,key)"
+                " JOIN cc_object_catalog_entry AS e USING(catalog_key,key)",
+                [key.scope for key in keys],
+                [key.key for key in keys],
+            )
+        else:
+            rows = await connection.fetch(
+                f"SELECT key,row_version,payload,'' AS catalog_key FROM {kind.table}"
+                " WHERE key=ANY($1::text[])",
+                [key.key for key in keys],
+            )
+        for row in rows:
+            found[ObjectKey(kind, row["key"], row["catalog_key"])] = ObjectRow(
+                row["row_version"], json.loads(row["payload"])
+            )
+    return found
 
 
 async def load_registry_document(connection: asyncpg.Connection[Any]) -> dict[str, Any]:
@@ -157,36 +196,30 @@ def _decode_catalog_snapshot(rows: list[asyncpg.Record]) -> dict[str, dict[str, 
     }
 
 
-async def _store(
-    connection: asyncpg.Connection[Any], target: ObjectKey, version: int, payload: str | None
+async def _write_objects(
+    connection: asyncpg.Connection[Any],
+    version: int,
+    writes: list[tuple[ObjectKey, str | None]],
 ) -> None:
-    if target.scope:
-        if payload is None:
-            await connection.execute(
-                "DELETE FROM cc_object_catalog_entry WHERE catalog_key=$1 AND key=$2",
-                target.scope,
-                target.key,
-            )
+    insertions: defaultdict[ObjectKind, list[tuple[Any, ...]]] = defaultdict(list)
+    deletions: defaultdict[ObjectKind, list[tuple[Any, ...]]] = defaultdict(list)
+    for target, payload in writes:
+        key = (target.scope, target.key) if target.scope else (target.key,)
+        if payload is not None:
+            insertions[target.kind].append((*key, version, payload))
         else:
-            await connection.execute(
-                "INSERT INTO cc_object_catalog_entry (catalog_key,key,row_version,payload)"
-                " VALUES ($1,$2,$3,$4) ON CONFLICT (catalog_key,key) DO UPDATE"
-                " SET row_version=EXCLUDED.row_version,payload=EXCLUDED.payload",
-                target.scope,
-                target.key,
-                version,
-                payload,
-            )
-    elif payload is None:
-        await connection.execute(f"DELETE FROM {target.kind.table} WHERE key=$1", target.key)
-    else:
-        await connection.execute(
-            f"INSERT INTO {target.kind.table} (key,row_version,payload) VALUES ($1,$2,$3)"
-            " ON CONFLICT (key) DO UPDATE"
+            deletions[target.kind].append(key)
+    for kind, rows in deletions.items():
+        predicate = "catalog_key=$1 AND key=$2" if kind == ObjectKind.CATALOG_ENTRY else "key=$1"
+        await connection.executemany(f"DELETE FROM {kind.table} WHERE {predicate}", rows)
+    for kind, rows in insertions.items():
+        cols = "catalog_key,key" if kind == ObjectKind.CATALOG_ENTRY else "key"
+        arguments = "$1,$2,$3,$4" if kind == ObjectKind.CATALOG_ENTRY else "$1,$2,$3"
+        await connection.executemany(
+            f"INSERT INTO {kind.table} ({cols},row_version,payload) VALUES ({arguments})"
+            f" ON CONFLICT ({cols}) DO UPDATE"
             " SET row_version=EXCLUDED.row_version,payload=EXCLUDED.payload",
-            target.key,
-            version,
-            payload,
+            rows,
         )
 
 
@@ -196,12 +229,19 @@ async def apply_object_changes(
     *,
     actor: dict[str, Any],
     now: datetime,
+    read_versions: Mapping[ObjectKey, int | None] | None = None,
+    expected_registry_version: int | None = None,
 ) -> int:
     """Apply the sealed plan's row effects, leaving the outer commit to the writer."""
     if not connection.is_in_transaction():
         raise RuntimeError("object_changes_require_writer_transaction")
-    if len({change.target for change in changes}) != len(changes):
+    write_versions = {change.target: change.expected_version for change in changes}
+    if len(write_versions) != len(changes):
         raise ValueError("duplicate_object_change")
+    expected = dict(read_versions or {})
+    for target, version in write_versions.items():
+        if expected.setdefault(target, version) != version:
+            raise ValueError("inconsistent_object_plan_version")
 
     # The savepoint keeps the batch atomic if the caller converts a conflict to a receipt.
     async with connection.transaction():
@@ -210,19 +250,25 @@ async def apply_object_changes(
         )
         if not isinstance(current, int):
             raise RuntimeError("object_storage_not_initialized")
+        if expected_registry_version is not None and expected_registry_version != current:
+            raise ConfigurationConflict(expected_registry_version, current)
+        rows = await read_objects(connection, expected)
+        for target, wanted in expected.items():
+            row = rows.get(target)
+            actual = row.version if row is not None else None
+            if actual != wanted:
+                raise ObjectConflict(target, wanted, actual)
         version = current + 1
         log = []
+        writes = []
         actor_json = canonical(actor)
         for change in changes:
             target = change.target
-            row = await read_object(connection, target)
-            actual = row.version if row is not None else None
-            if actual != change.expected_version:
-                raise ObjectConflict(target, change.expected_version, actual)
+            row = rows.get(target)
             before = None if row is None else canonical(row.payload)
             after = None if change.delete else canonical(change.payload)
             if before != after:
-                await _store(connection, target, version, after)
+                writes.append((target, after))
                 log.append(
                     (
                         version,
@@ -237,6 +283,7 @@ async def apply_object_changes(
                 )
         if not log:
             return current
+        await _write_objects(connection, version, writes)
         await connection.executemany(
             "INSERT INTO cc_object_change"
             " (registry_version,kind,scope,key,changed_at,actor,before,after)"
@@ -247,3 +294,17 @@ async def apply_object_changes(
             "UPDATE cc_object_state SET registry_version=$1 WHERE singleton", version
         )
         return version
+
+
+async def prune_object_changes(connection: asyncpg.Connection[Any], now: datetime) -> int:
+    """Expire journal rows according to the configured retention period."""
+    settings = await read_object(connection, ObjectKey(ObjectKind.SETTINGS, "settings"))
+    if settings is None:
+        raise ValueError("object_storage_settings_missing")
+    days = settings.payload["change_retention_days"]
+    if type(days) is not int or days < 0:
+        raise ValueError("object_storage_retention_invalid")
+    status = await connection.execute(
+        "DELETE FROM cc_object_change WHERE changed_at < $1", now - timedelta(days=days)
+    )
+    return int(status.rsplit(" ", 1)[-1])

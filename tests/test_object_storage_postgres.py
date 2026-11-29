@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import sys
+from datetime import timedelta
 from time import perf_counter
 from urllib.parse import urlsplit
 
@@ -15,10 +16,12 @@ import pytest
 from core_contracts.b38_backup import B37_TABLES, restore_b37
 from core_contracts.clock import FakeClock, SystemClock
 from core_contracts.extensions.catalog.managed_catalog import identity
+from core_contracts.ha_projection import snapshot as ha_snapshot
 from core_contracts.model import canonical, checksum
 from core_contracts.object_migration import prepare_object_storage
 from core_contracts.object_storage import (
     COLLECTIONS,
+    ConfigurationConflict,
     ObjectChange,
     ObjectConflict,
     ObjectKey,
@@ -26,6 +29,7 @@ from core_contracts.object_storage import (
     apply_object_changes,
     load_catalog_snapshot,
     load_registry_document,
+    prune_object_changes,
     read_object,
 )
 from core_contracts.persistence import PostgresStore
@@ -35,6 +39,7 @@ from core_contracts.text_rules import normalize_key
 
 from .conftest import activate
 from .test_core import NOW
+from .test_declarative import definition, registry
 from .test_managed_catalog import configured, request
 from .test_postgres import MIGRATIONS
 from .test_postgres import database as database
@@ -201,6 +206,101 @@ async def test_row_occ_uses_atomic_log_and_monotonic_versions(database, b37_sche
         await store.close()
 
 
+class CountedCatalogWrites:
+    def __init__(self, writer):
+        self.writer = writer
+        self.catalog_reads = 0
+        self.catalog_writes = 0
+
+    def __getattr__(self, name):
+        return getattr(self.writer, name)
+
+    async def fetch(self, query, *args, **kwargs):
+        rows = await self.writer.fetch(query, *args, **kwargs)
+        if "cc_object_catalog_entry" in query:
+            self.catalog_reads += len(rows)
+        return rows
+
+    async def executemany(self, query, args, **kwargs):
+        if "cc_object_catalog_entry" in query:
+            self.catalog_writes += len(args)
+        await self.writer.executemany(query, args, **kwargs)
+
+
+async def test_three_prepared_rows_of_10_000_ignore_live_state(
+    database, b37_schema, record_property
+):
+    store = PostgresStore(database, b37_schema, tls=False)
+    await store.open()
+    try:
+        writer = store.writer
+        await prepare_object_storage(writer, OBJECT_SCHEMA)
+        await writer.executemany(
+            "INSERT INTO cc_object_catalog_entry VALUES ('synthetic',$1,0,'{\"class\":\"base\"}')",
+            [(f"entry-{idx}",) for idx in range(10_000)],
+        )
+        targets = [
+            ObjectKey(ObjectKind.CATALOG_ENTRY, f"entry-{idx}", "synthetic")
+            for idx in (10, 100, 999)
+        ]
+        changes = [ObjectChange(key, 0, {"class": "edited"}) for key in targets]
+        template = ObjectKey(ObjectKind.DEFINITION, "synthetic-template")
+        counted = CountedCatalogWrites(writer)
+
+        # Live inputs arrive after preparation while the three editable versions stay fixed.
+        await writer.execute("INSERT INTO node_state VALUES ('synthetic','{\"latch\":true}')")
+        await writer.execute(
+            "INSERT INTO catalog_sighting VALUES ('entry-10','{\"seen_count\":23}')"
+        )
+        async with writer.transaction():
+            assert (
+                await apply_object_changes(
+                    counted,
+                    changes,
+                    actor={"id": "operator"},
+                    now=NOW,
+                    read_versions={template: None},
+                )
+                == 1
+            )
+        assert counted.catalog_reads == counted.catalog_writes == 3
+        assert (
+            await writer.fetchval(
+                "SELECT count(*) FROM cc_object_catalog_entry WHERE row_version=1"
+            )
+            == 3
+        )
+        assert await writer.fetchval("SELECT count(*) FROM cc_object_change") == 3
+        assert await writer.fetchval("SELECT payload->>'seen_count' FROM catalog_sighting") == "23"
+        record_property("catalog_reads", counted.catalog_reads)
+        record_property("catalog_writes", counted.catalog_writes)
+
+        untouched = ObjectKey(ObjectKind.CATALOG_ENTRY, "entry-0", "synthetic")
+        untouched_change = ObjectChange(untouched, 0, {"class": "edited"})
+        async with writer.transaction():
+            with pytest.raises(ConfigurationConflict) as old:
+                await apply_object_changes(
+                    writer, [untouched_change], actor={}, now=NOW, expected_registry_version=0
+                )
+            assert (old.value.expected_version, old.value.actual_version) == (0, 1)
+            assert (
+                await apply_object_changes(
+                    writer, [ObjectChange(template, None, {})], actor={}, now=NOW
+                )
+                == 2
+            )
+            with pytest.raises(ObjectConflict) as changed:
+                await apply_object_changes(
+                    writer, [untouched_change], actor={}, now=NOW, read_versions={template: None}
+                )
+            assert changed.value.target == template and changed.value.actual_version == 2
+            assert (await read_object(writer, untouched)).version == 0
+        assert await prune_object_changes(writer, NOW + timedelta(days=29)) == 0
+        assert await prune_object_changes(writer, NOW + timedelta(days=31)) == 4
+    finally:
+        await store.close()
+
+
 async def test_b37_restart_after_documented_rollback_command(database, b37_schema, config):
     store = PostgresStore(database, b37_schema, tls=False)
     await store.open()
@@ -305,13 +405,15 @@ async def _measured_start(store):
 
 
 async def test_startup_from_10_000_entry_rows_preserves_runtime_values(
-    database, config, record_property
+    database, config, record_property, monkeypatch
 ):
     legacy = PostgresStore(database, MIGRATIONS, tls=False)
     await legacy.open()
     runtime = Runtime(legacy, FakeClock(NOW), type_registry())
     await runtime.start()
     try:
+        registry(config, definition())
+        config["contracts"][0]["ha_projection"] = True
         await activate(runtime, configured(config))
         await runtime.submit("observation", obs(runtime))
         await runtime.submit("catalog_write", {"request": request(runtime)})
@@ -356,6 +458,11 @@ async def test_startup_from_10_000_entry_rows_preserves_runtime_values(
         await reference.submit("observation", observation)
         expected_field = reference.snapshot()["contracts"]["fixture.echo"]["fields"]["value"]
         assert expected_field["value"] is True
+        expected_projection = [
+            {key: value for key, value in row.items() if key != "since_at"}
+            for row in ha_snapshot(reference, include_fields=False)["contracts"]
+        ]
+        assert len(expected_projection) == 1
     finally:
         await reference.stop()
         await legacy.close()
@@ -371,6 +478,10 @@ async def test_startup_from_10_000_entry_rows_preserves_runtime_values(
     finally:
         await rows.close()
 
+    async def require_database_comparison(*_args):
+        raise AssertionError("row startup read the complete catalog history")
+
+    monkeypatch.setattr(rows, "managed_entries", require_database_comparison)
     restarted, row_ms, row_lag = await _measured_start(rows)
     try:
         assert restarted.state.tables["catalog_head"][catalog]["entries"] == entries
@@ -380,6 +491,10 @@ async def test_startup_from_10_000_entry_rows_preserves_runtime_values(
         assert {field: actual[field] for field in ("value", "status", "quality")} == {
             field: expected_field[field] for field in ("value", "status", "quality")
         }
+        assert [
+            {key: value for key, value in row.items() if key != "since_at"}
+            for row in ha_snapshot(restarted, include_fields=False)["contracts"]
+        ] == expected_projection
         staged = restarted.state.clone()
         staged.tables["catalog_head"][catalog] = {"entries": {}}
         with pytest.raises(ValueError, match="object_storage_legacy_write"):
