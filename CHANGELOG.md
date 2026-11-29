@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0b36 - Fällige Verträge gezielt auswerten
+
+- Wuschel bewertet beim Zeittakt fällige Verträge und ihre Abhängigkeiten. Bei neuen Zuständen berechnet Wuschel die betroffenen Vertragswerte.
+- Wuschel bündelt die Historienabfragen beim Zustandsabgleich und verwendet beim Neustart einen vorbereiteten Registerplan.
+- Für Traber baut Wuschel nur geänderte Ausgabezeilen neu auf. Historische Registerdokumente und Katalogstände lädt der Verarbeiter. [#189](https://github.com/Levtos/wuschel/issues/189)
+
 ## 1.0.0b35 - Zustandsänderungen schneller speichern
 
 - Wuschel schreibt nur geänderte Zustandszeilen. Ohne Rückstau speichert Wuschel Eingänge sofort.
