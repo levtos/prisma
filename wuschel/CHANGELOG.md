@@ -3,7 +3,7 @@
 ## 1.0.0b38 - Objektweises Speichern (in Vorbereitung)
 
 - Import- und Aktivierungsvorschauen bleiben gültig, wenn sich zwischenzeitlich nur der Laufzeitkontext ändert.
-- Bei der Umstellung sichert Wuschel den bisherigen Datenbankstand automatisch. Ein geprüfter Befehl stellt ihn für b37 wieder her.
+- Bei der Umstellung sichert Wuschel den bisherigen Datenbankstand automatisch. Du kannst ihn über die App-Option „Datenbankstand für b37 wiederherstellen“ zurückholen.
 - Der Titelabgleich zeigt, wie lange er läuft. Beim Schließen oder Seitenwechsel arbeitet er weiter.
 - In der Auftragsübersicht siehst du, wie lange wartende und laufende Aufträge schon offen sind.
 - Beim Aufräumen bleibt eine neuere Wiedergabe erhalten. Andere Kataloge können währenddessen weiter bearbeitet werden.

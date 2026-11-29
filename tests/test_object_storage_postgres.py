@@ -9,14 +9,17 @@ import sys
 from datetime import timedelta
 from time import perf_counter
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import asyncpg
 import pytest
+import yaml
 
 from core_contracts.b38_backup import B37_TABLES, restore_b37
 from core_contracts.clock import FakeClock, SystemClock
 from core_contracts.extensions.catalog.managed_catalog import identity
 from core_contracts.ha_projection import snapshot as ha_snapshot
+from core_contracts.identity import write_private
 from core_contracts.model import canonical, checksum
 from core_contracts.object_migration import prepare_object_storage
 from core_contracts.object_storage import (
@@ -34,6 +37,7 @@ from core_contracts.object_storage import (
 )
 from core_contracts.persistence import PostgresStore
 from core_contracts.runtime import Runtime
+from core_contracts.setup import Connection, probe
 from core_contracts.testing.contract_types import type_registry
 from core_contracts.text_rules import normalize_key
 
@@ -361,13 +365,139 @@ async def test_b37_restart_after_documented_rollback_command(database, b37_schem
         )
         assert await writer.fetchval("SELECT id FROM other_service") == 42
         assert (
-            await writer.fetchval(f"SELECT count(*) FROM cc_b38_{archive}_registry_revision") == 0
+            await writer.fetchval(
+                "SELECT value->>'rows' FROM cc_meta WHERE key=$1",
+                f"b38_archive:{archive}:b38:registry_revision",
+            )
+            == "0"
         )
+        archived = await writer.fetchval(
+            "SELECT value->'payload'->>'revision' FROM cc_meta WHERE key=$1",
+            f"b38_archive:{archive}:b37:registry_revision:1",
+        )
+        assert archived == "1"
         restarted.clock.advance(1)
         await restarted.submit("observation", obs(restarted).model_copy(update={"ingest_seq": 2}))
         assert (
             restarted.snapshot()["contracts"]["fixture.echo"]["fields"]["value"]["value"]
             is original
+        )
+    finally:
+        await restarted.stop()
+        await store.close()
+
+
+@pytest.fixture
+async def dedicated_connection(database):
+    parsed = urlsplit(database)
+    role = "cc_rollback_" + uuid4().hex
+    password = uuid4().hex
+    admin = await asyncpg.connect(database, ssl=False)
+    await admin.execute(f"CREATE ROLE {role} LOGIN PASSWORD '{password}'")
+    try:
+        await admin.execute(f"GRANT USAGE, CREATE ON SCHEMA public TO {role}")
+        yield Connection(
+            host=parsed.hostname,
+            port=parsed.port or 5432,
+            database=parsed.path[1:],
+            user=role,
+            password=password,
+            sslmode="disable",
+        )
+    finally:
+        await admin.execute(f"DROP OWNED BY {role}")
+        await admin.execute(f"DROP ROLE {role}")
+        await admin.close()
+
+
+@pytest.mark.parametrize("authority", ["supervisor", "wizard"])
+async def test_supervisor_rollback_exits_and_b37_setup_and_runtime_can_restart(
+    dedicated_connection, b37_schema, config, tmp_path, authority
+):
+    connection = dedicated_connection
+    installation = str(uuid4())
+    store = PostgresStore(connection.dsn(), b37_schema, tls=False)
+    await store.open()
+    await store.put_metadata("installation_id", installation)
+    runtime = Runtime(store, FakeClock(NOW), type_registry())
+    await runtime.start()
+    try:
+        await activate(runtime, config)
+        await runtime.submit("observation", obs(runtime))
+        expected = runtime.snapshot()["contracts"]["fixture.echo"]["fields"]["value"]["value"]
+        assert expected is True
+    finally:
+        await runtime.stop()
+    try:
+        await prepare_object_storage(store.writer, OBJECT_SCHEMA)
+        await store.writer.execute(
+            "INSERT INTO cc_object_change VALUES (2,'contract','','synthetic',$1,'{}',NULL,'{}')",
+            NOW,
+        )
+    finally:
+        await store.close()
+
+    options = yaml.safe_load(
+        (MIGRATIONS.parent / "wuschel/config.yaml").read_text(encoding="utf-8")
+    )["options"]
+    assert options["rollback_to_b37"] is False
+    options.update(rollback_to_b37=True, log_format="json", log_level="ERROR")
+    if authority == "supervisor":
+        options.update(
+            {f"postgres_{field}": value for field, value in connection.private().items()}
+        )
+    else:
+        write_private(
+            tmp_path / "setup/connection.json", canonical({"connection": connection.private()})
+        )
+    write_private(tmp_path / "options.json", canonical(options))
+    identity_path = tmp_path / "installation.json"
+
+    async def start_app():
+        return await asyncio.to_thread(
+            subprocess.run,
+            [sys.executable, "-m", "core_contracts.app"],
+            env={**os.environ, "CORE_CONTRACTS_DATA": str(tmp_path)},
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+
+    write_private(identity_path, canonical({"installation_id": str(uuid4())}))
+    wrong_database = await start_app()
+    assert wrong_database.returncode == 1
+    assert "b38_restore_installation_mismatch" in wrong_database.stderr
+
+    write_private(identity_path, canonical({"installation_id": installation}))
+    archives = []
+    for _ in range(2):
+        process = await start_app()
+        assert process.returncode == 0, process.stderr
+        log = [json.loads(line) for line in process.stderr.splitlines()]
+        archives.append(next(row["archive"] for row in log if row["event"] == "b37_restored"))
+    assert archives[0] == archives[1]
+    assert (await probe(connection))["database_id"] == installation
+
+    await store.open()
+    restarted = Runtime(store, FakeClock(NOW), type_registry())
+    await restarted.start()
+    try:
+        inventory = await store.writer.fetch(
+            "SELECT tablename FROM pg_tables WHERE schemaname='public'"
+        )
+        assert {row["tablename"] for row in inventory} == set(B37_TABLES)
+        assert (
+            await store.writer.fetchval(
+                "SELECT value->>'key' FROM cc_meta WHERE key=$1",
+                f"b38_archive:{archives[0]}:b38:cc_object_change:1",
+            )
+            == "synthetic"
+        )
+        restarted.clock.advance(1)
+        await restarted.submit("observation", obs(restarted).model_copy(update={"ingest_seq": 2}))
+        assert (
+            restarted.snapshot()["contracts"]["fixture.echo"]["fields"]["value"]["value"]
+            is expected
         )
     finally:
         await restarted.stop()

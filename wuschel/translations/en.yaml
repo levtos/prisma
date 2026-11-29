@@ -32,6 +32,9 @@ configuration:
   adopt_installation_id:
     name: "Adopt installation ID"
     description: "Only for an explicitly planned recovery. Leave empty for a new Wuschel installation."
+  rollback_to_b37:
+    name: "Restore the b37 database checkpoint"
+    description: "Restores the automatic pre-b38 checkpoint on the next start and then exits Wuschel. Install b37 afterward."
   mqtt_mode:
     name: "MQTT mode"
     description: "disabled = off; supervisor = Home Assistant Mosquitto app with automatic credentials; external = your own broker using the fields below. The selector displays these values unchanged."
