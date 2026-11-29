@@ -26,14 +26,14 @@ LIMIT = 100_000
 PLAN_SECONDS = 30 * 60
 
 
-def basis(state: Any) -> str:
-    return checksum(
-        [
-            state.active_revision,
-            state.tables["catalog_head"],
-            state.tables["service_state"].get("catalog_counter_epoch"),
-        ]
-    )
+def basis(state: Any, catalog: str) -> dict[str, Any]:
+    return {
+        "registry_version": state.active_revision,
+        "catalog_revision": state.tables["catalog_head"].get(catalog, {}).get("revision", 0),
+        "counter_reset": state.tables["service_state"]
+        .get("catalog_counter_epoch", {})
+        .get("request_id"),
+    }
 
 
 def transitions(
@@ -289,8 +289,7 @@ async def preview(runtime: Any, body: dict[str, Any]) -> dict[str, Any]:
         plan = {
             "plan_id": str(uuid4()),
             "owner": checksum(body.get("_actor")),
-            "basis": basis(state),
-            "sighting_basis": {r["identity"]: checksum(r) for r in sightings},
+            "basis": basis(state, head_key(catalog)),
             "rows": rows,
             "at": now.isoformat(),
             "catalog": head_key(catalog),
@@ -319,13 +318,7 @@ async def preview(runtime: Any, body: dict[str, Any]) -> dict[str, Any]:
     if type(reset) is not bool:
         raise ValueError("catalog_cleanup_invalid")
     plan.update(selected=sorted(set(selected)), reset=reset)
-    plan["digest"] = checksum(
-        [
-            plan["basis"],
-            {key: plan["sighting_basis"].get(key) for key in plan["selected"]},
-            reset,
-        ]
-    )
+    plan["digest"] = checksum([plan["basis"], plan["selected"], reset])
     offset = body.get("offset", 0)
     if type(offset) is not int or offset < 0:
         raise ValueError("catalog_cleanup_invalid")
@@ -365,33 +358,43 @@ def apply(
         >= PLAN_SECONDS
         or body.get("confirmed") is not True
         or body.get("plan_digest") != plan["digest"]
-        or basis(state) != plan["basis"]
     ):
         raise ValueError("catalog_cleanup_conflict")
-    selected = set(plan["selected"])
-    changed = {
-        key
-        for key in selected
-        if checksum(state.tables["catalog_sighting"].get(plan["catalog"] + ":" + key))
-        != plan["sighting_basis"].get(key)
-    }
-    if changed:
+    before = plan["basis"]
+    current = basis(state, plan["catalog"])
+    if not isinstance(before, dict):
+        raise ValueError("catalog_cleanup_conflict")
+    values = (
+        ("registry_version", "catalog_revision", "counter_reset")
+        if plan["reset"]
+        else (
+            "registry_version",
+            "catalog_revision",
+        )
+    )
+    if any(before.get(key) != current[key] for key in values):
         raise AuthoringError(
             "catalog_cleanup_conflict",
-            changed_entries=[
-                {"identity": row["identity"], "key": row["key"]}
-                for row in plan["rows"]
-                if row["identity"] in changed
-            ],
+            catalog=plan["catalog"],
+            expected=before,
+            actual=current,
         )
+    cutoff = datetime.fromisoformat(plan["at"])
+    sightings = state.tables["catalog_sighting"]
     removed = 0
-    for key, row in list(state.tables["catalog_sighting"].items()):
-        if row["catalog"] == plan["catalog"] and row["identity"] in selected:
-            del state.tables["catalog_sighting"][key]
-            removed += 1
-        elif plan["reset"]:
-            row["seen_count"] = 0
+    for key in plan["selected"]:
+        full_key = plan["catalog"] + ":" + key
+        row = sightings.get(full_key)
+        if row is None or (
+            row.get("last_seen") and datetime.fromisoformat(row["last_seen"]) > cutoff
+        ):
+            continue
+        del sightings[full_key]
+        removed += 1
     if plan["reset"]:
+        for row in sightings.values():
+            if row.get("seen_count", 0):
+                row["seen_count"] = 0
         for key, tracker in state.tables["service_state"].items():
             if key.startswith("catalog_playback:") and (pending := tracker.pop("pending", None)):
                 tracker.update(
