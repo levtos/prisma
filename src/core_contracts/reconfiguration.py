@@ -23,7 +23,7 @@ from .validation import validate_document as validate
 from .validation_cache import CHECK_VERSION
 
 if TYPE_CHECKING:
-    from .runtime import Runtime
+    from .runtime import EvaluationPlan, Runtime
 
 
 from .registry import (
@@ -115,19 +115,6 @@ def migrate_fingerprint(value: Any, previous: str, current: str) -> None:
     elif isinstance(value, list):
         for item in value:
             migrate_fingerprint(item, previous, current)
-
-
-def migrate_legacy_contexts(state: Any, config: RegistryConfig, types: TypeRegistry) -> None:
-    """Prove b15 identity against its own active revision before CP-15 restore."""
-    if config.fingerprint_version != 4:
-        return
-    previous = legacy_context_compatibility(config, types)
-    current = fingerprints(config, types)
-    for contract in config.contracts:
-        key = contract.contract_id
-        node = state.tables["node_state"].get(key)
-        if node and node.get("fingerprint") == previous[key]:
-            migrate_fingerprint(node, previous[key], current[key])
 
 
 def context_effects(
@@ -584,10 +571,18 @@ async def _checked_config(
 slots.CONFIGURATION["_checked_config"] = _checked_config
 
 
-async def restore_contexts(runtime: Runtime, state: State, context: Any) -> None:
-    restored_config = runtime._config(state)
-    if restored_config is not None:
-        migrate_legacy_contexts(state, restored_config, runtime.types)
+async def restore_contexts(runtime: Runtime, state: State, plan: EvaluationPlan | None) -> None:
+    """Upgrade proven b15 contexts with the same plan used to restore observations."""
+    if plan is None or plan.refresh_fingerprints is plan.fingerprints:
+        return
+    for contract in plan.order:
+        key = contract.contract_id
+        previous, current = plan.refresh_fingerprints[key], plan.fingerprints[key]
+        if previous == current:
+            continue
+        node = state.peek("node_state", key)
+        if node and node.get("fingerprint") == previous:
+            migrate_fingerprint(state.tables["node_state"][key], previous, current)
 
 
-slots.RESTORE[40] = slots.Hook(restore_contexts, "migration", "restore_contexts")
+slots.RESTORE[40] = slots.Hook(restore_contexts, "contexts", "restore_contexts")

@@ -841,7 +841,16 @@ class Runtime:
         state = self.state.clone()
         timings["restore_clone"] = (perf_counter() - cloned_at) * 1000
         await self._restore_hooks("migration", state, timings=timings)
-        timings["restore_migration"] = (perf_counter() - started) * 1000
+        config = (
+            self.config
+            if state.active_revision == self.state.active_revision
+            else self._config(state)
+        )
+        planned_at = perf_counter()
+        plan = await asyncio.to_thread(self._evaluation_plan, state, config) if config else None
+        timings["restore_plan"] = (perf_counter() - planned_at) * 1000
+        await self._restore_hooks("contexts", state, plan, timings=timings)
+        timings["restore_migration"] = (perf_counter() - started) * 1000 - timings["restore_plan"]
         started = perf_counter()
         old_epoch = state.epoch_id
         state.epoch_id = str(uuid4())
@@ -858,26 +867,13 @@ class Runtime:
                 for row in state.tables["source_observation_current"].values()
             ),
         )
-        config = (
-            self.config
-            if state.active_revision == self.state.active_revision
-            else self._config(state)
-        )
-        planned_at = perf_counter()
-        observations_before_plan = (planned_at - started) * 1000
-        if config:
-            await asyncio.to_thread(self._evaluation_plan, state, config)
-        started = perf_counter()
-        timings["restore_plan"] = (started - planned_at) * 1000
         await self._restore_hooks("jobs", state)
         await self._restore_hooks("observations", state, reason)
         for node in state.tables["node_state"].values():
             for context in self._temporal_contexts(node):
                 if "temporal" in context:
                     context["restore_pending"] = copy.deepcopy(context["temporal"])
-        timings["restore_observations"] = (
-            observations_before_plan + (perf_counter() - started) * 1000
-        )
+        timings["restore_observations"] = (perf_counter() - started) * 1000
         started = perf_counter()
         if config:
             self._evaluate(state, config, origin="restore", initial_latches={})
