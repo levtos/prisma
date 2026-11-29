@@ -39,6 +39,7 @@ class RevisionPlan:
     contract_rank: dict[str, int]
     enabled_contracts: int
     dependents: dict[str, set[str]]
+    contract_dependents: dict[str, set[str]]
     measured_by: dict[str, set[str]]
     synthesized: dict[str, Binding]
     transports: dict[str, set[str]]
@@ -124,6 +125,7 @@ def build(config: RegistryConfig) -> RevisionPlan:
 
     order = topological(config)
     dependents: defaultdict[str, set[str]] = defaultdict(set)
+    contract_dependents: defaultdict[str, set[str]] = defaultdict(set)
     measured_by: defaultdict[str, set[str]] = defaultdict(set)
     transports: defaultdict[str, set[str]] = defaultdict(set)
     for source in config.sources:
@@ -146,9 +148,11 @@ def build(config: RegistryConfig) -> RevisionPlan:
         if connectivity and dependency.kind != "mqtt":
             transports["ha"].add(key)
     for contract in order:
-        if contract.enabled:
-            for item in contract.inputs:
-                dependents[references[item.ref][0]].add(contract.contract_id)
+        for item in contract.inputs:
+            upstream_id = references[item.ref][0]
+            contract_dependents[upstream_id].add(contract.contract_id)
+            if contract.enabled:
+                dependents[upstream_id].add(contract.contract_id)
         reached = set().union(
             *(upstream.get(references[item.ref][0], set()) for item in contract.inputs)
         )
@@ -221,6 +225,7 @@ def build(config: RegistryConfig) -> RevisionPlan:
         {contract.contract_id: index for index, contract in enumerate(order)},
         sum(contract.enabled for contract in order),
         dict(dependents),
+        dict(contract_dependents),
         dict(measured_by),
         {
             b.source_id: b

@@ -204,7 +204,7 @@ async def operation_catalog_revision(
 
 
 slots.OPERATIONS["catalog_revision"] = slots.Operation(
-    operation_catalog_revision, state="full", early=False
+    operation_catalog_revision, state="none", early=False
 )
 
 

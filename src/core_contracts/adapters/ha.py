@@ -957,13 +957,14 @@ class BridgeAdapter:
             await asyncio.gather(*tasks, return_exceptions=True)
 
     async def projection_worker(self) -> None:
-        from ..ha_projection import snapshot
+        from ..ha_projection import ProjectionCache
 
         queue = self.runtime.subscribe(max_queue=1)
         try:
             while True:
                 await self.projection_connected.wait()
                 connection = self.connection
+                cache = ProjectionCache()
                 previous: dict[str, Any] | None = None
                 retry_delay = 0.25
                 while connection is not None and connection is self.connection:
@@ -974,7 +975,7 @@ class BridgeAdapter:
                             break
                         continue
                     build_started = perf_counter()
-                    payload = snapshot(
+                    payload = cache.snapshot(
                         self.runtime, include_fields=self.projection_fields_supported
                     )
                     self.runtime.truth_timings.samples["projection_build"].append(
@@ -1018,6 +1019,7 @@ class BridgeAdapter:
                             self.runtime.truth_latency.acknowledge(
                                 payload["publication_seq"], self.runtime.clock.monotonic()
                             )
+                            cache.acknowledge()
                             previous = payload
                             retry_delay = 0.25
                             self.runtime.retry_succeeded("projection")

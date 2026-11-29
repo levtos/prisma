@@ -12,7 +12,7 @@ import pytest
 
 from core_contracts.adapters.ha import BridgeAdapter, WebSocketRequests
 from core_contracts.clock import SystemClock
-from core_contracts.ha_projection import snapshot
+from core_contracts.ha_projection import ProjectionCache, snapshot
 from core_contracts.registry import fingerprints
 from tests.conftest import activate
 from tests.test_beta_openings import NOW, closed, configuration, make_runtime
@@ -159,6 +159,37 @@ async def test_missing_measurement_never_becomes_a_positive_projection(runtime, 
     await runtime.submit("observation", observation)
     (row,) = snapshot(runtime)["contracts"]
     assert row["status"] == "unknown" and row["value"] is None
+
+
+async def test_projection_cache_reuses_only_rows_acknowledged_by_traber(runtime, config):
+    config = declarative_registry(config, definition())
+    base = config["contracts"][0]
+    base["ha_projection"] = True
+    config["contracts"].append({**base, "contract_id": "fixture.unrelated"})
+    await activate(runtime, config)
+    cache = ProjectionCache()
+    original = cache.snapshot(runtime)
+    assert cache.rebuilt == 2
+    cache.acknowledge()
+    assert cache.snapshot(runtime) == original
+    assert cache.rebuilt == 0
+
+    key = base["contract_id"]
+    state = runtime.state.live_clone()
+    envelope = state.peek("contract_state_current", key)
+    state.tables["contract_state_current"][key] = {**envelope}
+    runtime.state = state
+    assert cache.snapshot(runtime) == original
+    assert cache.rebuilt == 1
+    assert cache.snapshot(runtime) == original
+    assert cache.rebuilt == 1
+    cache.acknowledge()
+    assert cache.snapshot(runtime) == original
+    assert cache.rebuilt == 0
+
+    legacy = cache.snapshot(runtime, include_fields=False)
+    assert cache.rebuilt == 2
+    assert all("fields" not in row and "primary_field" not in row for row in legacy["contracts"])
 
 
 async def test_projection_worker_initial_send_update_ack_and_disconnect():

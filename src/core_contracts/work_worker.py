@@ -54,6 +54,7 @@ READ_OPERATIONS = frozenset(
         "title_preview",
         "title_sync_preview",
         "catalog_preview",
+        "catalog_revision",
         "catalog_care_preview",
         "catalog_scope_preview",
         "catalog_cleanup_preview",
@@ -207,8 +208,12 @@ async def run(
             if method == "GET":
                 if path.startswith("history/"):
                     tables = {"registry_revision"}
+                elif path == "registry/revisions" or path.startswith("registry/revisions/"):
+                    tables = set()
                 elif path == "diagnostics/problems":
                     tables = {"contract_state_current"}
+                elif path == "catalogs/revision":
+                    tables = {"registry_revision"}
                 elif path == "catalogs":
                     tables = {
                         "registry_revision",
