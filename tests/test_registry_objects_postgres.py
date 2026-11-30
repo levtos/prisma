@@ -166,7 +166,11 @@ async def test_contract_edit_writes_one_row_and_reevaluates_only_its_dependants(
         record_property("written_contract_rows", 1)
         record_property("validated_contracts", validated["contracts"])
         record_property("evaluated_contracts", runtime.evaluation_stats["evaluated"])
-        before_restart = values(runtime)
+        # The incrementally derived maps must equal the full startup computation.
+        incremental = runtime._evaluation_plan(runtime.state, runtime.config)
+        derived = (dict(incremental.fingerprints), dict(incremental.refresh_fingerprints))
+        echo_node = runtime.state.peek("node_state", "fixture.echo")
+        assert echo_node["fingerprint"] == derived[0]["fixture.echo"]
     finally:
         await runtime.stop()
         await store.close()
@@ -176,7 +180,8 @@ async def test_contract_edit_writes_one_row_and_reevaluates_only_its_dependants(
     try:
         await restarted.start()
         assert restarted.config.contracts[0].inputs[0].ref == "source.b"
-        assert values(restarted) == before_restart
+        full = restarted._evaluation_plan(restarted.state, restarted.config)
+        assert (full.fingerprints, full.refresh_fingerprints) == derived
     finally:
         await restarted.stop()
         await store.close()
@@ -223,12 +228,13 @@ async def test_contract_conflicts_validation_and_cycles_have_reasons(
         )
         assert unknown.status == 400
         assert {issue["code"] for issue in (await unknown.json())["issues"]} == {"input_reference"}
+        d1 = await open_row(client, admin, "fixture.d1")
         cycle = await preview(
             client,
             admin,
-            "fixture.echo",
-            {**echo["payload"], "inputs": [{"name": "a", "ref": "fixture.d2"}]},
-            row_version=echo["row_version"],
+            "fixture.d1",
+            {**d1["payload"], "inputs": [{"name": "a", "ref": "fixture.d2"}]},
+            row_version=d1["row_version"],
         )
         assert cycle.status == 409
         assert (await cycle.json())["error"] == "contract_cycle"
