@@ -368,6 +368,52 @@ def test_random_source_binding_dependency_edits_match_the_full_build(seed):
     assert applied > 60
 
 
+def test_source_side_guards_keep_the_configuration_valid():
+    """Review #230: deletes and unknown targets are findings, not later errors."""
+    plan = build(RegistryConfig.model_validate(source_world()))
+    lone = Source.model_validate(
+        {
+            **plan.sources["source.s0"].model_dump(mode="json"),
+            "source_id": "source.lone",
+            "physical_source_key": "physical.lone",
+        }
+    )
+    plan = source_side_change(plan, sources={"source.lone": (None, lone)}).plan
+    binding = Binding.model_validate(
+        {
+            "binding_id": "binding.lone",
+            "source_id": "source.lone",
+            "adapter": {"kind": "ha_state", "ha_entity_id": "sensor.lone"},
+            "transform": {"kind": "type_cast", "target": "bool"},
+        }
+    )
+    plan = source_side_change(plan, bindings={"binding.lone": (None, binding)}).plan
+    # A source keeps its binding: delete the binding first.
+    with pytest.raises(StructureConflict, match="object_in_use"):
+        source_side_change(plan, sources={"source.lone": (lone, None)})
+    # A monitored source keeps its last binding and the source itself.
+    watch = Dependency.model_validate(
+        {"dependency_id": "dep.lone", "kind": "ha", "monitor": "source", "source_id": "source.lone"}
+    )
+    change = source_side_change(plan, dependencies={"dep.lone": (None, watch)})
+    assert change.plan.monitor_dependencies["source.lone"] == {"dep.lone"}
+    assert_equivalent(change.plan, change.config)
+    plan = change.plan
+    with pytest.raises(StructureConflict, match="object_in_use"):
+        source_side_change(plan, bindings={"binding.lone": (binding, None)})
+    # Unknown targets are named before any index is touched.
+    typo = Source.model_validate(
+        {**lone.model_dump(mode="json"), "source_id": "source.typo", "dependency_id": "dep.typo"}
+    )
+    with pytest.raises(StructureConflict, match="source_dependency"):
+        source_side_change(plan, sources={"source.typo": (None, typo)})
+    orphan = Binding.model_validate(
+        {**binding.model_dump(mode="json"), "binding_id": "b.x", "source_id": "source.none"}
+    )
+    with pytest.raises(StructureConflict, match="binding_source"):
+        source_side_change(plan, bindings={"b.x": (None, orphan)})
+
+
 def test_new_identity_must_not_capture_an_existing_reference():
     document = synthetic(4)
     document["contracts"][3]["inputs"] = [{"name": "a", "ref": "fixture.c002.value.detail"}]

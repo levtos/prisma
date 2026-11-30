@@ -75,6 +75,9 @@ class RevisionPlan:
     refresh_readers: dict[str, set[str]] = field(default_factory=dict)
     dependency_users: dict[str, set[str]] = field(default_factory=dict)
     dependency_positions: dict[str, int] = field(default_factory=dict)
+    # Dependencies whose monitor is a source, and contracts refreshing a source.
+    monitor_dependencies: dict[str, set[str]] = field(default_factory=dict)
+    refresh_targets: dict[str, set[str]] = field(default_factory=dict)
 
     def affected(self, roots: set[str]) -> set[str]:
         affected = set(roots)
@@ -273,7 +276,30 @@ def build(config: RegistryConfig) -> RevisionPlan:
         dict(refresh_readers),
         _dependency_users(config.sources),
         {item.dependency_id: index for index, item in enumerate(config.dependencies)},
+        _monitors(config.dependencies),
+        _refresh_targets(config.contracts),
     )
+
+
+def _monitors(dependencies: Any) -> dict[str, set[str]]:
+    result: defaultdict[str, set[str]] = defaultdict(set)
+    for item in dependencies:
+        if item.source_id:
+            result[item.source_id].add(item.dependency_id)
+    return dict(result)
+
+
+def _refresh_targets(contracts: Any) -> dict[str, set[str]]:
+    result: defaultdict[str, set[str]] = defaultdict(set)
+    for contract in contracts:
+        for target in refresh_target_ids(contract):
+            result[target].add(contract.contract_id)
+    return dict(result)
+
+
+def refresh_target_ids(contract: Contract | None) -> set[str]:
+    plan = contract.refresh_plan if contract is not None else None
+    return set(plan.targets) if plan is not None else set()
 
 
 def refresh_refs(contract: Contract) -> list[str]:
@@ -822,6 +848,12 @@ def contract_change(
         evaluation_cost=cost,
         ha_projected=projected,
         refresh_readers=refresh_readers,
+        refresh_targets=_rebucket(
+            current.refresh_targets,
+            key,
+            refresh_target_ids(old) - refresh_target_ids(new),
+            refresh_target_ids(new) - refresh_target_ids(old),
+        ),
     )
     affected = plan.affected({key}) if new is not None else set()
     # Lineage fingerprints follow every reader, enabled or not.
@@ -888,6 +920,53 @@ def _protected_closure(
 
 
 Pair = tuple[Any, Any]
+
+
+def _rebucket_many(
+    index: dict[str, set[str]], moves: Mapping[str, tuple[str | None, str | None]]
+) -> dict[str, set[str]]:
+    """Move members between buckets: member -> (old bucket, new bucket)."""
+    result = index
+    for member, (old, new) in moves.items():
+        if old != new:
+            result = _rebucket(result, member, {old} if old else set(), {new} if new else set())
+    return result
+
+
+def _check_references(
+    current: RevisionPlan,
+    sources: Mapping[str, Pair],
+    bindings: Mapping[str, Pair],
+    dependencies: Mapping[str, Pair],
+) -> None:
+    """Unknown targets become findings before the delta indexes them."""
+
+    def source_exists(key: str) -> bool:
+        if key in sources:
+            return sources[key][1] is not None
+        return key in current.sources
+
+    def dependency_exists(key: str) -> bool:
+        if key in dependencies:
+            return dependencies[key][1] is not None
+        return key in current.dependencies
+
+    for key, (_, new) in sources.items():
+        if new is None:
+            continue
+        if not dependency_exists(new.dependency_id):
+            raise StructureConflict("source_dependency", key)
+        if new.freshness.liveness_source and not source_exists(new.freshness.liveness_source):
+            raise StructureConflict("liveness_reference", key)
+        reference = new.sensor_profile.stuck.reference if new.sensor_profile else None
+        if reference and not source_exists(reference.ref):
+            raise StructureConflict("sensor_reference", key)
+    for key, (_, new) in bindings.items():
+        if new is not None and not source_exists(new.source_id):
+            raise StructureConflict("binding_source", key)
+    for key, (_, new) in dependencies.items():
+        if new is not None and new.source_id and not source_exists(new.source_id):
+            raise StructureConflict("monitor_required", key)
 
 
 @dataclass
@@ -979,15 +1058,18 @@ def source_side_change(
             raise StructureConflict("duplicate_identity", key)
         if old is None and key in current.references:
             raise StructureConflict("ambiguous_identity", key)
+        deleted_bindings = {
+            key for key, (_, new_binding) in bindings.items() if new_binding is None
+        }
+        deleted_dependencies = {
+            key for key, (_, new_dependency) in dependencies.items() if new_dependency is None
+        }
         if new is None and (
             current.contract_dependents.get(key)
             or current.dependents.get(key, set()) - current.contract_rank.keys()
-            or any(
-                target == key
-                for contract in current.refresh_contracts
-                if contract.refresh_plan
-                for target in contract.refresh_plan.targets
-            )
+            or current.refresh_targets.get(key)
+            or {b.binding_id for b in current.source_bindings.get(key, ())} - deleted_bindings
+            or current.monitor_dependencies.get(key, set()) - deleted_dependencies
         ):
             raise StructureConflict("object_in_use", key)
     for key, (old, new) in dependencies.items():
@@ -1001,6 +1083,19 @@ def source_side_change(
     for key, (old, new) in bindings.items():
         if old is None and key in current.bindings:
             raise StructureConflict("duplicate_identity", key)
+        if old is not None and (new is None or new.source_id != old.source_id):
+            # The last binding of a refreshed or monitoring source must stay.
+            others = [
+                b
+                for b in current.source_bindings.get(old.source_id, ())
+                if b.binding_id != key and b.binding_id not in bindings
+            ]
+            if not others and (
+                current.refresh_targets.get(old.source_id)
+                or current.monitor_dependencies.get(old.source_id)
+            ):
+                raise StructureConflict("object_in_use", key)
+    _check_references(current, sources, bindings, dependencies)
 
     config = current.config
     source_rows, source_positions = _replace_rows(
@@ -1246,6 +1341,16 @@ def source_side_change(
         binding_positions=binding_positions,
         dependency_positions=dependency_positions,
         dependency_users=users,
+        monitor_dependencies=_rebucket_many(
+            current.monitor_dependencies,
+            {
+                key: (
+                    old.source_id if old is not None else None,
+                    new.source_id if new is not None else None,
+                )
+                for key, (old, new) in dependencies.items()
+            },
+        ),
     )
     required = _required_closure(staged.source_users, staged)
     protected = _protected_closure(

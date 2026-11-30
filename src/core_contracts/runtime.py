@@ -2693,11 +2693,7 @@ class Runtime:
                 )
             else:
                 owners = index.due(evaluated_at) if evaluated_at is not None else set()
-                owners.update(
-                    owner
-                    for owner in self.deadline_hints
-                    if owner[0] != "source" or owner[1] in structure.sources
-                )
+                owners.update(self.deadline_hints)
                 if changes is not None:
                     owners.update(("contract", key) for key in changes.get("node_state", ()))
                     owners.update(("service", key) for key in changes.get("service_state", ()))
@@ -2709,6 +2705,10 @@ class Runtime:
                             )
             owners.add(("retention", "history"))
             self.deadline_hints.clear()
+            for owner in [o for o in owners if o[0] == "source" and o[1] not in structure.sources]:
+                # A deleted source leaves no deadline behind.
+                owners.discard(owner)
+                index.replace(owner, (), through)
             for owner in owners:
                 index.replace(owner, self._deadline_values(owner, config, through), through)
             self.next_evaluation = index.next()

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import copy
 from collections import Counter
+from collections.abc import Mapping
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, cast
 
@@ -84,21 +85,30 @@ def _readers(
     return contracts & after.contract_rank.keys(), sources & after.sources.keys()
 
 
-async def _neighbours(runtime: Runtime, kind: ObjectKind, new: Any) -> set[str]:
-    """Sources whose rows may collide with the edit under a uniqueness rule."""
+async def _neighbours(
+    runtime: Runtime, kind: ObjectKind, new: Any, after: RevisionPlan, touched: set[str]
+) -> set[str]:
+    """Sources whose rows may collide with the edit under a uniqueness rule.
+
+    Indexed row lookups (or plan indexes) find rows that share a physical key,
+    a sensor profile, an adapter address or the connectivity/scheduler address.
+    """
     store = runtime.store
-    if new is None:
-        return set()
-    if kind == ObjectKind.SOURCE:
-        found: set[str] = await store.object_matches(
+    found: set[str] = set()
+    connectivity = kind == ObjectKind.DEPENDENCY or any(
+        binding.adapter.kind == "connectivity"
+        for source in touched
+        for binding in after.source_bindings.get(source, ())
+    )
+    if new is not None and kind == ObjectKind.SOURCE:
+        found |= await store.object_matches(
             ObjectKind.SOURCE, ("physical_source_key",), [new.physical_source_key]
         )
         if new.sensor_profile is not None:
             found |= await store.object_matches(
                 ObjectKind.SOURCE, ("sensor_profile", "id"), [new.sensor_profile.id]
             )
-        return found
-    if kind == ObjectKind.BINDING:
+    if new is not None and kind == ObjectKind.BINDING:
         adapter = new.adapter
         keys: set[str] = set()
         if adapter.ha_entity_id:
@@ -109,12 +119,105 @@ async def _neighbours(runtime: Runtime, kind: ObjectKind, new: Any) -> set[str]:
             keys |= await store.object_matches(
                 ObjectKind.BINDING, ("adapter", "mqtt_topic"), [adapter.mqtt_topic]
             )
-        assert runtime.config is not None
-        plan: RevisionPlan = runtime._structure(runtime.config)
-        return {plan.bindings[key].source_id for key in keys if key in plan.bindings} | (
-            {"connectivity"} if adapter.kind == "connectivity" else set()
+        if adapter.kind == "scheduler":
+            keys |= await store.object_matches(
+                ObjectKind.BINDING, ("adapter", "kind"), ["scheduler"]
+            )
+        found |= {after.bindings[key].source_id for key in keys if key in after.bindings}
+        target = after.sources.get(new.source_id)
+        if target is not None:
+            # duplicate_evidence: another bound source with the same physical key.
+            found |= await store.object_matches(
+                ObjectKind.SOURCE, ("physical_source_key",), [target.physical_source_key]
+            )
+        connectivity = connectivity or adapter.kind == "connectivity"
+    if connectivity:
+        found |= {
+            item.source_id
+            for item in after.synthesized.values()
+            if item.adapter.kind == "connectivity"
+        }
+    return found
+
+
+async def _surroundings(
+    runtime: Runtime,
+    before: RevisionPlan,
+    after: RevisionPlan,
+    kind: ObjectKind,
+    key: str,
+    old: Any,
+    new: Any,
+    touched: set[str],
+) -> tuple[set[str], set[str], set[str], frozenset[str]]:
+    """Readers, neighbours and monitoring dependencies; their identity is a precondition."""
+    contracts, sources = _readers(before, after, touched)
+    sources |= await _neighbours(runtime, kind, new, after, touched)
+    dependencies = {
+        dependency
+        for plan in (before, after)
+        for source in touched
+        for dependency in plan.monitor_dependencies.get(source, ())
+    }
+    if kind == ObjectKind.DEPENDENCY:
+        dependencies.add(key)
+        sources |= {item.source_id for item in (old, new) if item is not None and item.source_id}
+    sources &= after.sources.keys()
+    dependencies &= after.dependencies.keys() | ({key} if new is not None else set())
+    bindings = {
+        binding.binding_id
+        for source in touched
+        for binding in after.source_bindings.get(source, ())
+    }
+    tokens = frozenset(
+        {"contract:" + item for item in contracts}
+        | {"source:" + item for item in sources}
+        | {"binding:" + item for item in bindings}
+        | {"dependency:" + item for item in dependencies}
+    )
+    return contracts, sources, dependencies, tokens
+
+
+async def _immutable_source(runtime: Runtime, key: str, old: Any, new: Any) -> None:
+    """Adopted sources keep type and unit; their value list may only grow.
+
+    Compares with the active row (every save passes this rule, so it holds by
+    induction) and, for a re-created identity, with its recorded history.
+    """
+    from .validation import ValidationIssue
+
+    inferred = {"boolean": "bool", "numeric": "number", "text": "text"}
+
+    def signature(row: Mapping[str, Any]) -> tuple[Any, Any, Any, set[Any]]:
+        schema = row.get("value_schema") or {}
+        return (
+            row.get("source_type"),
+            schema.get("type") or inferred.get(row.get("source_type", "")),
+            schema.get("unit"),
+            set(schema.get("value_catalog") or ()),
         )
-    return set()
+
+    current = new.model_dump(mode="json")
+    previous = (
+        [old.model_dump(mode="json")]
+        if old is not None
+        else [
+            {k: v for k, v in item.items() if k != "_registry_revision"}
+            for item in await runtime.store.source_history(key, include_revision=True)
+        ]
+    )
+    mine = signature(current)
+    for row in previous:
+        theirs = signature(row)
+        if mine[:3] != theirs[:3]:
+            code = "immutable_source_type"
+        elif not theirs[3] <= mine[3]:
+            code = "immutable_source_catalog"
+        else:
+            continue
+        raise RegistryValidationError(
+            [ValidationIssue(code=code, path="/value_schema", object_id=key, message=code)]
+        )
 
 
 async def preview_source_side(
@@ -168,21 +271,11 @@ async def preview_source_side(
     except StructureConflict as error:
         raise AuthoringError(error.code, object_id=error.object_id) from None
     after = change.plan
-    contracts, sources = _readers(before, after, change.touched)
-    sources |= await _neighbours(runtime, kind, new)
-    connectivity = "connectivity" in sources
-    sources.discard("connectivity")
-    if connectivity:
-        sources |= {
-            item.source_id
-            for item in after.synthesized.values()
-            if item.adapter.kind == "connectivity"
-        }
-    area = contract_neighbourhood(
-        after, "", None, extra_contracts=contracts, extra_sources=sources & after.sources.keys()
+    contracts, sources, dependencies, tokens = await _surroundings(
+        runtime, before, after, kind, key, old, new, change.touched
     )
-    if kind == ObjectKind.DEPENDENCY and new is not None:
-        area.dependencies.add(key)
+    area = contract_neighbourhood(after, "", None, extra_contracts=contracts, extra_sources=sources)
+    area.dependencies |= dependencies
     targets = [
         item for item in _targets(area, after, "") if not (item.kind == kind and item.key == key)
     ]
@@ -203,7 +296,8 @@ async def preview_source_side(
         raise RegistryValidationError(_relative(error.issues, key)) from None
     if payload is not None:
         new = getattr(checked, collection)[0]
-        await runtime._source_types(checked)
+        if kind == ObjectKind.SOURCE:
+            await _immutable_source(runtime, key, old, new)
         _immutable_profile_and_catalog(runtime, before, kind, old, new)
         await _stored_profile(runtime, kind, new)
         change = side_change(before, kind, key, old, new)
@@ -220,7 +314,7 @@ async def preview_source_side(
         new,
         counters,
         runtime.clock.monotonic(),
-        frozenset(contracts),
+        tokens,
     )
     before_row = row.payload if row is not None else {}
     after_row = stored or {}
@@ -382,8 +476,12 @@ async def save_source_side(
     except StructureConflict as error:
         raise AuthoringError(error.code, object_id=error.object_id) from None
     after = change.plan
-    if frozenset(_readers(before, after, change.touched)[0]) != preview.readers:
-        # A contract started or stopped reading the touched sources after the preview.
+    _, _, _, tokens = await _surroundings(
+        runtime, before, after, kind, key, preview.old, preview.new, change.touched
+    )
+    if tokens != preview.readers:
+        # A reader, binding, monitor or uniqueness neighbour appeared or left after
+        # the preview validated against it.
         raise AuthoringError("object_readers_changed", object_id=key)
     evaluation = runtime._evaluation_plan(runtime.state, config)
     affected = after.affected(change.touched)

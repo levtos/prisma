@@ -67,6 +67,7 @@ async def started(database, config, aiohttp_client, tmp_path):
     runtime = Runtime(store, clock, type_registry())
     await runtime.start()
     api, client, admin = await api_client(runtime, aiohttp_client, tmp_path)
+    runtime.test_api = api
     return store, runtime, client, admin
 
 
@@ -117,6 +118,10 @@ async def test_binding_edit_writes_one_row_and_reevaluates_one_contract(
             assert body["changed_fields"] == ["adapter"]
             assert body["affected_contracts"] == ["fixture.c007"]
             assert body["affected_sources"] == ["source.s007"]
+            # Read gate: the edited binding's source cluster and its one reader.
+            reads = runtime.test_api._object_previews.last_counters
+            assert reads["read_rows"] <= 6, reads
+            record_property("preview_read_rows", reads["read_rows"])
             # A live observation of another source moves between preview and save.
             await runtime.submit("observation", observed(runtime, 8, False, seq=3))
             saved = await save(client, admin, "binding", "binding.s007", body)
@@ -205,6 +210,34 @@ async def test_source_side_conflicts_uniqueness_and_lifecycle(
         assert conflict.status == 409
         assert (await conflict.json())["details"]["object_id"] == "binding.s001"
 
+        # Uniqueness holds for rows the preview did not match yet (review #230).
+        one = await opened(client, admin, "binding", "binding.s003")
+        two = await opened(client, admin, "binding", "binding.s004")
+        same = {"kind": "ha_state", "ha_entity_id": "sensor.same"}
+        first_same = await preview(
+            client,
+            admin,
+            "binding",
+            "binding.s003",
+            {**one["payload"], "adapter": same},
+            row_version=one["row_version"],
+        )
+        second_same = await preview(
+            client,
+            admin,
+            "binding",
+            "binding.s004",
+            {**two["payload"], "adapter": same},
+            row_version=two["row_version"],
+        )
+        assert first_same.status == second_same.status == 200
+        assert (
+            await save(client, admin, "binding", "binding.s003", await first_same.json())
+        ).status == 200
+        late = await save(client, admin, "binding", "binding.s004", await second_same.json())
+        assert late.status == 409
+        assert (await late.json())["error"] == "object_readers_changed"
+
         source = await opened(client, admin, "source", "source.s000")
         fresh = {
             **source["payload"],
@@ -268,7 +301,7 @@ async def test_source_side_conflicts_uniqueness_and_lifecycle(
             delete=True,
         )
         assert needed.status == 409
-        assert await store.writer.fetchval("SELECT count(*) FROM cc_object_change") == 5
+        assert await store.writer.fetchval("SELECT count(*) FROM cc_object_change") == 6
         order = [item.source_id for item in runtime.config.sources]
     finally:
         await runtime.stop()
