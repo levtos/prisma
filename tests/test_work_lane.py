@@ -132,6 +132,8 @@ def test_route_manifest_matches_core_and_extensions(runtime, tmp_path):
         "catalogs/entry",
         "catalogs/history",
         "catalogs/revision",
+        "catalogs/rows/preview",
+        "catalogs/rows/save",
     }
     titles = {
         "title-sync/mapping",
@@ -453,6 +455,7 @@ def test_registered_operations_have_a_closed_classification():
         "manual_restart_preview",
         "registry_metadata_save",
         "registry_object_save",
+        "catalog_rows_save",
         "service_claim",
         "service_complete",
     }
@@ -503,6 +506,8 @@ async def test_worker_disallows_truth_write_before_dispatch(runtime):
         await worker.submit("registry_metadata_save", {})
     with pytest.raises(RuntimeError, match="work_read_only"):
         await worker.submit("registry_object_save", {})
+    with pytest.raises(RuntimeError, match="work_read_only"):
+        await worker.submit("catalog_rows_save", {})
     assert worker.queue.empty()
 
 

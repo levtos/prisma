@@ -183,6 +183,8 @@ class ObjectWrite:
     changes: tuple[ObjectChange, ...]
     actor: dict[str, Any]
     at: datetime
+    # Catalog head state rows (key, payload without entries) written with entry rows.
+    catalog_states: tuple[tuple[str, dict[str, Any]], ...] = ()
 
 
 class ObjectConflict(ValueError):
@@ -403,6 +405,7 @@ async def apply_object_changes(
     now: datetime,
     read_versions: Mapping[ObjectKey, int | None] | None = None,
     expected_registry_version: int | None = None,
+    catalog_states: tuple[tuple[str, dict[str, Any]], ...] = (),
 ) -> int:
     """Apply the sealed plan's row effects, leaving the outer commit to the writer."""
     if not connection.is_in_transaction():
@@ -451,6 +454,12 @@ async def apply_object_changes(
         if not log:
             return current
         await _write_objects(connection, version, writes)
+        if catalog_states:
+            await connection.executemany(
+                "INSERT INTO cc_object_catalog_state (key,payload) VALUES ($1,$2)"
+                " ON CONFLICT (key) DO UPDATE SET payload=EXCLUDED.payload",
+                [(key, canonical(payload)) for key, payload in catalog_states],
+            )
         await connection.executemany(
             "INSERT INTO cc_object_change"
             " (registry_version,kind,scope,key,changed_at,actor,before,after)"

@@ -1,0 +1,503 @@
+"""Catalog entry rows over preview and save (ADR 0035, #208).
+
+The row path replaces ``managed_catalog.prepare`` in object storage mode. It
+reads only the edited entries, their masters and their children (stored rows
+via the master index, discovered sightings via the sighting index). The plan
+validates that subgraph, writes exactly the changed entry rows plus the catalog
+state row, projects the in-memory head and reevaluates only the contracts that
+looked up an affected key, all in one commit.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import TYPE_CHECKING, Any, cast
+from uuid import UUID, uuid4
+
+from pydantic import Field
+
+from core_contracts import slots
+from core_contracts.errors import AuthoringError
+from core_contracts.model import Model, checksum
+from core_contracts.object_storage import ObjectChange, ObjectConflict, ObjectKey, ObjectKind
+from core_contracts.rules.catalog_models import EntryChange, ManagedCatalog
+from core_contracts.text_rules import normalize_key
+
+if TYPE_CHECKING:
+    from core_contracts.persistence import State
+    from core_contracts.registry import RegistryConfig
+    from core_contracts.runtime import Runtime
+
+PREVIEW_LIMIT = 64
+EXPANSION_LIMIT = 1000
+PREVIEW_SECONDS = 900
+OPTIONAL_FIELDS = (
+    "reviewed_at",
+    "hidden_at",
+    "tc_metadata",
+    "display_metadata",
+    "catalog_metadata",
+)
+
+
+class RowsRequest(Model):
+    catalog_id: str
+    definition_version: int = Field(ge=1)
+    reason: str = Field(min_length=1, max_length=256)
+    changes: tuple[EntryChange, ...] = Field(min_length=1, max_length=1000)
+    # Versions of the rows the editor opened; omitted keys use the preview's read.
+    row_versions: dict[str, int | None] = Field(default_factory=dict, max_length=1000)
+
+
+class RowsSave(Model):
+    preview_id: UUID
+    request_id: UUID
+
+
+@dataclass(frozen=True)
+class Context:
+    """Rows and sightings around the edit; sightings are read, never preconditions."""
+
+    versions: dict[str, int | None]
+    children: frozenset[str]
+    discovered: dict[str, dict[str, Any]]
+
+
+@dataclass(frozen=True)
+class RowsPlan:
+    catalog_key: str
+    old_revision: int
+    revision: int
+    rows: dict[str, dict[str, Any]]
+    affected: list[str]
+    affected_traces: list[str] | None
+    counters: Counter[str] = field(default_factory=Counter)
+
+
+@dataclass(frozen=True)
+class RowsPreview:
+    expires: float
+    owner: str
+    request: RowsRequest
+    plan: RowsPlan
+    expected: dict[str, int | None]
+    children: frozenset[str]
+
+
+class _View:
+    """Entry lookups for ``effective``/``semantic``: overlay, head, discovered sighting."""
+
+    def __init__(self, *layers: Mapping[str, Any]) -> None:
+        self.layers = layers
+
+    def get(self, key: str, default: Any = None) -> Any:
+        for layer in self.layers:
+            if key in layer:
+                return layer[key]
+        return default
+
+    def __contains__(self, key: object) -> bool:
+        return any(key in layer for layer in self.layers)
+
+    def __getitem__(self, key: str) -> Any:
+        value = self.get(key, _MISSING)
+        if value is _MISSING:
+            raise KeyError(key)
+        return value
+
+
+_MISSING = object()
+
+
+def identity_of(change: EntryChange) -> str:
+    from .managed_catalog import identity
+
+    return identity(change.scope, change.media_type, change.signal_type, change.key)
+
+
+def masters_of(changes: Iterable[EntryChange]) -> set[str]:
+    from .managed_catalog import identity
+
+    return {
+        identity(change.scope, change.media_type, change.signal_type, change.master_key)
+        for change in changes
+        if change.master_key
+    }
+
+
+async def gather(runtime: Runtime, catalog_key: str, request: RowsRequest) -> Context:
+    """Indexed reads: direct row versions, stored children and discovered sightings."""
+    store = runtime.store
+    direct = {identity_of(change) for change in request.changes}
+    masters = masters_of(request.changes)
+    # The current masters of the edited rows and sightings: a variant may leave them.
+    head = runtime.state.peek("catalog_head", catalog_key) or {}
+    entries = head.get("entries", {})
+    old_masters = {
+        master
+        for key in direct
+        for row in (
+            entries.get(key),
+            runtime.state.peek("catalog_sighting", f"{catalog_key}:{key}"),
+        )
+        if row and (master := row.get("master_identity"))
+    }
+    # Versions of every row the plan may write, including an auto-saved master.
+    rows = await store.object_rows(
+        [ObjectKey(ObjectKind.CATALOG_ENTRY, key, catalog_key) for key in sorted(direct | masters)]
+    )
+    versions: dict[str, int | None] = dict.fromkeys(direct | masters)
+    for target, row in rows.items():
+        versions[target.key] = row.version
+    children = await store.catalog_children(catalog_key, sorted(direct))
+    discovered: dict[str, dict[str, Any]] = {}
+    lookups = direct | masters | old_masters
+    child_sightings = await store.sighting_children(catalog_key, sorted(lookups))
+    parents = {row.get("master_identity") for row in child_sightings}
+    for row in child_sightings:
+        discovered[row["identity"]] = row
+    for key in lookups:
+        sighting = runtime.state.peek("catalog_sighting", f"{catalog_key}:{key}")
+        if sighting and (
+            sighting.get("master_key") or sighting.get("hierarchy_master") or key in parents
+        ):
+            discovered[key] = sighting
+    return Context(versions, frozenset(children), discovered)
+
+
+def compute(
+    state: Any,
+    catalog: ManagedCatalog,
+    request: RowsRequest,
+    context: Context,
+) -> RowsPlan:
+    """``managed_catalog.prepare`` restricted to the edited subgraph."""
+    from .managed_catalog import (
+        definition_digest,
+        discovered_entry,
+        effective,
+        head,
+        head_key,
+        semantic,
+        trace_key,
+    )
+
+    old = head(state, catalog)
+    if old["definition_digest"] != definition_digest(catalog):
+        raise AuthoringError("catalog_definition_conflict")
+    if catalog.lifecycle == "retired":
+        raise AuthoringError("catalog_retired")
+    entries: Mapping[str, Any] = old["entries"]
+    discovered = {
+        key: discovered_entry(row) for key, row in context.discovered.items() if key not in entries
+    }
+    before_view = _View(entries, discovered)
+    changes = list(request.changes)
+    requested = {identity_of(change) for change in changes}
+    for change in request.changes:
+        if change.master_key:
+            parent = next(iter(masters_of([change])))
+            if parent not in entries and parent not in requested and parent in discovered:
+                changes.append(
+                    EntryChange.model_validate(
+                        {
+                            key: value
+                            for key, value in discovered[parent].items()
+                            if key in EntryChange.model_fields
+                        }
+                    )
+                )
+                requested.add(parent)
+    rows: dict[str, dict[str, Any]] = {}
+    for change in changes:
+        row = change.model_dump(mode="json")
+        key = identity_of(change)
+        current = entries.get(key, {})
+        for optional in OPTIONAL_FIELDS:
+            if optional not in change.model_fields_set and optional in current:
+                row[optional] = current[optional]
+        if not normalize_key(change.key):
+            raise AuthoringError("catalog_key_empty")
+        if key in rows:
+            raise AuthoringError("catalog_duplicate_change")
+        if (
+            change.classification is not None
+            and change.classification not in catalog.classification_schema.values
+        ):
+            raise AuthoringError("catalog_class_invalid")
+        if "class_values" not in change.model_fields_set and not change.master_key:
+            if old_values := current.get("class_values"):
+                row["class_values"] = old_values
+        try:
+            catalog.validate_classes(row.get("class_values", {}))
+        except ValueError:
+            raise AuthoringError("catalog_class_invalid") from None
+        if change.master_key and (change.classification is not None or row.get("class_values")):
+            raise AuthoringError("catalog_variant_override")
+        if catalog.class_assignments and change.classification is not None:
+            raise AuthoringError("catalog_named_classes_required")
+        row["master_identity"] = next(iter(masters_of([change]))) if change.master_key else None
+        row["normalized_key"] = normalize_key(change.key)
+        rows[key] = row
+    after_view = _View(rows, entries, discovered)
+    candidates = (
+        set(rows)
+        | set(context.children)
+        | {key for key, row in discovered.items() if row.get("master_identity") in rows}
+    )
+    try:
+        for key in sorted(candidates):
+            row = after_view.get(key)
+            if row and not row["tombstone"]:
+                if row.get("master_identity") == key:
+                    raise ValueError("catalog_master_invalid")
+                effective(cast(dict[str, Any], after_view), key, catalog)
+        traces = {
+            trace_key(key, class_key)
+            for key in candidates
+            for class_key in (None, *catalog.assigned_classes)
+            if semantic(cast(dict[str, Any], after_view), key, catalog, class_key)
+            != semantic(cast(dict[str, Any], before_view), key, catalog, class_key)
+        }
+    except ValueError as error:
+        raise AuthoringError(
+            str(error) if str(error).isidentifier() else "catalog_invalid"
+        ) from None
+    if len({item.partition(".")[0] for item in traces}) > EXPANSION_LIMIT:
+        raise AuthoringError("catalog_expansion_limit")
+    changed = {key: row for key, row in rows.items() if row != entries.get(key)}
+    counters: Counter[str] = Counter(
+        {
+            "direct_rows": len(rows),
+            "read_children": len(context.children),
+            "read_sightings": len(context.discovered),
+            "validated_entries": len(candidates),
+            "written_entry_rows": len(changed),
+        }
+    )
+    return RowsPlan(
+        head_key(catalog),
+        old["revision"],
+        old["revision"] + bool(changed),
+        changed,
+        sorted({item.partition(".")[0] for item in traces}),
+        sorted(traces) if catalog.class_assignments else None,
+        counters,
+    )
+
+
+class RowsPreviews:
+    def __init__(self) -> None:
+        self.plans: dict[UUID, RowsPreview] = {}
+        self.last_counters: Counter[str] = Counter()
+
+    async def preview(
+        self, runtime: Runtime, body: RowsRequest, actor: dict[str, Any]
+    ) -> dict[str, Any]:
+        from .managed_catalog import definition, head_key
+
+        if getattr(runtime.store, "object_storage", False) is not True:
+            raise AuthoringError("catalog_rows_unavailable")
+        catalog = definition(runtime.config, body.catalog_id, body.definition_version)
+        context = await gather(runtime, head_key(catalog), body)
+        plan = compute(runtime.state, catalog, body, context)
+        expected = {
+            key: body.row_versions.get(key, version) if key in body.row_versions else version
+            for key, version in context.versions.items()
+            if key in plan.rows
+        }
+        for key, version in expected.items():
+            if version != context.versions.get(key):
+                raise AuthoringError(
+                    "object_version_conflict",
+                    object_id=key,
+                    expected_version=version,
+                    current_version=context.versions.get(key),
+                )
+        now = runtime.clock.monotonic()
+        self.plans = {item: plan for item, plan in self.plans.items() if plan.expires > now}
+        if len(self.plans) >= PREVIEW_LIMIT:
+            raise AuthoringError("catalog_preview_limit")
+        preview_id = uuid4()
+        self.plans[preview_id] = RowsPreview(
+            now + PREVIEW_SECONDS, checksum(actor), body, plan, expected, context.children
+        )
+        self.last_counters = plan.counters
+        from .managed_catalog import affected_contracts
+
+        contracts = sorted(affected_contracts(runtime.state, plan_result(plan)))
+        return {
+            "preview_id": str(preview_id),
+            "catalog": plan.catalog_key,
+            "changed": sorted(plan.rows)[:100],
+            "changed_count": len(plan.rows),
+            "affected_keys": len(plan.affected),
+            "affected_contracts": contracts[:100],
+            "affected_contract_count": len(contracts),
+            "counters": dict(plan.counters),
+        }
+
+
+def plan_result(plan: RowsPlan) -> dict[str, Any]:
+    return {
+        "catalog": plan.catalog_key,
+        "content_revision": plan.revision,
+        "changed": len(plan.rows),
+        "affected_keys": plan.affected,
+        **({"affected_traces": plan.affected_traces} if plan.affected_traces is not None else {}),
+    }
+
+
+@dataclass(frozen=True)
+class SaveRows:
+    request: RowsSave
+    actor: dict[str, Any]
+    preview: RowsPreview | None
+
+
+async def save(
+    runtime: Runtime,
+    state: State,
+    operation: str,
+    payload: SaveRows,
+    now: datetime,
+    config: RegistryConfig | None,
+) -> dict[str, Any]:
+    from core_contracts.object_storage import ObjectWrite
+
+    from .managed_catalog import affected_contracts, definition, head, invalidate
+
+    owner = checksum(payload.actor)
+    digest = checksum([str(payload.request.preview_id), owner])
+    receipt_key = "catalog-rows:" + str(payload.request.request_id)
+    if previous := await runtime.store.get("activation_receipt", receipt_key):
+        if previous["request_digest"] != digest:
+            raise AuthoringError("request_identity_conflict")
+        return cast(dict[str, Any], previous["result"])
+    preview = payload.preview
+    if (
+        preview is None
+        or preview.expires <= runtime.clock.monotonic()
+        or preview.owner != owner
+        or config is None
+    ):
+        raise AuthoringError("catalog_preview_conflict")
+    catalog = definition(config, preview.request.catalog_id, preview.request.definition_version)
+    context = await gather(runtime, preview.plan.catalog_key, preview.request)
+    for key, version in sorted(preview.expected.items()):
+        if context.versions.get(key) != version:
+            # A real change of the same row: name it with both versions.
+            raise AuthoringError(
+                "object_version_conflict",
+                object_id=key,
+                expected_version=version,
+                current_version=context.versions.get(key),
+            )
+    if context.children != preview.children:
+        changed_children = sorted(context.children ^ preview.children)
+        raise AuthoringError("catalog_variants_changed", object_id=changed_children[0])
+    plan = compute(state, catalog, preview.request, context)
+    if plan.rows != preview.plan.rows:
+        # Only a discovered master that vanished can still change the plan.
+        differing = sorted(
+            key
+            for key in plan.rows.keys() | preview.plan.rows.keys()
+            if plan.rows.get(key) != preview.plan.rows.get(key)
+        )
+        raise AuthoringError("catalog_preview_stale", object_id=differing[0])
+    result = plan_result(plan)
+    if not plan.rows:
+        return result
+    old = head(state, catalog)
+    try:
+        revision_key = f"{plan.catalog_key}:{plan.revision}"
+        state.tables["catalog_content_revision"][revision_key] = {
+            "catalog": plan.catalog_key,
+            "revision": plan.revision,
+            "parent_revision": old["revision"],
+            "request_id": str(payload.request.request_id),
+            "actor": payload.actor,
+            "at": now.isoformat(),
+            "reason": preview.request.reason,
+            "changed": sorted(plan.rows),
+            "affected": plan.affected,
+        }
+        for key, row in plan.rows.items():
+            state.tables["catalog_entry_revision"][f"{revision_key}:{key}"] = {
+                "catalog": plan.catalog_key,
+                "revision": plan.revision,
+                "identity": key,
+                "entry": row,
+            }
+        # The truth path keeps one in-memory head; only the edited keys change.
+        state.tables["catalog_head"][plan.catalog_key] = {
+            **old,
+            "revision": plan.revision,
+            "entries": {**old["entries"], **plan.rows},
+        }
+        catalog_state = {k: v for k, v in old.items() if k != "entries"} | {
+            "revision": plan.revision
+        }
+        changes = tuple(
+            ObjectChange(
+                ObjectKey(ObjectKind.CATALOG_ENTRY, key, plan.catalog_key),
+                preview.expected.get(key),
+                row,
+            )
+            for key, row in sorted(plan.rows.items())
+        )
+        projection = runtime.stage_counter_projection(state, config)
+        if plan.affected:
+            selected = affected_contracts(state, result)
+            latches = invalidate(state, result, runtime.latches)
+            failures = runtime._evaluate(
+                state,
+                config,
+                origin="revision",
+                initial_latches=latches,
+                affected_contracts=selected,
+                projected=True,
+            )
+            if failures:
+                raise AuthoringError("catalog_evaluation_failed")
+        result["publication_seq"] = state.publication_seq
+        state.tables["activation_receipt"][receipt_key] = {
+            "request_digest": digest,
+            "result": result,
+        }
+        await runtime._commit(
+            state,
+            publication=bool(plan.affected),
+            object_write=ObjectWrite(
+                changes, payload.actor, now, catalog_states=((plan.catalog_key, catalog_state),)
+            ),
+            registry_projection=projection,
+        )
+    except ObjectConflict as error:
+        _discard(runtime, state)
+        raise AuthoringError(
+            "object_version_conflict",
+            object_id=error.target.key,
+            expected_version=error.expected_version,
+            current_version=error.actual_version,
+        ) from error
+    except BaseException:
+        _discard(runtime, state)
+        raise
+    runtime.revision_changed.set()
+    runtime.mqtt_revision_changed.set()
+    return result
+
+
+def _discard(runtime: Runtime, state: State) -> None:
+    """Nothing of an uncommitted save may outlive it in runtime caches."""
+    if state.active_revision != runtime.state.active_revision:
+        runtime._plans.pop(runtime._evaluation_key(state), None)
+    runtime.pending_latches = None
+    runtime.pending_refresh.clear()
+
+
+slots.OPERATIONS["catalog_rows_save"] = slots.Operation(save, state="catalog", early=False)

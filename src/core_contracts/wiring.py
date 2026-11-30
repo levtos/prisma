@@ -24,6 +24,7 @@ from .extensions.catalog import (  # noqa: F401
     catalog_playback,
     catalog_profiles,
     catalog_routes,
+    catalog_rows,
     catalog_scope,
     managed_catalog,
 )

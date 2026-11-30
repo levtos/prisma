@@ -307,6 +307,21 @@ class State(BaseModel):
         )
         self._projected_config = (self.active_revision, config)
 
+    def advance_registry(self, config: Any) -> None:
+        """Advance the configuration counter for a save that leaves the document unchanged."""
+        current = self.peek("registry_revision", str(self.active_revision))
+        if current is None:
+            raise ValueError("object_storage_invalid_projection")
+        self.active_revision += 1
+        key = str(self.active_revision)
+        owner = Owner(self._changes, "registry_revision", key, shared=True)
+        self.tables["registry_revision"][key] = detached(
+            {"revision": self.active_revision, "config": current["config"]},
+            owner,
+            share_frozen=True,
+        )
+        self._projected_config = (self.active_revision, config)
+
     def registry_head(self) -> dict[str, Any] | None:
         """Materialize the compatibility checksum only for full-document readers."""
         row = self.peek("registry_revision", str(self.active_revision))
@@ -584,13 +599,16 @@ class Store(Protocol):
     async def evidence(self, reference: str) -> dict[str, Any] | None: ...
 
 
+PROJECTED_TABLES = frozenset({"registry_revision", "catalog_head"})
+
+
 def full_encoded_changes(
     previous: State, state: State, *, projected_registry: bool = False
 ) -> list[tuple[str, tuple[Any, ...]]]:
     """Prepare immutable SQL arguments off-loop, before the single writer transaction."""
     changes: list[tuple[str, tuple[Any, ...]]] = []
     for table in TABLES:
-        if projected_registry and table == "registry_revision":
+        if projected_registry and table in PROJECTED_TABLES:
             continue
         old, new = previous.tables[table], state.tables[table]
         for key in old.keys() - new.keys():
@@ -657,7 +675,8 @@ def encoded_changes(
                 continue
             if key in old and table in IMMUTABLE:
                 raise ValueError("immutable history")
-            if not (projected_registry and table == "registry_revision"):
+            # Object rows hold these documents; the store only advances its snapshot.
+            if not (projected_registry and table in PROJECTED_TABLES):
                 suffix = (
                     ""
                     if table in IMMUTABLE
@@ -1028,16 +1047,27 @@ class PostgresStore:
             )
             if self.object_storage:
                 updated = changes.upserts.keys() | changes.deletes.keys()
-                if "catalog_head" in updated or (
-                    object_write is None
-                    and (
-                        state.active_revision != previous.active_revision
-                        or "registry_revision" in updated
-                    )
+                heads = set(changes.upserts.get("catalog_head", {})) | changes.deletes.get(
+                    "catalog_head", set()
+                )
+                if object_write is None and (
+                    "catalog_head" in updated
+                    or state.active_revision != previous.active_revision
+                    or "registry_revision" in updated
                 ):
                     raise ValueError("object_storage_legacy_write")
                 if object_write is not None:
-                    if any(c.target.kind == ObjectKind.CATALOG_ENTRY for c in object_write.changes):
+                    states = {key for key, _ in object_write.catalog_states}
+                    if (
+                        heads != states
+                        or {
+                            c.target.scope
+                            for c in object_write.changes
+                            if c.target.kind == ObjectKind.CATALOG_ENTRY
+                        }
+                        - states
+                    ):
+                        # A catalog head changes only as the projection of its written rows.
                         raise ValueError("object_storage_catalog_publication_missing")
                     projected = changes.upserts.get("registry_revision", {})
                     if state.active_revision not in (
@@ -1062,6 +1092,7 @@ class PostgresStore:
                         now=object_write.at,
                         read_versions=object_versions,
                         expected_registry_version=previous.active_revision,
+                        catalog_states=object_write.catalog_states,
                     )
                     if version != state.active_revision:
                         raise ValueError("object_storage_invalid_projection")
@@ -1119,6 +1150,35 @@ class PostgresStore:
         async with self.pool.acquire() as connection:
             async with connection.transaction(isolation="repeatable_read", readonly=True):
                 return await read_objects(connection, targets)
+
+    async def catalog_children(self, catalog_key: str, masters: list[str]) -> set[str]:
+        """Stored variants of these masters (index ``cc_object_catalog_master``)."""
+        if not self.object_storage or self.pool is None:
+            raise PersistenceUnavailable("persistence_unavailable")
+        if not masters:
+            return set()
+        rows = await self.pool.fetch(
+            "SELECT key FROM cc_object_catalog_entry WHERE catalog_key=$1"
+            " AND payload->>'master_identity' = ANY($2::text[])",
+            catalog_key,
+            masters,
+        )
+        return {row["key"] for row in rows}
+
+    async def sighting_children(self, catalog_key: str, masters: list[str]) -> list[dict[str, Any]]:
+        """Discovered variant sightings of these masters (index ``cc_object_discovered_master``)."""
+        if not self.object_storage or self.pool is None:
+            raise PersistenceUnavailable("persistence_unavailable")
+        if not masters:
+            return []
+        rows = await self.pool.fetch(
+            "SELECT payload FROM catalog_sighting WHERE payload->>'catalog'=$1"
+            " AND payload->>'master_key' IS NOT NULL"
+            " AND payload->>'master_identity' = ANY($2::text[])",
+            catalog_key,
+            masters,
+        )
+        return [json.loads(row["payload"]) for row in rows]
 
     async def object_matches(
         self, kind: ObjectKind, path: tuple[str, ...], values: list[str]
