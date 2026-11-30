@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import logging
 import os
 from typing import Any
@@ -14,6 +15,8 @@ from .object_storage import OBJECT_TABLES
 
 LOGGER = logging.getLogger(__name__)
 SNAPSHOT_PREFIX = "cc_pre_b38_"
+ARCHIVE_PREFIX = "b38_archive:"
+RESTORE_RECEIPT = "b38_rollback_receipt"
 B37_LAST_MIGRATION = 11
 B38_OBJECT_MIGRATION = 12
 MIGRATION_STATEMENT_TIMEOUT = 3600
@@ -72,8 +75,13 @@ async def _copy_tables(
     connection: asyncpg.Connection[Any], tables: tuple[str, ...], prefix: str
 ) -> None:
     for table in tables:
+        source = (
+            f"SELECT * FROM cc_meta WHERE left(key, {len(ARCHIVE_PREFIX)}) <> '{ARCHIVE_PREFIX}'"
+            if table == "cc_meta"
+            else f"TABLE {identifier(table)}"
+        )
         status = await connection.execute(
-            f"CREATE TABLE {identifier(prefix + table)} AS TABLE {identifier(table)}",
+            f"CREATE TABLE {identifier(prefix + table)} AS {source}",
             timeout=MIGRATION_STATEMENT_TIMEOUT,
         )
         LOGGER.info("b38_backup_table", extra={"table": table, "rows": int(status.split()[-1])})
@@ -102,31 +110,103 @@ async def _restore_rows(connection: asyncpg.Connection[Any], table: str) -> None
     )
 
 
-async def restore_b37(connection: asyncpg.Connection[Any]) -> int:
+async def _archive_rows(
+    connection: asyncpg.Connection[Any],
+    archive: int,
+    version: str,
+    tables: tuple[str, ...],
+    prefix: str = "",
+) -> None:
+    # b37's setup rejects additional tables and schemas. Keep the archived
+    # data under reserved metadata keys so both b37 startup modes can reopen.
+    for table in tables:
+        key = f"{ARCHIVE_PREFIX}{archive}:{version}:{table}"
+        source = identifier(prefix + table)
+        fields = await connection.fetch(
+            "SELECT attname,format_type(atttypid,atttypmod) AS type FROM pg_attribute"
+            " WHERE attrelid=to_regclass($1) AND attnum>0 AND NOT attisdropped ORDER BY attnum",
+            prefix + table,
+        )
+        where = (
+            f"WHERE left(src.key, {len(ARCHIVE_PREFIX)}) <> '{ARCHIVE_PREFIX}'"
+            if table == "cc_meta"
+            else ""
+        )
+        status = await connection.execute(
+            "INSERT INTO pg_temp.b38_recovery_archive (key,value)"
+            f" SELECT $1 || ':' || row_number() OVER ()::text,to_jsonb(src) FROM {source} AS src {where}",
+            key,
+            timeout=MIGRATION_STATEMENT_TIMEOUT,
+        )
+        await connection.execute(
+            "INSERT INTO pg_temp.b38_recovery_archive (key,value) VALUES ($1,$2::jsonb)",
+            key,
+            json.dumps(
+                {"rows": int(status.rsplit(" ", 1)[-1]), "columns": [dict(row) for row in fields]}
+            ),
+        )
+
+
+async def restore_b37(
+    connection: asyncpg.Connection[Any], *, expected_installation_id: str | None = None
+) -> int:
     """Preserve the b38 state, restore the b37 checkpoint and return the archive ID."""
     from .persistence import LOCK_ID
 
     async with connection.transaction():
         if not await connection.fetchval("SELECT pg_try_advisory_xact_lock($1)", LOCK_ID):
             raise ValueError("b38_restore_writer_running")
-        if not await connection.fetchval("SELECT to_regclass($1)", SNAPSHOT_PREFIX + B37_TABLES[0]):
+        checkpoint = await connection.fetchval(
+            "SELECT to_regclass($1)", SNAPSHOT_PREFIX + B37_TABLES[0]
+        )
+        if not checkpoint and not await connection.fetchval("SELECT to_regclass('cc_meta')"):
             raise ValueError("b38_restore_checkpoint_missing")
+        current_identity = await connection.fetchval(
+            "SELECT value #>> '{}' FROM cc_meta WHERE key='installation_id'"
+        )
+        if expected_installation_id is not None and current_identity != expected_installation_id:
+            raise ValueError("b38_restore_installation_mismatch")
         ledger = await connection.fetch(
             "SELECT version,checksum FROM cc_schema_migrations ORDER BY version"
         )
+        versions = [row["version"] for row in ledger]
+        if not checkpoint:
+            if versions == list(range(1, B37_LAST_MIGRATION + 1)):
+                previous = await connection.fetchval(
+                    "SELECT (value->>'archive')::bigint FROM cc_meta WHERE key=$1",
+                    RESTORE_RECEIPT,
+                )
+                if isinstance(previous, int):
+                    return previous
+            raise ValueError("b38_restore_checkpoint_missing")
         expected = list(range(1, B38_OBJECT_MIGRATION + 1))
-        if [row["version"] for row in ledger] != expected:
+        if versions != expected:
             raise ValueError("b38_restore_requires_known_schema")
         saved = await connection.fetch(
             f"SELECT version,checksum FROM {SNAPSHOT_PREFIX}cc_schema_migrations ORDER BY version"
         )
         if saved != ledger[:B37_LAST_MIGRATION]:
             raise ValueError("b38_restore_checkpoint_mismatch")
+        saved_identity = await connection.fetchval(
+            f"SELECT value #>> '{{}}' FROM {SNAPSHOT_PREFIX}cc_meta WHERE key='installation_id'"
+        )
+        if saved_identity != current_identity:
+            raise ValueError("b38_restore_installation_mismatch")
 
         archive = await connection.fetchval("SELECT txid_current()")
         if not isinstance(archive, int):
             raise RuntimeError("b38_restore_archive_id_missing")
-        await _copy_tables(connection, B37_TABLES + OBJECT_TABLES, f"cc_b38_{archive}_")
+        await connection.execute(
+            "CREATE TEMP TABLE b38_recovery_archive (LIKE cc_meta) ON COMMIT DROP"
+        )
+        await connection.execute(
+            "INSERT INTO pg_temp.b38_recovery_archive SELECT * FROM cc_meta"
+            " WHERE left(key, length($1))=$1",
+            ARCHIVE_PREFIX,
+            timeout=MIGRATION_STATEMENT_TIMEOUT,
+        )
+        await _archive_rows(connection, archive, "b38", B37_TABLES + OBJECT_TABLES)
+        await _archive_rows(connection, archive, "b37", B37_TABLES, SNAPSHOT_PREFIX)
         await connection.execute(
             "TRUNCATE " + ", ".join(B37_TABLES), timeout=MIGRATION_STATEMENT_TIMEOUT
         )
@@ -140,12 +220,20 @@ async def restore_b37(connection: asyncpg.Connection[Any]) -> int:
         await connection.execute(
             "ALTER TABLE source_observation_history ENABLE TRIGGER cc_observation_insert"
         )
-        await connection.execute("DROP TABLE " + ", ".join(OBJECT_TABLES))
-        for table in B37_TABLES:
-            await connection.execute(
-                f"ALTER TABLE {identifier(SNAPSHOT_PREFIX + table)}"
-                f" RENAME TO {identifier(f'cc_b37_{archive}_' + table)}"
-            )
+        await connection.execute(
+            "INSERT INTO cc_meta SELECT * FROM pg_temp.b38_recovery_archive ON CONFLICT DO NOTHING",
+            timeout=MIGRATION_STATEMENT_TIMEOUT,
+        )
+        await connection.execute(
+            "INSERT INTO cc_meta (key,value) VALUES ($1,jsonb_build_object('archive',$2::bigint))"
+            " ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value",
+            RESTORE_RECEIPT,
+            archive,
+        )
+        await connection.execute(
+            "DROP TABLE "
+            + ", ".join((*OBJECT_TABLES, *(SNAPSHOT_PREFIX + table for table in B37_TABLES)))
+        )
         return archive
 
 

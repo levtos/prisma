@@ -32,6 +32,9 @@ configuration:
   adopt_installation_id:
     name: "Vorhandene Installationskennung übernehmen"
     description: "Nur für einen ausdrücklich geplanten Wiederherstellungsfall. Bei der neuen Wuschel-Installation leer lassen."
+  rollback_to_b37:
+    name: "Datenbankstand für b37 wiederherstellen"
+    description: "Stellt beim nächsten Start die automatische Sicherung vor b38 wieder her und beendet Wuschel danach. Installiere anschließend b37."
   mqtt_mode:
     name: "MQTT-Modus"
     description: "disabled = ausgeschaltet; supervisor = Mosquitto-App in Home Assistant, Zugangsdaten automatisch; external = eigener Broker mit den folgenden Daten. Die Auswahl zeigt diese Werte unverändert."

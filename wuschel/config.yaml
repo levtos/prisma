@@ -36,6 +36,7 @@ options:
   installation_label: ""
   initialize_empty_database: false
   adopt_installation_id: ""
+  rollback_to_b37: false
   mqtt_mode: disabled
   mqtt_host: ""
   mqtt_port: 1883
@@ -60,6 +61,7 @@ schema:
   installation_label: str
   initialize_empty_database: bool
   adopt_installation_id: str
+  rollback_to_b37: bool
   mqtt_mode: list(supervisor|external|disabled)
   mqtt_host: str
   mqtt_port: port
