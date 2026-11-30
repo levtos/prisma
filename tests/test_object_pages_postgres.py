@@ -1,5 +1,7 @@
 """SQL pagination uses a single, bounded read for each registry page."""
 
+from time import perf_counter
+
 import asyncpg
 import pytest
 
@@ -85,6 +87,14 @@ async def test_registry_page_queries_only_visible_rows(
                 break
         assert gathered == expected
         assert (await client.get(url, params={"after": "%"}, headers=admin)).status == 400
+        durations = []
+        for _ in range(20):
+            started = perf_counter()
+            response = await client.get(url, params=filters, headers=admin)
+            assert response.status == 200
+            assert len((await response.json())["items"]) == 7
+            durations.append(perf_counter() - started)
+        assert sorted(durations)[18] <= 0.05, durations
     finally:
         monkeypatch.undo()
         await runtime.stop()

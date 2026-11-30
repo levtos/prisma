@@ -31,7 +31,7 @@ from core_contracts.work_client import WorkClient
 from core_contracts.work_coordinator import Coordinator, FailureLog, Worker
 from core_contracts.work_journal import WorkJournal
 from core_contracts.work_process import WorkProcess, encode_frame
-from core_contracts.work_routes import job_route, read_route
+from core_contracts.work_routes import job_route, read_route, work_route
 from core_contracts.work_worker import READ_OPERATIONS, WorkerRuntime
 
 from .conftest import activate
@@ -100,6 +100,7 @@ def test_route_manifest_matches_core_and_extensions(runtime, tmp_path):
         "evidence/{id}",
         "history/{id}",
         "registry/revisions/{id}",
+        "registry/objects/{kind}",
         "registry/objects/{kind}/{id}",
         "registry/activation-requests/{id}",
         "registry/continuations/{id}",
@@ -151,6 +152,7 @@ def test_route_manifest_matches_core_and_extensions(runtime, tmp_path):
     assert read_route("GET", "registry/revisions")
     assert read_route("GET", "registry/revisions/1")
     assert read_route("GET", "catalogs/revision")
+    assert not work_route("GET", "registry/objects/contract")
 
 
 async def test_local_routes_and_loop_remain_responsive_with_a_busy_subprocess(
@@ -278,6 +280,7 @@ async def test_local_routes_and_loop_remain_responsive_with_a_busy_subprocess(
             "/api/v1/evidence/reference/synthetic": {404},
             "/api/v1/manual-sources/source.synthetic_0/requests/synthetic": {404},
             "/api/v1/registry/continuations/synthetic": {400},
+            "/api/v1/registry/objects/contract": {404},
             "/api/v1/catalogs/entry?catalog_id=synthetic&definition_version=1&identity=missing": {
                 400
             },
