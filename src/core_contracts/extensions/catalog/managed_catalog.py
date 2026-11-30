@@ -4,6 +4,7 @@ import copy
 from typing import TYPE_CHECKING, Any
 
 from core_contracts import slots
+from core_contracts.catalog_object_pages import CatalogPageQuery
 from core_contracts.model import checksum, semantic_fingerprint
 from core_contracts.object_storage import CatalogEditorRows
 from core_contracts.persistence import State
@@ -582,6 +583,62 @@ async def verify_stored_heads(store: Any, state: State, config: Any) -> None:
                 raise ValueError("catalog_restore_incompatible")
 
 
+def validate_page(query: str, view: str, limit: int, filters: dict[str, str]) -> None:
+    if filters.keys() - {"scope", "media_type", "signal_type"} or any(
+        len(value) > 128 for value in filters.values()
+    ):
+        raise ValueError("catalog_page_invalid")
+    if not 1 <= limit <= 100 or len(query) > 1024 or view not in {"all", "unassigned", "masters"}:
+        raise ValueError("catalog_page_invalid")
+
+
+async def row_page(
+    store: Any,
+    catalog: ManagedCatalog,
+    *,
+    query: str,
+    view: str,
+    after: str,
+    limit: int,
+    filters: dict[str, str],
+) -> dict[str, Any]:
+    validate_page(query, view, limit, filters)
+    dimension = LEGACY_DIMENSIONS.get(catalog.catalog_id)
+    defaults = catalog.class_defaults()
+    classes = (
+        (dimension,)
+        if dimension is not None and dimension in defaults
+        else ("damped", "volume_offset")
+        if catalog.catalog_id == "media.homepods" and {"damped", "volume_offset"} <= defaults.keys()
+        else ()
+    )
+    result = await store.catalog_object_page(
+        CatalogPageQuery(
+            head_key(catalog), normalize_key(query), view, after, limit, filters, classes
+        )
+    )
+    items = []
+    for stored in result["items"]:
+        key, master = stored["key"], stored["master"]
+        entries = {key: stored["entry"]} if stored["entry"] is not None else {}
+        if master:
+            if stored["master_entry"] is not None:
+                entries[master] = stored["master_entry"]
+            elif stored["master_sighting"] is not None:
+                entries[master] = discovered_entry(stored["master_sighting"])
+        value, complete, _ = effective(entries, key, catalog)
+        items.append(
+            {
+                **stored["row"],
+                **class_view(entries, key, catalog),
+                "effective_classification": value,
+                "complete": complete,
+                "semantic_digest": semantic(entries, key, catalog),
+            }
+        )
+    return {**result, "items": items}
+
+
 def page(
     state: Any,
     catalog: ManagedCatalog,
@@ -593,12 +650,7 @@ def page(
     filters: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     filters = filters or {}
-    if filters.keys() - {"scope", "media_type", "signal_type"} or any(
-        len(value) > 128 for value in filters.values()
-    ):
-        raise ValueError("catalog_page_invalid")
-    if not 1 <= limit <= 100 or len(query) > 1024 or view not in {"all", "unassigned", "masters"}:
-        raise ValueError("catalog_page_invalid")
+    validate_page(query, view, limit, filters)
     current = head(state, catalog)
     entries = discovered_entries(state, catalog)
     rows = {key: {"identity": key, **row} for key, row in entries.items() if not row["tombstone"]}

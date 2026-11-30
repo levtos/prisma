@@ -21,6 +21,7 @@ import asyncpg
 from pydantic import BaseModel, Field, PrivateAttr
 
 from .b38_backup import B38_OBJECT_MIGRATION
+from .catalog_object_pages import CatalogPageQuery, read_catalog_page
 from .history import CONTRACT_SQL, HISTORY_TABLES, TIME_SQL, HistoryQuery, page, timestamp
 from .model import canonical, checksum
 from .object_migration import prepare_object_storage
@@ -1132,6 +1133,11 @@ class PostgresStore:
         async with self.pool.acquire() as connection:
             async with connection.transaction(isolation="repeatable_read", readonly=True):
                 return await read_catalog_editor_rows(connection, catalog, key)
+
+    async def catalog_object_page(self, query: CatalogPageQuery) -> dict[str, Any]:
+        if self.pool is None or not self.object_storage:
+            raise PersistenceUnavailable("persistence_unavailable")
+        return await read_catalog_page(self.pool, query)
 
     async def observation_history_keys(self, keys: list[str]) -> set[str]:
         if self.pool is None:

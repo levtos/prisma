@@ -509,7 +509,16 @@ class API:
     ) -> web.StreamResponse:
         path = request.path.removeprefix("/api/v1/")
         self.authorize(request, path, request.method)
-        if self.work and (queued := await self.work.queue(request, path)) is not None:
+        local_catalog_page = (
+            path == "catalogs/entries"
+            and request.method == "GET"
+            and getattr(self.runtime.store, "object_storage", False) is True
+        )
+        if (
+            self.work
+            and not local_catalog_page
+            and (queued := await self.work.queue(request, path)) is not None
+        ):
             return queued
         result = await handler(self, request)
         return web.Response(text=canonical(result), content_type="application/json")

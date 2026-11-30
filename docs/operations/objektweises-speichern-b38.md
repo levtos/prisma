@@ -136,6 +136,12 @@ passend zur Änderung.
 | Import und Export | Der Import führt die geplanten Objektänderungen in einer Transaktion aus. Der Export setzt das vorhandene Austauschformat aus den ausgewählten Zeilen zusammen. |
 
 Für Übersichten und Änderungen bleiben Katalogdatensätze in PostgreSQL.
+Die Katalogsuche verwendet normalisierte Suchtexte aus Titel, Anzeigename und
+Suchmetadaten. Ein GIN-Index mit Trigrammen grenzt Teilstrings ab drei Zeichen
+ein. Ein anschließender exakter Teilstringvergleich prüft die Kandidaten. Bei
+kürzeren Suchbegriffen verwendet PostgreSQL den Katalogschlüssel und bestehende
+Filter. Der Test mit mindestens 10.000 Einträgen pro Katalog erfasst die
+SQL-Abfragezeit, die Anzahl der Abfragen und die tatsächlich gelieferten Zeilen.
 Die Ergebniszeilen, konkrete Nachbarschaften und die vorbereitete Schreibmenge
 sind die Obergrenze der Übertragung an UI und Verarbeiter. Die Vorschau
 verwendet Zeilenversionen und bei Bedarf den Konfigurationsstand. Die

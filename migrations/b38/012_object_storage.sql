@@ -43,6 +43,39 @@ CREATE INDEX cc_object_discovered_master
     ON catalog_sighting ((payload->>'catalog'), (payload->>'master_identity'))
     WHERE payload->>'master_key' IS NOT NULL;
 
+CREATE FUNCTION public.cc_b38_catalog_search(document jsonb) RETURNS text
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+AS $$
+    SELECT btrim(regexp_replace(translate(lower(concat_ws(' ',
+        document->>'key', document->>'display_name',
+        (SELECT string_agg(value, ' ' ORDER BY length(key), key)
+         FROM jsonb_each_text(CASE WHEN jsonb_typeof(document->'display_metadata') = 'object'
+                                   THEN document->'display_metadata' ELSE '{}'::jsonb END))
+    )), '_-', '  '), '[[:space:]]+', ' ', 'g'))
+$$;
+
+CREATE FUNCTION public.cc_b38_catalog_grams(normalized text) RETURNS text[]
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+AS $$
+    SELECT ARRAY(SELECT DISTINCT substr(normalized, pos, 3)
+                 FROM generate_series(1, length(normalized) - 2) AS positions(pos))
+$$;
+
+CREATE INDEX cc_object_catalog_search_terms
+    ON cc_object_catalog_entry USING gin (
+        public.cc_b38_catalog_grams(public.cc_b38_catalog_search(payload))
+    );
+CREATE FUNCTION public.cc_b38_catalog_sighting_grams(document jsonb) RETURNS text[]
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+AS $$
+    SELECT public.cc_b38_catalog_grams(public.cc_b38_catalog_search(document))
+        || public.cc_b38_catalog_grams(public.cc_b38_catalog_search(document - 'display_name'))
+$$;
+CREATE INDEX cc_object_sighting_search_terms
+    ON catalog_sighting USING gin (public.cc_b38_catalog_sighting_grams(payload));
+CREATE INDEX cc_object_sighting_catalog_identity
+    ON catalog_sighting ((payload->>'catalog'), (payload->>'identity'));
+
 CREATE TABLE cc_object_change (
     registry_version bigint NOT NULL,
     kind text NOT NULL,

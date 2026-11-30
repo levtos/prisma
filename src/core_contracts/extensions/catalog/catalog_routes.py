@@ -209,14 +209,12 @@ async def dispatch(self: Any, request: web.Request, *, cache: CatalogReadCache) 
             "catalog_cleanup_" + path.rsplit("/", 1)[1], {**body, "_actor": request["actor"]}
         )
     elif path == "catalogs/entries" and method == "GET":
-        from core_contracts.extensions.catalog.managed_catalog import definition, page
+        from core_contracts.extensions.catalog.managed_catalog import definition, page, row_page
 
         catalog = definition(
             config, request.query["catalog_id"], int(request.query["definition_version"])
         )
-        result = page(
-            state,
-            catalog,
+        query: dict[str, Any] = dict(
             query=request.query.get("q", ""),
             view=request.query.get("view", "all"),
             after=request.query.get("after", ""),
@@ -225,6 +223,10 @@ async def dispatch(self: Any, request: web.Request, *, cache: CatalogReadCache) 
                 key: request.query.get(key, "") for key in ("scope", "media_type", "signal_type")
             },
         )
+        if getattr(runtime.store, "object_storage", False) is True:
+            result = await row_page(runtime.store, catalog, **query)
+        else:
+            result = page(state, catalog, **query)
     elif path == "catalogs/entries" and method == "POST":
         result = await runtime.submit(
             "catalog_write",
