@@ -242,8 +242,10 @@ async def test_contract_conflicts_validation_and_cycles_have_reasons(
             {**d1["payload"], "inputs": [{"name": "a", "ref": "fixture.d2"}]},
             row_version=d1["row_version"],
         )
-        assert cycle.status == 409
-        assert (await cycle.json())["error"] == "contract_cycle"
+        # The reader d2 is in the validated neighbourhood, so the subset
+        # validation reports the cycle before the structure delta would.
+        assert cycle.status == 400
+        assert "contract_cycle" in {issue["code"] for issue in (await cycle.json())["issues"]}
         assert await store.writer.fetchval("SELECT count(*) FROM cc_object_change") == 1
     finally:
         await runtime.stop()
