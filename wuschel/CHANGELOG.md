@@ -16,6 +16,7 @@
 - Wuschel prüft beim Speichern die betroffenen Zeilenversionen und protokolliert die Änderungen. Die Einträge im Änderungsprotokoll bleiben standardmäßig 30 Tage erhalten.
 - Der Schreiber kann Änderungen an Objektzeilen zusammen mit dem Laufzeitstand und dem Beleg in einer Transaktion veröffentlichen.
 - Bei Änderungen an Vertragsname oder Beschreibung übernimmt Wuschel die geprüfte Vertragszeile und hält im Speicher nur den aktiven Registerstand.
+- Anzeigenamen von Verträgen, Quellen und Verknüpfungen sowie Vertragsbeschreibungen lassen sich per API nach einer Vorschau direkt speichern. Der Beleg bleibt bei Wiederholung derselben Anfrage erhalten.
 - Beim Abruf eines einzelnen Katalogeintrags lädt Wuschel gezielt dessen Zeile und bei Bedarf die zugehörige Hauptfassung.
 
 ## 1.0.0b37 - Klassen-Umzug und Wiedergabe korrigiert

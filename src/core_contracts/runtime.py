@@ -590,6 +590,30 @@ class Runtime:
         )
         return RegistryProjection(config, structure, evaluation, reuse_deadlines=True)
 
+    def stage_registry_metadata(self, state: State, change: ObjectChange) -> RegistryProjection:
+        kind = change.target.kind
+        if kind == ObjectKind.CONTRACT:
+            return self.stage_contract_metadata(state, change)
+        collection = {ObjectKind.SOURCE: "sources", ObjectKind.BINDING: "bindings"}.get(kind)
+        config = self.config
+        name = change.payload.get("display_name")
+        if collection is None or config is None or not isinstance(name, str) or change.delete:
+            raise ValueError("registry_metadata_only")
+        candidate, structure, position = slots.CONFIGURATION[f"{kind.value}_metadata_projection"](
+            self._structure(config), change.target.key, name
+        )
+        current = state.peek("registry_revision", str(state.active_revision))
+        if (
+            current is None
+            or {**current["config"][collection][position], "display_name": name} != change.payload
+        ):
+            raise ValueError("registry_metadata_only")
+        evaluation = self._evaluation_plan(self.state, config)
+        state.project_registry(
+            candidate, collection=collection, position=position, payload=change.payload
+        )
+        return RegistryProjection(candidate, structure, evaluation, reuse_deadlines=True)
+
     def _structure(self, config: RegistryConfig) -> Any:
         return slots.CONFIGURATION["_structure"](self, config)
 

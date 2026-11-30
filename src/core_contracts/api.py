@@ -22,6 +22,7 @@ from .model import canonical, checksum
 from .object_storage import ObjectKey, ObjectKind
 from .operations import OperationsFile
 from .registry import RegistryConfig
+from .registry_metadata import MetadataPreviews, MetadataRequest, MetadataSave, SaveMetadata
 from .retention import EvidenceOutsideRetention
 from .runtime import Runtime
 from .security import RateLimiter, Tokens
@@ -89,6 +90,10 @@ PARAMETERIZED_ROUTES = (
     (r"registry/revisions/.+", "registry/revisions/{id}"),
     (r"registry/objects/[^/]+", "registry/objects/{kind}"),
     (r"registry/objects/[^/]+/[^/]+", "registry/objects/{kind}/{id}"),
+    (
+        r"registry/objects/(?:contract|source|binding)/[^/]+/metadata/(preview|save)",
+        "registry/objects/{kind}/{id}/metadata",
+    ),
     (r"registry/activation-requests/.+", "registry/activation-requests/{id}"),
     (r"work/jobs/[0-9A-Fa-f-]{36}(?:/result)?", "work/jobs/{id}"),
     (r"registry/continuations/[^/]+(?:/(decisions|finish|cancel))?", "registry/continuations/{id}"),
@@ -142,6 +147,7 @@ class API:
         self.auth_limiter = RateLimiter(runtime.clock)
         self._metadata_lock = asyncio.Lock()
         self._metadata: dict[str, tuple[RegistryConfig | None, str]] = {}
+        self._metadata_previews = MetadataPreviews()
         self.sockets: set[web.WebSocketResponse] = set()
         self.title_reader: Callable[[], Awaitable[dict[str, Any]]] | None = None
 
@@ -532,6 +538,8 @@ class API:
         runtime = self.runtime
         if path.startswith("registry/objects/") and method == "GET":
             return await self.read_registry_object(request, path)
+        if path.startswith("registry/objects/") and method == "POST":
+            return await self.write_registry_object(request, path)
         state, config = runtime.state, runtime.config
         if self.work:
             if job_route(method, path):
@@ -1203,6 +1211,31 @@ class API:
             text=canonical({"payload": row.payload, "row_version": row.version}),
             content_type="application/json",
         )
+
+    async def write_registry_object(self, request: web.Request, path: str) -> web.Response:
+        match = re.fullmatch(
+            r"registry/objects/(contract|source|binding)/([^/]+)/metadata/(preview|save)", path
+        )
+        if match is None or getattr(self.runtime.store, "object_storage", False) is not True:
+            raise web.HTTPNotFound()
+        kind, key, operation = match.groups()
+        target = ObjectKey(ObjectKind(kind), key)
+        body = await self.object_body(request)
+        actor = request["actor"]
+        if operation == "preview":
+            result = await self._metadata_previews.preview(
+                self.runtime, target, MetadataRequest.model_validate(body), actor
+            )
+        else:
+            command = MetadataSave.model_validate(body)
+            result = await self.runtime.submit(
+                "registry_metadata_save",
+                SaveMetadata(
+                    target, command, actor, self._metadata_previews.plans.get(command.preview_id)
+                ),
+            )
+            self._metadata_previews.plans.pop(command.preview_id, None)
+        return web.Response(text=canonical(result), content_type="application/json")
 
     async def websocket(self, request: web.Request) -> web.WebSocketResponse:
         socket = web.WebSocketResponse(max_msg_size=64_000, heartbeat=30)
