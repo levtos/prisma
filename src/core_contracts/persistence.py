@@ -15,7 +15,7 @@ from decimal import Decimal
 from itertools import groupby
 from pathlib import Path
 from time import perf_counter
-from typing import Any, Protocol, Self
+from typing import Any, Literal, Protocol, Self
 
 import asyncpg
 from pydantic import BaseModel, Field, PrivateAttr
@@ -27,7 +27,9 @@ from .object_migration import prepare_object_storage
 from .object_storage import (
     CatalogEditorRows,
     ObjectKey,
+    ObjectKind,
     ObjectRow,
+    list_objects,
     load_catalog_snapshot,
     load_registry_document,
     read_catalog_editor_rows,
@@ -1013,6 +1015,30 @@ class PostgresStore:
         if not self.object_storage or self.pool is None:
             raise PersistenceUnavailable("persistence_unavailable")
         return await read_object(self.pool, target)
+
+    async def object_page(
+        self,
+        kind: ObjectKind,
+        *,
+        limit: int,
+        query: str,
+        sort: Literal["key", "name"],
+        cursor: str,
+        enabled: str,
+        object_type: str,
+    ) -> dict[str, Any]:
+        if not self.object_storage or self.pool is None:
+            raise PersistenceUnavailable("persistence_unavailable")
+        return await list_objects(
+            self.pool,
+            kind,
+            limit=limit,
+            query=query,
+            sort=sort,
+            cursor=cursor,
+            enabled=enabled,
+            object_type=object_type,
+        )
 
     async def catalog_editor_rows(self, catalog: str, key: str) -> CatalogEditorRows:
         if not self.object_storage or not isinstance(self.pool, asyncpg.Pool):
