@@ -19,6 +19,7 @@
 - Anzeigenamen von Verträgen, Quellen und Verknüpfungen sowie Vertragsbeschreibungen lassen sich per API nach einer Vorschau direkt speichern. Der Beleg bleibt bei Wiederholung derselben Anfrage erhalten.
 - Beim Abruf eines einzelnen Katalogeintrags lädt Wuschel gezielt dessen Zeile und bei Bedarf die zugehörige Hauptfassung.
 - Die Katalog-API lädt passende Einträge seitenweise aus PostgreSQL. Ein Suchindex grenzt längere Suchbegriffe ein.
+- Einen Vertrag legst du per API nach einer Vorschau vollständig an, änderst oder löschst ihn. Wuschel prüft nur den Vertrag und seine Nachbarn, schreibt genau eine Zeile und bewertet nur die betroffenen Verträge neu. Konflikte nennen Objekt und Version.
 
 ## 1.0.0b37 - Klassen-Umzug und Wiedergabe korrigiert
 

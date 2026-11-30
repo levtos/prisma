@@ -1,5 +1,6 @@
 """Prove observation and context compatibility before revision-local reevaluation."""
 
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from . import slots
@@ -133,93 +134,112 @@ def context_effects(
     effects: list[dict[str, str]] = []
     for contract in before.contracts:
         key = contract.contract_id
-        node = state.tables["node_state"].get(key, {})
-        unproven = node.get("fingerprint") != stored_fingerprints[key]
-        own_changed = old[key] != new.get(key) or unproven
         changed = {
             item.name
             for item in contract.inputs
             if old_lineage.get(resolve_ref(item.ref, before)[0])
             != new_lineage.get(resolve_ref(item.ref, before)[0])
         }
-        declaration = resolved.get(contract.type_id, contract.type_version)
-        definition = declaration.definition or {}
-
-        def inputs(value: Any, visited: frozenset[str] = frozenset()) -> set[str]:
-            if isinstance(value, list):
-                return set().union(*(inputs(v, visited) for v in value))
-            if not isinstance(value, dict):
-                return set()
-            if value.get("op") == "input":
-                return {value["name"]}
-            if value.get("op") == "ref":
-                name = value["name"]
-                return (
-                    inputs(definition.get("rules", {}).get(name), visited | {name})
-                    if name not in visited
-                    else set()
-                )
-            return set().union(*(inputs(v, visited) for v in value.values()))
-
-        def add(storage: str, slot: str, dependencies: set[str]) -> None:
-            if own_changed or changed.intersection(dependencies):
-                effects.append(
-                    {
-                        "contract_id": key,
-                        "storage": storage,
-                        "slot": slot,
-                        "case": "c" if own_changed else "b",
-                        "reason": "stored_context_unproven"
-                        if unproven
-                        else "definition_or_interface_changed"
-                        if own_changed
-                        else "input_derivation_changed",
-                    }
-                )
-
-        if own_changed and any(
-            name in node for name in ("machine", "temporal", "rules", "events", "age_input")
-        ):
-            add("node", "", set())
-        elif node and not definition:
-            if "temporal" in node or "age_input" in node:
-                add("temporal", "", {i.name for i in contract.inputs})
-
-        def visit(value: Any) -> None:
-            if isinstance(value, list):
-                for child in value:
-                    visit(child)
-            elif isinstance(value, dict):
-                op, slot = value.get("op"), value.get("id", "")
-                if op in {"temporal", "event_match", "bucket"}:
-                    storage = {"temporal": "rules", "event_match": "events", "bucket": "latch"}[op]
-                    exists = (
-                        (f"{key}:{slot}" in (latches or {}))
-                        if op == "bucket"
-                        else slot in node.get(storage, {})
-                    )
-                    if exists and (not own_changed or op == "bucket"):
-                        add(storage, slot, inputs(value))
-                for child in value.values():
-                    visit(child)
-
-        visit(definition)
-        if not definition:
-            for latch_key in latches or {}:
-                if latch_key == key or latch_key.startswith(key + ":"):
-                    add("latch", latch_key.partition(":")[2], {i.name for i in contract.inputs})
+        effects += contract_context_effects(
+            contract,
+            state.tables["node_state"].get(key, {}),
+            stored=stored_fingerprints[key],
+            old_context=old[key],
+            new_context=new.get(key),
+            changed_inputs=changed,
+            definition=resolved.get(contract.type_id, contract.type_version).definition or {},
+            latches=latches,
+        )
     # Shared named expressions may be reached from more than one output.
     return [dict(items) for items in sorted({tuple(sorted(e.items())) for e in effects})]
 
 
-def preserve(
-    state: Any,
-    before: RegistryConfig,
-    after: RegistryConfig,
-    types: TypeRegistry,
-    latches: dict[str, Any] | None = None,
-) -> set[str]:
-    effects = context_effects(state, before, after, types, latches)
+def contract_context_effects(
+    contract: Any,
+    node: Mapping[str, Any],
+    *,
+    stored: str | None,
+    old_context: str | None,
+    new_context: str | None,
+    changed_inputs: set[str],
+    definition: Mapping[str, Any],
+    latches: Mapping[str, Any] | None,
+) -> list[dict[str, str]]:
+    """The stored-context effects of one contract; shared by activation and object saves."""
+    key = contract.contract_id
+    effects: list[dict[str, str]] = []
+    unproven = node.get("fingerprint") != stored
+    own_changed = old_context != new_context or unproven
+
+    def inputs(value: Any, visited: frozenset[str] = frozenset()) -> set[str]:
+        if isinstance(value, list):
+            return set().union(*(inputs(v, visited) for v in value))
+        if not isinstance(value, dict):
+            return set()
+        if value.get("op") == "input":
+            return {value["name"]}
+        if value.get("op") == "ref":
+            name = value["name"]
+            return (
+                inputs(definition.get("rules", {}).get(name), visited | {name})
+                if name not in visited
+                else set()
+            )
+        return set().union(*(inputs(v, visited) for v in value.values()))
+
+    def add(storage: str, slot: str, dependencies: set[str]) -> None:
+        if own_changed or changed_inputs.intersection(dependencies):
+            effects.append(
+                {
+                    "contract_id": key,
+                    "storage": storage,
+                    "slot": slot,
+                    "case": "c" if own_changed else "b",
+                    "reason": "stored_context_unproven"
+                    if unproven
+                    else "definition_or_interface_changed"
+                    if own_changed
+                    else "input_derivation_changed",
+                }
+            )
+
+    if own_changed and any(
+        name in node for name in ("machine", "temporal", "rules", "events", "age_input")
+    ):
+        add("node", "", set())
+    elif node and not definition:
+        if "temporal" in node or "age_input" in node:
+            add("temporal", "", {i.name for i in contract.inputs})
+
+    def visit(value: Any) -> None:
+        if isinstance(value, list):
+            for child in value:
+                visit(child)
+        elif isinstance(value, dict):
+            op, slot = value.get("op"), value.get("id", "")
+            if op in {"temporal", "event_match", "bucket"}:
+                storage = {"temporal": "rules", "event_match": "events", "bucket": "latch"}[op]
+                exists = (
+                    (f"{key}:{slot}" in (latches or {}))
+                    if op == "bucket"
+                    else slot in node.get(storage, {})
+                )
+                if exists and (not own_changed or op == "bucket"):
+                    add(storage, slot, inputs(value))
+            for child in value.values():
+                visit(child)
+
+    visit(definition)
+    if not definition:
+        for latch_key in latches or {}:
+            if latch_key == key or latch_key.startswith(key + ":"):
+                add("latch", latch_key.partition(":")[2], {i.name for i in contract.inputs})
+    return effects
+
+
+def apply_context_effects(
+    state: Any, effects: list[dict[str, str]], latches: dict[str, Any] | None
+) -> None:
     for effect in effects:
         key, slot, storage = effect["contract_id"], effect["slot"], effect["storage"]
         node = state.tables["node_state"].get(key, {})
@@ -230,6 +250,16 @@ def preserve(
         elif storage == "temporal":
             for field in ("temporal", "restore_pending", "age_input", "age_value", "edge_active"):
                 node.pop(field, None)
+
+
+def preserve(
+    state: Any,
+    before: RegistryConfig,
+    after: RegistryConfig,
+    types: TypeRegistry,
+    latches: dict[str, Any] | None = None,
+) -> set[str]:
+    apply_context_effects(state, context_effects(state, before, after, types, latches), latches)
     old_observations, new_observations = (
         observation_fingerprints(before),
         observation_fingerprints(after),

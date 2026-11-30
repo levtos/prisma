@@ -1842,6 +1842,7 @@ class Runtime:
         affected_contracts: set[str] | None = None,
         changed_sources: set[str] | None = None,
         reassessment: bool = False,
+        removed_contracts: set[str] | None = None,
     ) -> set[str]:
         """Return transaction-local failures after discarding their staged producer effects."""
         evaluation_errors: set[str] = set()
@@ -1912,7 +1913,10 @@ class Runtime:
             assert timer_roots is not None
             selected = structure.selected(affected | structure.affected(timer_roots))
             self.evaluation_stats["reused"] = structure.enabled_contracts - len(selected)
-            removed: set[str] = set()
+            # An object save deletes one contract without a full reevaluation.
+            removed: set[str] = {key for key in removed_contracts or () if key in current_contracts}
+            for key in removed:
+                del current_contracts[key]
         else:
             selected = order
             removed = current_contracts.keys() - {c.contract_id for c in order if c.enabled}
@@ -2177,7 +2181,15 @@ class Runtime:
 
     def _dispose(self, contract: Contract, node: dict[str, Any], state: State) -> None:
         config = self.config
-        types = registry_types(config, self.types) if config else self.types
+        # A cached revision plan carries the same compiled registry.
+        cached = self._plans.get(self._evaluation_key(self.state)) if config else None
+        types = (
+            cached.types
+            if cached is not None
+            else registry_types(config, self.types)
+            if config
+            else self.types
+        )
         producer = types.get(contract.type_id, contract.type_version).evaluate
         if isinstance(producer, Producer) and node.get("producer_epoch") == state.epoch_id:
             try:
