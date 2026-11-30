@@ -5,6 +5,7 @@ from uuid import uuid4
 import pytest
 
 from core_contracts.clock import FakeClock
+from core_contracts.freshness_templates import upgrade_document
 from core_contracts.model import checksum
 from core_contracts.persistence import PostgresStore
 from core_contracts.runtime import Runtime
@@ -20,10 +21,13 @@ from .test_workbench_api import api_client
 pytestmark = pytest.mark.postgres
 
 
+@pytest.mark.parametrize("modern", [False, True])
 async def test_metadata_save_accepts_live_and_unrelated_changes_and_replays_after_restart(
-    database, config, aiohttp_client, tmp_path
+    database, config, aiohttp_client, tmp_path, modern
 ):
     config["contracts"].append({**config["contracts"][0], "contract_id": "fixture.other"})
+    if modern:
+        config = upgrade_document(config)
     clock = FakeClock(NOW)
     await seed_legacy(database, config, clock)
     store = PostgresStore(database, MIGRATIONS, tls=False, object_storage=True)
@@ -106,6 +110,10 @@ async def test_metadata_save_accepts_live_and_unrelated_changes_and_replays_afte
     restored = Runtime(store, clock, type_registry())
     try:
         await restored.start()
+        assert restored.config.sources[0].display_name == "Synthetic source"
+        assert restored.config.bindings[0].display_name == "Synthetic binding"
+        if modern:
+            assert restored.config.sources[0].freshness_selection is not None
         _, client, admin = await api_client(restored, aiohttp_client, tmp_path)
         replay = await client.post(
             root + "contract/fixture.echo/metadata/save", json=first, headers=admin
