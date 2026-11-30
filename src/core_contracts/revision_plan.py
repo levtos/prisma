@@ -54,6 +54,8 @@ class RevisionPlan:
     profiled_sources: set[str]
     scheduled_alarms: bool
     contract_positions: dict[str, int]
+    source_positions: dict[str, int]
+    binding_positions: dict[str, int]
 
     def affected(self, roots: set[str]) -> set[str]:
         affected = set(roots)
@@ -274,6 +276,8 @@ def build(config: RegistryConfig) -> RevisionPlan:
             for c in order
         ),
         {contract.contract_id: index for index, contract in enumerate(config.contracts)},
+        {source.source_id: index for index, source in enumerate(config.sources)},
+        {binding.binding_id: index for index, binding in enumerate(config.bindings)},
     )
 
 
@@ -326,3 +330,69 @@ def contract_metadata_projection(
 
 
 slots.CONFIGURATION["contract_metadata_projection"] = contract_metadata_projection
+
+
+def source_metadata_projection(
+    current: RevisionPlan, key: str, name: str
+) -> tuple[RegistryConfig, RevisionPlan, int]:
+    position = current.source_positions[key]
+    updated = current.sources[key].model_copy(update={"display_name": name})
+    sources = list(current.config.sources)
+    sources[position] = updated
+    config = current.config.model_copy(update={"sources": tuple(sources)})
+    coverages = current.coverages
+    if key in coverages:
+        coverages = {**coverages, key: (updated, coverages[key][1])}
+    return (
+        config,
+        replace(
+            current, config=config, sources={**current.sources, key: updated}, coverages=coverages
+        ),
+        position,
+    )
+
+
+def binding_metadata_projection(
+    current: RevisionPlan, key: str, name: str
+) -> tuple[RegistryConfig, RevisionPlan, int]:
+    position = current.binding_positions[key]
+    previous = current.bindings[key]
+    updated = previous.model_copy(update={"display_name": name})
+    bindings = list(current.config.bindings)
+    bindings[position] = updated
+    config = current.config.model_copy(update={"bindings": tuple(bindings)})
+
+    def replace_in(index: dict[str, Binding], field: str) -> dict[str, Binding]:
+        return {**index, field: updated} if index.get(field) is previous else index
+
+    def replace_bucket(
+        index: dict[str, list[Binding]], field: str | None
+    ) -> dict[str, list[Binding]]:
+        if field is None or field not in index:
+            return index
+        return {**index, field: [updated if row is previous else row for row in index[field]]}
+
+    source = updated.source_id
+    coverages = current.coverages
+    if source in coverages and coverages[source][1] is previous:
+        coverages = {**coverages, source: (coverages[source][0], updated)}
+    return (
+        config,
+        replace(
+            current,
+            config=config,
+            bindings={**current.bindings, key: updated},
+            source_bindings=replace_bucket(current.source_bindings, source),
+            ha_by_entity=replace_bucket(current.ha_by_entity, updated.adapter.ha_entity_id),
+            mqtt_by_topic=replace_bucket(current.mqtt_by_topic, updated.adapter.mqtt_topic),
+            synthesized=replace_in(current.synthesized, source),
+            refresh_bindings=replace_in(current.refresh_bindings, source),
+            calendar_bindings=replace_in(current.calendar_bindings, source),
+            coverages=coverages,
+        ),
+        position,
+    )
+
+
+slots.CONFIGURATION["source_metadata_projection"] = source_metadata_projection
+slots.CONFIGURATION["binding_metadata_projection"] = binding_metadata_projection
