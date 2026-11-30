@@ -19,6 +19,9 @@ Objekte. Für Kopien und Archiv muss genügend Platz in der Datenbank sein.
    endet auch ein erneuter Start nach der Bestätigung desselben Archivs.
 3. Wuschel **1.0.0b37** installieren und starten. Prüfe die Vertragswerte.
    Der aktive Datenstand entspricht dem Sicherungszeitpunkt vor b38.
+4. Schalte `rollback_to_b37` nach dem erfolgreichen Rückweg wieder aus,
+   bevor du b38 erneut installierst. Mit eingeschalteter Option beendet sich
+   b38 beim Start erneut mit der bisherigen Archivnummer.
 
 Der Rückweg archiviert den späteren b38-Stand und die b37-Sicherung
 in derselben Datenbank unter `b38_archive:<ID>:` in `cc_meta`. Die
