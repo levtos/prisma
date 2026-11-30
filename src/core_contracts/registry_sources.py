@@ -12,7 +12,7 @@ from __future__ import annotations
 import copy
 from collections import Counter
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from pydantic import ValidationError
 
@@ -153,9 +153,15 @@ async def preview_source_side(
             if payload == row.payload:
                 raise AuthoringError("object_no_change", object_id=key)
         try:
-            new = model.model_validate(payload)
+            new = _parse_row(runtime, kind, payload)
         except ValidationError:
             _report_schema(runtime, collection, payload, key)
+        except ValueError as error:
+            # Freshness selection codes, e.g. freshness_template_missing.
+            raise AuthoringError(
+                str(error) if str(error).isidentifier() else "object_row_invalid",
+                object_id=key,
+            ) from None
     counters: Counter[str] = Counter()
     try:
         change = side_change(before, kind, key, old, new)
@@ -235,6 +241,25 @@ async def preview_source_side(
     }
 
 
+def _parse_row(runtime: Runtime, kind: ObjectKind, payload: dict[str, Any]) -> Any:
+    """One row as its model; schema 4/5 sources resolve their freshness selection first."""
+    if kind != ObjectKind.SOURCE:
+        return MODELS[kind][0].model_validate(payload)
+    active = runtime.state.peek("registry_revision", str(runtime.state.active_revision))
+    assert active is not None
+    config = active["config"]
+    # The schema's own before-validator, applied to this single row.
+    resolved = cast(Any, RegistryConfig).resolve_freshness(
+        {
+            "config_schema_version": config["config_schema_version"],
+            "fingerprint_version": config.get("fingerprint_version", 1),
+            "freshness_templates": config.get("freshness_templates", []),
+            "sources": [payload],
+        }
+    )
+    return Source.model_validate(resolved["sources"][0])
+
+
 def _report_schema(runtime: Runtime, collection: str, payload: dict[str, Any], key: str) -> None:
     """Field-level codes for an invalid row, without reading any neighbour."""
     from .validation import ValidationIssue, validate_document
@@ -252,8 +277,10 @@ def _report_schema(runtime: Runtime, collection: str, payload: dict[str, Any], k
     try:
         validate_document(document, runtime.types)
     except RegistryValidationError as error:
+        # Only field findings: rules about absent neighbours do not apply here.
         schema = [issue for issue in error.issues if issue.code.startswith("schema.")]
-        raise RegistryValidationError(_relative(schema or error.issues, key)) from None
+        if schema:
+            raise RegistryValidationError(_relative(schema, key)) from None
     raise RegistryValidationError(
         [ValidationIssue(code="schema.invalid", path="/", object_id=key, message="invalid")]
     )

@@ -340,6 +340,8 @@ class ObjectPreviews:
         self, runtime: Runtime, target: ObjectKey, body: ObjectRequest, actor: dict[str, Any]
     ) -> dict[str, Any]:
         if target.kind in SOURCE_SIDE:
+            from .registry_sources import preview_source_side
+
             return await preview_source_side(self, runtime, target, body, actor)
         if target.kind != ObjectKind.CONTRACT:
             raise AuthoringError("object_kind_unsupported")
@@ -655,6 +657,8 @@ async def save(
     ):
         raise AuthoringError("object_preview_conflict")
     if payload.target.kind in SOURCE_SIDE:
+        from .registry_sources import save_source_side
+
         return await save_source_side(
             runtime, state, payload, preview, now, config, receipt_key, digest
         )
@@ -707,5 +711,3 @@ async def save(
 
 
 slots.OPERATIONS["registry_object_save"] = slots.Operation(save, state="live")
-
-from .registry_sources import preview_source_side, save_source_side  # noqa: E402
