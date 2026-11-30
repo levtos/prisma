@@ -592,6 +592,13 @@ class Runtime:
         )
         return RegistryProjection(config, structure, evaluation, reuse_deadlines=True)
 
+    def stage_counter_projection(self, state: State, config: RegistryConfig) -> RegistryProjection:
+        """Advance the configuration counter for a row save that keeps the document."""
+        state.advance_registry(config)
+        evaluation = self._evaluation_plan(self.state, config)
+        self._cache_evaluation(state, evaluation)
+        return RegistryProjection(config, self._structure(config), evaluation, reuse_deadlines=True)
+
     def stage_registry_metadata(self, state: State, change: ObjectChange) -> RegistryProjection:
         kind = change.target.kind
         if kind == ObjectKind.CONTRACT:

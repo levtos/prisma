@@ -9,10 +9,31 @@ from core_contracts import slots
 from core_contracts.extensions.catalog.catalog_care import CatalogReadCache
 
 
-async def dispatch(self: Any, request: web.Request, *, cache: CatalogReadCache) -> Any:
+async def dispatch(
+    self: Any, request: web.Request, *, cache: CatalogReadCache, previews: Any = None
+) -> Any:
     path, method = request.path.removeprefix("/api/v1/"), request.method
     runtime, state, config = self.runtime, self.runtime.state, self.runtime.config
     result: Any
+    if path in {"catalogs/rows/preview", "catalogs/rows/save"} and method == "POST":
+        from core_contracts.extensions.catalog.catalog_rows import (
+            RowsRequest,
+            RowsSave,
+            SaveRows,
+        )
+
+        body = await self.object_body(request)
+        if path.endswith("preview"):
+            return await previews.preview(
+                runtime, RowsRequest.model_validate(body), request["actor"]
+            )
+        command = RowsSave.model_validate(body)
+        result = await runtime.submit(
+            "catalog_rows_save",
+            SaveRows(command, request["actor"], previews.plans.get(command.preview_id)),
+        )
+        previews.plans.pop(command.preview_id, None)
+        return result
     if path == "catalogs" and method == "GET":
         from core_contracts.extensions.catalog.catalog_scope import device_scope
         from core_contracts.rules.catalog_models import ManagedCatalog
@@ -285,8 +306,15 @@ async def dispatch(self: Any, request: web.Request, *, cache: CatalogReadCache) 
 def register(app: web.Application, api: Any) -> None:
     from functools import partial
 
-    handler = partial(api.extension_dispatch, handler=partial(dispatch, cache=CatalogReadCache()))
+    from core_contracts.extensions.catalog.catalog_rows import RowsPreviews
+
+    handler = partial(
+        api.extension_dispatch,
+        handler=partial(dispatch, cache=CatalogReadCache(), previews=RowsPreviews()),
+    )
     for path in [
+        "catalogs/rows/preview",
+        "catalogs/rows/save",
         "catalogs",
         "catalogs/care",
         "catalogs/care/queue",
