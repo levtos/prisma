@@ -25,15 +25,21 @@ class ProjectionCache:
         self._mode: tuple[str, bool, bool] | None = None
         self._acknowledged: dict[str, tuple[Any, dict[str, Any]]] = {}
         self._pending: dict[str, tuple[Any, dict[str, Any]]] = {}
+        # Per contract object: its projection fields (None when not projected).
+        self._by_contract: dict[str, tuple[Any, ProjectionFields | None]] = {}
         self.rebuilt = 0
+        self.fields_rebuilt = 0
 
     def snapshot(self, runtime: Any, *, include_fields: bool = True) -> dict[str, Any]:
         config = runtime.config
         mode = (runtime.state.epoch_id, runtime.confirmed, include_fields)
         if config is not self._config:
+            # An object save swaps the configuration object but keeps every
+            # unchanged contract object: only changed rows are rebuilt and resent.
             self._config = config
-            self._fields = self._projection_fields(runtime)
-            self._acknowledged.clear()
+            self._fields, changed = self._refresh_fields(runtime)
+            for key in changed:
+                self._acknowledged.pop(key, None)
         if mode != self._mode:
             self._mode = mode
             self._acknowledged.clear()
@@ -63,28 +69,48 @@ class ProjectionCache:
     def acknowledge(self) -> None:
         self._acknowledged = self._pending
 
-    @staticmethod
-    def _projection_fields(runtime: Any) -> list[ProjectionFields]:
+    def _refresh_fields(self, runtime: Any) -> tuple[list[ProjectionFields], set[str]]:
         config = runtime.config
         if config is None:
-            return []
-        types = registry_types(config, runtime.types)
-        fields = []
+            dropped = set(self._by_contract)
+            self._by_contract = {}
+            return [], dropped
+        types = None
+        previous, current = self._by_contract, {}
+        changed: set[str] = set()
+        fields: list[ProjectionFields] = []
         for contract in config.contracts:
-            if not contract.enabled or not contract.ha_projection:
-                continue
-            schema = types.get(contract.type_id, contract.type_version).schema
-            primary = primary_field(schema, contract.type_id)
-            if primary is not None:
-                fields.append(
-                    ProjectionFields(
-                        contract.contract_id,
-                        contract.display_name or contract.contract_id,
-                        primary,
-                        {name: field.unit for name, field in schema.fields.items()},
-                    )
-                )
-        return fields
+            key = contract.contract_id
+            cached = previous.get(key)
+            if cached is not None and cached[0] is contract:
+                entry = cached[1]
+            else:
+                if types is None:
+                    types = registry_types(config, runtime.types)
+                entry = self._projection_fields(contract, types)
+                changed.add(key)
+                self.fields_rebuilt += 1
+            current[key] = (contract, entry)
+            if entry is not None:
+                fields.append(entry)
+        changed |= previous.keys() - current.keys()
+        self._by_contract = current
+        return fields, changed
+
+    @staticmethod
+    def _projection_fields(contract: Any, types: Any) -> ProjectionFields | None:
+        if not contract.enabled or not contract.ha_projection:
+            return None
+        schema = types.get(contract.type_id, contract.type_version).schema
+        primary = primary_field(schema, contract.type_id)
+        if primary is None:
+            return None
+        return ProjectionFields(
+            contract.contract_id,
+            contract.display_name or contract.contract_id,
+            primary,
+            {name: field.unit for name, field in schema.fields.items()},
+        )
 
     @staticmethod
     def _project(
