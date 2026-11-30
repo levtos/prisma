@@ -20,7 +20,7 @@ pytestmark = pytest.mark.postgres
 MIGRATIONS = Path(__file__).resolve().parents[1] / "migrations"
 
 
-async def test_title_page_writes_exactly_the_three_changed_entries(database, config):
+async def test_title_page_writes_exactly_the_changed_entries(database, config):
     rows = [observed(f"Synthetic title {index:04}") for index in range(300)]
     legacy = PostgresStore(database, MIGRATIONS, tls=False)
     await legacy.open()
@@ -45,16 +45,17 @@ async def test_title_page_writes_exactly_the_three_changed_entries(database, con
             rows[index] = {**rows[index], "hidden_at": "2032-02-01T00:00:00Z"}
         plan = await inspect(runtime, rows)
         assert plan["can_apply"], plan["errors"]
-        assert plan["changed_targets"] == 3
+        # Each synthetic title yields two entries (as the legacy path counts too).
+        assert plan["changed_targets"] == 6
         result = await apply(runtime, plan)
-        assert result["changed"] == 3
-        assert await store.writer.fetchval("SELECT count(*) FROM cc_object_change") == 3
+        assert result["changed"] == 6
+        assert await store.writer.fetchval("SELECT count(*) FROM cc_object_change") == 6
         assert head(runtime.state, catalog)["revision"] == before + 1
-        assert len(head(runtime.state, catalog)["entries"]) == 300
+        assert len(head(runtime.state, catalog)["entries"]) == 600
         # Nothing changed: the second page applies without writing a row.
         again = await apply(runtime, await inspect(runtime, rows))
         assert again["changed"] == 0
-        assert await store.writer.fetchval("SELECT count(*) FROM cc_object_change") == 3
+        assert await store.writer.fetchval("SELECT count(*) FROM cc_object_change") == 6
     finally:
         await runtime.stop()
         await store.close()
