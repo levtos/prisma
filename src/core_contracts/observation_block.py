@@ -10,7 +10,7 @@ from .evidence import Observation
 from .object_storage import ObjectKey, ObjectWrite
 from .operation_timing import Timing, current, phase
 from .persistence import State
-from .runtime import LatchTransaction, Runtime, Work
+from .runtime import LatchTransaction, RegistryProjection, Runtime, Work
 
 LOGGER = logging.getLogger(__name__)
 
@@ -95,8 +95,13 @@ class BlockRuntime(Runtime):
         measure_load: bool | None = None,
         object_versions: Mapping[ObjectKey, int | None] | None = None,
         object_write: ObjectWrite | None = None,
+        registry_projection: RegistryProjection | None = None,
     ) -> None:
-        if object_versions is not None or object_write is not None:
+        if (
+            object_versions is not None
+            or object_write is not None
+            or registry_projection is not None
+        ):
             raise RuntimeError("observation_object_commit_requires_writer")
         self.state = state
         self._commit_latches()

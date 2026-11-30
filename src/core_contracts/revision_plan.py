@@ -1,7 +1,7 @@
 """Immutable configuration-derived indexes, shared only for one configuration."""
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
@@ -53,6 +53,7 @@ class RevisionPlan:
     contract_names: dict[str, str]
     profiled_sources: set[str]
     scheduled_alarms: bool
+    contract_positions: dict[str, int]
 
     def affected(self, roots: set[str]) -> set[str]:
         affected = set(roots)
@@ -272,6 +273,7 @@ def build(config: RegistryConfig) -> RevisionPlan:
             in {"opening.dual_contact", "opening.single_contact", "opening_zone.facts"}
             for c in order
         ),
+        {contract.contract_id: index for index, contract in enumerate(config.contracts)},
     )
 
 
@@ -287,3 +289,40 @@ def _structure(runtime: Runtime, config: RegistryConfig) -> Any:
 
 
 slots.CONFIGURATION["_structure"] = _structure
+
+
+def contract_metadata_projection(
+    current: RevisionPlan, updated: Contract
+) -> tuple[RegistryConfig, RevisionPlan, int]:
+    key = updated.contract_id
+    position = current.contract_positions[key]
+    previous = current.config.contracts[position]
+    if (
+        previous.model_copy(
+            update={"display_name": updated.display_name, "description": updated.description}
+        )
+        != updated
+    ):
+        raise ValueError("contract_metadata_only")
+    contracts = list(current.config.contracts)
+    contracts[position] = updated
+    config = current.config.model_copy(update={"contracts": tuple(contracts)})
+    order = current.order.copy()
+    order[current.contract_rank[key]] = updated
+    return (
+        config,
+        replace(
+            current,
+            config=config,
+            order=order,
+            contract_names={**current.contract_names, key: updated.display_name or key},
+            refresh_contracts=tuple(
+                updated if contract.contract_id == key else contract
+                for contract in current.refresh_contracts
+            ),
+        ),
+        position,
+    )
+
+
+slots.CONFIGURATION["contract_metadata_projection"] = contract_metadata_projection

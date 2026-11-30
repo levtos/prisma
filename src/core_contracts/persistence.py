@@ -49,7 +49,7 @@ from .retention import (
     summaries,
     verify_retention_batch,
 )
-from .state_tracking import PUBLICATIONS, Changes, Owner, RowDict, Rows, Tables, detached
+from .state_tracking import PUBLICATIONS, Changes, Owner, RowDict, RowList, Rows, Tables, detached
 
 TABLES = (
     "runtime_epoch",
@@ -182,6 +182,7 @@ class State(BaseModel):
     _changes: Changes = PrivateAttr(default_factory=Changes)
     _basis: int | None = PrivateAttr(default=None)
     _evaluated_at: datetime | None = PrivateAttr(default=None)
+    _projected_config: tuple[int, Any] | None = PrivateAttr(default=None)
 
     def model_post_init(self, context: Any) -> None:
         object.__setattr__(self, "tables", Tables(self._changes, self.tables))
@@ -235,6 +236,7 @@ class State(BaseModel):
         result._changes.changed = copy.deepcopy(self._changes.changed, memo)
         result._changes.deleted = copy.deepcopy(self._changes.deleted, memo)
         result._basis = self._basis
+        result._projected_config = self._projected_config
         return result
 
     def catalog_clone(self) -> State:
@@ -269,6 +271,39 @@ class State(BaseModel):
     def peek(self, table: str, key: str) -> dict[str, Any] | None:
         """Read without taking a writable row lease."""
         return dict.get(dict.__getitem__(self.tables, table), key)
+
+    def projected_config(self) -> Any:
+        projection = self._projected_config
+        return (
+            projection[1]
+            if projection is not None and projection[0] == self.active_revision
+            else None
+        )
+
+    def project_registry(
+        self, config: Any, *, collection: str, position: int, payload: Any
+    ) -> None:
+        current = self.peek("registry_revision", str(self.active_revision))
+        if current is None:
+            raise ValueError("object_storage_invalid_projection")
+        self.active_revision += 1
+        key = str(self.active_revision)
+        owner = Owner(self._changes, "registry_revision", key, shared=True)
+        previous_document = current["config"]
+        entries = RowList(previous_document[collection], owner)
+        list.__setitem__(entries, position, detached(payload, owner))
+        document = {**previous_document, collection: entries}
+        self.tables["registry_revision"][key] = detached(
+            {"revision": self.active_revision, "config": document}, owner, share_frozen=True
+        )
+        self._projected_config = (self.active_revision, config)
+
+    def registry_head(self) -> dict[str, Any] | None:
+        """Materialize the compatibility checksum only for full-document readers."""
+        row = self.peek("registry_revision", str(self.active_revision))
+        if row is not None and "checksum" not in row:
+            return {**row, "checksum": checksum(row["config"])}
+        return row
 
     @contextmanager
     def savepoint(self) -> Iterator[None]:
@@ -406,6 +441,7 @@ class State(BaseModel):
                 dict.__setitem__(fork_rows, key, fork_row)
         object.__setattr__(result, "tables", fork_tables)
         result._basis = self._basis
+        result._projected_config = self._projected_config
         for name, keys in self._changes.changed.items():
             if name != PUBLICATIONS:
                 result._changes.changed[name] = keys & tables[name].keys()
@@ -691,6 +727,7 @@ def advance_committed(
             publications.install(seq, payload)
     for name in ("generation", "active_revision", "publication_seq", "epoch_id"):
         setattr(previous, name, getattr(state, name))
+    previous._projected_config = state._projected_config
     previous._changes.clear()
     previous._basis = previous.generation
 
@@ -1002,6 +1039,8 @@ class PostgresStore:
                         if state.active_revision == previous.active_revision
                         else {str(state.active_revision)}
                     ):
+                        raise ValueError("object_storage_invalid_projection")
+                    if projected and state.projected_config() is None:
                         raise ValueError("object_storage_invalid_projection")
             changes_ms = (perf_counter() - changes_started) * 1000
             sql_started = perf_counter()

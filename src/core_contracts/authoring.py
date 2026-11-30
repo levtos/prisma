@@ -41,7 +41,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 def base_fields(state: Any) -> dict[str, Any]:
-    row = state.tables["registry_revision"].get(str(state.active_revision), {})
+    row = state.registry_head() or {}
     return {
         "base_revision": state.active_revision,
         "base_checksum": row.get("checksum"),
@@ -1033,7 +1033,9 @@ async def operation_draft_preview(
     authoring.prepare_activation(runtime, state, draft, payload)
     if not result["no_effect"]:
         raise authoring.AuthoringError("draft_has_effects")
-    revision_row = state.tables["registry_revision"][str(state.active_revision)]
+    revision_row = state.registry_head()
+    if revision_row is None:
+        raise ValueError("revision_not_found")
     result = authoring.complete(state, draft, payload, revision_row, now, kind="already_active")
     runtime._audit(state, "draft_completed", payload, draft_id=draft["draft_id"])
     await runtime._commit(state)

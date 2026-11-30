@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 from typing import cast
 
 from .persistence import ARCHIVE, PersistenceUnavailable
-from .runtime import Runtime
+from .runtime import RegistryProjection, Runtime
 
 OPERATIONS = frozenset(
     {
@@ -126,8 +126,13 @@ class Planner(Runtime):
         measure_load: bool | None = None,
         object_versions: Mapping[ObjectKey, int | None] | None = None,
         object_write: ObjectWrite | None = None,
+        registry_projection: RegistryProjection | None = None,
     ) -> None:
-        if object_versions is not None or object_write is not None:
+        if (
+            object_versions is not None
+            or object_write is not None
+            or registry_projection is not None
+        ):
             raise RuntimeError("management_object_commit_requires_writer")
         if self.preparation.staged is not None:
             raise RuntimeError("management_multiple_commits")

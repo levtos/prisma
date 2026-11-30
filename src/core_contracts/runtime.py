@@ -6,7 +6,7 @@ import logging
 from collections import deque
 from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping, MutableMapping
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
 from datetime import datetime, timedelta
 from statistics import median
@@ -26,7 +26,14 @@ from .evidence import Observation, assess, is_new, is_older
 from .ha_context import MANUAL_CHANGE_TYPE, ContextIndex, EngineRegistration
 from .load_guard import LoadGuard
 from .model import Model, checksum, utc
-from .object_storage import ConfigurationConflict, ObjectConflict, ObjectKey, ObjectWrite
+from .object_storage import (
+    ConfigurationConflict,
+    ObjectChange,
+    ObjectConflict,
+    ObjectKey,
+    ObjectKind,
+    ObjectWrite,
+)
 from .operation_timing import (
     Activities,
     ObservationTimings,
@@ -137,6 +144,14 @@ class EvaluationPlan:
     types: TypeRegistry
     order: list[Contract]
     refresh_fingerprints: dict[str, str]
+
+
+@dataclass(frozen=True)
+class RegistryProjection:
+    config: RegistryConfig
+    structure: Any
+    evaluation: EvaluationPlan
+    reuse_deadlines: bool
 
 
 class LatchTransaction(MutableMapping[str, Bucket]):
@@ -522,13 +537,21 @@ class Runtime:
             self._config_cache = (*key, self._config(self.state))
         return self._config_cache[2]
 
-    def _evaluation_plan(self, state: State, config: RegistryConfig) -> EvaluationPlan:
+    def _evaluation_key(self, state: State) -> tuple[Any, ...]:
         revision = state.tables["registry_revision"].get(str(state.active_revision), {})
-        key = (
+        return (
             state.active_revision,
             revision.get("checksum"),
             tuple((key, id(value)) for key, value in self.types.types.items()),
         )
+
+    def _cache_evaluation(self, state: State, plan: EvaluationPlan) -> None:
+        self._plans[self._evaluation_key(state)] = plan
+        if len(self._plans) > 4:
+            self._plans.pop(next(iter(self._plans)))
+
+    def _evaluation_plan(self, state: State, config: RegistryConfig) -> EvaluationPlan:
+        key = self._evaluation_key(state)
         if key not in self._plans:
             # Refresh jobs keep their original lineage across fingerprint upgrades.
             legacy = (
@@ -537,15 +560,35 @@ class Runtime:
                 else None
             )
             lineage = fingerprints(config, self.types, legacy=legacy)
-            self._plans[key] = EvaluationPlan(
-                fingerprints=lineage,
-                types=registry_types(config, self.types),
-                order=self._structure(config).order,
-                refresh_fingerprints=lineage if legacy is None else legacy,
+            self._cache_evaluation(
+                state,
+                EvaluationPlan(
+                    fingerprints=lineage,
+                    types=registry_types(config, self.types),
+                    order=self._structure(config).order,
+                    refresh_fingerprints=lineage if legacy is None else legacy,
+                ),
             )
-            if len(self._plans) > 4:
-                self._plans.pop(next(iter(self._plans)))
         return self._plans[key]
+
+    def stage_contract_metadata(self, state: State, change: ObjectChange) -> RegistryProjection:
+        if change.target.kind != ObjectKind.CONTRACT or change.delete:
+            raise ValueError("contract_metadata_only")
+        updated = Contract.model_validate(change.payload)
+        if change.target.key != updated.contract_id or self.config is None:
+            raise ValueError("contract_metadata_only")
+        current = self._structure(self.config)
+        config, structure, position = slots.CONFIGURATION["contract_metadata_projection"](
+            current, updated
+        )
+        evaluation = replace(self._evaluation_plan(self.state, self.config), order=structure.order)
+        state.project_registry(
+            config,
+            collection="contracts",
+            position=position,
+            payload=updated.model_dump(mode="json"),
+        )
+        return RegistryProjection(config, structure, evaluation, reuse_deadlines=True)
 
     def _structure(self, config: RegistryConfig) -> Any:
         return slots.CONFIGURATION["_structure"](self, config)
@@ -592,6 +635,8 @@ class Runtime:
 
     @staticmethod
     def _config(state: State) -> RegistryConfig | None:
+        if (projected := state.projected_config()) is not None:
+            return cast(RegistryConfig, projected)
         revision = state.tables["registry_revision"].get(str(state.active_revision))
         return RegistryConfig.model_validate(revision["config"]) if revision else None
 
@@ -2271,7 +2316,15 @@ class Runtime:
         measure_load: bool | None = None,
         object_versions: Mapping[ObjectKey, int | None] | None = None,
         object_write: ObjectWrite | None = None,
+        registry_projection: RegistryProjection | None = None,
     ) -> None:
+        advances_registry = state.active_revision != self.state.active_revision
+        if (
+            (object_write is not None and advances_registry) != (registry_projection is not None)
+            or registry_projection is not None
+            and registry_projection.config is not state.projected_config()
+        ):
+            raise ValueError("object_storage_invalid_projection")
         started = self.clock.monotonic()
         measured_at = perf_counter()
         with phase("commit_before_store"):
@@ -2293,7 +2346,11 @@ class Runtime:
 
                 if self.first_snapshot or not self.requires_ha_snapshot:
                     state.allow_row_mutations("service_state", "service_job")
-                    structure = self._structure(config)
+                    structure = (
+                        registry_projection.structure
+                        if registry_projection is not None
+                        else self._structure(config)
+                    )
                     plan_notices(
                         state,
                         config,
@@ -2332,6 +2389,17 @@ class Runtime:
             previous_contracts = self.state.tables["contract_state_current"]
             previously_needed_ha = self.requires_ha_snapshot
             self.state = state
+            if registry_projection is not None:
+                self._structures[id(registry_projection.config)] = registry_projection.structure
+                if len(self._structures) > 4:
+                    self._structures.pop(next(iter(self._structures)))
+                self._cache_evaluation(state, registry_projection.evaluation)
+                if (
+                    registry_projection.reuse_deadlines
+                    and self._deadlines is not None
+                    and self._deadlines.revision[1] == state.epoch_id
+                ):
+                    self._deadlines.revision = (state.active_revision, state.epoch_id)
             self._hooks(slots.NEXT_DUE, "commit", self, state)
             if not self.requires_ha_snapshot:
                 self.ha = self.bridge = "not_needed"

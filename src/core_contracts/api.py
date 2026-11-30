@@ -979,8 +979,7 @@ class API:
                 return await self.configuration_metadata(
                     path, config, lambda: config.model_dump(mode="json")
                 )
-            row = state.peek("registry_revision", str(state.active_revision))
-            return await self.configuration_metadata(path, config, lambda: row)
+            return await self.configuration_metadata(path, config, state.registry_head)
         elif path == "registry/revisions" and method == "GET":
             result = await runtime.store.rows("registry_revision")
         elif path.startswith("registry/revisions/") and method == "GET":
