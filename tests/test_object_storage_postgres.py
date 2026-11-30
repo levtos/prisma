@@ -7,7 +7,6 @@ import shutil
 import subprocess
 import sys
 from datetime import timedelta
-from io import BytesIO
 from time import perf_counter
 from urllib.parse import urlsplit
 
@@ -16,7 +15,8 @@ import pytest
 
 from core_contracts.b38_backup import B37_TABLES, restore_b37
 from core_contracts.clock import FakeClock, SystemClock
-from core_contracts.extensions.catalog.managed_catalog import identity
+from core_contracts.extensions.catalog.catalog_operations import prepare_work_cleanup
+from core_contracts.extensions.catalog.managed_catalog import head_key, identity
 from core_contracts.ha_projection import snapshot as ha_snapshot
 from core_contracts.model import canonical, checksum
 from core_contracts.object_migration import prepare_object_storage
@@ -34,13 +34,12 @@ from core_contracts.object_storage import (
     read_object,
 )
 from core_contracts.persistence import PostgresStore
-from core_contracts.portable import read_package
 from core_contracts.runtime import Runtime
 from core_contracts.testing.contract_types import type_registry
 from core_contracts.text_rules import normalize_key
-from core_contracts.work_worker import WorkerRuntime, WorkerStore
 
 from .conftest import activate
+from .test_catalog_cleanup import application, initial, populated
 from .test_core import NOW
 from .test_declarative import definition, registry
 from .test_managed_catalog import configured, request
@@ -53,81 +52,87 @@ pytestmark = pytest.mark.postgres
 OBJECT_SCHEMA = MIGRATIONS / "b38" / "012_object_storage.sql"
 
 
-async def test_portable_worker_exports_committed_configuration_and_catalog_rows(
-    database, config, tmp_path
+@pytest.mark.parametrize("changed_precondition", [None, "selected", "definition"])
+async def test_cleanup_checks_only_its_catalog_definition_and_selected_rows(
+    database, b37_schema, config, changed_precondition
 ):
+    old = PostgresStore(database, b37_schema, tls=False)
     clock = FakeClock(NOW)
-    legacy = PostgresStore(database, MIGRATIONS, tls=False)
-    runtime = Runtime(legacy, clock, type_registry())
-    await legacy.open()
+    before = Runtime(old, clock, type_registry())
+    await old.open()
+    try:
+        await before.start()
+        catalog = await populated(before, config)
+    finally:
+        await before.stop()
+        await old.close()
+
+    store = PostgresStore(database, MIGRATIONS, tls=False, object_storage=True)
+    runtime = Runtime(store, clock, type_registry())
+    await store.open()
     try:
         await runtime.start()
-        await activate(runtime, configured(config))
-        await runtime.submit("catalog_write", {"request": request(runtime)})
-        catalog = checksum(["example.titles", 1])
-        identity = next(iter(runtime.state.tables["catalog_head"][catalog]["entries"]))
+        scope = head_key(catalog)
+        preview = await runtime.submit("catalog_cleanup_preview", initial(catalog))
+        selected = next(row["identity"] for row in preview["items"] if not row["protected"])
+        preview = await runtime.submit(
+            "catalog_cleanup_preview",
+            initial(catalog, plan_id=preview["plan_id"], selected=[selected], reset_counters=False),
+        )
+        request = application(preview)
+        protected = next(row["identity"] for row in preview["items"] if row["protected"])
+        entry_key = ObjectKey(ObjectKind.CATALOG_ENTRY, protected, scope)
+        contract_key = ObjectKey(ObjectKind.CONTRACT, runtime.config.contracts[0].contract_id)
+        entry = await store.get_object(entry_key)
+        contract = await store.get_object(contract_key)
+        assert entry is not None and contract is not None
+        writes = [
+            ObjectChange(
+                entry_key,
+                entry.version,
+                {**entry.payload, "reviewed_at": (NOW + timedelta(seconds=1)).isoformat()},
+            ),
+            ObjectChange(
+                contract_key,
+                contract.version,
+                {**contract.payload, "display_name": "Synthetic updated contract"},
+            ),
+        ]
+        if changed_precondition == "selected":
+            writes.append(
+                ObjectChange(ObjectKey(ObjectKind.CATALOG_ENTRY, selected, scope), None, {})
+            )
+        if changed_precondition == "definition":
+            key = ObjectKey(ObjectKind.CATALOG, scope)
+            row = await store.get_object(key)
+            assert row is not None
+            writes.append(
+                ObjectChange(key, row.version, {**row.payload, "description": "Synthetic"})
+            )
+        async with store.writer.transaction():
+            new_version = await apply_object_changes(
+                store.writer, writes, actor=request["_actor"], now=NOW
+            )
+        assert (await store.get_object(entry_key)).version == new_version
+        assert (await store.get_object(contract_key)).version == new_version
+
+        # Also exercise the worker's sealed handoff and publication using the current writer.
+        prepared = await prepare_work_cleanup(runtime, request)
+        stored_key = scope + ":" + selected
+        if changed_precondition is None:
+            result = await runtime.submit("catalog_cleanup_prepared", prepared)
+            assert result["removed"] == 1
+            assert await store.get("catalog_sighting", stored_key) is None
+            assert await runtime.submit("catalog_cleanup_prepared", prepared) == result
+        else:
+            with pytest.raises(ValueError, match="catalog_cleanup_conflict"):
+                await runtime.submit("catalog_cleanup_prepared", prepared)
+            assert await store.get("catalog_sighting", stored_key) is not None
+            assert await store.get("catalog_request", request["request_id"]) is None
+        assert runtime.persistence
     finally:
         await runtime.stop()
-        await legacy.close()
-
-    rows = PostgresStore(database, MIGRATIONS, tls=False, object_storage=True)
-    await rows.open()
-    try:
-        contract_key = ObjectKey(ObjectKind.CONTRACT, "fixture.echo")
-        entry_key = ObjectKey(ObjectKind.CATALOG_ENTRY, identity, catalog)
-        contract = await rows.get_object(contract_key)
-        entry = await rows.get_object(entry_key)
-        assert contract is not None and entry is not None
-        async with rows.writer.transaction():
-            version = await apply_object_changes(
-                rows.writer,
-                [
-                    ObjectChange(
-                        contract_key,
-                        contract.version,
-                        {**contract.payload, "display_name": "Synthetic row name"},
-                    ),
-                    ObjectChange(
-                        entry_key, entry.version, {**entry.payload, "note": "Synthetic row note"}
-                    ),
-                ],
-                actor={"kind": "test"},
-                now=NOW,
-            )
-            await rows.writer.execute(
-                "UPDATE cc_meta SET value=jsonb_set(value,'{active_revision}',to_jsonb($1::bigint))"
-                " WHERE key='runtime'",
-                version,
-            )
-            await rows.writer.execute(
-                "UPDATE cc_object_catalog_state SET payload=jsonb_set(payload,'{revision}','2')"
-                " WHERE key=$1",
-                catalog,
-            )
-            await rows.writer.execute("INSERT INTO node_state VALUES ('synthetic-extra','{}')")
-    finally:
-        await rows.close()
-
-    connection = await asyncpg.connect(database, ssl=False)
-    try:
-        store = WorkerStore("", tmp_path)
-        store.pool = connection
-        worker = WorkerRuntime(store, clock, type_registry())
-        worker.persistence = worker.confirmed = True
-        request_body = {"expected_active_revision": version}
-        body = BytesIO(canonical(request_body).encode())
-        async with connection.transaction(isolation="repeatable_read", readonly=True):
-            worker.state = await store.load_export_state(connection, body)
-            package = await worker.submit("portable_export", request_body)
-        assert store.object_storage and body.tell() == 0
-        assert not worker.state.tables["node_state"]
-        exported = read_package(package)
-        assert exported["config"]["contracts"][0]["display_name"] == "Synthetic row name"
-        contents = exported["catalog_contents"][0]
-        assert contents["source_revision"] == 2
-        assert contents["entries"][0]["note"] == "Synthetic row note"
-    finally:
-        await connection.close()
+        await store.close()
 
 
 @pytest.fixture

@@ -254,12 +254,7 @@ async def apply_object_changes(
             raise RuntimeError("object_storage_not_initialized")
         if expected_registry_version is not None and expected_registry_version != current:
             raise ConfigurationConflict(expected_registry_version, current)
-        rows = await read_objects(connection, expected)
-        for target, wanted in expected.items():
-            row = rows.get(target)
-            actual = row.version if row is not None else None
-            if actual != wanted:
-                raise ObjectConflict(target, wanted, actual)
+        rows = await require_object_versions(connection, expected)
         version = current + 1
         log = []
         writes = []
@@ -296,6 +291,18 @@ async def apply_object_changes(
             "UPDATE cc_object_state SET registry_version=$1 WHERE singleton", version
         )
         return version
+
+
+async def require_object_versions(
+    connection: asyncpg.Connection[Any], expected: Mapping[ObjectKey, int | None]
+) -> dict[ObjectKey, ObjectRow]:
+    rows = await read_objects(connection, expected)
+    for target, wanted in expected.items():
+        row = rows.get(target)
+        actual = row.version if row is not None else None
+        if actual != wanted:
+            raise ObjectConflict(target, wanted, actual)
+    return rows
 
 
 async def prune_object_changes(connection: asyncpg.Connection[Any], now: datetime) -> int:

@@ -266,7 +266,14 @@ async def run(
             if method == "POST" and path == "portable/export":
                 runtime.state = await store.load_export_state(connection, body)
             else:
-                runtime.state = await store.load_read_state(connection, tables=tables)
+                if path in {"catalogs/cleanup/preview", "catalogs/cleanup/apply"}:
+                    store.object_storage = await connection.fetchval(
+                        "SELECT EXISTS(SELECT 1 FROM cc_schema_migrations WHERE version=$1)",
+                        B38_OBJECT_MIGRATION,
+                    )
+                runtime.state = await store.load_read_state(
+                    connection, tables=tables, object_storage=store.object_storage
+                )
             plans = (
                 runtime.title_sync_plans
                 if plan_kind == "title_sync"
