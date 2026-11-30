@@ -145,4 +145,4 @@ async def save(
     return result
 
 
-slots.OPERATIONS["registry_metadata_save"] = slots.Operation(save, state="catalog")
+slots.OPERATIONS["registry_metadata_save"] = slots.Operation(save, state="live")

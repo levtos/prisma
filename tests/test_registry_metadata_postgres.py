@@ -66,6 +66,7 @@ async def test_metadata_save_accepts_live_and_unrelated_changes_and_replays_afte
         binding = await preview("binding.a", "Synthetic binding", "binding")
         await runtime.submit("observation", obs(runtime, True))
         initial_value = runtime.snapshot()["contracts"]["fixture.echo"]["fields"]["value"]["value"]
+        sightings = dict.__getitem__(runtime.state.tables, "catalog_sighting")
 
         async def save(key, command, kind="contract"):
             return await client.post(
@@ -78,6 +79,7 @@ async def test_metadata_save_accepts_live_and_unrelated_changes_and_replays_afte
         assert (await save("fixture.other", other)).status == 200
         assert (await save("source.a", source, "source")).status == 200
         assert (await save("binding.a", binding, "binding")).status == 200
+        assert dict.__getitem__(runtime.state.tables, "catalog_sighting") is sightings
         same = await save("fixture.echo", stale)
         assert same.status == 409
         assert (await same.json())["details"] == {
