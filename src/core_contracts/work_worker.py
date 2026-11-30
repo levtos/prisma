@@ -266,11 +266,14 @@ async def run(
             if method == "POST" and path == "portable/export":
                 runtime.state = await store.load_export_state(connection, body)
             else:
-                if path in {"catalogs/cleanup/preview", "catalogs/cleanup/apply"}:
+                catalog_page = method == "GET" and path == "catalogs/entries"
+                if catalog_page or path in {"catalogs/cleanup/preview", "catalogs/cleanup/apply"}:
                     store.object_storage = await connection.fetchval(
                         "SELECT EXISTS(SELECT 1 FROM cc_schema_migrations WHERE version=$1)",
                         B38_OBJECT_MIGRATION,
                     )
+                if catalog_page and store.object_storage:
+                    tables = {"registry_revision"}
                 runtime.state = await store.load_read_state(
                     connection, tables=tables, object_storage=store.object_storage
                 )
