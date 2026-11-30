@@ -178,6 +178,13 @@ class ObjectChange:
     delete: bool = False
 
 
+@dataclass(frozen=True)
+class ObjectWrite:
+    changes: tuple[ObjectChange, ...]
+    actor: dict[str, Any]
+    at: datetime
+
+
 class ObjectConflict(ValueError):
     def __init__(
         self, target: ObjectKey, expected_version: int | None, actual_version: int | None

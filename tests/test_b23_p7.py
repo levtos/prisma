@@ -212,8 +212,8 @@ async def test_live_size_full_comparison_equivalence_for_observations_and_manage
     comparisons = []
     original = persistence.full_encoded_changes
 
-    def oracle(previous, staged):
-        result = original(previous, staged)
+    def oracle(previous, staged, *, projected_registry=False):
+        result = original(previous, staged, projected_registry=projected_registry)
         comparisons.append(len(result))
         return result
 

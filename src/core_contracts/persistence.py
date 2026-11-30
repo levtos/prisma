@@ -29,6 +29,8 @@ from .object_storage import (
     ObjectKey,
     ObjectKind,
     ObjectRow,
+    ObjectWrite,
+    apply_object_changes,
     list_objects,
     load_catalog_snapshot,
     load_registry_document,
@@ -48,7 +50,7 @@ from .retention import (
     summaries,
     verify_retention_batch,
 )
-from .state_tracking import PUBLICATIONS, Changes, Owner, RowDict, Rows, Tables, detached
+from .state_tracking import PUBLICATIONS, Changes, Owner, RowDict, RowList, Rows, Tables, detached
 
 TABLES = (
     "runtime_epoch",
@@ -181,6 +183,7 @@ class State(BaseModel):
     _changes: Changes = PrivateAttr(default_factory=Changes)
     _basis: int | None = PrivateAttr(default=None)
     _evaluated_at: datetime | None = PrivateAttr(default=None)
+    _projected_config: tuple[int, Any] | None = PrivateAttr(default=None)
 
     def model_post_init(self, context: Any) -> None:
         object.__setattr__(self, "tables", Tables(self._changes, self.tables))
@@ -234,6 +237,7 @@ class State(BaseModel):
         result._changes.changed = copy.deepcopy(self._changes.changed, memo)
         result._changes.deleted = copy.deepcopy(self._changes.deleted, memo)
         result._basis = self._basis
+        result._projected_config = self._projected_config
         return result
 
     def catalog_clone(self) -> State:
@@ -268,6 +272,39 @@ class State(BaseModel):
     def peek(self, table: str, key: str) -> dict[str, Any] | None:
         """Read without taking a writable row lease."""
         return dict.get(dict.__getitem__(self.tables, table), key)
+
+    def projected_config(self) -> Any:
+        projection = self._projected_config
+        return (
+            projection[1]
+            if projection is not None and projection[0] == self.active_revision
+            else None
+        )
+
+    def project_registry(
+        self, config: Any, *, collection: str, position: int, payload: Any
+    ) -> None:
+        current = self.peek("registry_revision", str(self.active_revision))
+        if current is None:
+            raise ValueError("object_storage_invalid_projection")
+        self.active_revision += 1
+        key = str(self.active_revision)
+        owner = Owner(self._changes, "registry_revision", key, shared=True)
+        previous_document = current["config"]
+        entries = RowList(previous_document[collection], owner)
+        list.__setitem__(entries, position, detached(payload, owner))
+        document = {**previous_document, collection: entries}
+        self.tables["registry_revision"][key] = detached(
+            {"revision": self.active_revision, "config": document}, owner, share_frozen=True
+        )
+        self._projected_config = (self.active_revision, config)
+
+    def registry_head(self) -> dict[str, Any] | None:
+        """Materialize the compatibility checksum only for full-document readers."""
+        row = self.peek("registry_revision", str(self.active_revision))
+        if row is not None and "checksum" not in row:
+            return {**row, "checksum": checksum(row["config"])}
+        return row
 
     @contextmanager
     def savepoint(self) -> Iterator[None]:
@@ -405,6 +442,7 @@ class State(BaseModel):
                 dict.__setitem__(fork_rows, key, fork_row)
         object.__setattr__(result, "tables", fork_tables)
         result._basis = self._basis
+        result._projected_config = self._projected_config
         for name, keys in self._changes.changed.items():
             if name != PUBLICATIONS:
                 result._changes.changed[name] = keys & tables[name].keys()
@@ -538,10 +576,14 @@ class Store(Protocol):
     async def evidence(self, reference: str) -> dict[str, Any] | None: ...
 
 
-def full_encoded_changes(previous: State, state: State) -> list[tuple[str, tuple[Any, ...]]]:
+def full_encoded_changes(
+    previous: State, state: State, *, projected_registry: bool = False
+) -> list[tuple[str, tuple[Any, ...]]]:
     """Prepare immutable SQL arguments off-loop, before the single writer transaction."""
     changes: list[tuple[str, tuple[Any, ...]]] = []
     for table in TABLES:
+        if projected_registry and table == "registry_revision":
+            continue
         old, new = previous.tables[table], state.tables[table]
         for key in old.keys() - new.keys():
             if table not in ARCHIVE:
@@ -578,7 +620,9 @@ class WriteBatch(list[tuple[str, tuple[Any, ...]]]):
         self.publications: dict[int, dict[str, Any]] = {}
 
 
-def encoded_changes(previous: State, state: State, *, verify: bool = False) -> WriteBatch:
+def encoded_changes(
+    previous: State, state: State, *, verify: bool = False, projected_registry: bool = False
+) -> WriteBatch:
     """Encode only dirty keys; the original full comparison remains a test oracle."""
     changes = WriteBatch()
     for table in TABLES:
@@ -605,14 +649,15 @@ def encoded_changes(previous: State, state: State, *, verify: bool = False) -> W
                 continue
             if key in old and table in IMMUTABLE:
                 raise ValueError("immutable history")
-            suffix = (
-                ""
-                if table in IMMUTABLE
-                else " ON CONFLICT(key) DO UPDATE SET payload=EXCLUDED.payload"
-            )
-            changes.append(
-                (f"INSERT INTO {table} VALUES ($1,$2::jsonb)" + suffix, (key, canonical(value)))
-            )
+            if not (projected_registry and table == "registry_revision"):
+                suffix = (
+                    ""
+                    if table in IMMUTABLE
+                    else " ON CONFLICT(key) DO UPDATE SET payload=EXCLUDED.payload"
+                )
+                changes.append(
+                    (f"INSERT INTO {table} VALUES ($1,$2::jsonb)" + suffix, (key, canonical(value)))
+                )
             changes.upserts.setdefault(table, {})[key] = (
                 value
                 if table in ARCHIVE
@@ -631,7 +676,7 @@ def encoded_changes(previous: State, state: State, *, verify: bool = False) -> W
             )
             changes.publications[seq] = payload
     if verify:
-        expected = full_encoded_changes(previous, state)
+        expected = full_encoded_changes(previous, state, projected_registry=projected_registry)
         assert sorted(changes, key=repr) == sorted(expected, key=repr), (
             "dirty changes differ from full comparison"
         )
@@ -683,6 +728,7 @@ def advance_committed(
             publications.install(seq, payload)
     for name in ("generation", "active_revision", "publication_seq", "epoch_id"):
         setattr(previous, name, getattr(state, name))
+    previous._projected_config = state._projected_config
     previous._changes.clear()
     previous._basis = previous.generation
 
@@ -949,7 +995,11 @@ class PostgresStore:
         return state
 
     async def commit(
-        self, state: State, *, object_versions: Mapping[ObjectKey, int | None] | None = None
+        self,
+        state: State,
+        *,
+        object_versions: Mapping[ObjectKey, int | None] | None = None,
+        object_write: ObjectWrite | None = None,
     ) -> None:
         started = perf_counter()
         async with self._mutex:
@@ -958,20 +1008,56 @@ class PostgresStore:
             previous = self._committed
             if state.generation != previous.generation:
                 raise ValueError("stale changeset")
+            if object_write is not None and not self.object_storage:
+                raise RuntimeError("object_storage_not_initialized")
             changes_started = perf_counter()
             changes = await asyncio.to_thread(
-                encoded_changes, previous, state, verify=self.verify_changes
+                encoded_changes,
+                previous,
+                state,
+                verify=self.verify_changes,
+                projected_registry=object_write is not None,
             )
-            if self.object_storage and (
-                state.active_revision != previous.active_revision
-                or {"registry_revision", "catalog_head"}
-                & (changes.upserts.keys() | changes.deletes.keys())
-            ):
-                raise ValueError("object_storage_legacy_write")
+            if self.object_storage:
+                updated = changes.upserts.keys() | changes.deletes.keys()
+                if "catalog_head" in updated or (
+                    object_write is None
+                    and (
+                        state.active_revision != previous.active_revision
+                        or "registry_revision" in updated
+                    )
+                ):
+                    raise ValueError("object_storage_legacy_write")
+                if object_write is not None:
+                    if any(c.target.kind == ObjectKind.CATALOG_ENTRY for c in object_write.changes):
+                        raise ValueError("object_storage_catalog_publication_missing")
+                    projected = changes.upserts.get("registry_revision", {})
+                    if state.active_revision not in (
+                        previous.active_revision,
+                        previous.active_revision + 1,
+                    ) or set(projected) != (
+                        set()
+                        if state.active_revision == previous.active_revision
+                        else {str(state.active_revision)}
+                    ):
+                        raise ValueError("object_storage_invalid_projection")
+                    if projected and state.projected_config() is None:
+                        raise ValueError("object_storage_invalid_projection")
             changes_ms = (perf_counter() - changes_started) * 1000
             sql_started = perf_counter()
             async with connection.transaction():
-                if object_versions:
+                if object_write is not None:
+                    version = await apply_object_changes(
+                        connection,
+                        list(object_write.changes),
+                        actor=object_write.actor,
+                        now=object_write.at,
+                        read_versions=object_versions,
+                        expected_registry_version=previous.active_revision,
+                    )
+                    if version != state.active_revision:
+                        raise ValueError("object_storage_invalid_projection")
+                elif object_versions:
                     if not self.object_storage:
                         raise RuntimeError("object_storage_not_initialized")
                     # The same lock serializes object writes, including inserts for absent keys.
