@@ -26,6 +26,7 @@ from .evidence import Observation, assess, is_new, is_older
 from .ha_context import MANUAL_CHANGE_TYPE, ContextIndex, EngineRegistration
 from .load_guard import LoadGuard
 from .model import Model, checksum, utc
+from .object_storage import ObjectConflict, ObjectKey
 from .operation_timing import (
     Activities,
     ObservationTimings,
@@ -2268,6 +2269,7 @@ class Runtime:
         publication: bool = False,
         resync: bool = False,
         measure_load: bool | None = None,
+        object_versions: Mapping[ObjectKey, int | None] | None = None,
     ) -> None:
         started = self.clock.monotonic()
         measured_at = perf_counter()
@@ -2305,11 +2307,15 @@ class Runtime:
                 for name in ("node_state", "service_state", "source_observation_current")
             }
         try:
-            await self.store.commit(state)
-        except Exception:
+            if object_versions is None:
+                await self.store.commit(state)
+            else:
+                await self.store.commit(state, object_versions=object_versions)
+        except Exception as error:
             self.pending_latches = None
             self.pending_refresh.clear()
-            self._unavailable()
+            if not isinstance(error, ObjectConflict):
+                self._unavailable()
             raise
         with phase("commit_after_store"):
             previous_seq = self.state.publication_seq

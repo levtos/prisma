@@ -8,7 +8,7 @@ import hashlib
 import json
 import logging
 import ssl
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -30,6 +30,7 @@ from .object_storage import (
     load_catalog_snapshot,
     load_registry_document,
     read_object,
+    require_object_versions,
 )
 from .operations import OperationsSettings
 from .retention import (
@@ -943,7 +944,9 @@ class PostgresStore:
         self._committed.clean()
         return state
 
-    async def commit(self, state: State) -> None:
+    async def commit(
+        self, state: State, *, object_versions: Mapping[ObjectKey, int | None] | None = None
+    ) -> None:
         started = perf_counter()
         async with self._mutex:
             await self.probe()
@@ -964,6 +967,14 @@ class PostgresStore:
             changes_ms = (perf_counter() - changes_started) * 1000
             sql_started = perf_counter()
             async with connection.transaction():
+                if object_versions:
+                    if not self.object_storage:
+                        raise RuntimeError("object_storage_not_initialized")
+                    # The same lock serializes object writes, including inserts for absent keys.
+                    await connection.fetchval(
+                        "SELECT registry_version FROM cc_object_state WHERE singleton FOR UPDATE"
+                    )
+                    await require_object_versions(connection, object_versions)
                 for statement, rows in groupby(changes, key=lambda item: item[0]):
                     arguments = [item[1] for item in rows]
                     if len(arguments) == 1:

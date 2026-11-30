@@ -6,7 +6,7 @@
 - Bei der Umstellung sichert Wuschel den bisherigen Datenbankstand automatisch. Ein geprüfter Befehl stellt ihn für b37 wieder her.
 - Der Titelabgleich zeigt, wie lange er läuft. Beim Schließen oder Seitenwechsel arbeitet er weiter.
 - In der Auftragsübersicht siehst du, wie lange wartende und laufende Aufträge schon offen sind.
-- Beim Aufräumen bleibt eine neuere Wiedergabe erhalten. Andere Kataloge können währenddessen weiter bearbeitet werden.
+- Beim Aufräumen bleibt eine neuere Wiedergabe erhalten. Änderungen an anderen Einträgen oder Verträgen lassen die Vorschau gültig.
 - Wuschel übernimmt die aktive Konfiguration und die Katalogeinträge in einzelne Zeilen. Offene Altentwürfe bleiben im Archiv erhalten. [#208](https://github.com/Levtos/wuschel/issues/208)
 - Wuschel lädt ein geöffnetes Objekt zusammen mit seiner Zeilenversion direkt aus dem Speicher.
 - Beim Neustart lädt Wuschel Register und Kataloge mit gebündelten Datenbankabfragen aus den Zeilen. Vertragsverweise löst Wuschel über einen Index auf.

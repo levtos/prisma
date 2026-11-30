@@ -3,9 +3,11 @@
 import asyncio
 import logging
 from collections import ChainMap, deque
+from collections.abc import Mapping
 from time import perf_counter
 
 from .evidence import Observation
+from .object_storage import ObjectKey
 from .operation_timing import Timing, current, phase
 from .persistence import State
 from .runtime import LatchTransaction, Runtime, Work
@@ -91,7 +93,10 @@ class BlockRuntime(Runtime):
         publication: bool = False,
         resync: bool = False,
         measure_load: bool | None = None,
+        object_versions: Mapping[ObjectKey, int | None] | None = None,
     ) -> None:
+        if object_versions is not None:
+            raise RuntimeError("observation_object_commit_requires_writer")
         self.state = state
         self._commit_latches()
         self._block_refresh.update(self.pending_refresh)
