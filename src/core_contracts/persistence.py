@@ -26,7 +26,10 @@ from .model import canonical, checksum
 from .object_migration import prepare_object_storage
 from .object_storage import (
     ObjectKey,
+    ObjectKind,
     ObjectRow,
+    ObjectWrite,
+    apply_object_changes,
     load_catalog_snapshot,
     load_registry_document,
     read_object,
@@ -534,10 +537,14 @@ class Store(Protocol):
     async def evidence(self, reference: str) -> dict[str, Any] | None: ...
 
 
-def full_encoded_changes(previous: State, state: State) -> list[tuple[str, tuple[Any, ...]]]:
+def full_encoded_changes(
+    previous: State, state: State, *, projected_registry: bool = False
+) -> list[tuple[str, tuple[Any, ...]]]:
     """Prepare immutable SQL arguments off-loop, before the single writer transaction."""
     changes: list[tuple[str, tuple[Any, ...]]] = []
     for table in TABLES:
+        if projected_registry and table == "registry_revision":
+            continue
         old, new = previous.tables[table], state.tables[table]
         for key in old.keys() - new.keys():
             if table not in ARCHIVE:
@@ -574,7 +581,9 @@ class WriteBatch(list[tuple[str, tuple[Any, ...]]]):
         self.publications: dict[int, dict[str, Any]] = {}
 
 
-def encoded_changes(previous: State, state: State, *, verify: bool = False) -> WriteBatch:
+def encoded_changes(
+    previous: State, state: State, *, verify: bool = False, projected_registry: bool = False
+) -> WriteBatch:
     """Encode only dirty keys; the original full comparison remains a test oracle."""
     changes = WriteBatch()
     for table in TABLES:
@@ -601,14 +610,15 @@ def encoded_changes(previous: State, state: State, *, verify: bool = False) -> W
                 continue
             if key in old and table in IMMUTABLE:
                 raise ValueError("immutable history")
-            suffix = (
-                ""
-                if table in IMMUTABLE
-                else " ON CONFLICT(key) DO UPDATE SET payload=EXCLUDED.payload"
-            )
-            changes.append(
-                (f"INSERT INTO {table} VALUES ($1,$2::jsonb)" + suffix, (key, canonical(value)))
-            )
+            if not (projected_registry and table == "registry_revision"):
+                suffix = (
+                    ""
+                    if table in IMMUTABLE
+                    else " ON CONFLICT(key) DO UPDATE SET payload=EXCLUDED.payload"
+                )
+                changes.append(
+                    (f"INSERT INTO {table} VALUES ($1,$2::jsonb)" + suffix, (key, canonical(value)))
+                )
             changes.upserts.setdefault(table, {})[key] = (
                 value
                 if table in ARCHIVE
@@ -627,7 +637,7 @@ def encoded_changes(previous: State, state: State, *, verify: bool = False) -> W
             )
             changes.publications[seq] = payload
     if verify:
-        expected = full_encoded_changes(previous, state)
+        expected = full_encoded_changes(previous, state, projected_registry=projected_registry)
         assert sorted(changes, key=repr) == sorted(expected, key=repr), (
             "dirty changes differ from full comparison"
         )
@@ -945,7 +955,11 @@ class PostgresStore:
         return state
 
     async def commit(
-        self, state: State, *, object_versions: Mapping[ObjectKey, int | None] | None = None
+        self,
+        state: State,
+        *,
+        object_versions: Mapping[ObjectKey, int | None] | None = None,
+        object_write: ObjectWrite | None = None,
     ) -> None:
         started = perf_counter()
         async with self._mutex:
@@ -954,20 +968,54 @@ class PostgresStore:
             previous = self._committed
             if state.generation != previous.generation:
                 raise ValueError("stale changeset")
+            if object_write is not None and not self.object_storage:
+                raise RuntimeError("object_storage_not_initialized")
             changes_started = perf_counter()
             changes = await asyncio.to_thread(
-                encoded_changes, previous, state, verify=self.verify_changes
+                encoded_changes,
+                previous,
+                state,
+                verify=self.verify_changes,
+                projected_registry=object_write is not None,
             )
-            if self.object_storage and (
-                state.active_revision != previous.active_revision
-                or {"registry_revision", "catalog_head"}
-                & (changes.upserts.keys() | changes.deletes.keys())
-            ):
-                raise ValueError("object_storage_legacy_write")
+            if self.object_storage:
+                updated = changes.upserts.keys() | changes.deletes.keys()
+                if "catalog_head" in updated or (
+                    object_write is None
+                    and (
+                        state.active_revision != previous.active_revision
+                        or "registry_revision" in updated
+                    )
+                ):
+                    raise ValueError("object_storage_legacy_write")
+                if object_write is not None:
+                    if any(c.target.kind == ObjectKind.CATALOG_ENTRY for c in object_write.changes):
+                        raise ValueError("object_storage_catalog_publication_missing")
+                    projected = changes.upserts.get("registry_revision", {})
+                    if state.active_revision not in (
+                        previous.active_revision,
+                        previous.active_revision + 1,
+                    ) or set(projected) != (
+                        set()
+                        if state.active_revision == previous.active_revision
+                        else {str(state.active_revision)}
+                    ):
+                        raise ValueError("object_storage_invalid_projection")
             changes_ms = (perf_counter() - changes_started) * 1000
             sql_started = perf_counter()
             async with connection.transaction():
-                if object_versions:
+                if object_write is not None:
+                    version = await apply_object_changes(
+                        connection,
+                        list(object_write.changes),
+                        actor=object_write.actor,
+                        now=object_write.at,
+                        read_versions=object_versions,
+                        expected_registry_version=previous.active_revision,
+                    )
+                    if version != state.active_revision:
+                        raise ValueError("object_storage_invalid_projection")
+                elif object_versions:
                     if not self.object_storage:
                         raise RuntimeError("object_storage_not_initialized")
                     # The same lock serializes object writes, including inserts for absent keys.

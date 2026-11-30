@@ -11,6 +11,7 @@
 - Wuschel lädt ein geöffnetes Objekt zusammen mit seiner Zeilenversion direkt aus dem Speicher.
 - Beim Neustart lädt Wuschel Register und Kataloge mit gebündelten Datenbankabfragen aus den Zeilen. Vertragsverweise löst Wuschel über einen Index auf.
 - Wuschel prüft beim Speichern die betroffenen Zeilenversionen und protokolliert die Änderungen. Die Einträge im Änderungsprotokoll bleiben standardmäßig 30 Tage erhalten.
+- Der Schreiber kann Änderungen an Objektzeilen zusammen mit dem Laufzeitstand und dem Beleg in einer Transaktion veröffentlichen.
 
 ## 1.0.0b37 - Klassen-Umzug und Wiedergabe korrigiert
 

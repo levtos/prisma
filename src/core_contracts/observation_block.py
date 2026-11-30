@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from time import perf_counter
 
 from .evidence import Observation
-from .object_storage import ObjectKey
+from .object_storage import ObjectKey, ObjectWrite
 from .operation_timing import Timing, current, phase
 from .persistence import State
 from .runtime import LatchTransaction, Runtime, Work
@@ -94,8 +94,9 @@ class BlockRuntime(Runtime):
         resync: bool = False,
         measure_load: bool | None = None,
         object_versions: Mapping[ObjectKey, int | None] | None = None,
+        object_write: ObjectWrite | None = None,
     ) -> None:
-        if object_versions is not None:
+        if object_versions is not None or object_write is not None:
             raise RuntimeError("observation_object_commit_requires_writer")
         self.state = state
         self._commit_latches()
