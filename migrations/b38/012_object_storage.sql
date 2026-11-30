@@ -39,6 +39,9 @@ CREATE TABLE cc_object_catalog_entry (
 CREATE INDEX cc_object_catalog_master
     ON cc_object_catalog_entry (catalog_key, (payload->>'master_identity'))
     WHERE payload->>'master_identity' IS NOT NULL;
+CREATE INDEX cc_object_discovered_master
+    ON catalog_sighting ((payload->>'catalog'), (payload->>'master_identity'))
+    WHERE payload->>'master_key' IS NOT NULL;
 
 CREATE TABLE cc_object_change (
     registry_version bigint NOT NULL,

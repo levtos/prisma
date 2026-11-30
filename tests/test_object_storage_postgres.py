@@ -9,15 +9,18 @@ import sys
 from datetime import timedelta
 from time import perf_counter
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import asyncpg
 import pytest
+import yaml
 
 from core_contracts.b38_backup import B37_TABLES, restore_b37
 from core_contracts.clock import FakeClock, SystemClock
 from core_contracts.extensions.catalog.catalog_operations import prepare_work_cleanup
-from core_contracts.extensions.catalog.managed_catalog import head_key, identity
+from core_contracts.extensions.catalog.managed_catalog import entry_view, head_key, identity
 from core_contracts.ha_projection import snapshot as ha_snapshot
+from core_contracts.identity import write_private
 from core_contracts.model import canonical, checksum
 from core_contracts.object_migration import prepare_object_storage
 from core_contracts.object_storage import (
@@ -35,6 +38,7 @@ from core_contracts.object_storage import (
 )
 from core_contracts.persistence import PostgresStore
 from core_contracts.runtime import Runtime
+from core_contracts.setup import Connection, probe
 from core_contracts.testing.contract_types import type_registry
 from core_contracts.text_rules import normalize_key
 
@@ -42,7 +46,7 @@ from .conftest import activate
 from .test_catalog_cleanup import application, initial, populated
 from .test_core import NOW
 from .test_declarative import definition, registry
-from .test_managed_catalog import configured, request
+from .test_managed_catalog import change, configured, request
 from .test_postgres import MIGRATIONS
 from .test_postgres import database as database
 from .test_runtime import obs
@@ -407,6 +411,7 @@ async def test_b37_restart_after_documented_rollback_command(database, b37_schem
         await writer.execute("INSERT INTO other_service VALUES (42)")
         original_history = await writer.fetchval("SELECT count(*) FROM cc_observation_index")
         await prepare_object_storage(writer, OBJECT_SCHEMA)
+        assert await writer.fetchval("SELECT to_regclass('cc_object_discovered_master')")
         second = await asyncpg.connect(database, ssl=False)
         try:
             with pytest.raises(ValueError, match="b38_restore_writer_running"):
@@ -441,18 +446,145 @@ async def test_b37_restart_after_documented_rollback_command(database, b37_schem
     try:
         writer = store.writer
         assert await writer.fetchval("SELECT max(version) FROM cc_schema_migrations") == 11
+        assert await writer.fetchval("SELECT to_regclass('cc_object_discovered_master')") is None
         assert (
             await writer.fetchval("SELECT count(*) FROM cc_observation_index") >= original_history
         )
         assert await writer.fetchval("SELECT id FROM other_service") == 42
         assert (
-            await writer.fetchval(f"SELECT count(*) FROM cc_b38_{archive}_registry_revision") == 0
+            await writer.fetchval(
+                "SELECT value->>'rows' FROM cc_meta WHERE key=$1",
+                f"b38_archive:{archive}:b38:registry_revision",
+            )
+            == "0"
         )
+        archived = await writer.fetchval(
+            "SELECT value->'payload'->>'revision' FROM cc_meta WHERE key=$1",
+            f"b38_archive:{archive}:b37:registry_revision:1",
+        )
+        assert archived == "1"
         restarted.clock.advance(1)
         await restarted.submit("observation", obs(restarted).model_copy(update={"ingest_seq": 2}))
         assert (
             restarted.snapshot()["contracts"]["fixture.echo"]["fields"]["value"]["value"]
             is original
+        )
+    finally:
+        await restarted.stop()
+        await store.close()
+
+
+@pytest.fixture
+async def dedicated_connection(database):
+    parsed = urlsplit(database)
+    role = "cc_rollback_" + uuid4().hex
+    password = uuid4().hex
+    admin = await asyncpg.connect(database, ssl=False)
+    await admin.execute(f"CREATE ROLE {role} LOGIN PASSWORD '{password}'")
+    try:
+        await admin.execute(f"GRANT USAGE, CREATE ON SCHEMA public TO {role}")
+        yield Connection(
+            host=parsed.hostname,
+            port=parsed.port or 5432,
+            database=parsed.path[1:],
+            user=role,
+            password=password,
+            sslmode="disable",
+        )
+    finally:
+        await admin.execute(f"DROP OWNED BY {role}")
+        await admin.execute(f"DROP ROLE {role}")
+        await admin.close()
+
+
+@pytest.mark.parametrize("authority", ["supervisor", "wizard"])
+async def test_supervisor_rollback_exits_and_b37_setup_and_runtime_can_restart(
+    dedicated_connection, b37_schema, config, tmp_path, authority
+):
+    connection = dedicated_connection
+    installation = str(uuid4())
+    store = PostgresStore(connection.dsn(), b37_schema, tls=False)
+    await store.open()
+    await store.put_metadata("installation_id", installation)
+    runtime = Runtime(store, FakeClock(NOW), type_registry())
+    await runtime.start()
+    try:
+        await activate(runtime, config)
+        await runtime.submit("observation", obs(runtime))
+        expected = runtime.snapshot()["contracts"]["fixture.echo"]["fields"]["value"]["value"]
+        assert expected is True
+    finally:
+        await runtime.stop()
+    try:
+        await prepare_object_storage(store.writer, OBJECT_SCHEMA)
+        await store.writer.execute(
+            "INSERT INTO cc_object_change VALUES (2,'contract','','synthetic',$1,'{}',NULL,'{}')",
+            NOW,
+        )
+    finally:
+        await store.close()
+
+    options = yaml.safe_load(
+        (MIGRATIONS.parent / "wuschel/config.yaml").read_text(encoding="utf-8")
+    )["options"]
+    assert options["rollback_to_b37"] is False
+    options.update(rollback_to_b37=True, log_format="json", log_level="ERROR")
+    if authority == "supervisor":
+        options.update(
+            {f"postgres_{field}": value for field, value in connection.private().items()}
+        )
+    else:
+        write_private(
+            tmp_path / "setup/connection.json", canonical({"connection": connection.private()})
+        )
+    write_private(tmp_path / "options.json", canonical(options))
+    identity_path = tmp_path / "installation.json"
+
+    async def start_app():
+        return await asyncio.to_thread(
+            subprocess.run,
+            [sys.executable, "-m", "core_contracts.app"],
+            env={**os.environ, "CORE_CONTRACTS_DATA": str(tmp_path)},
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+
+    write_private(identity_path, canonical({"installation_id": str(uuid4())}))
+    wrong_database = await start_app()
+    assert wrong_database.returncode == 1
+    assert "b38_restore_installation_mismatch" in wrong_database.stderr
+
+    write_private(identity_path, canonical({"installation_id": installation}))
+    archives = []
+    for _ in range(2):
+        process = await start_app()
+        assert process.returncode == 0, process.stderr
+        log = [json.loads(line) for line in process.stderr.splitlines()]
+        archives.append(next(row["archive"] for row in log if row["event"] == "b37_restored"))
+    assert archives[0] == archives[1]
+    assert (await probe(connection))["database_id"] == installation
+
+    await store.open()
+    restarted = Runtime(store, FakeClock(NOW), type_registry())
+    await restarted.start()
+    try:
+        inventory = await store.writer.fetch(
+            "SELECT tablename FROM pg_tables WHERE schemaname='public'"
+        )
+        assert {row["tablename"] for row in inventory} == set(B37_TABLES)
+        assert (
+            await store.writer.fetchval(
+                "SELECT value->>'key' FROM cc_meta WHERE key=$1",
+                f"b38_archive:{archives[0]}:b38:cc_object_change:1",
+            )
+            == "synthetic"
+        )
+        restarted.clock.advance(1)
+        await restarted.submit("observation", obs(restarted).model_copy(update={"ingest_seq": 2}))
+        assert (
+            restarted.snapshot()["contracts"]["fixture.echo"]["fields"]["value"]["value"]
+            is expected
         )
     finally:
         await restarted.stop()
@@ -661,6 +793,80 @@ async def test_object_http_reads_one_key_and_its_version(
             malformed = await client.get(f"{root}/catalog/example.titles", headers=admin)
             assert malformed.status == 400
             assert len(calls) == 3
+    finally:
+        await runtime.stop()
+        await rows.close()
+
+
+async def test_entry_editor_reads_saved_and_discovered_rows_by_key(
+    database, config, aiohttp_client, tmp_path, monkeypatch
+):
+    def key(name):
+        return identity("example", "music", "title", name)
+
+    legacy = PostgresStore(database, MIGRATIONS, tls=False)
+    runtime = Runtime(legacy, FakeClock(NOW), type_registry())
+    await legacy.open()
+    try:
+        await runtime.start()
+        await activate(runtime, configured(config))
+        catalog = runtime.config.catalogs[0]
+        await runtime.submit(
+            "catalog_write",
+            {
+                "request": request(
+                    runtime,
+                    changes=[
+                        change("Synthetic Master"),
+                        change("Synthetic Mix", classification=None, master_key="Synthetic Master"),
+                    ],
+                )
+            },
+        )
+        state = runtime.state.clone()
+        scope = head_key(catalog)
+        # Older discovery rows can identify a parent via the child alone.
+        for name, parent in (("Synthetic Studio", None), ("Synthetic Live", "Synthetic Studio")):
+            state.tables["catalog_sighting"][scope + ":" + key(name)] = {
+                "catalog": scope,
+                "identity": key(name),
+                "key": name,
+                "master_key": parent,
+                "master_identity": key(parent) if parent else None,
+            }
+        await runtime._commit(state)
+        names = ("Synthetic Mix", "Synthetic Live", "Synthetic Studio", "Synthetic Missing")
+        expected = {name: entry_view(runtime.state, catalog, key(name)) for name in names}
+    finally:
+        await runtime.stop()
+        await legacy.close()
+
+    rows = PostgresStore(database, MIGRATIONS, tls=False, object_storage=True)
+    runtime = Runtime(rows, FakeClock(NOW), type_registry())
+    await rows.open()
+    try:
+        await runtime.start()
+        _, client, admin = await api_client(runtime, aiohttp_client, tmp_path)
+
+        def no_full_scan(*_args):
+            raise AssertionError("editor used the complete catalog snapshot")
+
+        monkeypatch.setattr(
+            "core_contracts.extensions.catalog.managed_catalog.discovered_entries", no_full_scan
+        )
+        for name, projection in expected.items():
+            reply = await client.get(
+                "/api/v1/catalogs/entry",
+                params={
+                    "catalog_id": "example.titles",
+                    "definition_version": 1,
+                    "identity": key(name),
+                },
+                headers=admin,
+            )
+            assert reply.status == 200
+            version = 1 if name == "Synthetic Mix" else None
+            assert await reply.json() == {**projection, "row_version": version}
     finally:
         await runtime.stop()
         await rows.close()
