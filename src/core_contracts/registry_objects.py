@@ -617,12 +617,16 @@ async def publish(
         )
     except ObjectConflict as error:
         runtime._plans.pop(runtime._evaluation_key(state), None)
+        runtime.pending_latches = None
+        runtime.pending_refresh.clear()
         raise version_conflict(
             error.target.key, error.expected_version, error.actual_version
         ) from error
     except BaseException:
         # Never keep an evaluation plan for a revision number that did not commit.
         runtime._plans.pop(runtime._evaluation_key(state), None)
+        runtime.pending_latches = None
+        runtime.pending_refresh.clear()
         raise
     runtime.revision_changed.set()
     runtime.mqtt_revision_changed.set()

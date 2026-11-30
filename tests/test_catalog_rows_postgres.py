@@ -133,22 +133,10 @@ async def test_three_changes_in_ten_thousand_entries_write_three_rows(
         assert counters["validated_entries"] == 3
         record_property("read_children", counters["read_children"])
         record_property("validated_entries", counters["validated_entries"])
-        # The live system moves on: an observation and a new sighting.
+        assert counters["read_children"] == 0 and counters["read_sightings"] == 0
+        # The live system moves on: an observation and playback of an edited entry.
         await runtime.submit("observation", obs(runtime, True))
-        state = runtime.state.catalog_clone()
-        state.tables["catalog_sighting"][f"{key}:{ident('Synthetic Live')}"] = {
-            "catalog": key,
-            "identity": ident("Synthetic Live"),
-            "key": "Synthetic Live",
-            "scope": "example",
-            "media_type": "music",
-            "signal_type": "title",
-            "source": "synthetic",
-            "first_seen": NOW.isoformat(),
-            "last_seen": NOW.isoformat(),
-            "seen_count": 1,
-        }
-        await runtime._commit(state)
+        await sight(runtime, key, "Synthetic 04321", seen_count=7)
         saved = await save(client, admin, body)
         assert saved.status == 200, await saved.text()
         revision = runtime.state.active_revision
@@ -164,6 +152,8 @@ async def test_three_changes_in_ten_thousand_entries_write_three_rows(
         assert head["revision"] == 2
         assert head["entries"][ident("Synthetic 04321")]["classification"] == "other"
         assert len(head["entries"]) == 10_002
+        played = runtime.state.tables["catalog_sighting"][f"{key}:{ident('Synthetic 04321')}"]
+        assert played["seen_count"] == 7
         stored = json.loads(
             await store.writer.fetchval(
                 "SELECT payload FROM cc_object_catalog_state WHERE key=$1", key
@@ -200,7 +190,8 @@ async def test_row_conflicts_and_master_rules_have_reasons(
         assert (await save(client, admin, await first.json())).status == 200
         late = await save(client, admin, await second.json())
         assert late.status == 409
-        assert (await late.json())["error"] in {"object_version_conflict", "catalog_preview_stale"}
+        assert (await late.json())["error"] == "object_version_conflict"
+        assert (await late.json())["details"]["object_id"] == ident("Synthetic 00001")
 
         opened = await preview(
             client,
@@ -215,6 +206,53 @@ async def test_row_conflicts_and_master_rules_have_reasons(
         assert tombstone.status == 409
         assert (await tombstone.json())["error"] == "catalog_master_invalid"
         assert await store.writer.fetchval("SELECT count(*) FROM cc_object_change") == 1
+
+        # A variant of a discovered master saves the master with it (review #231 A).
+        await sight(runtime, key, "Synthetic Studio", hierarchy_master=True)
+        await sight(runtime, key, "Synthetic Scene", master_key="Synthetic Studio")
+        joined = await preview(
+            client,
+            admin,
+            [change("Synthetic Scene", classification=None, master_key="Synthetic Studio")],
+        )
+        assert joined.status == 200, await joined.text()
+        assert (await joined.json())["changed_count"] == 2
+        assert (await save(client, admin, await joined.json())).status == 200
+        assert await store.writer.fetchval("SELECT count(*) FROM cc_object_change") == 3
+
+        # A discovered variant leaves its discovered master (review #231 B).
+        await sight(runtime, key, "Synthetic Studio Two", hierarchy_master=True)
+        await sight(runtime, key, "Synthetic Clip", master_key="Synthetic Studio Two")
+        alone = await preview(client, admin, [change("Synthetic Clip")])
+        assert alone.status == 200, await alone.text()
+        assert (await save(client, admin, await alone.json())).status == 200
     finally:
         await runtime.stop()
         await store.close()
+
+
+async def sight(runtime, key, name, **extra):
+    """Commit a playback sighting as the system would (never a precondition)."""
+    from core_contracts.extensions.catalog import managed_catalog
+
+    master = extra.get("master_key")
+    state = runtime.state.catalog_clone()
+    state.tables["catalog_sighting"][f"{key}:{ident(name)}"] = {
+        "catalog": key,
+        "identity": ident(name),
+        "key": name,
+        "scope": "example",
+        "media_type": "music",
+        "signal_type": "title",
+        "source": "synthetic",
+        "first_seen": NOW.isoformat(),
+        "last_seen": NOW.isoformat(),
+        "seen_count": extra.pop("seen_count", 1),
+        **extra,
+        **(
+            {"master_identity": managed_catalog.identity("example", "music", "title", master)}
+            if master
+            else {}
+        ),
+    }
+    await runtime._commit(state)

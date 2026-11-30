@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from core_contracts.runtime import Runtime
 
 PREVIEW_LIMIT = 64
+EXPANSION_LIMIT = 1000
 PREVIEW_SECONDS = 900
 OPTIONAL_FIELDS = (
     "reviewed_at",
@@ -132,19 +133,33 @@ async def gather(runtime: Runtime, catalog_key: str, request: RowsRequest) -> Co
     store = runtime.store
     direct = {identity_of(change) for change in request.changes}
     masters = masters_of(request.changes)
+    # The current masters of the edited rows and sightings: a variant may leave them.
+    head = runtime.state.peek("catalog_head", catalog_key) or {}
+    entries = head.get("entries", {})
+    old_masters = {
+        master
+        for key in direct
+        for row in (
+            entries.get(key),
+            runtime.state.peek("catalog_sighting", f"{catalog_key}:{key}"),
+        )
+        if row and (master := row.get("master_identity"))
+    }
+    # Versions of every row the plan may write, including an auto-saved master.
     rows = await store.object_rows(
-        [ObjectKey(ObjectKind.CATALOG_ENTRY, key, catalog_key) for key in sorted(direct)]
+        [ObjectKey(ObjectKind.CATALOG_ENTRY, key, catalog_key) for key in sorted(direct | masters)]
     )
-    versions: dict[str, int | None] = dict.fromkeys(direct)
+    versions: dict[str, int | None] = dict.fromkeys(direct | masters)
     for target, row in rows.items():
         versions[target.key] = row.version
     children = await store.catalog_children(catalog_key, sorted(direct))
     discovered: dict[str, dict[str, Any]] = {}
-    child_sightings = await store.sighting_children(catalog_key, sorted(direct | masters))
+    lookups = direct | masters | old_masters
+    child_sightings = await store.sighting_children(catalog_key, sorted(lookups))
     parents = {row.get("master_identity") for row in child_sightings}
     for row in child_sightings:
         discovered[row["identity"]] = row
-    for key in direct | masters:
+    for key in lookups:
         sighting = runtime.state.peek("catalog_sighting", f"{catalog_key}:{key}")
         if sighting and (
             sighting.get("master_key") or sighting.get("hierarchy_master") or key in parents
@@ -240,17 +255,19 @@ def compute(
                 if row.get("master_identity") == key:
                     raise ValueError("catalog_master_invalid")
                 effective(cast(dict[str, Any], after_view), key, catalog)
+        traces = {
+            trace_key(key, class_key)
+            for key in candidates
+            for class_key in (None, *catalog.assigned_classes)
+            if semantic(cast(dict[str, Any], after_view), key, catalog, class_key)
+            != semantic(cast(dict[str, Any], before_view), key, catalog, class_key)
+        }
     except ValueError as error:
         raise AuthoringError(
             str(error) if str(error).isidentifier() else "catalog_invalid"
         ) from None
-    traces = {
-        trace_key(key, class_key)
-        for key in candidates
-        for class_key in (None, *catalog.assigned_classes)
-        if semantic(cast(dict[str, Any], after_view), key, catalog, class_key)
-        != semantic(cast(dict[str, Any], before_view), key, catalog, class_key)
-    }
+    if len({item.partition(".")[0] for item in traces}) > EXPANSION_LIMIT:
+        raise AuthoringError("catalog_expansion_limit")
     changed = {key: row for key, row in rows.items() if row != entries.get(key)}
     counters: Counter[str] = Counter(
         {
@@ -309,14 +326,29 @@ class RowsPreviews:
             now + PREVIEW_SECONDS, checksum(actor), body, plan, expected, context.children
         )
         self.last_counters = plan.counters
+        from .managed_catalog import affected_contracts
+
+        contracts = sorted(affected_contracts(runtime.state, plan_result(plan)))
         return {
             "preview_id": str(preview_id),
             "catalog": plan.catalog_key,
             "changed": sorted(plan.rows)[:100],
             "changed_count": len(plan.rows),
             "affected_keys": len(plan.affected),
+            "affected_contracts": contracts[:100],
+            "affected_contract_count": len(contracts),
             "counters": dict(plan.counters),
         }
+
+
+def plan_result(plan: RowsPlan) -> dict[str, Any]:
+    return {
+        "catalog": plan.catalog_key,
+        "content_revision": plan.revision,
+        "changed": len(plan.rows),
+        "affected_keys": plan.affected,
+        **({"affected_traces": plan.affected_traces} if plan.affected_traces is not None else {}),
+    }
 
 
 @dataclass(frozen=True)
@@ -355,55 +387,69 @@ async def save(
         raise AuthoringError("catalog_preview_conflict")
     catalog = definition(config, preview.request.catalog_id, preview.request.definition_version)
     context = await gather(runtime, preview.plan.catalog_key, preview.request)
+    for key, version in sorted(preview.expected.items()):
+        if context.versions.get(key) != version:
+            # A real change of the same row: name it with both versions.
+            raise AuthoringError(
+                "object_version_conflict",
+                object_id=key,
+                expected_version=version,
+                current_version=context.versions.get(key),
+            )
+    if context.children != preview.children:
+        changed_children = sorted(context.children ^ preview.children)
+        raise AuthoringError("catalog_variants_changed", object_id=changed_children[0])
     plan = compute(state, catalog, preview.request, context)
-    if plan.rows != preview.plan.rows or context.children != preview.children:
-        # The subgraph changed after the preview (a variant, master or row).
-        raise AuthoringError("catalog_preview_stale")
-    result: dict[str, Any] = {
-        "catalog": plan.catalog_key,
-        "content_revision": plan.revision,
-        "changed": len(plan.rows),
-        "affected_keys": plan.affected,
-        **({"affected_traces": plan.affected_traces} if plan.affected_traces is not None else {}),
-    }
+    if plan.rows != preview.plan.rows:
+        # Only a discovered master that vanished can still change the plan.
+        differing = sorted(
+            key
+            for key in plan.rows.keys() | preview.plan.rows.keys()
+            if plan.rows.get(key) != preview.plan.rows.get(key)
+        )
+        raise AuthoringError("catalog_preview_stale", object_id=differing[0])
+    result = plan_result(plan)
     if not plan.rows:
         return result
     old = head(state, catalog)
-    revision_key = f"{plan.catalog_key}:{plan.revision}"
-    state.tables["catalog_content_revision"][revision_key] = {
-        "catalog": plan.catalog_key,
-        "revision": plan.revision,
-        "parent_revision": old["revision"],
-        "request_id": str(payload.request.request_id),
-        "actor": payload.actor,
-        "at": now.isoformat(),
-        "reason": preview.request.reason,
-        "changed": sorted(plan.rows),
-        "affected": plan.affected,
-    }
-    for key, row in plan.rows.items():
-        state.tables["catalog_entry_revision"][f"{revision_key}:{key}"] = {
+    try:
+        revision_key = f"{plan.catalog_key}:{plan.revision}"
+        state.tables["catalog_content_revision"][revision_key] = {
             "catalog": plan.catalog_key,
             "revision": plan.revision,
-            "identity": key,
-            "entry": row,
+            "parent_revision": old["revision"],
+            "request_id": str(payload.request.request_id),
+            "actor": payload.actor,
+            "at": now.isoformat(),
+            "reason": preview.request.reason,
+            "changed": sorted(plan.rows),
+            "affected": plan.affected,
         }
-    # The truth path keeps one in-memory head; only the edited keys change.
-    state.tables["catalog_head"][plan.catalog_key] = {
-        **old,
-        "revision": plan.revision,
-        "entries": {**old["entries"], **plan.rows},
-    }
-    catalog_state = {k: v for k, v in old.items() if k != "entries"} | {"revision": plan.revision}
-    projection = runtime.stage_counter_projection(state, config)
-    state.tables["activation_receipt"][receipt_key] = {"request_digest": digest, "result": result}
-    changes = tuple(
-        ObjectChange(
-            ObjectKey(ObjectKind.CATALOG_ENTRY, key, plan.catalog_key), preview.expected[key], row
+        for key, row in plan.rows.items():
+            state.tables["catalog_entry_revision"][f"{revision_key}:{key}"] = {
+                "catalog": plan.catalog_key,
+                "revision": plan.revision,
+                "identity": key,
+                "entry": row,
+            }
+        # The truth path keeps one in-memory head; only the edited keys change.
+        state.tables["catalog_head"][plan.catalog_key] = {
+            **old,
+            "revision": plan.revision,
+            "entries": {**old["entries"], **plan.rows},
+        }
+        catalog_state = {k: v for k, v in old.items() if k != "entries"} | {
+            "revision": plan.revision
+        }
+        changes = tuple(
+            ObjectChange(
+                ObjectKey(ObjectKind.CATALOG_ENTRY, key, plan.catalog_key),
+                preview.expected.get(key),
+                row,
+            )
+            for key, row in sorted(plan.rows.items())
         )
-        for key, row in sorted(plan.rows.items())
-    )
-    try:
+        projection = runtime.stage_counter_projection(state, config)
         if plan.affected:
             selected = affected_contracts(state, result)
             latches = invalidate(state, result, runtime.latches)
@@ -417,6 +463,11 @@ async def save(
             )
             if failures:
                 raise AuthoringError("catalog_evaluation_failed")
+        result["publication_seq"] = state.publication_seq
+        state.tables["activation_receipt"][receipt_key] = {
+            "request_digest": digest,
+            "result": result,
+        }
         await runtime._commit(
             state,
             publication=bool(plan.affected),
@@ -426,8 +477,7 @@ async def save(
             registry_projection=projection,
         )
     except ObjectConflict as error:
-        runtime._plans.pop(runtime._evaluation_key(state), None)
-        runtime.pending_latches = None
+        _discard(runtime, state)
         raise AuthoringError(
             "object_version_conflict",
             object_id=error.target.key,
@@ -435,12 +485,19 @@ async def save(
             current_version=error.actual_version,
         ) from error
     except BaseException:
-        runtime._plans.pop(runtime._evaluation_key(state), None)
-        runtime.pending_latches = None
+        _discard(runtime, state)
         raise
     runtime.revision_changed.set()
     runtime.mqtt_revision_changed.set()
     return result
+
+
+def _discard(runtime: Runtime, state: State) -> None:
+    """Nothing of an uncommitted save may outlive it in runtime caches."""
+    if state.active_revision != runtime.state.active_revision:
+        runtime._plans.pop(runtime._evaluation_key(state), None)
+    runtime.pending_latches = None
+    runtime.pending_refresh.clear()
 
 
 slots.OPERATIONS["catalog_rows_save"] = slots.Operation(save, state="catalog", early=False)
