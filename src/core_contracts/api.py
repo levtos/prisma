@@ -303,6 +303,7 @@ class API:
                         "catalog_migration_rollback_required",
                         "catalog_rollback_request_conflict",
                         "legacy_draft_upgrade_required",
+                        "catalog_restore_unavailable",
                         "catalog_key_empty",
                         "catalog_expansion_limit",
                         "catalog_retired",
@@ -521,10 +522,20 @@ class API:
     ) -> web.StreamResponse:
         path = request.path.removeprefix("/api/v1/")
         self.authorize(request, path, request.method)
-        local_catalog_page = (
+        rows = getattr(self.runtime.store, "object_storage", False) is True
+        local_catalog_page = rows and (
             path == "catalogs/entries"
             and request.method == "GET"
-            and getattr(self.runtime.store, "object_storage", False) is True
+            # Row storage: entry writes and their previews read and write only the
+            # edited rows in the writer; the worker would load the whole catalog.
+            or request.method == "POST"
+            and path
+            in {
+                "catalogs/entries",
+                "catalogs/preview",
+                "catalogs/care/preview",
+                "catalogs/care/write",
+            }
         )
         if (
             self.work

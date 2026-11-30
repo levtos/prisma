@@ -64,6 +64,27 @@ async def test_entry_and_prepared_writes_use_rows_and_keep_playback_counters(
             await runtime.submit("catalog_write", {"request": restore})
         assert await store.writer.fetchval("SELECT count(*) FROM cc_object_change") == 2
         assert runtime.state.tables["catalog_head"][key]["revision"] == 3
+
+        # Explicit nulls survive the prepared path (review #232 B2).
+        stamped = change("Synthetic 00008", reviewed_at="2032-01-01T00:00:00Z")
+        stamp = request(runtime, [stamped], revision=3)
+        assert (await runtime.submit("catalog_write", {"request": stamp}))["changed"] == 1
+        cleared = request(runtime, [{**change("Synthetic 00008"), "reviewed_at": None}], revision=4)
+        staged = await prepare_work_catalog_write(runtime, "catalog_write", {"request": cleared})
+        assert (await runtime.submit("catalog_write_prepared", staged))["changed"] == 1
+        row = runtime.state.tables["catalog_head"][key]["entries"][ident("Synthetic 00008")]
+        assert "reviewed_at" not in row or row["reviewed_at"] is None
+
+        # Row storage keeps entry writes off the worker (review #232 B1).
+        class Refusing:
+            async def queue(self, *args, **kwargs):
+                raise AssertionError("catalog write sent to the worker")
+
+        api.work = Refusing()
+        body = request(runtime, [change("Synthetic 00009", classification="other")], revision=5)
+        response = await client.post("/api/v1/catalogs/entries", json=body, headers=admin)
+        assert response.status == 200, await response.text()
+        assert (await response.json())["changed"] == 1
     finally:
         await runtime.stop()
         await store.close()

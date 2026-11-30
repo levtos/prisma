@@ -235,6 +235,8 @@ async def operation_catalog_write(
     *,
     prepare_only: bool = False,
 ) -> Any:
+    import copy
+
     from core_contracts.extensions.catalog.managed_catalog import (
         affected_contracts,
         definition,
@@ -247,6 +249,20 @@ async def operation_catalog_write(
     from core_contracts.rules.catalog_models import CatalogRestore, CatalogWrite, EntryChange
 
     care = operation.startswith("catalog_care_")
+    rows_mode = getattr(runtime.store, "object_storage", False) is True
+    if rows_mode and prepare_only:
+        # Row storage: nothing to prepare off the writer. The raw request travels
+        # unchanged (explicit nulls survive) and the writer reads only its rows.
+        return PreparedCatalogWrite(
+            expected_active_revision=None,
+            expected_content_revision=0,
+            sighting_digest="",
+            request_id=str(payload["request"].get("request_id", "")),
+            request_digest="",
+            care=care,
+            result={"object_rows": {"operation": operation, "payload": copy.deepcopy(payload)}},
+            rows={},
+        )
     care_phase = runtime.clock.monotonic()
     care_digest = None
     if care:
@@ -263,7 +279,11 @@ async def operation_catalog_write(
         care_catalog = definition(config, care_request.catalog_id, care_request.definition_version)
         payload = {
             **payload,
-            "request": change_request(state, care_catalog, care_request, now),
+            # Row storage advances the configuration counter with every save; the
+            # catalog content revision stays the care precondition.
+            "request": change_request(
+                state, care_catalog, care_request, now, check_revision=not rows_mode
+            ),
         }
         operation = "catalog_preview" if operation.endswith("preview") else "catalog_write"
     restoring = not care and "restore_revision" in payload["request"]
@@ -283,28 +303,12 @@ async def operation_catalog_write(
         if catalog_previous["digest"] != digest:
             raise ValueError("catalog_request_conflict")
         return catalog_previous["result"]
-    if getattr(runtime.store, "object_storage", False) is True:
+    if rows_mode:
         # Row storage: the entry rows are written, never the whole head (ADR 0035).
         if restoring:
             raise ValueError("catalog_restore_unavailable")
         from core_contracts.extensions.catalog.catalog_rows import legacy_write
 
-        if prepare_only:
-            return PreparedCatalogWrite(
-                expected_active_revision=None,
-                expected_content_revision=request.expected_content_revision,
-                sighting_digest="",
-                request_id=request.request_id,
-                request_digest=digest,
-                care=care,
-                result={
-                    "object_rows": {
-                        "request": request.model_dump(mode="json"),
-                        "actor": payload.get("_actor"),
-                    }
-                },
-                rows={},
-            )
         return await legacy_write(
             runtime, state, config, operation, request, payload.get("_actor"), now, digest, care
         )
@@ -479,29 +483,18 @@ async def publish_catalog_write(
     now: datetime,
     config: RegistryConfig | None,
 ) -> dict[str, Any]:
+    if "object_rows" in payload.result:
+        # Row storage: the writer runs the original request (receipt check included).
+        prepared = payload.result["object_rows"]
+        written: dict[str, Any] = await operation_catalog_write(
+            runtime, state, prepared["operation"], prepared["payload"], now, config
+        )
+        return written
     if previous := await runtime.store.get("catalog_request", payload.request_id):
         if previous["digest"] != payload.request_digest:
             raise ValueError("catalog_request_conflict")
         result: dict[str, Any] = previous["result"]
         return result
-    if "object_rows" in payload.result:
-        from core_contracts.extensions.catalog.catalog_care import CareWrite
-        from core_contracts.extensions.catalog.catalog_rows import legacy_write
-        from core_contracts.rules.catalog_models import CatalogWrite
-
-        prepared = payload.result["object_rows"]
-        model = CareWrite if payload.care else CatalogWrite
-        return await legacy_write(
-            runtime,
-            state,
-            config,
-            "catalog_write",
-            model.model_validate(prepared["request"]),
-            prepared["actor"],
-            now,
-            payload.request_digest,
-            payload.care,
-        )
     if state.active_revision != payload.expected_active_revision:
         raise ValueError("active_revision_conflict")
     key = payload.result["catalog"]

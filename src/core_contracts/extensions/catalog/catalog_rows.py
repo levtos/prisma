@@ -547,22 +547,35 @@ async def legacy_write(
     catalog = definition(config, request.catalog_id, request.definition_version)
     if head(state, catalog)["revision"] != request.expected_content_revision:
         raise ValueError("catalog_content_conflict")
-    rows_request = RowsRequest(
+    rows_request = RowsRequest.model_construct(
         catalog_id=request.catalog_id,
         definition_version=request.definition_version,
         reason=request.reason,
         changes=tuple(request.changes),
+        row_versions={},
     )
-    context = await gather(runtime, head_key(catalog), rows_request)
-    plan = compute(state, catalog, rows_request, context)
+    try:
+        context = await gather(runtime, head_key(catalog), rows_request)
+        plan = compute(state, catalog, rows_request, context)
+    except AuthoringError as error:
+        # The existing routes answer field findings with their known 400 codes.
+        raise ValueError(error.code) from None
     if operation == "catalog_preview":
-        affected = affected_contracts(runtime.state, plan_result(plan))
+        from .managed_catalog import invalidate
+
+        effects: list[dict[str, str]] = []
+        result = plan_result(plan)
+        direct = affected_contracts(runtime.state, result)
+        if care and direct:
+            invalidate(state, result, runtime.latches, effects)
+        # Dependent contracts follow from the maintained index, not a graph walk.
+        affected = runtime._structure(config).affected(direct) if direct else set()
         return {
             "affected_keys": len(plan.affected),
             "affected_contracts": len(affected),
             **(
                 {
-                    "context_effects": [],
+                    "context_effects": effects,
                     "changes": [row.model_dump(mode="json") for row in request.changes],
                     "timings_ms": {},
                 }
@@ -570,6 +583,12 @@ async def legacy_write(
                 else {}
             ),
         }
+    if not plan.rows:
+        # A no-op still answers repeats with its first result (legacy behaviour).
+        result = {**plan_result(plan), "publication_seq": state.publication_seq}
+        state.tables["catalog_request"][request.request_id] = {"digest": digest, "result": result}
+        await runtime._commit(state)
+        return result
     return await publish_rows(
         runtime,
         state,
