@@ -1120,6 +1120,21 @@ class PostgresStore:
             async with connection.transaction(isolation="repeatable_read", readonly=True):
                 return await read_objects(connection, targets)
 
+    async def object_matches(
+        self, kind: ObjectKind, path: tuple[str, ...], values: list[str]
+    ) -> set[str]:
+        """Keys whose payload field equals one of the values (uniqueness neighbours)."""
+        if not self.object_storage or self.pool is None:
+            raise PersistenceUnavailable("persistence_unavailable")
+        if kind == ObjectKind.CATALOG_ENTRY or not values:
+            return set()
+        rows = await self.pool.fetch(
+            f"SELECT key FROM {kind.table} WHERE payload #>> $1::text[] = ANY($2::text[])",
+            list(path),
+            values,
+        )
+        return {row["key"] for row in rows}
+
     async def object_page(
         self,
         kind: ObjectKind,

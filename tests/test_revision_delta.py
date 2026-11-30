@@ -5,12 +5,20 @@ from dataclasses import fields
 
 import pytest
 
-from core_contracts.registry import Contract, RegistryConfig, topological
+from core_contracts.registry import (
+    Binding,
+    Contract,
+    Dependency,
+    RegistryConfig,
+    Source,
+    topological,
+)
 from core_contracts.revision_plan import (
     RevisionPlan,
     StructureConflict,
     build,
     contract_change,
+    source_side_change,
 )
 
 ORDER_FIELDS = {"order", "contract_rank", "contract_ids", "references", "config"}
@@ -264,6 +272,100 @@ def test_lineage_follows_disabled_readers(config):
         current_refresh=current,
     )
     assert current | delta.refresh == registry.fingerprints(change.config, types)
+
+
+def source_world() -> dict:
+    document = synthetic(30)
+    document["dependencies"] += [
+        {"dependency_id": "dep.mqtt", "kind": "mqtt", "monitor": "internal"},
+        {"dependency_id": "dep.watch", "kind": "ha", "monitor": "source", "source_id": "source.s5"},
+    ]
+    document["sources"][4]["dependency_id"] = "dep.watch"
+    return document
+
+
+def source_mutation(rng: random.Random, plan: RevisionPlan, serial: int) -> dict:
+    choice = rng.random()
+    if choice < 0.25:
+        key = rng.choice([k for k in plan.sources if k not in plan.required or rng.random() < 0.5])
+        old = plan.sources[key]
+        row = old.model_dump(mode="json")
+        row["source_type"] = rng.choice(["boolean", "event"])
+        row["dependency_id"] = rng.choice(["dep.test", "dep.mqtt", "dep.watch"])
+        if key == "source.s5":
+            row["dependency_id"] = rng.choice(["dep.test", "dep.mqtt"])
+        return {"sources": {key: (old, Source.model_validate(row))}}
+    if choice < 0.55:
+        key = rng.choice(list(plan.bindings))
+        old = plan.bindings[key]
+        row = old.model_dump(mode="json")
+        kind = rng.choice(["ha_state", "connectivity", "mqtt"])
+        row["adapter"] = (
+            {"kind": "mqtt", "mqtt_topic": f"synthetic/{serial % 4}"}
+            if kind == "mqtt"
+            else {"kind": kind, "ha_entity_id": f"sensor.synthetic_{serial % 5}"}
+        )
+        if kind == "connectivity":
+            row["transform"] = None
+        return {"bindings": {key: (old, Binding.model_validate(row))}}
+    if choice < 0.7:
+        old = plan.dependencies["dep.watch"]
+        row = old.model_dump(mode="json")
+        row["kind"] = rng.choice(["ha", "mqtt"])
+        row["source_id"] = rng.choice(["source.s5", "source.s0"])
+        return {"dependencies": {"dep.watch": (old, Dependency.model_validate(row))}}
+    if choice < 0.85:
+        key = f"source.n{serial}"
+        source = Source.model_validate(
+            {
+                **plan.sources["source.s0"].model_dump(mode="json"),
+                "source_id": key,
+                "physical_source_key": f"physical.n{serial}",
+            }
+        )
+        binding = Binding.model_validate(
+            {
+                "binding_id": f"binding.n{serial}",
+                "source_id": key,
+                "adapter": {"kind": "ha_state", "ha_entity_id": f"sensor.new_{serial}"},
+                "transform": {"kind": "type_cast", "target": "bool"},
+            }
+        )
+        return {
+            "sources": {key: (None, source)},
+            "bindings": {binding.binding_id: (None, binding)},
+        }
+    unused = [k for k in plan.sources if k.startswith("source.n")]
+    if not unused:
+        return {}
+    key = rng.choice(unused)
+    return {
+        "sources": {key: (plan.sources[key], None)},
+        "bindings": {
+            binding.binding_id: (binding, None) for binding in plan.source_bindings.get(key, ())
+        },
+    }
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_random_source_binding_dependency_edits_match_the_full_build(seed):
+    rng = random.Random(seed)
+    config = RegistryConfig.model_validate(source_world())
+    plan = build(config)
+    applied = 0
+    for serial in range(120):
+        changes = source_mutation(rng, plan, serial)
+        if not changes:
+            continue
+        try:
+            change = source_side_change(plan, **changes)
+        except StructureConflict as error:
+            assert error.code == "object_in_use"
+            continue
+        applied += 1
+        assert_equivalent(change.plan, change.config)
+        plan, config = change.plan, change.config
+    assert applied > 60
 
 
 def test_new_identity_must_not_capture_an_existing_reference():

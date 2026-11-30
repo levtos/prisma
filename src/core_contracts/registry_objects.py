@@ -38,6 +38,7 @@ if TYPE_CHECKING:
     from .persistence import State
     from .runtime import EvaluationPlan, Runtime
 
+SOURCE_SIDE = frozenset({ObjectKind.SOURCE, ObjectKind.BINDING, ObjectKind.DEPENDENCY})
 PREVIEW_LIMIT = 64
 PREVIEW_SECONDS = 900
 LISTED_CONTRACTS = 100
@@ -314,9 +315,32 @@ class ObjectPreviews:
         self.plans: dict[UUID, ObjectPreview] = {}
         self.last_counters: Counter[str] = Counter()
 
+    def remember(
+        self,
+        actor: dict[str, Any],
+        change: ObjectChange,
+        versions: dict[ObjectKey, int | None],
+        old: Any,
+        new: Any,
+        counters: Counter[str],
+        now: float,
+        readers: frozenset[str] = frozenset(),
+    ) -> UUID:
+        self.plans = {item: plan for item, plan in self.plans.items() if plan.expires > now}
+        if len(self.plans) >= PREVIEW_LIMIT:
+            raise AuthoringError("object_preview_limit")
+        preview_id = uuid4()
+        self.plans[preview_id] = ObjectPreview(
+            now + PREVIEW_SECONDS, checksum(actor), change, versions, old, new, readers
+        )
+        self.last_counters = counters
+        return preview_id
+
     async def preview(
         self, runtime: Runtime, target: ObjectKey, body: ObjectRequest, actor: dict[str, Any]
     ) -> dict[str, Any]:
+        if target.kind in SOURCE_SIDE:
+            return await preview_source_side(self, runtime, target, body, actor)
         if target.kind != ObjectKind.CONTRACT:
             raise AuthoringError("object_kind_unsupported")
         key = target.key
@@ -630,6 +654,10 @@ async def save(
         or config is None
     ):
         raise AuthoringError("object_preview_conflict")
+    if payload.target.kind in SOURCE_SIDE:
+        return await save_source_side(
+            runtime, state, payload, preview, now, config, receipt_key, digest
+        )
     before: RevisionPlan = runtime._structure(config)
     current = before.order[before.contract_rank[key]] if key in before.contract_rank else None
     if current != preview.old:
@@ -679,3 +707,5 @@ async def save(
 
 
 slots.OPERATIONS["registry_object_save"] = slots.Operation(save, state="live")
+
+from .registry_sources import preview_source_side, save_source_side  # noqa: E402
