@@ -412,6 +412,10 @@ async def test_b37_restart_after_documented_rollback_command(database, b37_schem
         original_history = await writer.fetchval("SELECT count(*) FROM cc_observation_index")
         await prepare_object_storage(writer, OBJECT_SCHEMA)
         assert await writer.fetchval("SELECT to_regclass('cc_object_discovered_master')")
+        assert await writer.fetchval("SELECT to_regclass('cc_object_sighting_search_terms')")
+        assert await writer.fetchval(
+            "SELECT to_regprocedure('public.cc_b38_catalog_search(jsonb)')"
+        )
         second = await asyncpg.connect(database, ssl=False)
         try:
             with pytest.raises(ValueError, match="b38_restore_writer_running"):
@@ -447,6 +451,13 @@ async def test_b37_restart_after_documented_rollback_command(database, b37_schem
         writer = store.writer
         assert await writer.fetchval("SELECT max(version) FROM cc_schema_migrations") == 11
         assert await writer.fetchval("SELECT to_regclass('cc_object_discovered_master')") is None
+        assert (
+            await writer.fetchval("SELECT to_regclass('cc_object_sighting_search_terms')") is None
+        )
+        assert (
+            await writer.fetchval("SELECT to_regprocedure('public.cc_b38_catalog_search(jsonb)')")
+            is None
+        )
         assert (
             await writer.fetchval("SELECT count(*) FROM cc_observation_index") >= original_history
         )

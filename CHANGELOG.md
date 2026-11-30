@@ -18,6 +18,7 @@
 - Bei Änderungen an Vertragsname oder Beschreibung übernimmt Wuschel die geprüfte Vertragszeile und hält im Speicher nur den aktiven Registerstand.
 - Anzeigenamen von Verträgen, Quellen und Verknüpfungen sowie Vertragsbeschreibungen lassen sich per API nach einer Vorschau direkt speichern. Der Beleg bleibt bei Wiederholung derselben Anfrage erhalten.
 - Beim Abruf eines einzelnen Katalogeintrags lädt Wuschel gezielt dessen Zeile und bei Bedarf die zugehörige Hauptfassung.
+- Die Katalog-API lädt passende Einträge seitenweise aus PostgreSQL. Ein Suchindex grenzt längere Suchbegriffe ein.
 
 ## 1.0.0b37 - Klassen-Umzug und Wiedergabe korrigiert
 

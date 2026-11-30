@@ -211,6 +211,9 @@ async def restore_b37(
             "TRUNCATE " + ", ".join(B37_TABLES), timeout=MIGRATION_STATEMENT_TIMEOUT
         )
         await connection.execute("DROP INDEX IF EXISTS cc_object_discovered_master")
+        await connection.execute(
+            "DROP INDEX IF EXISTS cc_object_sighting_search_terms, cc_object_sighting_catalog_identity"
+        )
         # The index is copied exactly, including rows whose original trigger would reinsert them.
         await connection.execute(
             "ALTER TABLE source_observation_history DISABLE TRIGGER cc_observation_insert"
@@ -233,6 +236,12 @@ async def restore_b37(
         await connection.execute(
             "DROP TABLE "
             + ", ".join((*OBJECT_TABLES, *(SNAPSHOT_PREFIX + table for table in B37_TABLES)))
+        )
+        await connection.execute(
+            "DROP FUNCTION IF EXISTS public.cc_b38_catalog_sighting_grams(jsonb)"
+        )
+        await connection.execute(
+            "DROP FUNCTION IF EXISTS public.cc_b38_catalog_grams(text), public.cc_b38_catalog_search(jsonb)"
         )
         return archive
 
