@@ -6,6 +6,7 @@
 - Bei der Umstellung sichert Wuschel den bisherigen Datenbankstand automatisch. Du kannst ihn über die App-Option „Datenbankstand für b37 wiederherstellen“ zurückholen.
 - Der Titelabgleich zeigt, wie lange er läuft. Beim Schließen oder Seitenwechsel arbeitet er weiter.
 - In der Auftragsübersicht siehst du, wie lange wartende und laufende Aufträge schon offen sind.
+- Beim Export setzt Wuschel die aktive Konfiguration und die Kataloginhalte aus den gespeicherten Zeilen zusammen.
 - Beim Aufräumen bleibt eine neuere Wiedergabe erhalten. Änderungen an anderen Einträgen oder Verträgen lassen die Vorschau gültig.
 - Wuschel übernimmt die aktive Konfiguration und die Katalogeinträge in einzelne Zeilen. Offene Altentwürfe bleiben im Archiv erhalten. [#208](https://github.com/Levtos/wuschel/issues/208)
 - Wuschel lädt ein geöffnetes Objekt zusammen mit seiner Zeilenversion direkt aus dem Speicher.
