@@ -1,7 +1,8 @@
 """Immutable configuration-derived indexes, shared only for one configuration."""
 
-from collections import defaultdict
-from dataclasses import dataclass, replace
+from collections import Counter, defaultdict
+from collections.abc import Collection, Iterator, Mapping
+from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
@@ -56,6 +57,22 @@ class RevisionPlan:
     contract_positions: dict[str, int]
     source_positions: dict[str, int]
     binding_positions: dict[str, int]
+    # Aggregates maintained per object change (ADR 0035). ``build`` remains the
+    # startup reference; ``contract_change`` updates them proportionally.
+    source_users: dict[str, int] = field(default_factory=dict)
+    protected_base: frozenset[str] = frozenset()
+    protected_contracts: frozenset[str] = frozenset()
+    command_types: frozenset[tuple[str, int]] = frozenset()
+    ha_contracts: int = 0
+    requires_ha_other: bool = False
+    alarm_contracts: int = 0
+    alarm_other: bool = False
+    evaluation_cost: int = 0
+    ha_projected: int = 0
+    definition_positions: dict[tuple[str, int], int] = field(default_factory=dict)
+    catalog_positions: dict[str, int] = field(default_factory=dict)
+    # Contracts (enabled or not) whose refresh plan reads a contract field.
+    refresh_readers: dict[str, set[str]] = field(default_factory=dict)
 
     def affected(self, roots: set[str]) -> set[str]:
         affected = set(roots)
@@ -123,16 +140,8 @@ def build(config: RegistryConfig) -> RevisionPlan:
     upstream: dict[str, set[str]] = {key: {key} for key in sources}
     definitions = {(item.type_id, item.type_version): item for item in config.definitions}
 
-    def event_rule(node: Any) -> bool:
-        if isinstance(node, dict):
-            return (
-                node.get("op") == "event_match"
-                or node.get("op") == "temporal"
-                and node.get("operation") == "edge"
-                or any(event_rule(value) for value in node.values())
-            )
-        return isinstance(node, (list, tuple)) and any(event_rule(value) for value in node)
-
+    protected_base = frozenset(protected)
+    protected_contracts: set[str] = set()
     order = topological(config, resolve=lookup)
     dependents: defaultdict[str, set[str]] = defaultdict(set)
     contract_dependents: defaultdict[str, set[str]] = defaultdict(set)
@@ -167,57 +176,34 @@ def build(config: RegistryConfig) -> RevisionPlan:
             *(upstream.get(references[item.ref][0], set()) for item in contract.inputs)
         )
         upstream[contract.contract_id] = reached
-        definition = definitions.get((contract.type_id, contract.type_version))
-        if contract.enabled and (
-            contract.type_id
-            in {
-                "opening.single_contact",
-                "opening.dual_contact",
-                "communication.call_active",
-                "climate.toilet_event",
-            }
-            or definition is not None
-            and (definition.machine is not None or event_rule(definition.model_dump(mode="json")))
-        ):
+        if protected_kind(contract, definitions):
+            protected_contracts.add(contract.contract_id)
             protected.update(reached)
-    # A protected source's liveness/monitor/reference changes are inputs too.
-    pending = list(protected)
-    while pending:
-        source = sources[pending.pop()]
-        for ref in (source.freshness.liveness_source, dependencies[source.dependency_id].source_id):
-            if ref and ref not in protected:
-                protected.add(ref)
-                pending.append(ref)
-    command_types = {
+    _close_protected(protected, sources, dependencies)
+    command_types = frozenset(
         (item.type_id, item.type_version)
         for item in config.definitions
         if item.language_version == 6 and item.machine and item.machine.commands
-    }
-    ha_dependencies = {item.dependency_id for item in config.dependencies if item.kind != "mqtt"}
-    requires_ha = (
-        any(
-            contract.enabled
-            and (
-                contract.ha_projection
-                or contract.refresh_plan
-                or (contract.type_id, contract.type_version) in command_types
-            )
-            for contract in config.contracts
-        )
-        or bool(
-            config.notifications
-            and (config.notifications.signal.enabled or config.notifications.configuration.enabled)
-        )
-        or any(
-            (binding.source_id in required or binding.adapter.kind == "ha_calendar")
-            and (
-                binding.adapter.kind.startswith("ha_")
-                or binding.adapter.kind == "connectivity"
-                and sources[binding.source_id].dependency_id in ha_dependencies
-            )
-            for binding in config.bindings
-        )
     )
+    ha_contracts = sum(ha_contract(contract, command_types) for contract in config.contracts)
+    requires_ha_other = _requires_ha_other(config, sources, required)
+    alarm_contracts = sum(alarm_contract(contract) for contract in config.contracts)
+    alarm_other = (
+        any(b.adapter.calendar or b.adapter.kind == "manual" for b in config.bindings)
+        or any(d.machine and d.machine.unknown_deadline for d in config.definitions)
+        or any(s.value_origin for s in config.sources)
+    )
+    source_users: defaultdict[str, int] = defaultdict(int)
+    refresh_readers: defaultdict[str, set[str]] = defaultdict(set)
+    for contract in config.contracts:
+        for source_id in direct_sources(contract, lookup):
+            source_users[source_id] += 1
+        for ref in refresh_refs(contract):
+            try:
+                target = (references.get(ref) or resolve(ref))[0]
+            except ValueError:
+                continue
+            refresh_readers[target].add(contract.contract_id)
     return RevisionPlan(
         config,
         references,
@@ -230,7 +216,7 @@ def build(config: RegistryConfig) -> RevisionPlan:
         dependencies,
         required,
         protected,
-        requires_ha,
+        ha_contracts > 0 or requires_ha_other,
         order,
         {contract.contract_id: index for index, contract in enumerate(order)},
         sum(contract.enabled for contract in order),
@@ -266,18 +252,123 @@ def build(config: RegistryConfig) -> RevisionPlan:
         tuple(contract.contract_id for contract in order),
         {c.contract_id: c.display_name or c.contract_id for c in order},
         {f"sensor:{s.source_id}" for s in config.sources if s.sensor_profile},
-        any(b.adapter.calendar or b.adapter.kind == "manual" for b in config.bindings)
-        or any(d.machine and d.machine.unknown_deadline for d in config.definitions)
-        or any(s.value_origin for s in config.sources)
-        or any(
-            c.enabled
-            and c.type_id
-            in {"opening.dual_contact", "opening.single_contact", "opening_zone.facts"}
-            for c in order
-        ),
+        alarm_contracts > 0 or alarm_other,
         {contract.contract_id: index for index, contract in enumerate(config.contracts)},
         {source.source_id: index for index, source in enumerate(config.sources)},
         {binding.binding_id: index for index, binding in enumerate(config.bindings)},
+        dict(source_users),
+        protected_base,
+        frozenset(protected_contracts),
+        command_types,
+        ha_contracts,
+        requires_ha_other,
+        alarm_contracts,
+        alarm_other,
+        sum(evaluation_cost(contract, definitions) for contract in config.contracts),
+        sum(bool(c.enabled and c.ha_projection) for c in config.contracts),
+        {key: index for index, key in enumerate(definitions)},
+        {catalog.catalog_id: index for index, catalog in enumerate(config.catalogs)},
+        dict(refresh_readers),
+    )
+
+
+def refresh_refs(contract: Contract) -> list[str]:
+    plan = contract.refresh_plan
+    if plan is None:
+        return []
+    return [plan.trigger_ref] + ([plan.stop_when.reference()] if plan.stop_when else [])
+
+
+PROTECTED_TYPES = frozenset(
+    {
+        "opening.single_contact",
+        "opening.dual_contact",
+        "communication.call_active",
+        "climate.toilet_event",
+    }
+)
+ALARM_TYPES = frozenset({"opening.dual_contact", "opening.single_contact", "opening_zone.facts"})
+EVALUATION_LIMIT = 8192
+HA_PROJECTION_LIMIT = 256
+
+
+def _event_rule(node: Any) -> bool:
+    if isinstance(node, dict):
+        return (
+            node.get("op") == "event_match"
+            or node.get("op") == "temporal"
+            and node.get("operation") == "edge"
+            or any(_event_rule(value) for value in node.values())
+        )
+    return isinstance(node, (list, tuple)) and any(_event_rule(value) for value in node)
+
+
+def protected_kind(contract: Contract, definitions: Mapping[tuple[str, int], Any]) -> bool:
+    if not contract.enabled:
+        return False
+    definition = definitions.get((contract.type_id, contract.type_version))
+    return contract.type_id in PROTECTED_TYPES or (
+        definition is not None
+        and (definition.machine is not None or _event_rule(definition.model_dump(mode="json")))
+    )
+
+
+def ha_contract(contract: Contract, command_types: frozenset[tuple[str, int]]) -> bool:
+    return contract.enabled and bool(
+        contract.ha_projection
+        or contract.refresh_plan
+        or (contract.type_id, contract.type_version) in command_types
+    )
+
+
+def alarm_contract(contract: Contract) -> bool:
+    return contract.enabled and contract.type_id in ALARM_TYPES
+
+
+def evaluation_cost(contract: Contract, definitions: Mapping[tuple[str, int], Any]) -> int:
+    from .declarative import all_rules
+
+    definition = definitions.get((contract.type_id, contract.type_version))
+    return 2 * len(all_rules(definition)) if contract.enabled and definition is not None else 0
+
+
+def direct_sources(contract: Contract, lookup: Any) -> list[str]:
+    """Sources an enabled contract reads directly (``required_sources`` roots)."""
+    if not contract.enabled:
+        return []
+    return [
+        ref for ref, field_name in map(lookup, (i.ref for i in contract.inputs)) if not field_name
+    ]
+
+
+def _close_protected(
+    protected: set[str], sources: Mapping[str, Source], dependencies: Mapping[str, Any]
+) -> None:
+    # A protected source's liveness/monitor/reference changes are inputs too.
+    pending = list(protected)
+    while pending:
+        source = sources[pending.pop()]
+        for ref in (source.freshness.liveness_source, dependencies[source.dependency_id].source_id):
+            if ref and ref not in protected:
+                protected.add(ref)
+                pending.append(ref)
+
+
+def _requires_ha_other(
+    config: RegistryConfig, sources: Mapping[str, Source], required: set[str]
+) -> bool:
+    ha_dependencies = {item.dependency_id for item in config.dependencies if item.kind != "mqtt"}
+    return bool(
+        config.notifications
+        and (config.notifications.signal.enabled or config.notifications.configuration.enabled)
+    ) or any(
+        (binding.source_id in required or binding.adapter.kind == "ha_calendar")
+        and (
+            binding.adapter.kind.startswith("ha_")
+            or binding.adapter.kind == "connectivity"
+            and sources[binding.source_id].dependency_id in ha_dependencies
+        )
+        for binding in config.bindings
     )
 
 
@@ -396,3 +487,390 @@ def binding_metadata_projection(
 
 slots.CONFIGURATION["source_metadata_projection"] = source_metadata_projection
 slots.CONFIGURATION["binding_metadata_projection"] = binding_metadata_projection
+
+
+class StructureConflict(ValueError):
+    """A global rule failed for one object; the message is the diagnostic code."""
+
+    def __init__(self, code: str, object_id: str) -> None:
+        super().__init__(code)
+        self.code = code
+        self.object_id = object_id
+
+
+class _Keys(Collection[str]):
+    """Membership view over an index; enumeration would scan the inventory."""
+
+    def __init__(
+        self, base: Collection[str], extra: Collection[str] = (), removed: Collection[str] = ()
+    ) -> None:
+        self.base, self.extra, self.removed = base, extra, removed
+
+    def __contains__(self, key: object) -> bool:
+        return (key in self.base or key in self.extra) and key not in self.removed
+
+    def __iter__(self) -> Iterator[str]:
+        raise AssertionError("index membership view enumerated the inventory")
+
+    def __len__(self) -> int:
+        raise AssertionError("index membership view counted the inventory")
+
+
+class _Definitions(Mapping[tuple[str, int], Any]):
+    def __init__(self, plan: RevisionPlan) -> None:
+        self.plan = plan
+
+    def __getitem__(self, key: tuple[str, int]) -> Any:
+        return self.plan.config.definitions[self.plan.definition_positions[key]]
+
+    def __iter__(self) -> Iterator[tuple[str, int]]:
+        raise AssertionError("definition view enumerated the inventory")
+
+    def __len__(self) -> int:
+        return len(self.plan.definition_positions)
+
+
+@dataclass
+class ContractChange:
+    config: RegistryConfig
+    plan: RevisionPlan
+    position: int | None
+    affected: set[str]
+    counters: Counter[str]
+    lineage: set[str] = field(default_factory=set)
+
+
+def _closure(start: str, edges: Mapping[str, set[str]]) -> set[str]:
+    found: set[str] = set()
+    pending = [start]
+    while pending:
+        for item in edges.get(pending.pop(), ()):
+            if item not in found:
+                found.add(item)
+                pending.append(item)
+    return found
+
+
+def _rebucket(
+    index: dict[str, set[str]], key: str, removed: Collection[str], added: Collection[str]
+) -> dict[str, set[str]]:
+    """Copy-on-write update of the buckets this object actually touches."""
+    if not removed and not added:
+        return index
+    result = dict(index)
+    for upstream in removed:
+        bucket = result.get(upstream, set()) - {key}
+        if bucket:
+            result[upstream] = bucket
+        else:
+            result.pop(upstream, None)
+    for upstream in added:
+        result[upstream] = result.get(upstream, set()) | {key}
+    return result
+
+
+def contract_change(
+    current: RevisionPlan, old: Contract | None, new: Contract | None
+) -> ContractChange:
+    """Derive the next plan from one contract insert, update or delete.
+
+    Work is bounded by the edited contract, its references and its dependants.
+    Only topology-moving or deleting edits renumber ranks; counters record it.
+    """
+    if old is None and new is None:
+        raise ValueError("contract_change_empty")
+    counters: Counter[str] = Counter()
+    key = (new or old).contract_id  # type: ignore[union-attr]
+    known = current.contract_rank
+    if old is None and key in known or old is not None and key not in known:
+        raise StructureConflict("duplicate_identity", key)
+    if old is None and key in current.sources:
+        raise StructureConflict("ambiguous_identity", key)
+    ids = _Keys(known, extra={key} if old is None else (), removed={key} if new is None else ())
+    lookup = partial(resolve_indexed_ref, source_ids=current.sources, contract_ids=ids)
+    definitions = _Definitions(current)
+
+    def captured(identity: str) -> bool:
+        # A new identity must not change what an existing reference means.
+        prefix = identity.rpartition(".")[0]
+        while prefix and prefix not in known:
+            prefix = prefix.rpartition(".")[0]
+        if not prefix:
+            return False
+        readers = current.contract_dependents.get(prefix, set()) | current.refresh_readers.get(
+            prefix, set()
+        )
+        for reader in readers:
+            contract = current.order[current.contract_rank[reader]]
+            refs = [item.ref for item in contract.inputs] + refresh_refs(contract)
+            if any(ref == identity or ref.startswith(identity + ".") for ref in refs):
+                return True
+        return False
+
+    if old is None and captured(key):
+        raise StructureConflict("ambiguous_identity", key)
+
+    descendants = _closure(key, current.contract_dependents) if old is not None else set()
+    if new is None:
+        readers = descendants | (current.refresh_readers.get(key, set()) - {key})
+        if readers:
+            raise StructureConflict("object_in_use", key)
+
+    new_refs: dict[str, tuple[str, str | None]] = {}
+    if new is not None:
+        for ref in [item.ref for item in new.inputs] + refresh_refs(new):
+            try:
+                # Always resolve against the current identities: a cached entry
+                # may predate a contract that now owns a longer prefix.
+                new_refs[ref] = lookup(ref)
+            except ValueError:
+                raise StructureConflict("input_reference", key) from None
+            if old is None and ref == key:
+                raise StructureConflict("contract_cycle", key)
+    new_edges = {new_refs[item.ref][0] for item in new.inputs} if new else set()
+    old_edges = {current.references[item.ref][0] for item in old.inputs} if old else set()
+    upstream_contracts = {edge for edge in new_edges if edge in ids}
+    if upstream_contracts & (descendants | {key}):
+        raise StructureConflict("contract_cycle", key)
+
+    contracts = list(current.config.contracts)
+    positions = current.contract_positions
+    position: int | None
+    if old is None:
+        assert new is not None
+        position = len(contracts)
+        contracts.append(new)
+        positions = {**positions, key: position}
+    elif new is None:
+        position = None
+        del contracts[positions[key]]
+        positions = {item.contract_id: index for index, item in enumerate(contracts)}
+        counters["position_rebuild"] += len(contracts)
+    else:
+        position = positions[key]
+        contracts[position] = new
+    config = current.config.model_copy(update={"contracts": tuple(contracts)})
+
+    order = current.order.copy()
+    rank = current.contract_rank
+    if old is None:
+        assert new is not None
+        order.append(new)
+        rank = {**rank, key: len(order) - 1}
+    elif new is None:
+        order.pop(rank[key])
+        rank = {item.contract_id: index for index, item in enumerate(order)}
+        counters["rank_rebuild"] += len(order)
+    elif all(rank[edge] < rank[key] for edge in upstream_contracts):
+        order[rank[key]] = new
+    else:
+        moved = descendants | {key}
+        block = [
+            new if item.contract_id == key else item for item in order if item.contract_id in moved
+        ]
+        order = [item for item in order if item.contract_id not in moved] + block
+        rank = {item.contract_id: index for index, item in enumerate(order)}
+        counters["rank_rebuild"] += len(order)
+
+    inputs_changed = old is None or new is None or old.inputs != new.inputs
+    if config.fingerprint_version >= 2 and new is not None and inputs_changed:
+        depths: dict[str, int] = {}
+
+        def depth(identity: str) -> int:
+            if identity not in depths:
+                contract = order[rank[identity]]
+                depths[identity] = 1 + max(
+                    (
+                        depth(edge)
+                        for item in contract.inputs
+                        if (edge := (new_refs.get(item.ref) or current.references[item.ref])[0])
+                        in ids
+                    ),
+                    default=0,
+                )
+                counters["depth_checked"] += 1
+            return depths[identity]
+
+        for identity in sorted(descendants | {key}, key=rank.__getitem__):
+            if depth(identity) > 64:
+                raise StructureConflict("contract_graph_depth", key)
+
+    contract_dependents = _rebucket(
+        current.contract_dependents, key, old_edges - new_edges, new_edges - old_edges
+    )
+    old_enabled = old_edges if old is not None and old.enabled else set()
+    new_enabled = new_edges if new is not None and new.enabled else set()
+    dependents = _rebucket(
+        current.dependents, key, old_enabled - new_enabled, new_enabled - old_enabled
+    )
+    if new is None:
+        # Never mutate the shared indexes of the previous plan.
+        if key in contract_dependents:
+            contract_dependents = {k: v for k, v in contract_dependents.items() if k != key}
+        if key in dependents:
+            dependents = {k: v for k, v in dependents.items() if k != key}
+    counters["index_buckets"] += len(old_edges ^ new_edges) + len(old_enabled ^ new_enabled)
+    references = current.references
+    if any(references.get(ref) != target for ref, target in new_refs.items()):
+        references = {**references, **new_refs}
+    refresh_readers = _rebucket(
+        current.refresh_readers,
+        key,
+        {_previous_target(current, known, ref) for ref in refresh_refs(old)} - {None}
+        if old
+        else set(),
+        {new_refs[ref][0] for ref in refresh_refs(new)} if new else set(),
+    )
+
+    def roots(contract: Contract | None, resolve: Any) -> Counter[str]:
+        return Counter(direct_sources(contract, resolve)) if contract is not None else Counter()
+
+    removed_roots = roots(old, lambda ref: current.references[ref])
+    added_roots = roots(new, lambda ref: new_refs[ref])
+    source_users = current.source_users
+    required = current.required
+    requires_ha_other = current.requires_ha_other
+    if removed_roots != added_roots:
+        users = Counter(source_users)
+        users.subtract(removed_roots)
+        users.update(added_roots)
+        source_users = {item: count for item, count in users.items() if count > 0}
+        if source_users.keys() != current.source_users.keys():
+            required = _required_closure(source_users, current)
+            requires_ha_other = _requires_ha_other(config, current.sources, required)
+            counters["required_rebuild"] += 1
+
+    was = old is not None and key in current.protected_contracts
+    now = new is not None and protected_kind(new, definitions)
+    protected_contracts = current.protected_contracts
+    protected = current.protected
+    if was or now or inputs_changed and descendants & protected_contracts:
+        protected_contracts = (protected_contracts - {key}) | ({key} if now else set())
+        protected = _protected_closure(current, protected_contracts, order, rank, new_refs)
+        counters["protected_rebuild"] += 1
+
+    def delta(function: Any) -> int:
+        return (function(new) if new is not None else 0) - (function(old) if old is not None else 0)
+
+    cost = current.evaluation_cost + delta(lambda c: evaluation_cost(c, definitions))
+    if cost > EVALUATION_LIMIT and delta(lambda c: evaluation_cost(c, definitions)) > 0:
+        raise StructureConflict("registry_evaluation_limit", key)
+    projected = current.ha_projected + delta(lambda c: int(c.enabled and c.ha_projection))
+    if projected > HA_PROJECTION_LIMIT and delta(lambda c: int(c.enabled and c.ha_projection)) > 0:
+        raise StructureConflict("ha_projection_limit", key)
+    ha_contracts = current.ha_contracts + delta(
+        lambda c: int(ha_contract(c, current.command_types))
+    )
+    alarm_contracts = current.alarm_contracts + delta(lambda c: int(alarm_contract(c)))
+
+    refresh_contracts = current.refresh_contracts
+    if (old is not None and old.refresh_plan) or (new is not None and new.refresh_plan):
+        listed = [c for c in refresh_contracts if c.contract_id != key]
+        if new is not None and new.enabled and new.refresh_plan is not None:
+            listed.append(new)
+        refresh_contracts = tuple(sorted(listed, key=lambda c: positions[c.contract_id]))
+    refresh_bindings = (
+        current.refresh_bindings
+        if refresh_contracts is current.refresh_contracts
+        else {
+            target: current.bindings[current.by_source[target]]
+            for contract in refresh_contracts
+            if contract.refresh_plan
+            for target in contract.refresh_plan.targets
+        }
+    )
+    names = dict(current.contract_names)
+    names.pop(key, None)
+    if new is not None:
+        names[key] = new.display_name or key
+    plan = replace(
+        current,
+        config=config,
+        references=references,
+        required=required,
+        protected=protected,
+        requires_ha=ha_contracts > 0 or requires_ha_other,
+        order=order,
+        contract_rank=rank,
+        enabled_contracts=current.enabled_contracts + delta(lambda c: int(c.enabled)),
+        dependents=dependents,
+        contract_dependents=contract_dependents,
+        refresh_contracts=refresh_contracts,
+        refresh_bindings=refresh_bindings,
+        contract_ids=current.contract_ids
+        if rank is current.contract_rank
+        else tuple(item.contract_id for item in order),
+        contract_names=names,
+        scheduled_alarms=alarm_contracts > 0 or current.alarm_other,
+        contract_positions=positions,
+        source_users=source_users,
+        protected_contracts=protected_contracts,
+        ha_contracts=ha_contracts,
+        requires_ha_other=requires_ha_other,
+        alarm_contracts=alarm_contracts,
+        evaluation_cost=cost,
+        ha_projected=projected,
+        refresh_readers=refresh_readers,
+    )
+    affected = plan.affected({key}) if new is not None else set()
+    # Lineage fingerprints follow every reader, enabled or not.
+    lineage = {key} | _closure(key, contract_dependents) if new is not None else set()
+    return ContractChange(config, plan, position, affected, counters, lineage)
+
+
+def _previous_target(plan: RevisionPlan, known: Collection[str], ref: str) -> Any:
+    found = plan.references.get(ref)
+    if found is not None:
+        return found[0]
+    try:
+        return resolve_indexed_ref(ref, source_ids=plan.sources, contract_ids=known)[0]
+    except ValueError:
+        return None
+
+
+def _required_closure(users: Mapping[str, int], plan: RevisionPlan) -> set[str]:
+    needed = set(users)
+    pending = list(needed)
+    while pending:
+        source = plan.sources[pending.pop()]
+        reference = source.sensor_profile.stuck.reference if source.sensor_profile else None
+        for ref in (
+            source.freshness.liveness_source,
+            plan.dependencies[source.dependency_id].source_id,
+            reference.ref if reference else None,
+        ):
+            if ref and ref not in needed:
+                needed.add(ref)
+                pending.append(ref)
+    return needed
+
+
+def _protected_closure(
+    plan: RevisionPlan,
+    protected_contracts: frozenset[str],
+    order: list[Contract],
+    rank: Mapping[str, int],
+    new_refs: Mapping[str, tuple[str, str | None]],
+) -> set[str]:
+    """Sources reached by protected contracts; walks only their upstream graph."""
+    reached: dict[str, set[str]] = {}
+
+    def upstream(identity: str) -> set[str]:
+        if identity in plan.sources:
+            return {identity}
+        if identity not in reached:
+            reached[identity] = set()
+            contract = order[rank[identity]]
+            reached[identity] = set().union(
+                *(
+                    upstream((new_refs.get(item.ref) or plan.references[item.ref])[0])
+                    for item in contract.inputs
+                )
+            )
+        return reached[identity]
+
+    protected = set(plan.protected_base)
+    for identity in protected_contracts:
+        protected |= upstream(identity)
+    _close_protected(protected, plan.sources, plan.dependencies)
+    return protected

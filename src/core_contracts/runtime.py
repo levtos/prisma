@@ -1842,6 +1842,8 @@ class Runtime:
         affected_contracts: set[str] | None = None,
         changed_sources: set[str] | None = None,
         reassessment: bool = False,
+        removed_contracts: set[str] | None = None,
+        projected: bool = False,
     ) -> set[str]:
         """Return transaction-local failures after discarding their staged producer effects."""
         evaluation_errors: set[str] = set()
@@ -1851,7 +1853,11 @@ class Runtime:
         roots = ({trigger_source} if trigger_source is not None else set()) | (
             changed_sources or set()
         )
-        timer_roots = self._due_roots(state, config, now)
+        # An object save evaluates its projected revision before the commit
+        # publishes it; the committed deadline index still names the old one.
+        timer_roots = self._due_roots(
+            state, config, now, revision=self.state.active_revision if projected else None
+        )
         incremental = (
             self.reuse_unaffected
             and (
@@ -1861,7 +1867,7 @@ class Runtime:
                 and trigger_source is not None
             )
             and machine_override is None
-            and state.active_revision == self.state.active_revision
+            and (projected or state.active_revision == self.state.active_revision)
             and timer_roots is not None
         )
         state.allow_row_mutations("service_state", "service_job")
@@ -1912,7 +1918,10 @@ class Runtime:
             assert timer_roots is not None
             selected = structure.selected(affected | structure.affected(timer_roots))
             self.evaluation_stats["reused"] = structure.enabled_contracts - len(selected)
-            removed: set[str] = set()
+            # An object save deletes one contract without a full reevaluation.
+            removed: set[str] = {key for key in removed_contracts or () if key in current_contracts}
+            for key in removed:
+                del current_contracts[key]
         else:
             selected = order
             removed = current_contracts.keys() - {c.contract_id for c in order if c.enabled}
@@ -2177,7 +2186,15 @@ class Runtime:
 
     def _dispose(self, contract: Contract, node: dict[str, Any], state: State) -> None:
         config = self.config
-        types = registry_types(config, self.types) if config else self.types
+        # A cached revision plan carries the same compiled registry.
+        cached = self._plans.get(self._evaluation_key(self.state)) if config else None
+        types = (
+            cached.types
+            if cached is not None
+            else registry_types(config, self.types)
+            if config
+            else self.types
+        )
         producer = types.get(contract.type_id, contract.type_version).evaluate
         if isinstance(producer, Producer) and node.get("producer_epoch") == state.epoch_id:
             try:
@@ -2548,11 +2565,14 @@ class Runtime:
             changed.add(binding.source_id)
         return changed
 
-    def _due_roots(self, state: State, config: RegistryConfig, now: datetime) -> set[str] | None:
+    def _due_roots(
+        self, state: State, config: RegistryConfig, now: datetime, *, revision: int | None = None
+    ) -> set[str] | None:
         index = self._deadlines
         if (
             index is None
-            or index.revision != (state.active_revision, state.epoch_id)
+            or index.revision
+            != (state.active_revision if revision is None else revision, state.epoch_id)
             or now < self._deadline_clock
         ):
             return None

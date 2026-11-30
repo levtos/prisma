@@ -37,6 +37,7 @@ from .object_storage import (
     load_registry_document,
     read_catalog_editor_rows,
     read_object,
+    read_objects,
     require_object_versions,
 )
 from .operations import OperationsSettings
@@ -283,8 +284,9 @@ class State(BaseModel):
         )
 
     def project_registry(
-        self, config: Any, *, collection: str, position: int, payload: Any
+        self, config: Any, *, collection: str, position: int, payload: Any, delete: bool = False
     ) -> None:
+        """Advance the in-memory active document by one row insert, update or delete."""
         current = self.peek("registry_revision", str(self.active_revision))
         if current is None:
             raise ValueError("object_storage_invalid_projection")
@@ -292,8 +294,13 @@ class State(BaseModel):
         key = str(self.active_revision)
         owner = Owner(self._changes, "registry_revision", key, shared=True)
         previous_document = current["config"]
-        entries = RowList(previous_document[collection], owner)
-        list.__setitem__(entries, position, detached(payload, owner))
+        entries = RowList(previous_document.get(collection, ()), owner)
+        if delete:
+            list.__delitem__(entries, position)
+        elif position == len(entries):
+            list.append(entries, detached(payload, owner))
+        else:
+            list.__setitem__(entries, position, detached(payload, owner))
         document = {**previous_document, collection: entries}
         self.tables["registry_revision"][key] = detached(
             {"revision": self.active_revision, "config": document}, owner, share_frozen=True
@@ -1102,6 +1109,16 @@ class PostgresStore:
         if not self.object_storage or self.pool is None:
             raise PersistenceUnavailable("persistence_unavailable")
         return await read_object(self.pool, target)
+
+    async def object_rows(self, targets: list[ObjectKey]) -> dict[ObjectKey, ObjectRow]:
+        """Exactly these rows with their versions; one query per touched table."""
+        if not self.object_storage or self.pool is None:
+            raise PersistenceUnavailable("persistence_unavailable")
+        if not isinstance(self.pool, asyncpg.Pool):
+            return await read_objects(self.pool, targets)
+        async with self.pool.acquire() as connection:
+            async with connection.transaction(isolation="repeatable_read", readonly=True):
+                return await read_objects(connection, targets)
 
     async def object_page(
         self,

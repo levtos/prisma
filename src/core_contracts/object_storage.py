@@ -215,7 +215,7 @@ async def read_object(
 
 
 async def read_objects(
-    connection: asyncpg.Connection[Any], targets: Iterable[ObjectKey]
+    connection: asyncpg.Connection[Any] | PoolConnectionProxy[Any], targets: Iterable[ObjectKey]
 ) -> dict[ObjectKey, ObjectRow]:
     """Read exactly the supplied keys, with one query per touched table."""
     groups: defaultdict[ObjectKind, list[ObjectKey]] = defaultdict(list)
@@ -357,27 +357,41 @@ def _decode_catalog_snapshot(rows: list[asyncpg.Record]) -> dict[str, dict[str, 
 async def _write_objects(
     connection: asyncpg.Connection[Any],
     version: int,
-    writes: list[tuple[ObjectKey, str | None]],
+    writes: list[tuple[ObjectKey, str | None, bool]],
 ) -> None:
     insertions: defaultdict[ObjectKind, list[tuple[Any, ...]]] = defaultdict(list)
+    updates: defaultdict[ObjectKind, list[tuple[Any, ...]]] = defaultdict(list)
     deletions: defaultdict[ObjectKind, list[tuple[Any, ...]]] = defaultdict(list)
-    for target, payload in writes:
+    for target, payload, existing in writes:
         key = (target.scope, target.key) if target.scope else (target.key,)
-        if payload is not None:
-            insertions[target.kind].append((*key, version, payload))
-        else:
+        if payload is None:
             deletions[target.kind].append(key)
+        elif existing and target.kind != ObjectKind.CATALOG_ENTRY:
+            updates[target.kind].append((version, payload, *key))
+        else:
+            insertions[target.kind].append((*key, version, payload))
+    for kind, rows in updates.items():
+        await connection.executemany(
+            f"UPDATE {kind.table} SET row_version=$1,payload=$2 WHERE key=$3", rows
+        )
     for kind, rows in deletions.items():
         predicate = "catalog_key=$1 AND key=$2" if kind == ObjectKind.CATALOG_ENTRY else "key=$1"
         await connection.executemany(f"DELETE FROM {kind.table} WHERE {predicate}", rows)
     for kind, rows in insertions.items():
-        cols = "catalog_key,key" if kind == ObjectKind.CATALOG_ENTRY else "key"
-        arguments = "$1,$2,$3,$4" if kind == ObjectKind.CATALOG_ENTRY else "$1,$2,$3"
+        if kind == ObjectKind.CATALOG_ENTRY:
+            statement = (
+                f"INSERT INTO {kind.table} (catalog_key,key,row_version,payload)"
+                " VALUES ($1,$2,$3,$4) ON CONFLICT (catalog_key,key) DO UPDATE"
+            )
+        else:
+            # Only a new row needs a position: it follows every existing row.
+            statement = (
+                f"INSERT INTO {kind.table} (key,row_version,payload,position)"
+                f" VALUES ($1,$2,$3,(SELECT COALESCE(max(position)+1,0) FROM {kind.table}))"
+                " ON CONFLICT (key) DO UPDATE"
+            )
         await connection.executemany(
-            f"INSERT INTO {kind.table} ({cols},row_version,payload) VALUES ({arguments})"
-            f" ON CONFLICT ({cols}) DO UPDATE"
-            " SET row_version=EXCLUDED.row_version,payload=EXCLUDED.payload",
-            rows,
+            statement + " SET row_version=EXCLUDED.row_version,payload=EXCLUDED.payload", rows
         )
 
 
@@ -421,7 +435,7 @@ async def apply_object_changes(
             before = None if row is None else canonical(row.payload)
             after = None if change.delete else canonical(change.payload)
             if before != after:
-                writes.append((target, after))
+                writes.append((target, after, row is not None))
                 log.append(
                     (
                         version,

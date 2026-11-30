@@ -23,6 +23,7 @@ from .object_storage import ObjectKey, ObjectKind
 from .operations import OperationsFile
 from .registry import RegistryConfig
 from .registry_metadata import MetadataPreviews, MetadataRequest, MetadataSave, SaveMetadata
+from .registry_objects import ObjectPreviews, ObjectRequest, ObjectSave, SaveObject
 from .retention import EvidenceOutsideRetention
 from .runtime import Runtime
 from .security import RateLimiter, Tokens
@@ -94,6 +95,7 @@ PARAMETERIZED_ROUTES = (
         r"registry/objects/(?:contract|source|binding)/[^/]+/metadata/(preview|save)",
         "registry/objects/{kind}/{id}/metadata",
     ),
+    (r"registry/objects/contract/[^/]+/(preview|save)", "registry/objects/{kind}/{id}/change"),
     (r"registry/activation-requests/.+", "registry/activation-requests/{id}"),
     (r"work/jobs/[0-9A-Fa-f-]{36}(?:/result)?", "work/jobs/{id}"),
     (r"registry/continuations/[^/]+(?:/(decisions|finish|cancel))?", "registry/continuations/{id}"),
@@ -148,6 +150,7 @@ class API:
         self._metadata_lock = asyncio.Lock()
         self._metadata: dict[str, tuple[RegistryConfig | None, str]] = {}
         self._metadata_previews = MetadataPreviews()
+        self._object_previews = ObjectPreviews()
         self.sockets: set[web.WebSocketResponse] = set()
         self.title_reader: Callable[[], Awaitable[dict[str, Any]]] | None = None
 
@@ -1222,6 +1225,9 @@ class API:
         )
 
     async def write_registry_object(self, request: web.Request, path: str) -> web.Response:
+        whole = re.fullmatch(r"registry/objects/(contract)/([^/]+)/(preview|save)", path)
+        if whole is not None:
+            return await self.save_registry_object(request, *whole.groups())
         match = re.fullmatch(
             r"registry/objects/(contract|source|binding)/([^/]+)/metadata/(preview|save)", path
         )
@@ -1244,6 +1250,30 @@ class API:
                 ),
             )
             self._metadata_previews.plans.pop(command.preview_id, None)
+        return web.Response(text=canonical(result), content_type="application/json")
+
+    async def save_registry_object(
+        self, request: web.Request, kind: str, key: str, operation: str
+    ) -> web.Response:
+        """Complete object rows: preview, then save exactly the previewed plan."""
+        if getattr(self.runtime.store, "object_storage", False) is not True:
+            raise web.HTTPNotFound()
+        target = ObjectKey(ObjectKind(kind), key)
+        body = await self.object_body(request)
+        actor = request["actor"]
+        if operation == "preview":
+            result = await self._object_previews.preview(
+                self.runtime, target, ObjectRequest.model_validate(body), actor
+            )
+        else:
+            command = ObjectSave.model_validate(body)
+            result = await self.runtime.submit(
+                "registry_object_save",
+                SaveObject(
+                    target, command, actor, self._object_previews.plans.get(command.preview_id)
+                ),
+            )
+            self._object_previews.plans.pop(command.preview_id, None)
         return web.Response(text=canonical(result), content_type="application/json")
 
     async def websocket(self, request: web.Request) -> web.WebSocketResponse:
