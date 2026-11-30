@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 import asyncpg
 
@@ -73,6 +74,90 @@ class ObjectKey:
 class ObjectRow:
     version: int
     payload: Any
+
+
+async def list_objects(
+    reader: asyncpg.Connection[Any] | asyncpg.Pool[Any],
+    kind: ObjectKind,
+    *,
+    limit: int,
+    query: str,
+    sort: Literal["key", "name"],
+    cursor: str,
+    enabled: str,
+    object_type: str,
+) -> dict[str, Any]:
+    type_field = {
+        ObjectKind.CONTRACT: ["type_id"],
+        ObjectKind.SOURCE: ["source_type"],
+        ObjectKind.BINDING: ["adapter", "kind"],
+    }.get(kind)
+    if (
+        kind == ObjectKind.CATALOG_ENTRY
+        or not 1 <= limit <= 100
+        or len(query) > 250
+        or len(cursor) > 4096
+        or len(object_type) > 128
+        or object_type
+        and not type_field
+        or enabled not in {"", "true", "false"}
+        or enabled
+        and kind != ObjectKind.CONTRACT
+    ):
+        raise ValueError("object_page_invalid")
+    after = None
+    if cursor:
+        try:
+            marker = json.loads(base64.b64decode(cursor, altchars=b"-_", validate=True))
+            if (
+                not isinstance(marker, list)
+                or len(marker) != 3
+                or marker[0] != sort
+                or not all(isinstance(part, str) for part in marker)
+            ):
+                raise ValueError()
+            after = marker[1:]
+        except ValueError:
+            raise ValueError("object_page_invalid") from None
+    sort_key = (
+        "lower(COALESCE(NULLIF(payload->>'display_name',''),key))" if sort == "name" else "key"
+    )
+    page = await reader.fetchrow(
+        f"""WITH matches AS NOT MATERIALIZED (
+            SELECT key COLLATE "C" AS key, {sort_key} COLLATE "C" AS sort_key, row_version, payload
+            FROM {kind.table}
+            WHERE ($1='' OR strpos(lower(key),lower($1))>0
+                        OR strpos(lower(payload->>'display_name'),lower($1))>0)
+              AND ($2='' OR payload->>'enabled'=$2)
+              AND ($3='' OR payload #>> $4::text[]=$3)
+        ), page AS (
+            SELECT key,sort_key,row_version,payload FROM matches
+            WHERE $5::text IS NULL OR (sort_key,key)>($5,$6::text)
+            ORDER BY sort_key,key LIMIT $7::int + 1
+        )
+        SELECT (SELECT count(*) FROM matches) AS total,
+               (SELECT count(*) FROM page)>$7 AS has_more,
+               COALESCE((
+                   SELECT jsonb_agg(to_jsonb(visible) ORDER BY sort_key,key)
+                   FROM (SELECT * FROM page ORDER BY sort_key,key LIMIT $7) AS visible
+               ), '[]'::jsonb) AS items""",
+        query,
+        enabled,
+        object_type,
+        type_field,
+        after[0] if after else None,
+        after[1] if after else None,
+        limit,
+    )
+    assert page is not None
+    items = json.loads(page["items"])
+    next_cursor = None
+    if page["has_more"]:
+        marker = canonical([sort, items[-1]["sort_key"], items[-1]["key"]])
+        next_cursor = base64.urlsafe_b64encode(marker.encode()).decode()
+    for item in items:
+        del item["sort_key"]
+    return {"items": items, "total": page["total"], "next_cursor": next_cursor}
 
 
 @dataclass(frozen=True)
