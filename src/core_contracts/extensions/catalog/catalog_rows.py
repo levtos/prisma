@@ -11,7 +11,7 @@ looked up an affected key, all in one commit.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, cast
@@ -437,56 +437,103 @@ async def publish_rows(
     receipt: tuple[str, str, dict[str, Any]],
 ) -> dict[str, Any]:
     """Write planned rows, history, head projection and reevaluation in one commit."""
+    result = plan_result(plan)
+    if not plan.rows:
+        return result
+    await publish_many(
+        runtime,
+        state,
+        config,
+        [(catalog, plan, expected)],
+        actor=actor,
+        now=now,
+        request_id=request_id,
+        reason=reason,
+        receipt=receipt,
+        result=result,
+    )
+    return result
+
+
+async def publish_many(
+    runtime: Runtime,
+    state: State,
+    config: RegistryConfig,
+    plans: Sequence[tuple[ManagedCatalog, RowsPlan, Mapping[str, int | None]]],
+    *,
+    actor: Any,
+    now: datetime,
+    request_id: str,
+    reason: str,
+    receipt: tuple[str, str, dict[str, Any]],
+    result: dict[str, Any],
+) -> None:
+    """Rows of one or more catalogs, their history and head projections, the
+    reevaluation of contracts that looked up an affected key and the receipt
+    commit together. The caller's ``result`` gains the publication sequence."""
     from core_contracts.object_storage import ObjectWrite
 
     from .managed_catalog import affected_contracts, head, invalidate
 
-    result = plan_result(plan)
-    if not plan.rows:
-        return result
-    old = head(state, catalog)
     table, receipt_key, record = receipt
     try:
-        revision_key = f"{plan.catalog_key}:{plan.revision}"
-        state.tables["catalog_content_revision"][revision_key] = {
-            "catalog": plan.catalog_key,
-            "revision": plan.revision,
-            "parent_revision": old["revision"],
-            "request_id": request_id,
-            "actor": actor,
-            "at": now.isoformat(),
-            "reason": reason,
-            "changed": sorted(plan.rows),
-            "affected": plan.affected,
-        }
-        for key, row in plan.rows.items():
-            state.tables["catalog_entry_revision"][f"{revision_key}:{key}"] = {
+        changes: list[ObjectChange] = []
+        states: list[tuple[str, dict[str, Any]]] = []
+        effects = []
+        for catalog, plan, expected in plans:
+            if not plan.rows:
+                continue
+            old = head(state, catalog)
+            revision_key = f"{plan.catalog_key}:{plan.revision}"
+            state.tables["catalog_content_revision"][revision_key] = {
                 "catalog": plan.catalog_key,
                 "revision": plan.revision,
-                "identity": key,
-                "entry": row,
+                "parent_revision": old["revision"],
+                "request_id": request_id,
+                "actor": actor,
+                "at": now.isoformat(),
+                "reason": reason,
+                "changed": sorted(plan.rows),
+                "affected": plan.affected,
             }
-        # The truth path keeps one in-memory head; only the edited keys change.
-        state.tables["catalog_head"][plan.catalog_key] = {
-            **old,
-            "revision": plan.revision,
-            "entries": {**old["entries"], **plan.rows},
-        }
-        catalog_state = {k: v for k, v in old.items() if k != "entries"} | {
-            "revision": plan.revision
-        }
-        changes = tuple(
-            ObjectChange(
-                ObjectKey(ObjectKind.CATALOG_ENTRY, key, plan.catalog_key),
-                expected.get(key),
-                row,
+            for key, row in plan.rows.items():
+                state.tables["catalog_entry_revision"][f"{revision_key}:{key}"] = {
+                    "catalog": plan.catalog_key,
+                    "revision": plan.revision,
+                    "identity": key,
+                    "entry": row,
+                }
+            # The truth path keeps one in-memory head; only the edited keys change.
+            state.tables["catalog_head"][plan.catalog_key] = {
+                **old,
+                "revision": plan.revision,
+                "entries": {**old["entries"], **plan.rows},
+            }
+            states.append(
+                (
+                    plan.catalog_key,
+                    {k: v for k, v in old.items() if k != "entries"} | {"revision": plan.revision},
+                )
             )
-            for key, row in sorted(plan.rows.items())
-        )
+            changes += [
+                ObjectChange(
+                    ObjectKey(ObjectKind.CATALOG_ENTRY, key, plan.catalog_key),
+                    expected.get(key),
+                    row,
+                )
+                for key, row in sorted(plan.rows.items())
+            ]
+            if plan.affected:
+                effects.append(plan_result(plan))
+        if not changes:
+            return
         projection = runtime.stage_counter_projection(state, config)
-        if plan.affected:
-            selected = affected_contracts(state, result)
-            latches = invalidate(state, result, runtime.latches)
+        if effects:
+            selected: set[str] = set()
+            latches = runtime.latches
+            for effect in effects:
+                selected |= affected_contracts(state, effect)
+                latches = invalidate(state, effect, latches)
             failures = runtime._evaluate(
                 state,
                 config,
@@ -501,9 +548,9 @@ async def publish_rows(
         state.tables[table][receipt_key] = {**record, "result": result}
         await runtime._commit(
             state,
-            publication=bool(plan.affected),
+            publication=bool(effects),
             object_write=ObjectWrite(
-                changes, actor or {}, now, catalog_states=((plan.catalog_key, catalog_state),)
+                tuple(changes), actor or {}, now, catalog_states=tuple(states)
             ),
             registry_projection=projection,
         )
@@ -520,7 +567,32 @@ async def publish_rows(
         raise
     runtime.revision_changed.set()
     runtime.mqtt_revision_changed.set()
-    return result
+
+
+def estimate(state: Any, config: Any, request: Any) -> dict[str, Any]:
+    """Plan-time estimate without database reads (title sync preview).
+
+    Uses only in-memory rows and sightings of the requested keys; the apply
+    step gathers variants and versions and is authoritative.
+    """
+    from .managed_catalog import definition, head_key
+
+    catalog = definition(config, request.catalog_id, request.definition_version)
+    key = head_key(catalog)
+    rows_request = RowsRequest.model_construct(
+        catalog_id=request.catalog_id,
+        definition_version=request.definition_version,
+        reason=request.reason,
+        changes=tuple(request.changes),
+        row_versions={},
+    )
+    discovered = {}
+    for identity in {identity_of(c) for c in request.changes} | masters_of(request.changes):
+        sighting = state.peek("catalog_sighting", f"{key}:{identity}")
+        if sighting and (sighting.get("master_key") or sighting.get("hierarchy_master")):
+            discovered[identity] = sighting
+    plan = compute(state, catalog, rows_request, Context({}, frozenset(), discovered))
+    return plan_result(plan)
 
 
 async def legacy_write(
