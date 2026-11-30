@@ -2,6 +2,7 @@
 
 ## 1.0.0b38 - Objektweises Speichern (in Vorbereitung)
 
+- Die Migrationsprüfung vergleicht über 27 Prüfpunkte Wahrheiten, Nebenwirkungen und die Home-Assistant-Projektion nach dem Neustart.
 - Import- und Aktivierungsvorschauen bleiben gültig, wenn sich zwischenzeitlich nur der Laufzeitkontext ändert.
 - Bei der Umstellung sichert Wuschel den bisherigen Datenbankstand automatisch. Du kannst ihn über die App-Option „Datenbankstand für b37 wiederherstellen“ zurückholen.
 - Der Titelabgleich zeigt, wie lange er läuft. Beim Schließen oder Seitenwechsel arbeitet er weiter.
