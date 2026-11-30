@@ -218,6 +218,15 @@ async def test_projection_cache_rebuilds_only_the_saved_contract_row(runtime, co
     assert cache.rebuilt == 1
     assert cache.fields_rebuilt == 3
     assert {row["name"] for row in rows} >= {"Synthetic renamed"}
+    # Equivalent to a cache built from scratch for the same configuration.
+    assert rows == ProjectionCache().snapshot(view)["contracts"]
+    cache.acknowledge()
+    # Another type basis may change every schema: all rows are rebuilt.
+    view.types = copy.copy(view.types)
+    view.config = view.config.model_copy()
+    cache.snapshot(view)
+    assert cache.fields_rebuilt == 5
+    assert cache.rebuilt == 2
 
 
 async def test_projection_worker_initial_send_update_ack_and_disconnect():

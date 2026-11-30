@@ -27,6 +27,8 @@ class ProjectionCache:
         self._pending: dict[str, tuple[Any, dict[str, Any]]] = {}
         # Per contract object: its projection fields (None when not projected).
         self._by_contract: dict[str, tuple[Any, ProjectionFields | None]] = {}
+        # Type base and definitions the cached fields were compiled against.
+        self._types: tuple[Any, Any] | None = None
         self.rebuilt = 0
         self.fields_rebuilt = 0
 
@@ -74,10 +76,17 @@ class ProjectionCache:
         if config is None:
             dropped = set(self._by_contract)
             self._by_contract = {}
+            self._types = None
             return [], dropped
         types = None
         previous, current = self._by_contract, {}
         changed: set[str] = set()
+        basis = (runtime.types, config.definitions)
+        if self._types is None or self._types[0] is not basis[0] or self._types[1] != basis[1]:
+            # A changed type definition can change every schema: rebuild all rows.
+            previous = {}
+            changed |= self._by_contract.keys()
+        self._types = basis
         fields: list[ProjectionFields] = []
         for contract in config.contracts:
             key = contract.contract_id
