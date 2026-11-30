@@ -43,6 +43,7 @@ async def test_catalog_pages_match_legacy_and_use_one_indexed_query_at_scale(
                         change(master),
                         change("Synthetic Variant", classification=None, master_key=master),
                         change("Synthetic Unassigned", classification=None),
+                        change("Synthetic Äpfel"),
                     ],
                 )
             },
@@ -119,6 +120,9 @@ async def test_catalog_pages_match_legacy_and_use_one_indexed_query_at_scale(
             assert response.status == 200
             assert await response.json() == {**reference, "total": len(reference["items"])}
             assert len(calls) == before + 1
+        umlaut = await client.get(url, params={**query, "q": "äPFEL"}, headers=admin)
+        assert umlaut.status == 200
+        assert [row["key"] for row in (await umlaut.json())["items"]] == ["Synthetic Äpfel"]
         queue.assert_not_called()
 
         await store.writer.execute(
