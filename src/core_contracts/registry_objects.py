@@ -60,8 +60,9 @@ class ObjectPreview:
     owner: str
     change: ObjectChange
     read_versions: dict[ObjectKey, int | None]
-    old: Contract | None
-    new: Contract | None
+    old: Any
+    new: Any
+    readers: frozenset[str] = frozenset()
 
 
 @dataclass
@@ -102,10 +103,22 @@ def _refs(contract: Contract) -> list[str]:
     return refs
 
 
-def contract_neighbourhood(plan: RevisionPlan, key: str, new: Contract | None) -> Neighbourhood:
+def contract_neighbourhood(
+    plan: RevisionPlan,
+    key: str,
+    new: Contract | None,
+    *,
+    extra_contracts: set[str] | frozenset[str] = frozenset(),
+    extra_sources: set[str] | frozenset[str] = frozenset(),
+) -> Neighbourhood:
     """Objects whose rules the edit can change, plus everything they reference."""
+    from .declarative import all_rules
+    from .declarative_models import ManagedCatalogRule
+    from .registry import resolve_indexed_ref
+    from .revision_plan import _Keys
+
     result = Neighbourhood()
-    resolved = plan.references.get
+    identities = _Keys(plan.contract_rank, {key} if new is not None else ())
 
     def contract(identity: str) -> Contract:
         if identity == key and new is not None:
@@ -113,16 +126,9 @@ def contract_neighbourhood(plan: RevisionPlan, key: str, new: Contract | None) -
         return plan.order[plan.contract_rank[identity]]
 
     def resolve(ref: str) -> tuple[str, str | None] | None:
-        found = resolved(ref)
-        if found is not None:
-            return found
-        from .registry import resolve_indexed_ref
-        from .revision_plan import _Keys
-
+        # Fresh resolution: a cached entry may predate a longer contract prefix.
         try:
-            return resolve_indexed_ref(
-                ref, source_ids=plan.sources, contract_ids=_Keys(plan.contract_rank, {key})
-            )
+            return resolve_indexed_ref(ref, source_ids=plan.sources, contract_ids=identities)
         except ValueError:
             return None  # reported by the subset validation
 
@@ -132,6 +138,14 @@ def contract_neighbourhood(plan: RevisionPlan, key: str, new: Contract | None) -
         result.contracts.add(identity)
         item = contract(identity)
         result.definitions.add((item.type_id, item.type_version))
+        position = plan.definition_positions.get((item.type_id, item.type_version))
+        if position is not None:
+            # Managed catalog lookups in templates validate against their catalog.
+            result.catalogs.update(
+                rule.catalog_id
+                for rule in all_rules(plan.config.definitions[position])
+                if isinstance(rule, ManagedCatalogRule)
+            )
         for ref in _refs(item):
             target = resolve(ref)
             if target is None:
@@ -173,17 +187,12 @@ def contract_neighbourhood(plan: RevisionPlan, key: str, new: Contract | None) -
     if new is not None:
         visit(key)
     if key in plan.contract_rank:
-        readers = set(plan.contract_dependents.get(key, ())) | {
-            item.contract_id
-            for item in plan.refresh_contracts
-            if item.contract_id != key
-            and any(
-                (found := plan.references.get(ref)) is not None and found[0] == key
-                for ref in _refs(item)
-            )
-        }
-        for reader in readers:
+        for reader in readers_of(plan, key):
             visit(reader)
+    for identity in extra_contracts:
+        visit(identity)
+    for identity in extra_sources:
+        add_source(identity)
     result.definitions &= plan.definition_positions.keys()
     result.catalogs &= plan.catalog_positions.keys()
     return result
@@ -315,6 +324,9 @@ class ObjectPreviews:
         if config is None or config.fingerprint_version != 4:
             raise AuthoringError("registry_upgrade_required")
         plan: RevisionPlan = runtime._structure(config)
+        # Plan and active document come from the same committed revision.
+        active = runtime.state.peek("registry_revision", str(runtime.state.active_revision))
+        assert active is not None
         row: ObjectRow | None = await runtime.store.get_object(target)
         if body.row_version != (row.version if row is not None else None):
             raise version_conflict(key, body.row_version, row.version if row else None)
@@ -344,8 +356,6 @@ class ObjectPreviews:
         counters["read_rows"] = len(rows) + 1
         new: Contract | None = None
         if payload is not None:
-            active = runtime.state.peek("registry_revision", str(runtime.state.active_revision))
-            assert active is not None
             subset = _subset_document(active["config"], rows, plan.catalog_positions, key, payload)
             from .validation import validate_document
 
@@ -374,6 +384,7 @@ class ObjectPreviews:
             {item: rows[item].version for item in rows},
             old,
             new,
+            readers_of(plan, key) if old is not None else frozenset(),
         )
         self.last_counters = counters
         affected = sorted(change.affected)
@@ -428,9 +439,9 @@ def stage_contract(
     assert config is not None
     evaluation = runtime._evaluation_plan(runtime.state, config)
     plan = change.plan
-    if change.affected:
+    if change.lineage:
         delta = contract_fingerprint_delta(
-            plan.selected(change.affected),
+            plan.selected(change.lineage),
             contracts=ContractView(plan),
             sources=plan.sources,
             types=evaluation.types,
@@ -458,22 +469,30 @@ def reevaluate(
     runtime: Runtime,
     state: State,
     before: RevisionPlan,
+    projection: Any,
     old_evaluation: EvaluationPlan,
-    new_evaluation: EvaluationPlan,
     affected: set[str],
-    deleted: Contract | None,
+    removed: set[str],
+    *,
+    changed_sources: set[str] | None = None,
+    incompatible_keys: set[str] | frozenset[str] = frozenset(),
 ) -> set[str]:
-    """Preserve compatible stored contexts, then evaluate only affected contracts."""
+    """Preserve compatible stored contexts, then evaluate only affected contracts.
+
+    Runs on the writer state that already carries the projected revision, so
+    configuration, values and receipt commit together (like an activation).
+    """
     from .reconfiguration import (
         apply_context_effects,
         contract_context_effects,
         migrate_fingerprint,
     )
 
+    new_evaluation: EvaluationPlan = projection.evaluation
+    config: RegistryConfig = projection.config
+    plan: RevisionPlan = projection.structure
     latches: dict[str, Any] = runtime.latches
-    existing = [key for key in affected if key in before.contract_rank]
-    if deleted is not None:
-        existing.append(deleted.contract_id)
+    existing = sorted((affected | removed) & before.contract_rank.keys())
     state.detach_rows("node_state", existing)
     effects = []
     for key in existing:
@@ -496,7 +515,7 @@ def reevaluate(
             or {},
             latches=latches,
         )
-    incompatible = set()
+    incompatible = set(incompatible_keys) | removed
     for key in existing:
         old_fp, new_fp = old_evaluation.fingerprints.get(key), new_evaluation.fingerprints.get(key)
         stored = state.tables["node_state"].get(key)
@@ -513,14 +532,14 @@ def reevaluate(
     apply_context_effects(state, effects, latches)
     for key in existing:
         contract = before.order[before.contract_rank[key]]
-        replacement = new_evaluation.fingerprints.get(key)
         node = state.tables["node_state"].get(key, {})
-        current = None if key == (deleted.contract_id if deleted else None) else replacement
+        current = None if key in removed else new_evaluation.fingerprints.get(key)
+        # As in an activation: removed, disabled or redefined producers are disposed.
         if contract.enabled and (current is None or node.get("fingerprint") != current):
             runtime._dispose(contract, node, state)
             node.pop("trace", None)
-    config = runtime.config
-    assert config is not None
+    runtime._structures[id(config)] = plan
+    runtime._cache_evaluation(state, new_evaluation)
     return runtime._evaluate(
         state,
         config,
@@ -528,8 +547,60 @@ def reevaluate(
         reassessment=True,
         initial_latches=latches,
         affected_contracts=affected,
-        removed_contracts={deleted.contract_id} if deleted is not None else set(),
+        changed_sources=changed_sources,
+        removed_contracts=removed,
+        projected=True,
     )
+
+
+def readers_of(plan: RevisionPlan, key: str) -> frozenset[str]:
+    return frozenset(
+        (plan.contract_dependents.get(key, set()) | plan.refresh_readers.get(key, set())) - {key}
+    )
+
+
+async def publish(
+    runtime: Runtime,
+    state: State,
+    *,
+    key: str,
+    receipt_key: str,
+    digest: str,
+    preview: ObjectPreview,
+    actor: dict[str, Any],
+    now: datetime,
+    projection: Any,
+    reevaluation: Any,
+    affected_count: int,
+) -> dict[str, Any]:
+    """Commit row, change log, projection, reevaluated values and receipt at once."""
+    result = {
+        "object_id": key,
+        "row_version": state.active_revision,
+        "affected_contracts": affected_count,
+    }
+    state.tables["activation_receipt"][receipt_key] = {"request_digest": digest, "result": result}
+    try:
+        reevaluation()
+        await runtime._commit(
+            state,
+            publication=True,
+            object_versions=preview.read_versions,
+            object_write=ObjectWrite((preview.change,), actor, now),
+            registry_projection=projection,
+        )
+    except ObjectConflict as error:
+        runtime._plans.pop(runtime._evaluation_key(state), None)
+        raise version_conflict(
+            error.target.key, error.expected_version, error.actual_version
+        ) from error
+    except BaseException:
+        # Never keep an evaluation plan for a revision number that did not commit.
+        runtime._plans.pop(runtime._evaluation_key(state), None)
+        raise
+    runtime.revision_changed.set()
+    runtime.mqtt_revision_changed.set()
+    return result
 
 
 async def save(
@@ -566,6 +637,9 @@ async def save(
         raise version_conflict(
             key, preview.change.expected_version, row.version if row is not None else None
         )
+    if readers_of(before, key) != preview.readers:
+        # A reader appeared or left after the preview validated its field rules.
+        raise AuthoringError("object_readers_changed", object_id=key)
     try:
         change = contract_change(before, preview.old, preview.new)
     except StructureConflict as error:
@@ -574,33 +648,34 @@ async def save(
     projection, old_evaluation = stage_contract(
         runtime, state, change, preview.change.payload, key, old_position
     )
-    result = {"object_id": key, "row_version": state.active_revision}
-    state.tables["activation_receipt"][receipt_key] = {"request_digest": digest, "result": result}
-    try:
-        await runtime._commit(
-            state,
-            object_versions=preview.read_versions,
-            object_write=ObjectWrite((preview.change,), payload.actor, now),
-            registry_projection=projection,
-        )
-    except ObjectConflict as error:
-        raise version_conflict(
-            error.target.key, error.expected_version, error.actual_version
-        ) from error
-    following = runtime.state.live_clone()
-    reevaluate(
-        runtime,
-        following,
-        before,
-        old_evaluation,
-        projection.evaluation,
-        change.affected,
-        preview.old if preview.new is None else None,
+    removed = (
+        {key}
+        if preview.old is not None
+        and preview.old.enabled
+        and (preview.new is None or not preview.new.enabled)
+        else set()
     )
-    await runtime._commit(following, publication=True)
-    runtime.revision_changed.set()
-    runtime.mqtt_revision_changed.set()
-    return {**result, "affected_contracts": len(change.affected)}
+    return await publish(
+        runtime,
+        state,
+        key=key,
+        receipt_key=receipt_key,
+        digest=digest,
+        preview=preview,
+        actor=payload.actor,
+        now=now,
+        projection=projection,
+        reevaluation=lambda: reevaluate(
+            runtime,
+            state,
+            before,
+            projection,
+            old_evaluation,
+            change.affected - removed,
+            removed,
+        ),
+        affected_count=len(change.affected | removed),
+    )
 
 
 slots.OPERATIONS["registry_object_save"] = slots.Operation(save, state="live")

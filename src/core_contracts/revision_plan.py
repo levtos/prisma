@@ -71,6 +71,8 @@ class RevisionPlan:
     ha_projected: int = 0
     definition_positions: dict[tuple[str, int], int] = field(default_factory=dict)
     catalog_positions: dict[str, int] = field(default_factory=dict)
+    # Contracts (enabled or not) whose refresh plan reads a contract field.
+    refresh_readers: dict[str, set[str]] = field(default_factory=dict)
 
     def affected(self, roots: set[str]) -> set[str]:
         affected = set(roots)
@@ -192,9 +194,16 @@ def build(config: RegistryConfig) -> RevisionPlan:
         or any(s.value_origin for s in config.sources)
     )
     source_users: defaultdict[str, int] = defaultdict(int)
+    refresh_readers: defaultdict[str, set[str]] = defaultdict(set)
     for contract in config.contracts:
         for source_id in direct_sources(contract, lookup):
             source_users[source_id] += 1
+        for ref in refresh_refs(contract):
+            try:
+                target = (references.get(ref) or resolve(ref))[0]
+            except ValueError:
+                continue
+            refresh_readers[target].add(contract.contract_id)
     return RevisionPlan(
         config,
         references,
@@ -259,7 +268,15 @@ def build(config: RegistryConfig) -> RevisionPlan:
         sum(bool(c.enabled and c.ha_projection) for c in config.contracts),
         {key: index for index, key in enumerate(definitions)},
         {catalog.catalog_id: index for index, catalog in enumerate(config.catalogs)},
+        dict(refresh_readers),
     )
+
+
+def refresh_refs(contract: Contract) -> list[str]:
+    plan = contract.refresh_plan
+    if plan is None:
+        return []
+    return [plan.trigger_ref] + ([plan.stop_when.reference()] if plan.stop_when else [])
 
 
 PROTECTED_TYPES = frozenset(
@@ -520,6 +537,7 @@ class ContractChange:
     position: int | None
     affected: set[str]
     counters: Counter[str]
+    lineage: set[str] = field(default_factory=set)
 
 
 def _closure(start: str, edges: Mapping[str, set[str]]) -> set[str]:
@@ -579,16 +597,12 @@ def contract_change(
             prefix = prefix.rpartition(".")[0]
         if not prefix:
             return False
-        readers = current.contract_dependents.get(prefix, set()) | {
-            c.contract_id for c in current.refresh_contracts
-        }
+        readers = current.contract_dependents.get(prefix, set()) | current.refresh_readers.get(
+            prefix, set()
+        )
         for reader in readers:
             contract = current.order[current.contract_rank[reader]]
-            refs = [item.ref for item in contract.inputs]
-            if contract.refresh_plan:
-                refs.append(contract.refresh_plan.trigger_ref)
-                if contract.refresh_plan.stop_when:
-                    refs.append(contract.refresh_plan.stop_when.reference())
+            refs = [item.ref for item in contract.inputs] + refresh_refs(contract)
             if any(ref == identity or ref.startswith(identity + ".") for ref in refs):
                 return True
         return False
@@ -598,33 +612,17 @@ def contract_change(
 
     descendants = _closure(key, current.contract_dependents) if old is not None else set()
     if new is None:
-        readers = descendants | {
-            c.contract_id
-            for c in current.refresh_contracts
-            if c.contract_id != key
-            and c.refresh_plan
-            and any(
-                current.references[ref][0] == key
-                for ref in (
-                    c.refresh_plan.trigger_ref,
-                    c.refresh_plan.stop_when.reference() if c.refresh_plan.stop_when else None,
-                )
-                if ref
-            )
-        }
+        readers = descendants | (current.refresh_readers.get(key, set()) - {key})
         if readers:
             raise StructureConflict("object_in_use", key)
 
     new_refs: dict[str, tuple[str, str | None]] = {}
     if new is not None:
-        refs = [item.ref for item in new.inputs]
-        if new.refresh_plan:
-            refs.append(new.refresh_plan.trigger_ref)
-            if new.refresh_plan.stop_when:
-                refs.append(new.refresh_plan.stop_when.reference())
-        for ref in refs:
+        for ref in [item.ref for item in new.inputs] + refresh_refs(new):
             try:
-                new_refs[ref] = current.references.get(ref) or lookup(ref)
+                # Always resolve against the current identities: a cached entry
+                # may predate a contract that now owns a longer prefix.
+                new_refs[ref] = lookup(ref)
             except ValueError:
                 raise StructureConflict("input_reference", key) from None
             if old is None and ref == key:
@@ -713,8 +711,16 @@ def contract_change(
             dependents = {k: v for k, v in dependents.items() if k != key}
     counters["index_buckets"] += len(old_edges ^ new_edges) + len(old_enabled ^ new_enabled)
     references = current.references
-    if any(ref not in references for ref in new_refs):
+    if any(references.get(ref) != target for ref, target in new_refs.items()):
         references = {**references, **new_refs}
+    refresh_readers = _rebucket(
+        current.refresh_readers,
+        key,
+        {_previous_target(current, known, ref) for ref in refresh_refs(old)} - {None}
+        if old
+        else set(),
+        {new_refs[ref][0] for ref in refresh_refs(new)} if new else set(),
+    )
 
     def roots(contract: Contract | None, resolve: Any) -> Counter[str]:
         return Counter(direct_sources(contract, resolve)) if contract is not None else Counter()
@@ -804,9 +810,22 @@ def contract_change(
         alarm_contracts=alarm_contracts,
         evaluation_cost=cost,
         ha_projected=projected,
+        refresh_readers=refresh_readers,
     )
     affected = plan.affected({key}) if new is not None else set()
-    return ContractChange(config, plan, position, affected, counters)
+    # Lineage fingerprints follow every reader, enabled or not.
+    lineage = {key} | _closure(key, contract_dependents) if new is not None else set()
+    return ContractChange(config, plan, position, affected, counters, lineage)
+
+
+def _previous_target(plan: RevisionPlan, known: Collection[str], ref: str) -> Any:
+    found = plan.references.get(ref)
+    if found is not None:
+        return found[0]
+    try:
+        return resolve_indexed_ref(ref, source_ids=plan.sources, contract_ids=known)[0]
+    except ValueError:
+        return None
 
 
 def _required_closure(users: Mapping[str, int], plan: RevisionPlan) -> set[str]:

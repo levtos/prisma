@@ -178,6 +178,94 @@ def test_parameter_edit_touches_no_inventory_index():
     assert_equivalent(change.plan, change.config)
 
 
+def test_a_released_reference_resolves_freshly_after_a_longer_identity_appears():
+    """Review #229: a cached resolution must not win over a newer longer prefix."""
+    document = synthetic(4)
+    document["contracts"][3]["inputs"] = [{"name": "a", "ref": "fixture.c002.value"}]
+    config = RegistryConfig.model_validate(document)
+    plan = build(config)
+    old = plan.order[plan.contract_rank["fixture.c003"]]
+    moved = Contract.model_validate(
+        {**old.model_dump(mode="json"), "inputs": [{"name": "a", "ref": "source.s0"}]}
+    )
+    step = contract_change(plan, old, moved)
+    longer = Contract.model_validate(
+        {**document["contracts"][0], "contract_id": "fixture.c002.value"}
+    )
+    step = contract_change(step.plan, None, longer)
+    reader = Contract.model_validate(
+        {
+            **document["contracts"][0],
+            "contract_id": "fixture.reader",
+            "inputs": [{"name": "a", "ref": "fixture.c002.value"}],
+        }
+    )
+    step = contract_change(step.plan, None, reader)
+    assert step.plan.references["fixture.c002.value"] == ("fixture.c002.value", "value")
+    assert "fixture.reader" in step.plan.contract_dependents["fixture.c002.value"]
+    assert_equivalent(step.plan, step.config)
+
+
+def test_refresh_readers_of_disabled_contracts_keep_a_contract_in_use():
+    document = synthetic(3)
+    document["contracts"][2]["enabled"] = False
+    document["contracts"][2]["refresh_plan"] = {
+        "trigger_ref": "fixture.c000.value",
+        "targets": ["source.s1"],
+        "attempt_offsets_s": [0],
+        "window_s": 30,
+        "cooldown_s": 60,
+    }
+    config = RegistryConfig.model_validate(document)
+    plan = build(config)
+    assert plan.refresh_readers["fixture.c000"] == {"fixture.c002"}
+    victim = plan.order[plan.contract_rank["fixture.c000"]]
+    with pytest.raises(StructureConflict, match="object_in_use"):
+        contract_change(plan, victim, None)
+
+
+def test_lineage_follows_disabled_readers(config):
+    from core_contracts import registry
+    from core_contracts.registry import contract_fingerprint_delta
+    from core_contracts.registry_objects import ContractView
+    from core_contracts.testing.contract_types import type_registry
+
+    echo = config["contracts"][0]
+    config["sources"].append(
+        {**config["sources"][0], "source_id": "source.b", "physical_source_key": "physical.b"}
+    )
+    config["contracts"] += [
+        {
+            **echo,
+            "contract_id": "fixture.r",
+            "enabled": False,
+            "inputs": [{"name": "a", "ref": "fixture.echo"}],
+        },
+        {**echo, "contract_id": "fixture.t", "inputs": [{"name": "a", "ref": "fixture.r"}]},
+    ]
+    config["fingerprint_version"] = 2
+    config["config_schema_version"] = 2
+    before = RegistryConfig.model_validate(config)
+    types = type_registry()
+    plan = build(before)
+    old = plan.order[plan.contract_rank["fixture.echo"]]
+    new = Contract.model_validate(
+        {**old.model_dump(mode="json"), "inputs": [{"name": "a", "ref": "source.b"}]}
+    )
+    change = contract_change(plan, old, new)
+    assert change.lineage == {"fixture.echo", "fixture.r", "fixture.t"}
+    current = registry.fingerprints(before, types)
+    delta = contract_fingerprint_delta(
+        change.plan.selected(change.lineage),
+        contracts=ContractView(change.plan),
+        sources=change.plan.sources,
+        types=registry.registry_types(before, types),
+        fingerprint_version=2,
+        current_refresh=current,
+    )
+    assert current | delta.refresh == registry.fingerprints(change.config, types)
+
+
 def test_new_identity_must_not_capture_an_existing_reference():
     document = synthetic(4)
     document["contracts"][3]["inputs"] = [{"name": "a", "ref": "fixture.c002.value.detail"}]

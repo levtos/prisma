@@ -141,6 +141,12 @@ async def test_contract_edit_writes_one_row_and_reevaluates_only_its_dependants(
             assert body["operation"] == "update"
             assert body["changed_fields"] == ["inputs"]
             assert body["affected_contracts"] == ["fixture.d1", "fixture.d2", "fixture.echo"]
+            # Read gate: the edit, its direct reader and the new source cluster only.
+            reads = api._object_previews.last_counters
+            assert reads["read_rows"] <= 6, reads
+            assert reads["validated_objects"] <= 6, reads
+            record_property("preview_read_rows", reads["read_rows"])
+            record_property("preview_validated_objects", reads["validated_objects"])
             # Live state moves between preview and save: observations, latches, node_state.
             await runtime.submit("observation", obs(runtime, False))
             await runtime.submit("observation", second_source(runtime))
@@ -282,8 +288,31 @@ async def test_contract_create_and_delete_keep_order_across_restart(
         assert (await removed.json())["operation"] == "delete"
         assert (await save(client, admin, "fixture.new", await removed.json())).status == 200
         assert "fixture.new" not in runtime.snapshot()["contracts"]
+
+        # Disabling withdraws the published value as an activation does.
+        d2 = await open_row(client, admin, "fixture.d2")
+        disabled = await preview(
+            client,
+            admin,
+            "fixture.d2",
+            {**d2["payload"], "enabled": False},
+            row_version=d2["row_version"],
+        )
+        assert disabled.status == 200, await disabled.text()
+        assert (await save(client, admin, "fixture.d2", await disabled.json())).status == 200
+        assert "fixture.d2" not in runtime.snapshot()["contracts"]
+        d2 = await open_row(client, admin, "fixture.d2")
+        enabled = await preview(
+            client,
+            admin,
+            "fixture.d2",
+            {**d2["payload"], "enabled": True},
+            row_version=d2["row_version"],
+        )
+        assert (await save(client, admin, "fixture.d2", await enabled.json())).status == 200
+        assert values(runtime)["fixture.d2"] is True
         order = [contract.contract_id for contract in runtime.config.contracts]
-        assert await store.writer.fetchval("SELECT count(*) FROM cc_object_change") == 2
+        assert await store.writer.fetchval("SELECT count(*) FROM cc_object_change") == 4
     finally:
         await runtime.stop()
         await store.close()

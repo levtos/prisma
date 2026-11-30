@@ -1843,6 +1843,7 @@ class Runtime:
         changed_sources: set[str] | None = None,
         reassessment: bool = False,
         removed_contracts: set[str] | None = None,
+        projected: bool = False,
     ) -> set[str]:
         """Return transaction-local failures after discarding their staged producer effects."""
         evaluation_errors: set[str] = set()
@@ -1852,7 +1853,11 @@ class Runtime:
         roots = ({trigger_source} if trigger_source is not None else set()) | (
             changed_sources or set()
         )
-        timer_roots = self._due_roots(state, config, now)
+        # An object save evaluates its projected revision before the commit
+        # publishes it; the committed deadline index still names the old one.
+        timer_roots = self._due_roots(
+            state, config, now, revision=self.state.active_revision if projected else None
+        )
         incremental = (
             self.reuse_unaffected
             and (
@@ -1862,7 +1867,7 @@ class Runtime:
                 and trigger_source is not None
             )
             and machine_override is None
-            and state.active_revision == self.state.active_revision
+            and (projected or state.active_revision == self.state.active_revision)
             and timer_roots is not None
         )
         state.allow_row_mutations("service_state", "service_job")
@@ -2560,11 +2565,14 @@ class Runtime:
             changed.add(binding.source_id)
         return changed
 
-    def _due_roots(self, state: State, config: RegistryConfig, now: datetime) -> set[str] | None:
+    def _due_roots(
+        self, state: State, config: RegistryConfig, now: datetime, *, revision: int | None = None
+    ) -> set[str] | None:
         index = self._deadlines
         if (
             index is None
-            or index.revision != (state.active_revision, state.epoch_id)
+            or index.revision
+            != (state.active_revision if revision is None else revision, state.epoch_id)
             or now < self._deadline_clock
         ):
             return None
