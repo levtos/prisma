@@ -250,6 +250,8 @@ class Runtime:
         self._next_work: Work | None = None
         self._outage_events: deque[Observation] = deque()
         self.reuse_unaffected = True
+        # Object saves name the deadline owners whose rules changed with the row.
+        self.deadline_hints: set[tuple[str, str]] = set()
         self.evaluation_stats = {"evaluated": 0, "reused": 0}
         self.evaluation_copies = {"nodes": 0, "latches": 0}
         from .observation_block import IngestQueue
@@ -2691,6 +2693,7 @@ class Runtime:
                 )
             else:
                 owners = index.due(evaluated_at) if evaluated_at is not None else set()
+                owners.update(self.deadline_hints)
                 if changes is not None:
                     owners.update(("contract", key) for key in changes.get("node_state", ()))
                     owners.update(("service", key) for key in changes.get("service_state", ()))
@@ -2701,6 +2704,11 @@ class Runtime:
                                 ("source", key) for key in structure.measured_by[binding.source_id]
                             )
             owners.add(("retention", "history"))
+            self.deadline_hints.clear()
+            for owner in [o for o in owners if o[0] == "source" and o[1] not in structure.sources]:
+                # A deleted source leaves no deadline behind.
+                owners.discard(owner)
+                index.replace(owner, (), through)
             for owner in owners:
                 index.replace(owner, self._deadline_values(owner, config, through), through)
             self.next_evaluation = index.next()

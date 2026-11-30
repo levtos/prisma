@@ -95,7 +95,10 @@ PARAMETERIZED_ROUTES = (
         r"registry/objects/(?:contract|source|binding)/[^/]+/metadata/(preview|save)",
         "registry/objects/{kind}/{id}/metadata",
     ),
-    (r"registry/objects/contract/[^/]+/(preview|save)", "registry/objects/{kind}/{id}/change"),
+    (
+        r"registry/objects/(?:contract|source|binding|dependency)/[^/]+/(preview|save)",
+        "registry/objects/{kind}/{id}/change",
+    ),
     (r"registry/activation-requests/.+", "registry/activation-requests/{id}"),
     (r"work/jobs/[0-9A-Fa-f-]{36}(?:/result)?", "work/jobs/{id}"),
     (r"registry/continuations/[^/]+(?:/(decisions|finish|cancel))?", "registry/continuations/{id}"),
@@ -1225,7 +1228,9 @@ class API:
         )
 
     async def write_registry_object(self, request: web.Request, path: str) -> web.Response:
-        whole = re.fullmatch(r"registry/objects/(contract)/([^/]+)/(preview|save)", path)
+        whole = re.fullmatch(
+            r"registry/objects/(contract|source|binding|dependency)/([^/]+)/(preview|save)", path
+        )
         if whole is not None:
             return await self.save_registry_object(request, *whole.groups())
         match = re.fullmatch(

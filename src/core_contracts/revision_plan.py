@@ -73,6 +73,11 @@ class RevisionPlan:
     catalog_positions: dict[str, int] = field(default_factory=dict)
     # Contracts (enabled or not) whose refresh plan reads a contract field.
     refresh_readers: dict[str, set[str]] = field(default_factory=dict)
+    dependency_users: dict[str, set[str]] = field(default_factory=dict)
+    dependency_positions: dict[str, int] = field(default_factory=dict)
+    # Dependencies whose monitor is a source, and contracts refreshing a source.
+    monitor_dependencies: dict[str, set[str]] = field(default_factory=dict)
+    refresh_targets: dict[str, set[str]] = field(default_factory=dict)
 
     def affected(self, roots: set[str]) -> set[str]:
         affected = set(roots)
@@ -269,7 +274,32 @@ def build(config: RegistryConfig) -> RevisionPlan:
         {key: index for index, key in enumerate(definitions)},
         {catalog.catalog_id: index for index, catalog in enumerate(config.catalogs)},
         dict(refresh_readers),
+        _dependency_users(config.sources),
+        {item.dependency_id: index for index, item in enumerate(config.dependencies)},
+        _monitors(config.dependencies),
+        _refresh_targets(config.contracts),
     )
+
+
+def _monitors(dependencies: Any) -> dict[str, set[str]]:
+    result: defaultdict[str, set[str]] = defaultdict(set)
+    for item in dependencies:
+        if item.source_id:
+            result[item.source_id].add(item.dependency_id)
+    return dict(result)
+
+
+def _refresh_targets(contracts: Any) -> dict[str, set[str]]:
+    result: defaultdict[str, set[str]] = defaultdict(set)
+    for contract in contracts:
+        for target in refresh_target_ids(contract):
+            result[target].add(contract.contract_id)
+    return dict(result)
+
+
+def refresh_target_ids(contract: Contract | None) -> set[str]:
+    plan = contract.refresh_plan if contract is not None else None
+    return set(plan.targets) if plan is not None else set()
 
 
 def refresh_refs(contract: Contract) -> list[str]:
@@ -277,6 +307,13 @@ def refresh_refs(contract: Contract) -> list[str]:
     if plan is None:
         return []
     return [plan.trigger_ref] + ([plan.stop_when.reference()] if plan.stop_when else [])
+
+
+def _dependency_users(sources: Any) -> dict[str, set[str]]:
+    users: defaultdict[str, set[str]] = defaultdict(set)
+    for source in sources:
+        users[source.dependency_id].add(source.source_id)
+    return dict(users)
 
 
 PROTECTED_TYPES = frozenset(
@@ -811,6 +848,12 @@ def contract_change(
         evaluation_cost=cost,
         ha_projected=projected,
         refresh_readers=refresh_readers,
+        refresh_targets=_rebucket(
+            current.refresh_targets,
+            key,
+            refresh_target_ids(old) - refresh_target_ids(new),
+            refresh_target_ids(new) - refresh_target_ids(old),
+        ),
     )
     affected = plan.affected({key}) if new is not None else set()
     # Lineage fingerprints follow every reader, enabled or not.
@@ -874,3 +917,472 @@ def _protected_closure(
         protected |= upstream(identity)
     _close_protected(protected, plan.sources, plan.dependencies)
     return protected
+
+
+Pair = tuple[Any, Any]
+
+
+def _rebucket_many(
+    index: dict[str, set[str]], moves: Mapping[str, tuple[str | None, str | None]]
+) -> dict[str, set[str]]:
+    """Move members between buckets: member -> (old bucket, new bucket)."""
+    result = index
+    for member, (old, new) in moves.items():
+        if old != new:
+            result = _rebucket(result, member, {old} if old else set(), {new} if new else set())
+    return result
+
+
+def _check_references(
+    current: RevisionPlan,
+    sources: Mapping[str, Pair],
+    bindings: Mapping[str, Pair],
+    dependencies: Mapping[str, Pair],
+) -> None:
+    """Unknown targets become findings before the delta indexes them."""
+
+    def source_exists(key: str) -> bool:
+        if key in sources:
+            return sources[key][1] is not None
+        return key in current.sources
+
+    def dependency_exists(key: str) -> bool:
+        if key in dependencies:
+            return dependencies[key][1] is not None
+        return key in current.dependencies
+
+    for key, (_, new) in sources.items():
+        if new is None:
+            continue
+        if not dependency_exists(new.dependency_id):
+            raise StructureConflict("source_dependency", key)
+        if new.freshness.liveness_source and not source_exists(new.freshness.liveness_source):
+            raise StructureConflict("liveness_reference", key)
+        reference = new.sensor_profile.stuck.reference if new.sensor_profile else None
+        if reference and not source_exists(reference.ref):
+            raise StructureConflict("sensor_reference", key)
+    for key, (_, new) in bindings.items():
+        if new is not None and not source_exists(new.source_id):
+            raise StructureConflict("binding_source", key)
+    for key, (_, new) in dependencies.items():
+        if new is not None and new.source_id and not source_exists(new.source_id):
+            raise StructureConflict("monitor_required", key)
+
+
+@dataclass
+class SourceSideChange:
+    config: RegistryConfig
+    plan: RevisionPlan
+    touched: set[str]
+    counters: Counter[str]
+
+
+def _replace_rows(
+    rows: tuple[Any, ...],
+    positions: dict[str, int],
+    identity: str,
+    changes: Mapping[str, Pair],
+    counters: Counter[str],
+) -> tuple[tuple[Any, ...], dict[str, int]]:
+    if not changes:
+        return rows, positions
+    result = list(rows)
+    deleted = False
+    for key, (old, new) in changes.items():
+        if old is None:
+            positions = {**positions, key: len(result)}
+            result.append(new)
+        elif new is None:
+            result[positions[key]] = None
+            deleted = True
+        else:
+            result[positions[key]] = new
+    if deleted:
+        result = [row for row in result if row is not None]
+        positions = {getattr(row, identity): index for index, row in enumerate(result)}
+        counters["position_rebuild"] += len(result)
+    return tuple(result), positions
+
+
+def _source_refs(source: Source, dependency: Any) -> list[str]:
+    reference = source.sensor_profile.stuck.reference if source.sensor_profile else None
+    return [
+        ref
+        for ref in (
+            source.freshness.liveness_source,
+            dependency.source_id if dependency is not None else None,
+            reference.ref if reference else None,
+        )
+        if ref
+    ]
+
+
+def _move(
+    index: Mapping[str, set[str]],
+    removed: Collection[tuple[str, str]],
+    added: Collection[tuple[str, str]],
+) -> dict[str, set[str]]:
+    """Copy-on-write edge update; only touched buckets are rebuilt."""
+    result = dict(index)
+    touched: dict[str, set[str]] = {}
+    for bucket, member in removed:
+        touched.setdefault(bucket, set(result.get(bucket, ()))).discard(member)
+    for bucket, member in added:
+        touched.setdefault(bucket, set(result.get(bucket, ()))).add(member)
+    for bucket, members in touched.items():
+        if members:
+            result[bucket] = members
+        else:
+            result.pop(bucket, None)
+    return result
+
+
+def source_side_change(
+    current: RevisionPlan,
+    *,
+    sources: Mapping[str, Pair] | None = None,
+    bindings: Mapping[str, Pair] | None = None,
+    dependencies: Mapping[str, Pair] | None = None,
+) -> SourceSideChange:
+    """Derive the next plan from source, binding and dependency row changes.
+
+    Per-source entries are rebuilt only for touched sources: changed sources,
+    sources of changed bindings and users of changed dependencies. Closure
+    aggregates (required, protected) and the binding-wide flags are recomputed
+    once and recorded in the counters.
+    """
+    sources, bindings, dependencies = sources or {}, bindings or {}, dependencies or {}
+    counters: Counter[str] = Counter()
+    for key, (old, new) in sources.items():
+        if old is None and (key in current.sources or key in current.contract_rank):
+            raise StructureConflict("duplicate_identity", key)
+        if old is None and key in current.references:
+            raise StructureConflict("ambiguous_identity", key)
+        deleted_bindings = {
+            key for key, (_, new_binding) in bindings.items() if new_binding is None
+        }
+        deleted_dependencies = {
+            key for key, (_, new_dependency) in dependencies.items() if new_dependency is None
+        }
+        if new is None and (
+            current.contract_dependents.get(key)
+            or current.dependents.get(key, set()) - current.contract_rank.keys()
+            or current.refresh_targets.get(key)
+            or {b.binding_id for b in current.source_bindings.get(key, ())} - deleted_bindings
+            or current.monitor_dependencies.get(key, set()) - deleted_dependencies
+        ):
+            raise StructureConflict("object_in_use", key)
+    for key, (old, new) in dependencies.items():
+        if old is None and key in current.dependencies:
+            raise StructureConflict("duplicate_identity", key)
+        remaining = current.dependency_users.get(key, set()) - {
+            source_id for source_id, (_, new_source) in sources.items() if new_source is None
+        }
+        if new is None and remaining:
+            raise StructureConflict("object_in_use", key)
+    for key, (old, new) in bindings.items():
+        if old is None and key in current.bindings:
+            raise StructureConflict("duplicate_identity", key)
+        if old is not None and (new is None or new.source_id != old.source_id):
+            # The last binding of a refreshed or monitoring source must stay.
+            others = [
+                b
+                for b in current.source_bindings.get(old.source_id, ())
+                if b.binding_id != key and b.binding_id not in bindings
+            ]
+            if not others and (
+                current.refresh_targets.get(old.source_id)
+                or current.monitor_dependencies.get(old.source_id)
+            ):
+                raise StructureConflict("object_in_use", key)
+    _check_references(current, sources, bindings, dependencies)
+
+    config = current.config
+    source_rows, source_positions = _replace_rows(
+        config.sources, current.source_positions, "source_id", sources, counters
+    )
+    binding_rows, binding_positions = _replace_rows(
+        config.bindings, current.binding_positions, "binding_id", bindings, counters
+    )
+    dependency_rows, dependency_positions = _replace_rows(
+        config.dependencies, current.dependency_positions, "dependency_id", dependencies, counters
+    )
+    config = config.model_copy(
+        update={"sources": source_rows, "bindings": binding_rows, "dependencies": dependency_rows}
+    )
+    new_sources = dict(current.sources)
+    for key, (_, new) in sources.items():
+        if new is None:
+            new_sources.pop(key, None)
+        else:
+            new_sources[key] = new
+    new_bindings = dict(current.bindings)
+    for key, (_, new) in bindings.items():
+        if new is None:
+            new_bindings.pop(key, None)
+        else:
+            new_bindings[key] = new
+    new_dependencies = dict(current.dependencies)
+    for key, (_, new) in dependencies.items():
+        if new is None:
+            new_dependencies.pop(key, None)
+        else:
+            new_dependencies[key] = new
+
+    touched = set(sources)
+    for old, new in bindings.values():
+        touched.update(item.source_id for item in (old, new) if item is not None)
+    for key in dependencies:
+        touched |= current.dependency_users.get(key, set())
+    touched_bindings = {
+        binding.binding_id for key in touched for binding in current.source_bindings.get(key, ())
+    } | set(bindings)
+    for key in touched:
+        if key not in new_sources and any(
+            binding.source_id == key for binding in (new for _, new in bindings.values()) if binding
+        ):
+            raise StructureConflict("binding_source", key)
+    counters["touched_sources"] = len(touched)
+
+    def source_bindings_of(key: str, plan_bindings: Mapping[str, Binding]) -> list[Binding]:
+        listed = {
+            binding.binding_id: binding
+            for binding in current.source_bindings.get(key, ())
+            if binding.binding_id not in bindings
+        }
+        for binding_id, (_, new) in bindings.items():
+            if new is not None and new.source_id == key:
+                listed[binding_id] = new
+        return sorted(listed.values(), key=lambda b: binding_positions[b.binding_id])
+
+    def contributions(
+        key: str,
+        source: Source | None,
+        listed: list[Binding],
+        dependency_rows: Mapping[str, Any],
+        source_rows: Mapping[str, Source],
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = {
+            "measured": set(),
+            "edges": set(),
+            "transports": set(),
+            "synthesized": None,
+            "calendar": None,
+            "coverage": None,
+        }
+        if source is None:
+            return result
+        dependency = dependency_rows.get(source.dependency_id)
+        result["measured"] = {(key, key)} | (
+            {(source.freshness.liveness_source, key)} if source.freshness.liveness_source else set()
+        )
+        result["edges"] = {(ref, key) for ref in _source_refs(source, dependency)}
+        connectivity = any(b.adapter.kind == "connectivity" for b in listed)
+        if dependency is not None:
+            if connectivity or dependency.kind != "ha" or dependency.monitor != "internal":
+                result["transports"].add((dependency.kind, key))
+            if connectivity and dependency.kind != "mqtt":
+                result["transports"].add(("ha", key))
+        for binding in listed:
+            if binding.adapter.calendar is not None or binding.adapter.kind == "connectivity":
+                result["synthesized"] = binding
+            if binding.adapter.kind == "ha_calendar":
+                result["calendar"] = binding
+        if source.calendar_coverage_months and result["calendar"] is not None:
+            result["coverage"] = (source, result["calendar"])
+        return result
+
+    before = {
+        key: contributions(
+            key,
+            current.sources.get(key),
+            list(current.source_bindings.get(key, ())),
+            current.dependencies,
+            current.sources,
+        )
+        for key in touched
+    }
+    after_bindings = {key: source_bindings_of(key, new_bindings) for key in touched}
+    after = {
+        key: contributions(
+            key, new_sources.get(key), after_bindings[key], new_dependencies, new_sources
+        )
+        for key in touched
+    }
+
+    def collect(state: Mapping[str, dict[str, Any]], name: str) -> set[tuple[str, str]]:
+        return set().union(*(item[name] for item in state.values())) if state else set()
+
+    measured_by = _move(
+        current.measured_by, collect(before, "measured"), collect(after, "measured")
+    )
+    for key in touched:
+        if key in new_sources:
+            measured_by.setdefault(key, {key})
+        else:
+            measured_by.pop(key, None)
+    dependents = _move(current.dependents, collect(before, "edges"), collect(after, "edges"))
+    transports = _move(
+        current.transports, collect(before, "transports"), collect(after, "transports")
+    )
+
+    def keyed(field_name: str, name: str, index: Mapping[str, Any]) -> dict[str, Any]:
+        result = dict(index)
+        for key in touched:
+            value = after[key][name]
+            if value is None:
+                result.pop(key, None)
+            else:
+                result[key] = value
+        return result
+
+    synthesized = keyed("synthesized", "synthesized", current.synthesized)
+    calendar_bindings = keyed("calendar_bindings", "calendar", current.calendar_bindings)
+    coverages = keyed("coverages", "coverage", current.coverages)
+
+    source_bindings = dict(current.source_bindings)
+    by_source = dict(current.by_source)
+    for key in touched:
+        if key in new_sources:
+            source_bindings[key] = after_bindings[key]
+        else:
+            source_bindings.pop(key, None)
+        if after_bindings[key]:
+            by_source[key] = after_bindings[key][-1].binding_id
+        else:
+            by_source.pop(key, None)
+
+    def bucketed(
+        index: Mapping[str, list[Binding]], attribute: str, kinds: set[str]
+    ) -> dict[str, list[Binding]]:
+        result = dict(index)
+        changed: set[str] = set()
+        for binding_id in touched_bindings:
+            for binding in (current.bindings.get(binding_id), new_bindings.get(binding_id)):
+                value = getattr(binding.adapter, attribute, None) if binding else None
+                if value and binding is not None and binding.adapter.kind in kinds:
+                    changed.add(value)
+        for value in changed:
+            members = [
+                binding
+                for binding in index.get(value, ())
+                if binding.binding_id not in touched_bindings
+            ] + [
+                binding
+                for binding_id in touched_bindings
+                if (binding := new_bindings.get(binding_id)) is not None
+                and binding.adapter.kind in kinds
+                and getattr(binding.adapter, attribute, None) == value
+            ]
+            members.sort(key=lambda b: binding_positions[b.binding_id])
+            if members:
+                result[value] = members
+            else:
+                result.pop(value, None)
+        return result
+
+    ha_by_entity = bucketed(current.ha_by_entity, "ha_entity_id", {"ha_state", "ha_attribute"})
+    mqtt_by_topic = bucketed(current.mqtt_by_topic, "mqtt_topic", {"mqtt"})
+    ha_bindings = set(current.ha_bindings) - touched_bindings
+    ha_bindings |= {
+        key
+        for key in touched_bindings
+        if key in new_bindings and new_bindings[key].adapter.kind.startswith("ha_")
+    }
+    mqtt_bindings = set(current.mqtt_bindings) - touched_bindings
+    mqtt_bindings |= {
+        key
+        for key in touched_bindings
+        if key in new_bindings and new_bindings[key].adapter.kind == "mqtt"
+    }
+    profiled = set(current.profiled_sources) - {f"sensor:{key}" for key in touched}
+    profiled |= {
+        f"sensor:{key}" for key in touched if key in new_sources and new_sources[key].sensor_profile
+    }
+    protected_base = (current.protected_base - touched) | {
+        key
+        for key in touched
+        if key in new_sources
+        and (
+            new_sources[key].source_type == "event"
+            or new_sources[key].sensor_kind in {"contact", "motion"}
+        )
+    }
+    users = dict(current.dependency_users)
+    for key, (old, new) in sources.items():
+        if old is not None:
+            users[old.dependency_id] = users.get(old.dependency_id, set()) - {key}
+            if not users[old.dependency_id]:
+                users.pop(old.dependency_id)
+        if new is not None:
+            users[new.dependency_id] = users.get(new.dependency_id, set()) | {key}
+
+    staged = replace(
+        current,
+        config=config,
+        sources=new_sources,
+        bindings=new_bindings,
+        dependencies=new_dependencies,
+        by_source=by_source,
+        ha_by_entity=ha_by_entity,
+        mqtt_by_topic=mqtt_by_topic,
+        source_bindings=source_bindings,
+        dependents=dependents,
+        measured_by=measured_by,
+        synthesized=synthesized,
+        transports=transports,
+        ha_bindings=ha_bindings,
+        mqtt_bindings=mqtt_bindings,
+        calendar_bindings=calendar_bindings,
+        coverages=coverages,
+        profiled_sources=profiled,
+        protected_base=frozenset(protected_base),
+        source_positions=source_positions,
+        binding_positions=binding_positions,
+        dependency_positions=dependency_positions,
+        dependency_users=users,
+        monitor_dependencies=_rebucket_many(
+            current.monitor_dependencies,
+            {
+                key: (
+                    old.source_id if old is not None else None,
+                    new.source_id if new is not None else None,
+                )
+                for key, (old, new) in dependencies.items()
+            },
+        ),
+    )
+    required = _required_closure(staged.source_users, staged)
+    protected = _protected_closure(
+        staged, staged.protected_contracts, staged.order, staged.contract_rank, {}
+    )
+    requires_ha_other = _requires_ha_other(config, new_sources, required)
+    alarm_other = (
+        any(b.adapter.calendar or b.adapter.kind == "manual" for b in config.bindings)
+        or any(d.machine and d.machine.unknown_deadline for d in config.definitions)
+        or any(s.value_origin for s in config.sources)
+    )
+    mqtt_connectivity = any(
+        b.adapter.kind == "connectivity"
+        and new_dependencies[new_sources[b.source_id].dependency_id].kind == "mqtt"
+        for b in config.bindings
+    )
+    counters["aggregate_scans"] += 1
+    refresh_bindings = {
+        target: new_bindings[by_source[target]]
+        for contract in current.refresh_contracts
+        if contract.refresh_plan
+        for target in contract.refresh_plan.targets
+    }
+    plan = replace(
+        staged,
+        required=required,
+        protected=protected,
+        requires_ha_other=requires_ha_other,
+        requires_ha=current.ha_contracts > 0 or requires_ha_other,
+        alarm_other=alarm_other,
+        scheduled_alarms=current.alarm_contracts > 0 or alarm_other,
+        mqtt_connectivity=mqtt_connectivity,
+        refresh_bindings=refresh_bindings,
+    )
+    return SourceSideChange(config, plan, touched, counters)
