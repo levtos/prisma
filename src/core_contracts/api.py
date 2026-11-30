@@ -87,6 +87,7 @@ PARAMETERIZED_ROUTES = (
     (r"evidence/.+", "evidence/{id}"),
     (r"history/.+", "history/{id}"),
     (r"registry/revisions/.+", "registry/revisions/{id}"),
+    (r"registry/objects/[^/]+", "registry/objects/{kind}"),
     (r"registry/objects/[^/]+/[^/]+", "registry/objects/{kind}/{id}"),
     (r"registry/activation-requests/.+", "registry/activation-requests/{id}"),
     (r"work/jobs/[0-9A-Fa-f-]{36}(?:/result)?", "work/jobs/{id}"),
@@ -1160,12 +1161,27 @@ class API:
     async def read_registry_object(self, request: web.Request, path: str) -> web.Response:
         store = self.runtime.store
         parts = path.split("/")
-        if len(parts) != 4 or not getattr(store, "object_storage", False):
+        if len(parts) not in {3, 4} or getattr(store, "object_storage", False) is not True:
             raise web.HTTPNotFound()
         try:
             kind = ObjectKind(parts[2].replace("-", "_"))
         except ValueError:
             raise web.HTTPNotFound() from None
+        if len(parts) == 3:
+            sort = request.query.get("sort", "key")
+            limit = request.query.get("limit", "100")
+            if sort not in {"key", "name"} or not re.fullmatch(r"[0-9]{1,3}", limit):
+                raise ValueError("object_page_invalid")
+            result = await store.object_page(
+                kind,
+                limit=int(limit),
+                query=request.query.get("q", ""),
+                sort=sort,
+                cursor=request.query.get("after", ""),
+                enabled=request.query.get("enabled", ""),
+                object_type=request.query.get("type", ""),
+            )
+            return web.Response(text=canonical(result), content_type="application/json")
         key = parts[3]
         scope = ""
         if kind in {ObjectKind.CATALOG, ObjectKind.DEFINITION, ObjectKind.CATALOG_ENTRY}:

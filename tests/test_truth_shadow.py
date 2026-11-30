@@ -21,6 +21,7 @@ from core_contracts.extensions.catalog.managed_catalog import head, head_key, pr
 from core_contracts.freshness_templates import upgrade_document
 from core_contracts.model import canonical, checksum
 from core_contracts.operation_timing import TruthTimings
+from core_contracts.operations import OperationsSettings
 from core_contracts.persistence import MemoryStore, PostgresStore
 from core_contracts.rules.catalog_models import CatalogWrite, EntryChange
 from core_contracts.runtime import Runtime
@@ -30,8 +31,9 @@ from .conftest import activate
 from .test_catalog_playback import player_document, player_event
 from .test_managed_catalog import change
 from .test_postgres import MIGRATIONS, database
+from .test_postgres import database as reference_database
 
-__all__ = ["database"]
+__all__ = ["database", "reference_database"]
 
 FIXTURES = Path(__file__).parent / "fixtures"
 REFERENCE = FIXTURES / "replay" / "truth-shadow-b33.json"
@@ -148,6 +150,7 @@ class ProjectionPeer:
         self.connection = WebSocketRequests(self)
         self.projections = []
         self.changed = asyncio.Event()
+        self.lose_next_ack = False
 
     async def send_json(self, request, *, dumps=json.dumps):
         payload = json.loads(dumps(request))
@@ -155,6 +158,9 @@ class ProjectionPeer:
         # A repeated unchanged heartbeat still receives its ACK.
         if not self.projections or self.projections[-1] != payload:
             self.projections.append(payload)
+        if self.lose_next_ack:
+            self.lose_next_ack = False
+            return
         future.set_result({"applied": True})
         self.changed.set()
 
@@ -188,7 +194,7 @@ async def report(runtime, adapter, binding, measured, value, *, retained=False):
     await runtime.queue.join()
 
 
-async def trajectory(store, config, monkeypatch, *, seconds=0):
+async def trajectory(store, config, monkeypatch, *, seconds=0, restart=None):
     ids = count(1000)
     monkeypatch.setattr("core_contracts.runtime.uuid4", lambda: UUID(int=next(ids)))
     monkeypatch.setattr("core_contracts.notifications.uuid4", lambda: UUID(int=next(ids)))
@@ -201,6 +207,9 @@ async def trajectory(store, config, monkeypatch, *, seconds=0):
     try:
         await activate(runtime, shadow_document(config))
         await seed_catalog(runtime, 1)
+        if restart is not None:
+            await runtime.stop()
+            runtime = await restart(clock)
         await runtime.submit("mqtt_state", "connected")
         await runtime.submit("bridge_state", ("connected", "connected"))
         runtime.bridge_protocol_selected = 2
@@ -216,7 +225,9 @@ async def trajectory(store, config, monkeypatch, *, seconds=0):
             projection = asyncio.create_task(bridge.projection_worker())
             try:
                 runtime.truth_timings = TruthTimings()
-                trace = await exercise(runtime, bridge, peer, mqtt, seconds)
+                trace = await exercise(
+                    runtime, bridge, peer, mqtt, seconds, recovery=restart is not None
+                )
                 return trace, runtime.truth_timings
             finally:
                 projection.cancel()
@@ -225,7 +236,7 @@ async def trajectory(store, config, monkeypatch, *, seconds=0):
         await runtime.stop()
 
 
-async def exercise(runtime, bridge, peer, mqtt, seconds):
+async def exercise(runtime, bridge, peer, mqtt, seconds, *, recovery=False):
     trace = []
     publications = runtime.subscribe(max_queue=100)
     last_projection = -1
@@ -335,6 +346,24 @@ async def exercise(runtime, bridge, peer, mqtt, seconds):
             "service_complete", {"job_id": job["job_id"], "response": {"outcome": "completed"}}
         )
     await checkpoint("service-claims")
+    if recovery:
+        wall_clock = SystemClock()
+        peer.lose_next_ack = True
+        await ha_state(runtime, bridge, "sensor.example_1", "off")
+        async with asyncio.timeout(5):
+            while not runtime.retries["projection"]["consecutive"]:
+                await wall_clock.sleep(0.01)
+            assert runtime.retries["projection"]["last_error"] == "TimeoutError"
+            runtime.clock.advance(0.3)
+            while runtime.retries["projection"]["consecutive"]:
+                await wall_clock.sleep(0.01)
+        await checkpoint("projection-ack-retried")
+        await runtime.submit("bridge_state", ("unavailable", "unavailable"))
+        await checkpoint("ha-disconnected")
+        await runtime.submit("bridge_state", ("connected", "connected"))
+        await checkpoint("ha-reconnected")
+        await ha_state(runtime, bridge, "sensor.example_1", "on")
+        await checkpoint("ha-recovered-evidence")
     return trace
 
 
@@ -366,6 +395,49 @@ def assert_reference(trace):
 async def test_b33_shadow_trajectory(config, monkeypatch):
     trace, _ = await trajectory(MemoryStore(), config, monkeypatch)
     assert_reference(trace)
+
+
+@pytest.mark.postgres
+async def test_b38_migration_preserves_restarted_truth_and_ha_projection(
+    database, reference_database, config, monkeypatch
+):
+    async def resume(store, clock):
+        runtime = Runtime(
+            store,
+            clock,
+            type_registry(include_test_types=True),
+            operations=OperationsSettings(projection_timeout_s=1),
+        )
+        runtime.installation_id = INSTALLATION
+        await runtime.start()
+        return runtime
+
+    unmodified = PostgresStore(reference_database, MIGRATIONS, tls=False)
+    legacy = PostgresStore(database, MIGRATIONS, tls=False)
+    rows = PostgresStore(database, MIGRATIONS, tls=False, object_storage=True)
+
+    async def restart_reference(clock):
+        await unmodified.close()
+        await unmodified.open()
+        return await resume(unmodified, clock)
+
+    async def restart_migrated(clock):
+        await legacy.close()
+        await rows.open()
+        return await resume(rows, clock)
+
+    try:
+        await unmodified.open()
+        reference, _ = await trajectory(unmodified, config, monkeypatch, restart=restart_reference)
+        await legacy.open()
+        migrated, _ = await trajectory(legacy, config, monkeypatch, restart=restart_migrated)
+        assert len(migrated) == 27
+        for before, after in zip(reference, migrated, strict=True):
+            assert after == before, after["event"]
+    finally:
+        await rows.close()
+        await legacy.close()
+        await unmodified.close()
 
 
 @pytest.mark.postgres
