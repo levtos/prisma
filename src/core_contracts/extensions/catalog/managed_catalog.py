@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from core_contracts import slots
 from core_contracts.model import checksum, semantic_fingerprint
+from core_contracts.object_storage import CatalogEditorRows
 from core_contracts.persistence import State
 from core_contracts.quality import FieldValue
 
@@ -84,18 +85,19 @@ def discovered_entries(state: Any, catalog: ManagedCatalog) -> dict[str, Any]:
         return entries
     result = dict(entries)
     for row in discovered:
-        result.setdefault(
-            row["identity"],
-            {
-                **row,
-                "classification": None,
-                "master_key": row.get("master_key"),
-                "master_identity": row.get("master_identity"),
-                "note": "",
-                "tombstone": False,
-            },
-        )
+        result.setdefault(row["identity"], discovered_entry(row))
     return result
+
+
+def discovered_entry(row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        **row,
+        "classification": None,
+        "master_key": row.get("master_key"),
+        "master_identity": row.get("master_identity"),
+        "note": "",
+        "tombstone": False,
+    }
 
 
 def selected_row(entries: dict[str, Any], key: str) -> tuple[dict[str, Any], str | None]:
@@ -528,14 +530,27 @@ def validate_heads(state: Any, config: Any) -> None:
 
 
 def entry_view(state: State, catalog: ManagedCatalog, key: str) -> dict[str, Any]:
-    current = head(state, catalog)
-    entries = discovered_entries(state, catalog)
-    row = entries.get(key)
+    return {
+        "content_revision": head(state, catalog)["revision"],
+        "active_revision": state.active_revision,
+        **entry_projection(discovered_entries(state, catalog), catalog, key),
+    }
+
+
+def row_entry_view(rows: CatalogEditorRows, catalog: ManagedCatalog, key: str) -> dict[str, Any]:
+    entries = {key: discovered_entry(row) for key, row in rows.sightings.items()} | rows.entries
+    return {
+        "content_revision": rows.content_revision,
+        "active_revision": rows.active_revision,
+        "row_version": rows.entry_version,
+        **entry_projection(entries, catalog, key),
+    }
+
+
+def entry_projection(entries: dict[str, Any], catalog: ManagedCatalog, key: str) -> dict[str, Any]:
     value, complete, master = effective(entries, key, catalog)
     return {
-        "content_revision": current["revision"],
-        "active_revision": state.active_revision,
-        "entry": row,
+        "entry": entries.get(key),
         **class_view(entries, key, catalog),
         "effective_classification": value,
         "complete": complete,

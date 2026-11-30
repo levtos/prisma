@@ -76,6 +76,25 @@ READ_OPERATIONS = frozenset(
 
 
 class WorkerStore(PostgresStore):
+    async def load_export_state(self, connection: asyncpg.Connection[Any], body: BinaryIO) -> State:
+        self.object_storage = await connection.fetchval(
+            "SELECT EXISTS(SELECT 1 FROM cc_schema_migrations WHERE version=$1)",
+            B38_OBJECT_MIGRATION,
+        )
+        tables = None
+        if self.object_storage:
+            try:
+                request = json.load(body)
+            except UnicodeError, ValueError:
+                request = None
+            finally:
+                body.seek(0)
+            if isinstance(request, dict) and not request.get("draft_id"):
+                tables = {"registry_revision", "catalog_head", "editorial_current"}
+        return await self.load_read_state(
+            connection, tables=tables, object_storage=self.object_storage
+        )
+
     async def maintain_history(
         self, state: State, now: datetime, policy: RetentionPolicy, *, dry_run: bool = False
     ) -> dict[str, Any]:
@@ -244,14 +263,17 @@ async def run(
                         "catalog_sighting",
                         "service_state",
                     }
-            if path in {"catalogs/cleanup/preview", "catalogs/cleanup/apply"}:
-                store.object_storage = await connection.fetchval(
-                    "SELECT EXISTS(SELECT 1 FROM cc_schema_migrations WHERE version=$1)",
-                    B38_OBJECT_MIGRATION,
+            if method == "POST" and path == "portable/export":
+                runtime.state = await store.load_export_state(connection, body)
+            else:
+                if path in {"catalogs/cleanup/preview", "catalogs/cleanup/apply"}:
+                    store.object_storage = await connection.fetchval(
+                        "SELECT EXISTS(SELECT 1 FROM cc_schema_migrations WHERE version=$1)",
+                        B38_OBJECT_MIGRATION,
+                    )
+                runtime.state = await store.load_read_state(
+                    connection, tables=tables, object_storage=store.object_storage
                 )
-            runtime.state = await store.load_read_state(
-                connection, tables=tables, object_storage=store.object_storage
-            )
             plans = (
                 runtime.title_sync_plans
                 if plan_kind == "title_sync"
