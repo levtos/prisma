@@ -15,6 +15,7 @@ import pytest
 
 from core_contracts.b38_backup import B37_TABLES, restore_b37
 from core_contracts.clock import FakeClock, SystemClock
+from core_contracts.extensions.catalog.catalog_operations import prepare_work_cleanup
 from core_contracts.extensions.catalog.managed_catalog import entry_view, head_key, identity
 from core_contracts.ha_projection import snapshot as ha_snapshot
 from core_contracts.model import canonical, checksum
@@ -38,6 +39,7 @@ from core_contracts.testing.contract_types import type_registry
 from core_contracts.text_rules import normalize_key
 
 from .conftest import activate
+from .test_catalog_cleanup import application, initial, populated
 from .test_core import NOW
 from .test_declarative import definition, registry
 from .test_managed_catalog import change, configured, request
@@ -48,6 +50,89 @@ from .test_workbench_api import api_client
 
 pytestmark = pytest.mark.postgres
 OBJECT_SCHEMA = MIGRATIONS / "b38" / "012_object_storage.sql"
+
+
+@pytest.mark.parametrize("changed_precondition", [None, "selected", "definition"])
+async def test_cleanup_checks_only_its_catalog_definition_and_selected_rows(
+    database, b37_schema, config, changed_precondition
+):
+    old = PostgresStore(database, b37_schema, tls=False)
+    clock = FakeClock(NOW)
+    before = Runtime(old, clock, type_registry())
+    await old.open()
+    try:
+        await before.start()
+        catalog = await populated(before, config)
+    finally:
+        await before.stop()
+        await old.close()
+
+    store = PostgresStore(database, MIGRATIONS, tls=False, object_storage=True)
+    runtime = Runtime(store, clock, type_registry())
+    await store.open()
+    try:
+        await runtime.start()
+        scope = head_key(catalog)
+        preview = await runtime.submit("catalog_cleanup_preview", initial(catalog))
+        selected = next(row["identity"] for row in preview["items"] if not row["protected"])
+        preview = await runtime.submit(
+            "catalog_cleanup_preview",
+            initial(catalog, plan_id=preview["plan_id"], selected=[selected], reset_counters=False),
+        )
+        request = application(preview)
+        protected = next(row["identity"] for row in preview["items"] if row["protected"])
+        entry_key = ObjectKey(ObjectKind.CATALOG_ENTRY, protected, scope)
+        contract_key = ObjectKey(ObjectKind.CONTRACT, runtime.config.contracts[0].contract_id)
+        entry = await store.get_object(entry_key)
+        contract = await store.get_object(contract_key)
+        assert entry is not None and contract is not None
+        writes = [
+            ObjectChange(
+                entry_key,
+                entry.version,
+                {**entry.payload, "reviewed_at": (NOW + timedelta(seconds=1)).isoformat()},
+            ),
+            ObjectChange(
+                contract_key,
+                contract.version,
+                {**contract.payload, "display_name": "Synthetic updated contract"},
+            ),
+        ]
+        if changed_precondition == "selected":
+            writes.append(
+                ObjectChange(ObjectKey(ObjectKind.CATALOG_ENTRY, selected, scope), None, {})
+            )
+        if changed_precondition == "definition":
+            key = ObjectKey(ObjectKind.CATALOG, scope)
+            row = await store.get_object(key)
+            assert row is not None
+            writes.append(
+                ObjectChange(key, row.version, {**row.payload, "description": "Synthetic"})
+            )
+        async with store.writer.transaction():
+            new_version = await apply_object_changes(
+                store.writer, writes, actor=request["_actor"], now=NOW
+            )
+        assert (await store.get_object(entry_key)).version == new_version
+        assert (await store.get_object(contract_key)).version == new_version
+
+        # Also exercise the worker's sealed handoff and publication using the current writer.
+        prepared = await prepare_work_cleanup(runtime, request)
+        stored_key = scope + ":" + selected
+        if changed_precondition is None:
+            result = await runtime.submit("catalog_cleanup_prepared", prepared)
+            assert result["removed"] == 1
+            assert await store.get("catalog_sighting", stored_key) is None
+            assert await runtime.submit("catalog_cleanup_prepared", prepared) == result
+        else:
+            with pytest.raises(ValueError, match="catalog_cleanup_conflict"):
+                await runtime.submit("catalog_cleanup_prepared", prepared)
+            assert await store.get("catalog_sighting", stored_key) is not None
+            assert await store.get("catalog_request", request["request_id"]) is None
+        assert runtime.persistence
+    finally:
+        await runtime.stop()
+        await store.close()
 
 
 @pytest.fixture

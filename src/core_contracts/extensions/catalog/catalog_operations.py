@@ -4,7 +4,9 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal
 
 from core_contracts import slots
+from core_contracts.authoring import AuthoringError
 from core_contracts.model import Model, checksum
+from core_contracts.object_storage import ObjectConflict, ObjectKey, ObjectKind
 from core_contracts.persistence import State
 from core_contracts.registry import RegistryConfig, resolve_ref, topological
 
@@ -53,7 +55,15 @@ async def operation_catalog_cleanup_snapshot(
     now: datetime,
     config: RegistryConfig | None,
 ) -> Any:
-    return state
+    if getattr(runtime.store, "object_storage", False) is not True:
+        return state, None
+    from core_contracts.extensions.catalog.managed_catalog import definition, head_key
+
+    catalog = definition(config, payload["catalog_id"], payload["definition_version"])
+    row = await runtime.store.get_object(ObjectKey(ObjectKind.CATALOG, head_key(catalog)))
+    if row is None:
+        raise ValueError("catalog_cleanup_conflict")
+    return state, row.version
 
 
 slots.OPERATIONS["catalog_cleanup_snapshot"] = slots.Operation(
@@ -71,17 +81,33 @@ async def operation_catalog_cleanup_apply(
 ) -> Any:
     from uuid import UUID
 
-    from core_contracts.extensions.catalog.catalog_cleanup import apply as cleanup_apply
+    from core_contracts.extensions.catalog.catalog_cleanup import apply, owned
 
     cleanup_previous = await runtime.store.get("catalog_request", str(UUID(payload["request_id"])))
     if cleanup_previous:
         state.tables["catalog_request"][str(UUID(payload["request_id"]))] = cleanup_previous
-    result = cleanup_apply(runtime, state, payload)
     if cleanup_previous:
-        return result
-    await runtime._commit(state)
+        return apply(runtime, state, payload)
+    plan = owned(runtime, payload)
+    result = apply(runtime, state, payload, sealed=plan)
+    await commit_cleanup(runtime, state, plan)
     runtime.catalog_cleanup_plans.pop(payload.get("plan_id"), None)
     return result
+
+
+async def commit_cleanup(runtime: Runtime, state: State, plan: dict[str, Any]) -> None:
+    from core_contracts.extensions.catalog.catalog_cleanup import object_versions
+
+    try:
+        await runtime._commit(state, object_versions=object_versions(plan))
+    except ObjectConflict as error:
+        raise AuthoringError(
+            "catalog_cleanup_conflict",
+            catalog=plan["catalog"],
+            object_id=error.target.key,
+            expected=error.expected_version,
+            actual=error.actual_version,
+        ) from error
 
 
 slots.OPERATIONS["catalog_cleanup_apply"] = slots.Operation(
@@ -106,7 +132,6 @@ async def prepare_work_cleanup(runtime: Runtime, payload: dict[str, Any]) -> Any
         state.tables["catalog_request"][request_id] = previous
         return apply(runtime, state, payload)
     plan = owned(runtime, payload)
-    selected = set(plan["selected"])
     sealed = {
         key: plan[key]
         for key in (
@@ -120,14 +145,6 @@ async def prepare_work_cleanup(runtime: Runtime, payload: dict[str, Any]) -> Any
             "catalog_count",
         )
     }
-    sealed["sighting_basis"] = {
-        key: plan["sighting_basis"][key] for key in selected if key in plan["sighting_basis"]
-    }
-    sealed["rows"] = [
-        {"identity": row["identity"], "key": row["key"]}
-        for row in plan["rows"]
-        if row["identity"] in selected
-    ]
     return PreparedCatalogCleanup(
         request=payload, plan=sealed, result=apply(runtime, state, payload, sealed=sealed)
     )
@@ -151,7 +168,7 @@ async def publish_cleanup(
         state.tables["catalog_request"][request_id] = previous
     result = apply(runtime, state, payload.request, sealed=payload.plan)
     if previous is None:
-        await runtime._commit(state)
+        await commit_cleanup(runtime, state, payload.plan)
     return result
 
 
