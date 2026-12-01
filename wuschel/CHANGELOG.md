@@ -25,6 +25,7 @@
 - Katalogeinträge speichert Wuschel nach einer Vorschau einzeln als Zeilen. Gelesen werden nur die geänderten Einträge, ihre Haupteinträge und Varianten, geschrieben wird genau die geänderte Zeile. Neu bewertet werden nur Verträge, die einen betroffenen Eintrag nachgeschlagen haben.
 - Katalogpflege, Eintragseditor und vorbereitete Katalogaufträge schreiben im Zeilenmodus nur die geänderten Eintragszeilen. Wiedergaben während der Bearbeitung führen zu keinem Konflikt mehr. Das Wiederherstellen eines alten Katalogstands entfällt.
 - Nach dem Speichern eines Vertrags sendet Wuschel an Home Assistant nur die Projektionszeilen, die sich geändert haben.
+- Der Titelabgleich liest im Zeilenmodus nur die abgeglichenen Einträge und schreibt nur die geänderten. Eine laufende Wiedergabe führt beim Abgleich zu keinem Konflikt mehr.
 
 ## 1.0.0b37 - Klassen-Umzug und Wiedergabe korrigiert
 

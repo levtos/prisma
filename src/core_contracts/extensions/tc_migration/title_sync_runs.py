@@ -2,6 +2,7 @@
 
 import asyncio
 import copy
+from collections.abc import Callable
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal
 from uuid import uuid4
@@ -402,10 +403,28 @@ async def process(
         raise ValueError("title_sync_plan_conflict")
     if not run["can_apply"]:
         raise ValueError("title_sync_mapping_invalid")
+    row_mode = getattr(runtime.store, "object_storage", False) is True
     if prepare_only:
+        if row_mode:
+            return light_page(runtime, state, run, body, request_id, digest)
         return prepare_work_page(runtime, state, run, body, request_id, digest, now)
     run["_busy"] = True
     committed = False
+    if row_mode:
+        try:
+            # This operation runs without a writer fork; the row save stages its
+            # rows, projections and receipt on its own catalog fork.
+            result = await rows_page(
+                runtime,
+                runtime.state.catalog_clone(),
+                page_payload(run, body, request_id, digest),
+                now,
+                cancelled=lambda: bool(run.get("_cancelled")),
+            )
+            advance(run, result)
+            return result
+        finally:
+            run["_busy"] = False
     try:
         staged, prepared = await asyncio.to_thread(prepare_page, runtime, state, run, body, now)
         if run.get("_cancelled"):
@@ -454,6 +473,180 @@ async def process(
         if not committed:
             runtime.pending_latches = None
             runtime.pending_refresh.clear()
+
+
+def page_payload(
+    run: dict[str, Any], body: dict[str, Any], request_id: str, digest: str
+) -> dict[str, Any]:
+    """Everything a row-mode page write needs, independent of the run object."""
+    complete = run["_index"] + 1 == len(run["_pages"])
+    return {
+        "request_id": request_id,
+        "digest": digest,
+        "actor": body.get("_actor"),
+        "groups": {
+            key: {**group, "expected": run["_heads"][key]} for key, group in run["groups"].items()
+        },
+        "mapping": run["mapping"],
+        "mapping_version": run["mapping_version"],
+        "heads": dict(run["_heads"]),
+        "progress": {
+            "plan_id": body["plan_id"],
+            "owner": checksum(body.get("_actor")),
+            "applied_page": run["_index"],
+            "page_digest": body["plan_digest"],
+            "complete": complete,
+        },
+        "result": {
+            "request_id": request_id,
+            "counts": run["counts"],
+            "page": run["page"],
+            "complete": complete,
+        },
+        "check_progress": False,
+    }
+
+
+def advance(run: dict[str, Any], result: dict[str, Any]) -> None:
+    run["mapping_version"] = result["mapping_version"]
+    run["_heads"].update(result["revisions"])
+    if result["complete"]:
+        for key in ("_snapshot", "_pages", "groups"):
+            run.pop(key, None)
+        run["_completed"] = True
+        run["can_apply"] = False
+    else:
+        run["_index"] += 1
+        position(run)
+
+
+def light_page(
+    runtime: Any,
+    state: Any,
+    run: dict[str, Any],
+    body: dict[str, Any],
+    request_id: str,
+    digest: str,
+) -> PreparedTitlePage:
+    """Row mode: the worker forwards the page; the writer reads only the page's rows."""
+    payload = {**page_payload(run, body, request_id, digest), "check_progress": True}
+    return PreparedTitlePage(
+        expected_active_revision=None,
+        expected_mapping_version=run["mapping_version"],
+        expected_heads=run["_heads"],
+        sightings={},
+        progress=payload["progress"],
+        request_id=request_id,
+        request_digest=digest,
+        effects=[],
+        rows={},
+        result={"object_rows": payload},
+    )
+
+
+async def rows_page(
+    runtime: Any,
+    state: Any,
+    payload: dict[str, Any],
+    now: datetime,
+    *,
+    cancelled: Callable[[], bool] | None = None,
+) -> dict[str, Any]:
+    """Apply one title page on row storage: read per key, write only changed rows.
+
+    Preconditions are the mapping version and the catalog content revisions of the
+    plan (configuration values); sightings are never compared.
+    """
+    from core_contracts.errors import AuthoringError
+
+    try:
+        return await _rows_page(runtime, state, payload, now, cancelled)
+    except AuthoringError as error:
+        # The title routes answer with the known codes, as the document path does.
+        raise ValueError(error.code) from None
+
+
+async def _rows_page(
+    runtime: Any,
+    state: Any,
+    payload: dict[str, Any],
+    now: datetime,
+    cancelled: Callable[[], bool] | None,
+) -> dict[str, Any]:
+    from core_contracts.extensions.catalog.catalog_rows import (
+        RowsRequest,
+        compute,
+        gather,
+        publish_many,
+    )
+    from core_contracts.extensions.catalog.managed_catalog import definition
+
+    config = runtime.config
+    if config is None:
+        raise ValueError("active_revision_conflict")
+    if current_mapping(state)["version"] != payload["mapping_version"]:
+        raise ValueError("title_sync_mapping_conflict")
+    progress = dict(payload["progress"])
+    if payload["check_progress"]:
+        current = await runtime.store.work_title_progress(progress["plan_id"], progress["owner"])
+        if current is None or current.get("applied_page", -1) != progress["applied_page"] - 1:
+            raise ValueError("title_sync_plan_conflict")
+    plans = []
+    for key, group in payload["groups"].items():
+        catalog = definition(config, group["catalog_id"], group["definition_version"])
+        if head(state, catalog)["revision"] != group["expected"]:
+            raise ValueError("catalog_content_conflict")
+        request = write_request(group, state.active_revision, payload["request_id"])
+        rows_request = RowsRequest.model_construct(
+            catalog_id=request.catalog_id,
+            definition_version=request.definition_version,
+            reason=request.reason,
+            changes=tuple(request.changes),
+            row_versions={},
+        )
+        context = await gather(runtime, key, rows_request)
+        plan = compute(state, catalog, rows_request, context, limit=MAX_ENTRIES)
+        plans.append((catalog, plan, {k: context.versions.get(k) for k in plan.rows}))
+    saved = current_mapping(state)
+    if saved["mapping"] != payload["mapping"]:
+        version = saved["version"] + 1
+        state.tables["title_sync_mapping"][str(version)] = {
+            "version": version,
+            "mapping": payload["mapping"],
+            "at": now.isoformat(),
+        }
+    revisions = {plan.catalog_key: plan.revision for _, plan, _ in plans}
+    result = {
+        **payload["result"],
+        "revisions": revisions,
+        "changed": sum(len(plan.rows) for _, plan, _ in plans),
+        "publication_seq": state.publication_seq,
+        "mapping_version": current_mapping(state)["version"],
+    }
+    progress.update(
+        mapping_version=result["mapping_version"], heads={**payload["heads"], **revisions}
+    )
+    record = {"digest": payload["digest"], "title_sync_progress": progress}
+    # A cancel may arrive while the page's rows are read; nothing is committed then.
+    if cancelled is not None and cancelled():
+        raise ValueError("title_sync_plan_conflict")
+    if result["changed"]:
+        await publish_many(
+            runtime,
+            state,
+            config,
+            plans,
+            actor=payload["actor"],
+            now=now,
+            request_id=payload["request_id"],
+            reason="Mit Title Classifier abgleichen",
+            receipt=("catalog_request", payload["request_id"], record),
+            result=result,
+        )
+    else:
+        state.tables["catalog_request"][payload["request_id"]] = {**record, "result": result}
+        await runtime._commit(state)
+    return result
 
 
 type TitleWriteTable = Literal[
@@ -556,6 +749,8 @@ async def publish_title_page(
             raise ValueError("catalog_request_conflict")
         result: dict[str, Any] = previous["result"]
         return result
+    if "object_rows" in payload.result:
+        return await rows_page(runtime, state, payload.result["object_rows"], now)
     if state.active_revision != payload.expected_active_revision or config is None:
         raise ValueError("active_revision_conflict")
     if current_mapping(state)["version"] != payload.expected_mapping_version:

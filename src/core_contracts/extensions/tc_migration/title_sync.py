@@ -389,13 +389,23 @@ def plan(
     }
     if warnings:
         result["class_warnings"] = format_warnings(warnings)
-    probe = state.clone()
+    row_mode = getattr(runtime.store, "object_storage", False) is True
+    # Row storage estimates per requested key; no state clone, no catalog-wide pass.
+    probe = None if row_mode else state.clone()
     effects: list[dict[str, str]] = []
     affected: set[str] = set()
     changes = 0
     if not errors:
         for group in groups.values():
             request = write_request(group, state.active_revision, str(uuid4()))
+            if row_mode:
+                from core_contracts.extensions.catalog.catalog_rows import estimate
+
+                # The whole plan is estimated at once, like the document path's limit.
+                prepared = estimate(state, config, request, limit=MAX_ENTRIES)
+                affected.update(affected_contracts(state, prepared))
+                changes += prepared["changed"]
+                continue
             prepared = prepare(
                 probe,
                 config,
