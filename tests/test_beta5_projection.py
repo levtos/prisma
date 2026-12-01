@@ -192,6 +192,43 @@ async def test_projection_cache_reuses_only_rows_acknowledged_by_traber(runtime,
     assert all("fields" not in row and "primary_field" not in row for row in legacy["contracts"])
 
 
+async def test_projection_cache_rebuilds_only_the_saved_contract_row(runtime, config):
+    """#208: an object save keeps unchanged contract objects and their acknowledged rows."""
+    from types import SimpleNamespace
+
+    config = declarative_registry(config, definition())
+    base = config["contracts"][0]
+    base["ha_projection"] = True
+    config["contracts"].append({**base, "contract_id": "fixture.unrelated"})
+    await activate(runtime, config)
+    view = SimpleNamespace(
+        config=runtime.config,
+        state=runtime.state,
+        types=runtime.types,
+        confirmed=runtime.confirmed,
+        installation_id=runtime.installation_id,
+    )
+    cache = ProjectionCache()
+    cache.snapshot(view)
+    cache.acknowledge()
+    first, second = view.config.contracts
+    renamed = first.model_copy(update={"display_name": "Synthetic renamed"})
+    view.config = view.config.model_copy(update={"contracts": (renamed, second)})
+    rows = cache.snapshot(view)["contracts"]
+    assert cache.rebuilt == 1
+    assert cache.fields_rebuilt == 3
+    assert {row["name"] for row in rows} >= {"Synthetic renamed"}
+    # Equivalent to a cache built from scratch for the same configuration.
+    assert rows == ProjectionCache().snapshot(view)["contracts"]
+    cache.acknowledge()
+    # Another type basis may change every schema: all rows are rebuilt.
+    view.types = copy.copy(view.types)
+    view.config = view.config.model_copy()
+    cache.snapshot(view)
+    assert cache.fields_rebuilt == 5
+    assert cache.rebuilt == 2
+
+
 async def test_projection_worker_initial_send_update_ack_and_disconnect():
     runtime = await make_runtime()
     document = configuration()
