@@ -322,6 +322,20 @@ class State(BaseModel):
         )
         self._projected_config = (self.active_revision, config)
 
+    def project_revision(self, config: Any, row: dict[str, Any]) -> None:
+        """Project a whole new document for a multi-object save (draft activation, import)."""
+        self.active_revision += 1
+        key = str(self.active_revision)
+        owner = Owner(self._changes, "registry_revision", key, shared=True)
+        self.tables["registry_revision"][key] = detached(
+            {**row, "revision": self.active_revision}, owner, share_frozen=True
+        )
+        self._projected_config = (self.active_revision, config)
+
+    def adopt_projection(self, config: Any) -> None:
+        """A merged writer fork takes over a planner's projected revision."""
+        self._projected_config = (self.active_revision, config)
+
     def registry_head(self) -> dict[str, Any] | None:
         """Materialize the compatibility checksum only for full-document readers."""
         row = self.peek("registry_revision", str(self.active_revision))

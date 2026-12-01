@@ -62,6 +62,8 @@ CONTROL_TABLES = (
 class SnapshotStore:
     def __init__(self, store: Store, state: State, loop: asyncio.AbstractEventLoop) -> None:
         self.store, self.state, self.loop = store, state, loop
+        # Planned operations take the writer's storage mode, not a proxied read.
+        self.object_storage = getattr(store, "object_storage", False) is True
 
     def __getattr__(self, name: str) -> Any:
         async def read(*args: Any, **kwargs: Any) -> Any:
@@ -89,6 +91,9 @@ class Preparation:
     pending_refresh: Any = None
     changes: Any = None
     live_conflict: bool = False
+    # Row storage: the activation's object rows and projected revision (ADR 0035).
+    object_write: ObjectWrite | None = None
+    registry_projection: Any = None
 
 
 def capture(runtime: Runtime) -> Preparation:
@@ -128,14 +133,13 @@ class Planner(Runtime):
         object_write: ObjectWrite | None = None,
         registry_projection: RegistryProjection | None = None,
     ) -> None:
-        if (
-            object_versions is not None
-            or object_write is not None
-            or registry_projection is not None
-        ):
+        if object_versions is not None or (object_write is None) != (registry_projection is None):
             raise RuntimeError("management_object_commit_requires_writer")
         if self.preparation.staged is not None:
             raise RuntimeError("management_multiple_commits")
+        # An activation on row storage publishes its rows and projection in the writer.
+        self.preparation.object_write = object_write
+        self.preparation.registry_projection = registry_projection
         self.preparation.staged = state
         self.preparation.publication = publication
         self.preparation.pending_latches = self.pending_latches
@@ -262,7 +266,17 @@ async def commit(runtime: Runtime, plan: Preparation) -> Any:
         runtime.pending_latches = plan.pending_latches
         runtime.pending_refresh = plan.pending_refresh
     old_config = runtime.config
-    await runtime._commit(merged, publication=plan.publication)
+    if plan.object_write is not None:
+        projection = plan.registry_projection
+        merged.adopt_projection(projection.config)
+        await runtime._commit(
+            merged,
+            publication=plan.publication,
+            object_write=plan.object_write,
+            registry_projection=projection,
+        )
+    else:
+        await runtime._commit(merged, publication=plan.publication)
     if activation:
         from .reconfiguration import same_ha_subscription
 

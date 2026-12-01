@@ -197,7 +197,8 @@ def comparison(runtime: Any, state: Any, draft: dict[str, Any]) -> dict[str, Any
         {
             "result": {key: value for key, value in result.items() if key != "context_effects"},
             "draft": draft,
-            "heads": state.tables["catalog_head"],
+            # Preconditions only: every content change advances a head revision (ADR 0035).
+            "heads": {key: row["revision"] for key, row in state.tables["catalog_head"].items()},
             "editorial": state.tables["editorial_current"],
             "pending": pending_editorial,
         }
@@ -1215,6 +1216,10 @@ async def operation_activate(
         raise ValueError("invalid_expected_revision")
     if payload["expected_active_revision"] != state.active_revision:
         raise ValueError("active_revision_conflict")
+    # Row storage keeps a change log instead of whole-revision rollback (ADR 0035).
+    rows_mode = getattr(runtime.store, "object_storage", False) is True
+    if rows_mode and operation == "rollback":
+        raise ValueError("registry_rollback_unavailable")
     if operation == "activate":
         draft = state.tables["registry_draft"][payload["draft_id"]]
         if payload["draft_version"] != draft["draft_version"]:
@@ -1227,6 +1232,11 @@ async def operation_activate(
             raise ValueError("revision_not_found")
         document = historical["config"]
     new_config = await runtime._checked_config(document, restore=operation == "activate")
+    if rows_mode:
+        from .object_activation import ordered
+
+        # Kept rows keep their positions; added rows follow, as storage reloads them.
+        new_config = ordered(config, new_config)
     if operation == "activate":
         if config and config.config_schema_version == 5 and new_config.config_schema_version < 5:
             raise ValueError("legacy_draft_upgrade_required")
@@ -1250,9 +1260,12 @@ async def operation_activate(
         await catalog_rollback(
             runtime, state, payload, config, new_config, now, prepared=prepared_rollback
         )
-    revision = max((int(r) for r in state.tables["registry_revision"]), default=0) + 1
-    state.active_revision = revision
-    state.tables["registry_revision"][str(revision)] = {
+    revision = (
+        state.active_revision + 1
+        if rows_mode
+        else max((int(r) for r in state.tables["registry_revision"]), default=0) + 1
+    )
+    revision_row = {
         "revision": revision,
         "config": storage_document(new_config),
         "checksum": checksum(storage_document(new_config)),
@@ -1269,6 +1282,11 @@ async def operation_activate(
             else {}
         ),
     }
+    if rows_mode:
+        state.project_revision(new_config, revision_row)
+    else:
+        state.active_revision = revision
+        state.tables["registry_revision"][str(revision)] = revision_row
     state.tables["registry_activation"][str(revision)] = {
         "revision": revision,
         "at": now.isoformat(),
@@ -1317,7 +1335,35 @@ async def operation_activate(
         reassessment=config is not None,
         initial_latches=next_latches,
     )
-    await runtime._commit(state, publication=True)
+    if rows_mode:
+        from .object_activation import activation_write
+        from .object_storage import ObjectConflict
+
+        write = await activation_write(
+            runtime,
+            state,
+            config,
+            new_config,
+            payload.get("_actor", {"kind": "internal", "role": "system"}),
+            now,
+        )
+        plan = runtime._evaluation_plan(state, new_config)
+        projection = runtime.registry_projection(
+            new_config,
+            runtime._structure(new_config),
+            plan.types,
+            plan.fingerprints,
+            plan.refresh_fingerprints,
+            reuse_deadlines=False,
+        )
+        try:
+            await runtime._commit(
+                state, publication=True, object_write=write, registry_projection=projection
+            )
+        except ObjectConflict:
+            raise ValueError("active_revision_conflict") from None
+    else:
+        await runtime._commit(state, publication=True)
     from .reconfiguration import same_ha_subscription
 
     if not same_ha_subscription(config, new_config):
