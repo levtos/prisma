@@ -606,13 +606,15 @@ class Runtime:
         types: TypeRegistry,
         fingerprints: dict[str, str],
         refresh: dict[str, str],
+        *,
+        reuse_deadlines: bool = True,
     ) -> RegistryProjection:
         """A projected revision whose fingerprints the caller derived incrementally."""
         return RegistryProjection(
             config,
             structure,
             EvaluationPlan(fingerprints, types, structure.order, refresh),
-            reuse_deadlines=True,
+            reuse_deadlines=reuse_deadlines,
         )
 
     def stage_registry_metadata(self, state: State, change: ObjectChange) -> RegistryProjection:
