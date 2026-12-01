@@ -411,8 +411,13 @@ async def process(
     committed = False
     if row_mode:
         try:
+            # This operation runs without a writer fork; the row save stages its
+            # rows, projections and receipt on its own catalog fork.
             result = await rows_page(
-                runtime, state, page_payload(run, body, request_id, digest), now
+                runtime,
+                runtime.state.catalog_clone(),
+                page_payload(run, body, request_id, digest),
+                now,
             )
             committed = True
             advance(run, result)
