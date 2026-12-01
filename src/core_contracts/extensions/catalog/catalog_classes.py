@@ -11,6 +11,7 @@ the save; the preview lists those places.
 from __future__ import annotations
 
 import dataclasses
+import json
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
@@ -33,6 +34,7 @@ from core_contracts.registry import (
     RegistryConfig,
     class_keys,
     contract_fingerprint_delta,
+    lineage_types,
     registry_types,
 )
 from core_contracts.rules.catalog_models import CatalogClass, ClassKey, ManagedCatalog
@@ -112,6 +114,13 @@ def _strings(node: Any) -> Iterator[str]:
     """String leaves of a template or parameter document, without schema copies."""
     if isinstance(node, dict):
         for name, item in node.items():
+            # Map entries name their input value as a JSON-encoded key.
+            try:
+                decoded = json.loads(name)
+            except ValueError:
+                decoded = None
+            if isinstance(decoded, str):
+                yield decoded
             if name != "schema":
                 yield from _strings(item)
     elif isinstance(node, list):
@@ -371,6 +380,23 @@ def plan_request(config: RegistryConfig, request: ClassRequest | AssignmentReque
     return plan_change(config, request.model_copy(deep=True))
 
 
+def compile_findings(runtime: Runtime, plan: ClassPlan) -> list[dict[str, Any]]:
+    """The templates must compile against the new class rows before anything is saved."""
+    try:
+        registry_types(plan.config, runtime.types)
+    except (ValidationError, ValueError, TypeError) as error:
+        code = error.errors()[0]["msg"] if isinstance(error, ValidationError) else str(error)
+        return [
+            {
+                "code": "catalog_class_template_invalid",
+                "kind": "template",
+                "object_id": ", ".join(plan.templates),
+                "detail": code[:200],
+            }
+        ]
+    return []
+
+
 async def range_findings(runtime: Runtime, plan: ClassPlan) -> list[dict[str, Any]]:
     """A narrowed integer range may not strand stored entry values."""
     from .managed_catalog import head_key
@@ -429,6 +455,8 @@ class ClassPreviews:
 
             raise version_conflict(plan.target.key, body.row_version, current)
         findings = [*plan.findings, *await range_findings(runtime, plan)]
+        if not findings:
+            findings += compile_findings(runtime, plan)
         entries = await cascade_keys(runtime, plan) if not findings else set()
         result: dict[str, Any] = {
             "class_key": body.class_key,
@@ -515,6 +543,8 @@ async def save(
     # The current configuration decides; a usage that appeared since the preview blocks.
     plan = plan_request(config, request)
     findings = [*plan.findings, *await range_findings(runtime, plan)]
+    if not findings:
+        findings += compile_findings(runtime, plan)
     if findings:
         raise AuthoringError(findings[0]["code"], object_id=key, findings=findings)
     stored = plan.stored
@@ -539,7 +569,8 @@ async def save(
             rows = []
             for catalog_key, identity in sorted(found):
                 row = entries.get(identity) if catalog_key == ck else None
-                if row is None or row.get("tombstone"):
+                # Tombstones are rewritten too: startup validates every stored value.
+                if row is None:
                     continue
                 values = dict(row.get("class_values", {}))
                 old_value = values.get(key)
@@ -593,6 +624,7 @@ async def save(
                 types=types,
                 fingerprint_version=plan.config.fingerprint_version,
                 current_refresh=refresh,
+                lineage=lineage_types(plan.config, runtime.types),
             )
             fingerprints.update(delta.context)
             refresh.update(delta.refresh)

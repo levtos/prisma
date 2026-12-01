@@ -42,7 +42,7 @@ def enum(*values):
     return schema("enum", value_catalog=sorted(values))
 
 
-def document(config, *, logic=False, preferred=None):
+def document(config, *, logic=False, preferred=None, mapping=False, output="look"):
     """A template looks up the class ``look``; optional logic names ``dim`` explicitly."""
     values = ("bright", "calm", "dim")
     lookup = {**lookup_rule("Synthetic 0"), "class_key": "look", "schema": enum(*values)}
@@ -52,11 +52,20 @@ def document(config, *, logic=False, preferred=None):
         "language_version": 4,
         "inputs": [{"name": "a", "schema": schema()}],
         "schema": {
-            "fields": {"value": schema(), "look": enum(*values)},
-            "available_projection": ["value", "look"],
+            "fields": {"value": schema(), output: enum(*values)},
+            "available_projection": ["value", output],
         },
-        "outputs": {"value": {"op": "input", "name": "a"}, "look": lookup},
+        "outputs": {"value": {"op": "input", "name": "a"}, output: lookup},
     }
+    if mapping:
+        # A map over the looked-up class value names each value as a JSON key.
+        template["schema"]["fields"]["level"] = schema("number")
+        template["outputs"]["level"] = {
+            "op": "map",
+            "arg": copy.deepcopy(lookup),
+            "schema": schema("number"),
+            "entries": {'"bright"': 2, '"calm"': 0, '"dim"': 1},
+        }
     if logic:
         template["schema"]["fields"]["fallback"] = enum(*values)
         template["outputs"]["fallback"] = {
@@ -219,7 +228,7 @@ async def test_rename_and_removal_write_only_carrying_entries(
         await store.close()
 
 
-@pytest.mark.parametrize("options", [{"logic": True}, {"preferred": "dim"}])
+@pytest.mark.parametrize("options", [{"logic": True}, {"preferred": "dim"}, {"mapping": True}])
 async def test_a_value_named_by_template_logic_or_a_contract_blocks_the_save(
     database, config, aiohttp_client, tmp_path, options
 ):
@@ -235,7 +244,7 @@ async def test_a_value_named_by_template_logic_or_a_contract_blocks_the_save(
         status, preview = await post(client, admin, "preview", body)
         assert status == 200 and not preview["can_save"] and "preview_id" not in preview
         kinds = {(item["kind"], item.get("value")) for item in preview["findings"]}
-        expected = "template" if options.get("logic") else "contract"
+        expected = "contract" if "preferred" in options else "template"
         assert (expected, "dim") in kinds
         assert preview["templates"] == ["test.looks@1"]
         assert await counts(store) == before
@@ -373,6 +382,95 @@ async def test_new_class_and_one_entry_assignment_need_no_schema_change(
             "entries": 1,
             "catalogs": 1,
         }
+    finally:
+        await runtime.stop()
+        await store.close()
+
+
+@pytest.mark.parametrize("output", ["look", "mood_look"])
+async def test_contracts_stay_editable_after_a_new_value_and_lineage_matches_a_restart(
+    database, config, aiohttp_client, tmp_path, output
+):
+    """Review #238 B1, S1b and S2: validation, field resolution and refresh lineage."""
+    store, runtime = await started(database, config, output=output)
+    try:
+        api, client, admin = await api_client(runtime, aiohttp_client, tmp_path)
+        await save(
+            client,
+            admin,
+            "",
+            {
+                "class_key": "look",
+                "row_version": await class_version(store, "look"),
+                "payload": look("bright", "calm", "dim", "warm"),
+            },
+        )
+        types = registry_types(runtime.config, runtime.types)
+        assert "warm" in types.get("test.looks", 1).schema.fields[output].value_catalog
+        # The incremental fingerprints equal a full computation, as after a restart.
+        live = runtime._evaluation_plan(runtime.state, runtime.config)
+        runtime._plans.clear()
+        full = runtime._evaluation_plan(runtime.state, runtime.config)
+        assert live.fingerprints == full.fingerprints
+        assert live.refresh_fingerprints == full.refresh_fingerprints
+
+        from core_contracts.object_storage import ObjectKey, ObjectKind
+
+        contract = await store.get_object(ObjectKey(ObjectKind.CONTRACT, "fixture.echo"))
+        response = await client.post(
+            "/api/v1/registry/objects/contract/fixture.echo/preview",
+            json={
+                "row_version": contract.version,
+                "payload": {**contract.payload, "display_name": "Synthetic edited"},
+            },
+            headers=admin,
+        )
+        assert response.status == 200, await response.text()
+        opened = await response.json()
+        response = await client.post(
+            "/api/v1/registry/objects/contract/fixture.echo/save",
+            json={"preview_id": opened["preview_id"], "request_id": str(uuid4())},
+            headers=admin,
+        )
+        assert response.status == 200, await response.text()
+    finally:
+        await runtime.stop()
+        await store.close()
+
+
+async def test_tombstones_lose_removed_values_and_the_writer_restarts(
+    database, config, aiohttp_client, tmp_path
+):
+    """Review #238 B2: startup validates every stored entry, tombstones included."""
+    store, runtime = await started(database, config)
+    try:
+        api, client, admin = await api_client(runtime, aiohttp_client, tmp_path)
+        catalog = runtime.config.catalogs[0]
+        revision = head(runtime.state, catalog)["revision"]
+        gone = change("Synthetic 1", classification=None, class_values={"look": "dim"})
+        body = request(runtime, [{**gone, "tombstone": True}], revision=revision)
+        assert (await runtime.submit("catalog_write", {"request": body}))["changed"] == 1
+        before = await counts(store)
+        preview, _ = await save(
+            client,
+            admin,
+            "",
+            {
+                "class_key": "look",
+                "row_version": await class_version(store, "look"),
+                "payload": look("bright", "calm"),
+            },
+        )
+        # Preview and save agree: both carrying entries, the tombstone among them.
+        assert preview["entries"] == 2
+        assert delta(await counts(store), before)["entries"] == 2
+        await runtime.stop()
+        runtime = Runtime(store, runtime.clock, type_registry())
+        await runtime.start()
+        entry = head(runtime.state, runtime.config.catalogs[0])["entries"][
+            identity("example", "music", "title", "Synthetic 1")
+        ]
+        assert entry["tombstone"] and "look" not in entry.get("class_values", {})
     finally:
         await runtime.stop()
         await store.close()

@@ -35,6 +35,7 @@ from .registry import (
     Contract,
     RegistryConfig,
     contract_fingerprint_delta,
+    lineage_types,
     safe_document,
     template_classes,
 )
@@ -488,6 +489,7 @@ def stage_contract(
             types=evaluation.types,
             fingerprint_version=config.fingerprint_version,
             current_refresh=evaluation.refresh_fingerprints,
+            lineage=lineage_types(change.config, runtime.types),
         )
         fingerprints = {**evaluation.fingerprints, **delta.context}
         refresh = {**evaluation.refresh_fingerprints, **delta.refresh}

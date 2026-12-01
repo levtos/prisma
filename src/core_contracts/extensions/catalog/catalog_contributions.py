@@ -326,6 +326,10 @@ def check_lookup(config: Any, add: Any) -> None:
                     field_schema = catalog.classification_schema.field_schema()
                 elif assigned := catalog.assigned_classes.get(rule.class_key):
                     field_schema = assigned.field_schema()
+                    # The class row supplies the value list (ADR 0035): a class lookup
+                    # only has to keep the class's field type.
+                    if field_schema.type == rule.field_schema.type:
+                        field_schema = rule.field_schema
             if field_schema != rule.field_schema:
                 add("catalog_reference", path, "managed catalog definition or schema mismatch")
         if isinstance(rule, dm.CatalogOffsetSumRule) and config.config_schema_version < 5:

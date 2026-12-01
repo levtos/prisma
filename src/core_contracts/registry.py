@@ -423,9 +423,24 @@ def resolve_class_schemas(document: dict[str, Any], classes: Mapping[str, Any]) 
         return document
     result = copy.deepcopy(document)
     fields = result.get("schema", {}).get("fields", {})
+    rules = result.get("rules", {})
     for key in sorted(keys):
         schema = classes[key].field_schema().model_dump(mode="json")
-        stale = {canonical(fields[key])} if key in fields else set()
+        # The schemas the template embedded for this class: lookups' copies.
+        stale = {
+            canonical(node.get("schema"))
+            for node in _nodes(result)
+            if node.get("op") == "managed_catalog_lookup" and node.get("class_key") == key
+        }
+        # Named rules that look the class up, directly or through other rules.
+        users = {name for name, rule in rules.items() if key in class_keys(rule)}
+        while extra := {
+            name for name, rule in rules.items() if name not in users and _references(rule) & users
+        }:
+            users |= extra
+
+        def uses(rule: Any) -> bool:
+            return key in class_keys(rule) or bool(_references(rule) & users)
 
         def resolve(node: Any, inside: bool) -> Any:
             if isinstance(node, list):
@@ -434,26 +449,52 @@ def resolve_class_schemas(document: dict[str, Any], classes: Mapping[str, Any]) 
                 return node
             updated = {name: resolve(item, inside) for name, item in node.items()}
             if node.get("op") == "managed_catalog_lookup" and node.get("class_key") == key:
-                stale.add(canonical(node.get("schema")))
                 updated["schema"] = schema
             elif inside and "schema" in node and canonical(node["schema"]) in stale:
-                # Typed absences and maps of the class output copy its schema.
+                # Typed absences and maps around the class lookup copy its schema.
                 updated["schema"] = schema
             return updated
 
+        for name, rule in list(rules.items()):
+            rules[name] = resolve(rule, name in users)
         for name, rule in list(result.get("outputs", {}).items()):
-            result["outputs"][name] = resolve(rule, name == key)
-        for name, rule in list(result.get("rules", {}).items()):
-            result["rules"][name] = resolve(rule, False)
-        if key in fields:
-            fields[key] = schema
+            using = uses(rule)
+            result["outputs"][name] = resolve(rule, using)
+            # An output field carrying the class takes its schema, whatever its name.
+            if using and name in fields and canonical(fields[name]) in stale:
+                fields[name] = schema
     return result
+
+
+def _nodes(node: Any) -> Iterator[dict[str, Any]]:
+    if isinstance(node, dict):
+        yield node
+        for item in node.values():
+            yield from _nodes(item)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _nodes(item)
+
+
+def _references(rule: Any) -> set[str]:
+    return {node["name"] for node in _nodes(rule) if node.get("op") == "ref" and "name" in node}
 
 
 @lru_cache(maxsize=256)
 def _resolved_definition(document: str, classes: str) -> str:
     rows = {row["class_key"]: CatalogClass.model_validate(row) for row in json.loads(classes)}
     return canonical(resolve_class_schemas(json.loads(document), rows))
+
+
+def lineage_types(config: RegistryConfig, base: TypeRegistry) -> TypeRegistry:
+    """Templates as stored, without class resolution: the refresh lineage's view.
+
+    ``legacy_context_compatibility`` drops ``catalog_classes``; an incremental
+    delta must compile the same unresolved templates to stay equal to it.
+    """
+    if not config.catalog_classes:
+        return registry_types(config, base)
+    return registry_types(config.model_copy(update={"catalog_classes": ()}), base)
 
 
 def registry_types(config: RegistryConfig, base: TypeRegistry) -> TypeRegistry:
@@ -883,11 +924,13 @@ def contract_fingerprint_delta(
     types: TypeRegistry,
     fingerprint_version: int,
     current_refresh: Mapping[str, str],
+    lineage: TypeRegistry | None = None,
 ) -> ContractFingerprintDelta:
     """Recompute an already planned contract closure in dependency order.
 
     Sources, bindings and types must be unchanged. The caller uses the existing
     revision-local type registry and commits these maps only with the object delta.
+    Refresh lineage keeps the b15 algorithm's unresolved templates (``lineage_types``).
     """
     lookup: ReferenceResolver = partial(
         resolve_indexed_ref, source_ids=sources, contract_ids=contracts
@@ -901,7 +944,10 @@ def contract_fingerprint_delta(
             inputs.append(refresh[upstream] if upstream in refresh else current_refresh[upstream])
         key = contract.contract_id
         refresh[key] = _legacy_contract_fingerprint(
-            contract, types, modern=fingerprint_version >= 2, inputs=inputs
+            contract,
+            types if lineage is None else lineage,
+            modern=fingerprint_version >= 2,
+            inputs=inputs,
         )
         if fingerprint_version == 4:
             context[key] = _direct_contract_fingerprint(
