@@ -248,6 +248,7 @@ class WorkClient:
                     "catalog_rollback_request_conflict",
                     "title_sync_plan_conflict",
                     "title_sync_mapping_conflict",
+                    "catalog_restore_unavailable",
                 }
                 else "invalid_request"
             )

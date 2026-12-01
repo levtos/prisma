@@ -22,6 +22,7 @@
 - Einen Vertrag legst du per API nach einer Vorschau vollständig an, änderst oder löschst ihn. Wuschel prüft nur den Vertrag und seine Nachbarn, schreibt genau eine Zeile und bewertet nur die betroffenen Verträge neu. Konflikte nennen Objekt und Version.
 - Quellen, Verknüpfungen und Abhängigkeiten legst du per API nach einer Vorschau an, änderst oder löschst sie einzeln. Wuschel prüft nur die betroffenen Quellen, ihre Leser und mögliche Dubletten, schreibt genau eine Zeile und bewertet nur die betroffenen Verträge neu.
 - Katalogeinträge speichert Wuschel nach einer Vorschau einzeln als Zeilen. Gelesen werden nur die geänderten Einträge, ihre Haupteinträge und Varianten, geschrieben wird genau die geänderte Zeile. Neu bewertet werden nur Verträge, die einen betroffenen Eintrag nachgeschlagen haben.
+- Katalogpflege, Eintragseditor und vorbereitete Katalogaufträge schreiben im Zeilenmodus nur die geänderten Eintragszeilen. Wiedergaben während der Bearbeitung führen zu keinem Konflikt mehr. Das Wiederherstellen eines alten Katalogstands entfällt.
 
 ## 1.0.0b37 - Klassen-Umzug und Wiedergabe korrigiert
 

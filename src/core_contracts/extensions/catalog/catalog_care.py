@@ -635,9 +635,11 @@ def queue(
     }
 
 
-def change_request(state: Any, catalog: Any, request: CareRequest, now: Any) -> CareWrite:
+def change_request(
+    state: Any, catalog: Any, request: CareRequest, now: Any, *, check_revision: bool = True
+) -> CareWrite:
     current = head(state, catalog)
-    if state.active_revision != request.expected_active_revision:
+    if check_revision and state.active_revision != request.expected_active_revision:
         raise ValueError("active_revision_conflict")
     if current["revision"] != request.expected_content_revision:
         raise ValueError("catalog_content_conflict")

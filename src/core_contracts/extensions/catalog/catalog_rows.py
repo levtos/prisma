@@ -366,9 +366,8 @@ async def save(
     now: datetime,
     config: RegistryConfig | None,
 ) -> dict[str, Any]:
-    from core_contracts.object_storage import ObjectWrite
 
-    from .managed_catalog import affected_contracts, definition, head, invalidate
+    from .managed_catalog import definition
 
     owner = checksum(payload.actor)
     digest = checksum([str(payload.request.preview_id), owner])
@@ -408,20 +407,55 @@ async def save(
             if plan.rows.get(key) != preview.plan.rows.get(key)
         )
         raise AuthoringError("catalog_preview_stale", object_id=differing[0])
+    return await publish_rows(
+        runtime,
+        state,
+        config,
+        catalog,
+        plan,
+        expected=preview.expected,
+        actor=payload.actor,
+        now=now,
+        request_id=str(payload.request.request_id),
+        reason=preview.request.reason,
+        receipt=("activation_receipt", receipt_key, {"request_digest": digest}),
+    )
+
+
+async def publish_rows(
+    runtime: Runtime,
+    state: State,
+    config: RegistryConfig,
+    catalog: ManagedCatalog,
+    plan: RowsPlan,
+    *,
+    expected: Mapping[str, int | None],
+    actor: Any,
+    now: datetime,
+    request_id: str,
+    reason: str,
+    receipt: tuple[str, str, dict[str, Any]],
+) -> dict[str, Any]:
+    """Write planned rows, history, head projection and reevaluation in one commit."""
+    from core_contracts.object_storage import ObjectWrite
+
+    from .managed_catalog import affected_contracts, head, invalidate
+
     result = plan_result(plan)
     if not plan.rows:
         return result
     old = head(state, catalog)
+    table, receipt_key, record = receipt
     try:
         revision_key = f"{plan.catalog_key}:{plan.revision}"
         state.tables["catalog_content_revision"][revision_key] = {
             "catalog": plan.catalog_key,
             "revision": plan.revision,
             "parent_revision": old["revision"],
-            "request_id": str(payload.request.request_id),
-            "actor": payload.actor,
+            "request_id": request_id,
+            "actor": actor,
             "at": now.isoformat(),
-            "reason": preview.request.reason,
+            "reason": reason,
             "changed": sorted(plan.rows),
             "affected": plan.affected,
         }
@@ -444,7 +478,7 @@ async def save(
         changes = tuple(
             ObjectChange(
                 ObjectKey(ObjectKind.CATALOG_ENTRY, key, plan.catalog_key),
-                preview.expected.get(key),
+                expected.get(key),
                 row,
             )
             for key, row in sorted(plan.rows.items())
@@ -464,15 +498,12 @@ async def save(
             if failures:
                 raise AuthoringError("catalog_evaluation_failed")
         result["publication_seq"] = state.publication_seq
-        state.tables["activation_receipt"][receipt_key] = {
-            "request_digest": digest,
-            "result": result,
-        }
+        state.tables[table][receipt_key] = {**record, "result": result}
         await runtime._commit(
             state,
             publication=bool(plan.affected),
             object_write=ObjectWrite(
-                changes, payload.actor, now, catalog_states=((plan.catalog_key, catalog_state),)
+                changes, actor or {}, now, catalog_states=((plan.catalog_key, catalog_state),)
             ),
             registry_projection=projection,
         )
@@ -490,6 +521,87 @@ async def save(
     runtime.revision_changed.set()
     runtime.mqtt_revision_changed.set()
     return result
+
+
+async def legacy_write(
+    runtime: Runtime,
+    state: State,
+    config: RegistryConfig | None,
+    operation: str,
+    request: Any,
+    actor: Any,
+    now: datetime,
+    digest: str,
+    care: bool,
+) -> dict[str, Any]:
+    """The existing catalog routes on row storage (entries editor, care, title pages).
+
+    The precondition stays the catalog content revision the editor opened (a
+    configuration value); no sighting digest. Row versions read in the writer
+    protect the transaction itself.
+    """
+    from .managed_catalog import affected_contracts, definition, head, head_key
+
+    if config is None:
+        raise ValueError("catalog_definition_missing")
+    catalog = definition(config, request.catalog_id, request.definition_version)
+    if head(state, catalog)["revision"] != request.expected_content_revision:
+        raise ValueError("catalog_content_conflict")
+    rows_request = RowsRequest.model_construct(
+        catalog_id=request.catalog_id,
+        definition_version=request.definition_version,
+        reason=request.reason,
+        changes=tuple(request.changes),
+        row_versions={},
+    )
+    try:
+        context = await gather(runtime, head_key(catalog), rows_request)
+        plan = compute(state, catalog, rows_request, context)
+    except AuthoringError as error:
+        # The existing routes answer field findings with their known 400 codes.
+        raise ValueError(error.code) from None
+    if operation == "catalog_preview":
+        from .managed_catalog import invalidate
+
+        effects: list[dict[str, str]] = []
+        result = plan_result(plan)
+        direct = affected_contracts(runtime.state, result)
+        if care and direct:
+            invalidate(state, result, runtime.latches, effects)
+        # Dependent contracts follow from the maintained index, not a graph walk.
+        affected = runtime._structure(config).affected(direct) if direct else set()
+        return {
+            "affected_keys": len(plan.affected),
+            "affected_contracts": len(affected),
+            **(
+                {
+                    "context_effects": effects,
+                    "changes": [row.model_dump(mode="json") for row in request.changes],
+                    "timings_ms": {},
+                }
+                if care
+                else {}
+            ),
+        }
+    if not plan.rows:
+        # A no-op still answers repeats with its first result (legacy behaviour).
+        result = {**plan_result(plan), "publication_seq": state.publication_seq}
+        state.tables["catalog_request"][request.request_id] = {"digest": digest, "result": result}
+        await runtime._commit(state)
+        return result
+    return await publish_rows(
+        runtime,
+        state,
+        config,
+        catalog,
+        plan,
+        expected={key: context.versions.get(key) for key in plan.rows},
+        actor=actor,
+        now=now,
+        request_id=request.request_id,
+        reason=request.reason,
+        receipt=("catalog_request", request.request_id, {"digest": digest}),
+    )
 
 
 def _discard(runtime: Runtime, state: State) -> None:
