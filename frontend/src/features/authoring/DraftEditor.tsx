@@ -8,12 +8,14 @@ import { IssueList } from '@/features/registry/IssueList';
 import type { EditorialEntry } from '@/features/editorial/model';
 import { ApiError, describeError } from '@/lib/api';
 import { deepEqual } from '@/lib/json';
-import { useActiveRevision, validateConfig } from '@/lib/queries';
+import { useActiveRevision, useInfo, validateConfig } from '@/lib/queries';
 import type { Draft, Registry, ValidationResult } from '@/lib/types';
 import { t } from '@/i18n';
 import { useEditorGuard } from './EditorGuard';
 import { applyEditorChanges, EditorInputError, SavedDraftAccepted } from './editorChanges';
 import { IssuesProvider } from './issues';
+import { ObjectSaveDialog } from './ObjectSaveDialog';
+import { plannedObject, type PlannedObject } from './objectSave';
 import { useWorkingDocument } from './WorkingDocument';
 import { emptyRegistry } from './model';
 
@@ -48,18 +50,32 @@ interface DraftEditorProps {
   children: ReactNode;
   onClose: () => void;
   onNavigateAway?: () => void;
-  onSaved?: (saved: Draft) => void;
+  /** The saved draft; on row storage the saved configuration of the one changed object. */
+  onSaved?: (saved: Pick<Draft, 'config'>) => void;
   onApply?: (config: Registry) => void;
 }
 
 export function DraftEditor({ title, description, size, base, dirty, input, plan, ready = true, footer, otherEditors, children, onClose, onNavigateAway, onSaved, onApply }: DraftEditorProps) {
   const doc = useWorkingDocument();
+  const info = useInfo();
+  const active = useActiveRevision();
+  const [objectPlan, setObjectPlan] = useState<{ item: PlannedObject; config: Registry } | null>(null);
   const [action, setAction] = useState<'check' | 'save' | null>(null);
   const [error, setError] = useState('');
   const [check, setCheck] = useState<{ input: unknown; config: Registry; result: ValidationResult } | null>(null);
   const busy = action !== null || doc.starting || doc.saving;
   const guard = useEditorGuard(dirty, onClose, action === 'save', onNavigateAway);
   const result = check && deepEqual(check.input, input) ? check : null;
+
+  /** Opens the object preview when row storage can save this change as one object. */
+  const rowObject = (candidate: EditorCandidate): boolean => {
+    const current = active.data?.config;
+    if (info.data?.object_storage !== true || !current || candidate.editorial?.length || doc.editing) return false;
+    const config = applyEditorChanges(base, candidate.config, current);
+    const planned = plannedObject(current, config);
+    if (planned) setObjectPlan({ item: planned, config });
+    return planned !== null;
+  };
 
   const run = async (next: 'check' | 'save') => {
     if (invalidDurations.size) { setError(t('b4.time.precision')); return; }
@@ -80,6 +96,8 @@ export function DraftEditor({ title, description, size, base, dirty, input, plan
       } else if (onApply) {
         onApply(candidate.config);
         guard.finish();
+      } else if (rowObject(candidate)) {
+        // Row storage: one changed object is saved directly after its preview.
       } else {
         await doc.ensureDraft();
         const saved = await doc.editAndSave(target => {
@@ -117,5 +135,6 @@ export function DraftEditor({ title, description, size, base, dirty, input, plan
       {error && <p role="alert" className="mt-3 text-sm text-bad">{error}</p>}
     </Dialog>
     {guard.confirmation}
+    {objectPlan && <ObjectSaveDialog item={objectPlan.item} onClose={() => setObjectPlan(null)} onSaved={() => { const { config } = objectPlan; setObjectPlan(null); guard.finish(); onSaved?.({ config }); }} />}
   </>;
 }

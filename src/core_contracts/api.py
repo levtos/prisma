@@ -467,6 +467,8 @@ class API:
             "version": __version__,
             "api_protocol": 1,
             "authoring_protocol": 2,
+            # Row storage saves objects one by one (ADR 0035); the UI follows this flag.
+            "object_storage": getattr(self.runtime.store, "object_storage", False) is True,
             "bridge_protocol": 1,
             "config_schema_version": 1,
             "installation_id": self.installation_id,

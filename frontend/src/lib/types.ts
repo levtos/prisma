@@ -6,6 +6,8 @@ import type { Json, JsonObject } from './json';
 export interface Info {
   version: string;
   api_protocol: number;
+  /** Row storage (ADR 0035): objects are saved one by one with a preview. */
+  object_storage?: boolean;
   bridge_protocol: number;
   config_schema_version: number;
   installation_id: string;
