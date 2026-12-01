@@ -276,7 +276,7 @@ async def commit(runtime: Runtime, plan: Preparation) -> Any:
                 object_write=plan.object_write,
                 registry_projection=projection,
             )
-        except (ObjectConflict, ConfigurationConflict):
+        except ObjectConflict, ConfigurationConflict:
             # A row or the configuration moved since the snapshot: plan afresh.
             raise ValueError("active_revision_conflict") from None
     else:
