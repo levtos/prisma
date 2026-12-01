@@ -100,7 +100,9 @@ async def dispatch(
     elif path == "catalogs/classes/rollback" and method == "GET":
         from core_contracts.extensions.catalog.catalog_class_rollback import preview
 
-        result = preview(state, config)
+        # Row storage has no whole-revision rollback; the change log replaces it.
+        rows_mode = getattr(runtime.store, "object_storage", False) is True
+        result = None if rows_mode else preview(state, config)
     elif path == "catalogs/classes/rollback" and method == "POST":
         body = await self.object_body(request)
         if type(body.get("catalog_migration_revision")) is not int:

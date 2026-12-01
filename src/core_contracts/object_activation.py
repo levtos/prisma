@@ -66,7 +66,10 @@ async def activation_write(
     """Row changes between the active and the activated configuration."""
     old_document = storage_document(before) if before is not None else {}
     new_document = storage_document(after)
+    # Insertion order is document order: storage appends new rows in this order,
+    # exactly as ``ordered`` projects them.
     targets: dict[ObjectKey, Any] = {}
+    map_scopes: set[str] = set()
     for field, kind, fields in COLLECTIONS:
         old_rows = _rows(old_document, field, fields)
         new_rows = _rows(new_document, field, fields)
@@ -78,14 +81,24 @@ async def activation_write(
         if field == "catalogs":
             # Map catalogs keep their entries as rows without a head state.
             old_maps = {
-                object_key(item, fields): item.get("entries")
+                object_key(item, fields): item.get("entries") or {}
                 for item in old_document.get(field, ())
                 if item.get("kind") == "map"
             }
-            for item in new_document.get(field, ()):
-                key = object_key(item, fields)
-                if item.get("kind") == "map" and old_maps.get(key) != item.get("entries"):
-                    raise ValueError("object_activation_map_catalog_unsupported")
+            new_maps = {
+                object_key(item, fields): item.get("entries") or {}
+                for item in new_document.get(field, ())
+                if item.get("kind") == "map"
+            }
+            for scope in old_maps.keys() | new_maps.keys():
+                old_entries, new_entries = old_maps.get(scope, {}), new_maps.get(scope, {})
+                for key, value in new_entries.items():
+                    if canonical(old_entries.get(key)) != canonical(value):
+                        targets[ObjectKey(ObjectKind.CATALOG_ENTRY, key, scope)] = value
+                for key in old_entries.keys() - new_entries.keys():
+                    targets[ObjectKey(ObjectKind.CATALOG_ENTRY, key, scope)] = None
+                if old_entries != new_entries:
+                    map_scopes.add(scope)
     collections = [field for field, _, _ in COLLECTIONS if field in new_document]
     values = {key: value for key, value in new_document.items() if key not in collections}
     settings_key = ObjectKey(ObjectKind.SETTINGS, "settings")
@@ -121,7 +134,16 @@ async def activation_write(
             payload,
             delete=payload is None,
         )
-        for target, payload in sorted(targets.items())
+        for target, payload in targets.items()
         if payload is not None or target in rows
     )
-    return ObjectWrite(changes, actor, now, catalog_states=tuple(states))
+    # A draft without row changes (editorial only, same content) still activates a
+    # new configuration version, as on the document path.
+    return ObjectWrite(
+        changes,
+        actor,
+        now,
+        catalog_states=tuple(states),
+        map_scopes=tuple(sorted(map_scopes)),
+        advance=True,
+    )

@@ -32,8 +32,8 @@
 - Eine Klasse einem Katalog zuordnen oder entziehen schreibt die Katalogzeile ohne neue Version. Beim Entziehen werden nur die Einträge mit Werten dieser Klasse bereinigt. Klassenwerte sind über einen Index durchsuchbar.
 - Eine geöffnete Vertragsvorschau gilt als veraltet, wenn sich eine Klasse ihrer Vorlage inzwischen geändert hat.
 - Vorlagen-Entwürfe, Importe und der Klassen-Umzug werden im Zeilenmodus als Mehrfachänderung in einer Transaktion übernommen. Geschrieben werden nur die geänderten Objekte und Katalogeinträge, eine Gesamtrevision entfällt. [#208](https://github.com/Levtos/wuschel/issues/208)
-- Die Übernahmeprüfung vergleicht bei Katalogen nur noch deren Inhaltsrevision. Eine laufende Wiedergabe zwischen Vorschau und Übernahme führt zu keinem Konflikt mehr.
-- Im Zeilenmodus gibt es keinen Gesamt-Rollback auf eine frühere Revision mehr, das Änderungsprotokoll ersetzt ihn.
+- Die Übernahmeprüfung vergleicht bei Katalogen nur noch deren Inhaltsrevision statt aller Einträge.
+- Im Zeilenmodus gibt es keinen Gesamt-Rollback auf eine frühere Revision und keine Rücknahme des Klassen-Umzugs mehr, das Änderungsprotokoll ersetzt beides. Vorlagen- und Katalogversionen bleiben auch im Zeilenmodus unveränderlich.
 
 ## 1.0.0b37 - Klassen-Umzug und Wiedergabe korrigiert
 

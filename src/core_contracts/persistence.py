@@ -775,9 +775,41 @@ def advance_committed(
 
 
 class PostgresStore:
+    async def _object_history(self, kind: ObjectKind, key: str) -> dict[str, Any] | None:
+        """A version written on row storage: its live row, else its latest logged state."""
+        if not self.object_storage or self.pool is None:
+            return None
+        value = await self.pool.fetchval(
+            f"SELECT payload FROM {kind.table} WHERE key=$1 UNION ALL "
+            "(SELECT after FROM cc_object_change WHERE kind=$2 AND scope='' AND key=$1 "
+            "AND after IS NOT NULL ORDER BY registry_version DESC LIMIT 1) LIMIT 1",
+            key,
+            kind.value,
+        )
+        if value is None:
+            return None
+        document: dict[str, Any] = json.loads(value)
+        if kind == ObjectKind.CATALOG and document.get("kind") == "map":
+            rows = await self.pool.fetch(
+                "SELECT key,payload FROM cc_object_catalog_entry WHERE catalog_key=$1", key
+            )
+            document["entries"] = {row["key"]: json.loads(row["payload"]) for row in rows}
+        return document
+
     async def sensor_profile(self, profile_id: str, version: int) -> dict[str, Any] | None:
         if self.pool is None:
             raise PersistenceUnavailable("persistence_unavailable")
+        if self.object_storage:
+            # Row storage keeps new profile versions in source rows (ADR 0035).
+            value = await self.pool.fetchval(
+                "SELECT payload->'sensor_profile' FROM cc_object_source "
+                "WHERE payload->'sensor_profile'->>'id'=$1 "
+                "AND payload->'sensor_profile'->>'version'=$2 LIMIT 1",
+                profile_id,
+                str(version),
+            )
+            if value is not None:
+                return dict(json.loads(value))
         value = await self.pool.fetchval(
             "SELECT source->'sensor_profile' FROM registry_revision, LATERAL jsonb_array_elements(payload->'config'->'sources') AS entries(source) WHERE source->'sensor_profile'->>'id'=$1 AND source->'sensor_profile'->>'version'=$2 ORDER BY (payload->>'revision')::bigint DESC LIMIT 1",
             profile_id,
@@ -1072,15 +1104,11 @@ class PostgresStore:
                     raise ValueError("object_storage_legacy_write")
                 if object_write is not None:
                     states = {key for key, _ in object_write.catalog_states}
-                    if (
-                        heads != states
-                        or {
-                            c.target.scope
-                            for c in object_write.changes
-                            if c.target.kind == ObjectKind.CATALOG_ENTRY
-                        }
-                        - states
-                    ):
+                    if heads != states or {
+                        c.target.scope
+                        for c in object_write.changes
+                        if c.target.kind == ObjectKind.CATALOG_ENTRY
+                    } - states - set(object_write.map_scopes):
                         # A catalog head changes only as the projection of its written rows.
                         raise ValueError("object_storage_catalog_publication_missing")
                     projected = changes.upserts.get("registry_revision", {})
@@ -1107,6 +1135,7 @@ class PostgresStore:
                         read_versions=object_versions,
                         expected_registry_version=previous.active_revision,
                         catalog_states=object_write.catalog_states,
+                        advance=object_write.advance,
                     )
                     if version != state.active_revision:
                         raise ValueError("object_storage_invalid_projection")
@@ -1435,6 +1464,10 @@ class PostgresStore:
     async def definition(self, type_id: str, version: int) -> dict[str, Any] | None:
         if self.pool is None:
             raise PersistenceUnavailable("persistence_unavailable")
+        # Template versions written on row storage stay immutable too (ADR 0035).
+        stored = await self._object_history(ObjectKind.DEFINITION, checksum([type_id, version]))
+        if stored is not None:
+            return stored
         value = await self.pool.fetchval(
             "SELECT definition FROM registry_revision, "
             "LATERAL jsonb_array_elements(COALESCE(payload->'config'->'definitions','[]'::jsonb)) AS entries(definition) "
@@ -1447,6 +1480,9 @@ class PostgresStore:
     async def catalog(self, catalog_id: str, version: int) -> dict[str, Any] | None:
         if self.pool is None:
             raise PersistenceUnavailable("persistence_unavailable")
+        stored = await self._object_history(ObjectKind.CATALOG, checksum([catalog_id, version]))
+        if stored is not None:
+            return stored
         value = await self.pool.fetchval(
             "SELECT catalog FROM registry_revision, LATERAL jsonb_array_elements(COALESCE(payload->'config'->'catalogs','[]'::jsonb)) AS entries(catalog) "
             "WHERE catalog->>'catalog_id'=$1 AND catalog->>'version'=$2 ORDER BY (payload->>'revision')::bigint DESC LIMIT 1",

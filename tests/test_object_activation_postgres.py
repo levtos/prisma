@@ -108,3 +108,121 @@ async def test_import_restores_only_the_changed_catalog_entry(database, config):
     finally:
         await runtime.stop()
         await store.close()
+
+
+async def restarted(store, runtime):
+    await runtime.stop()
+    runtime = Runtime(store, runtime.clock, type_registry())
+    await runtime.start()
+    return runtime
+
+
+async def test_unchanged_draft_activates_and_the_writer_keeps_running(database, config):
+    """Review #239 B1: an activation without row changes takes the next version."""
+    store, runtime = await opened(database, config)
+    try:
+        revision = runtime.state.active_revision
+        before = await changes(store)
+        await activate(runtime, copy.deepcopy(storage_document(runtime.config)))
+        assert runtime.state.active_revision == revision + 1
+        assert runtime.persistence
+        assert {k: v for k, v in delta(await changes(store), before).items() if v} == {}
+        catalog = runtime.config.catalogs[0]
+        body = request(
+            runtime, [change("Synthetic late")], head(runtime.state, catalog)["revision"]
+        )
+        assert (await runtime.submit("catalog_write", {"request": body}))["changed"] == 1
+        runtime = await restarted(store, runtime)
+        assert runtime.state.active_revision == revision + 2
+    finally:
+        await runtime.stop()
+        await store.close()
+
+
+async def test_added_rows_keep_document_order_and_an_open_draft_survives_restart(database, config):
+    """Review #239 B2: storage appends new rows in document order."""
+    store, runtime = await opened(database, config)
+    try:
+        document = copy.deepcopy(storage_document(runtime.config))
+        base = document["contracts"][0]
+        for name in ("fixture.zeta", "fixture.alpha"):
+            document["contracts"].append({**copy.deepcopy(base), "contract_id": name})
+        await activate(runtime, document)
+        order = [c.contract_id for c in runtime.config.contracts]
+        assert order == ["fixture.echo", "fixture.zeta", "fixture.alpha"]
+        checksum = runtime.state.registry_head()["checksum"]
+        later = copy.deepcopy(storage_document(runtime.config))
+        later["sources"][0]["display_name"] = "Synthetic later"
+        draft = await runtime.submit("draft_create", {"config": later})
+        runtime = await restarted(store, runtime)
+        assert [c.contract_id for c in runtime.config.contracts] == order
+        assert runtime.state.registry_head()["checksum"] == checksum
+        await activate_draft(runtime, draft)
+        assert runtime.config.sources[0].display_name == "Synthetic later"
+    finally:
+        await runtime.stop()
+        await store.close()
+
+
+async def test_template_versions_activated_on_row_storage_stay_immutable(database, config):
+    """Review #239 B3: a written template version cannot be overwritten later."""
+    from .test_declarative import definition, literal, registry
+
+    store, runtime = await opened(database, config)
+    try:
+        current = copy.deepcopy(storage_document(runtime.config))
+        # The fixture contract takes the template; source and binding follow its input.
+        document = registry(current, definition())
+        document["fingerprint_version"] = runtime.config.fingerprint_version
+        before = await changes(store)
+        await activate(runtime, document)
+        assert delta(await changes(store), before)["definition"] == 1
+        changed = copy.deepcopy(storage_document(runtime.config))
+        changed["definitions"][0]["outputs"]["value"] = literal(True)
+        with pytest.raises(Exception, match="immutable"):
+            await activate(runtime, changed)
+        assert (
+            await store.definition("test.declarative", 1)
+            == storage_document(runtime.config)["definitions"][0]
+        )
+    finally:
+        await runtime.stop()
+        await store.close()
+
+
+async def test_map_catalogs_activate_through_entry_rows(database, config):
+    """Review #239 S1: map catalog entries are rows without a head state."""
+    store, runtime = await opened(database, config)
+    try:
+        document = copy.deepcopy(storage_document(runtime.config))
+        document["catalogs"].append(
+            {
+                "catalog_id": "example.map",
+                "kind": "map",
+                "version": 1,
+                "entries": {"synthetic-a": "on", "synthetic-b": "off"},
+            }
+        )
+        before = await changes(store)
+        await activate(runtime, document)
+        assert {k: v for k, v in delta(await changes(store), before).items() if v} == {
+            "catalog": 1,
+            "catalog_entry": 2,
+        }
+        runtime = await restarted(store, runtime)
+        maps = [c for c in runtime.config.catalogs if c.catalog_id == "example.map"]
+        assert maps and maps[0].entries == {"synthetic-a": "on", "synthetic-b": "off"}
+        document = copy.deepcopy(storage_document(runtime.config))
+        target = next(c for c in document["catalogs"] if c["catalog_id"] == "example.map")
+        target["version"] = 2
+        target["entries"] = {"synthetic-a": "off"}
+        before = await changes(store)
+        await activate(runtime, document)
+        # Version 2 is a new catalog row with its own entries; version 1 leaves with its rows.
+        assert delta(await changes(store), before)["catalog_entry"] == 3
+        runtime = await restarted(store, runtime)
+        maps = [c for c in runtime.config.catalogs if c.catalog_id == "example.map"]
+        assert [(c.version, c.entries) for c in maps] == [(2, {"synthetic-a": "off"})]
+    finally:
+        await runtime.stop()
+        await store.close()

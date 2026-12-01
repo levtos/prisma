@@ -524,7 +524,7 @@ class API:
         self.authorize(request, path, request.method)
         rows = getattr(self.runtime.store, "object_storage", False) is True
         local_catalog_page = rows and (
-            path == "catalogs/entries"
+            path in {"catalogs/entries", "catalogs/classes/rollback"}
             and request.method == "GET"
             # Row storage: entry writes and their previews read and write only the
             # edited rows in the writer; the worker would load the whole catalog.

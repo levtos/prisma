@@ -185,6 +185,10 @@ class ObjectWrite:
     at: datetime
     # Catalog head state rows (key, payload without entries) written with entry rows.
     catalog_states: tuple[tuple[str, dict[str, Any]], ...] = ()
+    # Map catalogs keep their entries as rows without a head state.
+    map_scopes: tuple[str, ...] = ()
+    # An activation without row changes still takes the next configuration version.
+    advance: bool = False
 
 
 class ObjectConflict(ValueError):
@@ -406,6 +410,7 @@ async def apply_object_changes(
     read_versions: Mapping[ObjectKey, int | None] | None = None,
     expected_registry_version: int | None = None,
     catalog_states: tuple[tuple[str, dict[str, Any]], ...] = (),
+    advance: bool = False,
 ) -> int:
     """Apply the sealed plan's row effects, leaving the outer commit to the writer."""
     if not connection.is_in_transaction():
@@ -452,6 +457,11 @@ async def apply_object_changes(
                     )
                 )
         if not log:
+            if advance:
+                await connection.execute(
+                    "UPDATE cc_object_state SET registry_version=$1 WHERE singleton", version
+                )
+                return version
             return current
         await _write_objects(connection, version, writes)
         if catalog_states:

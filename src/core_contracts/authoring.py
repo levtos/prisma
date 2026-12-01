@@ -1337,8 +1337,8 @@ async def operation_activate(
     )
     if rows_mode:
         from .object_activation import activation_write
-        from .object_storage import ObjectConflict
 
+        # The management planner hands write and projection to the writer.
         write = await activation_write(
             runtime,
             state,
@@ -1356,12 +1356,9 @@ async def operation_activate(
             plan.refresh_fingerprints,
             reuse_deadlines=False,
         )
-        try:
-            await runtime._commit(
-                state, publication=True, object_write=write, registry_projection=projection
-            )
-        except ObjectConflict:
-            raise ValueError("active_revision_conflict") from None
+        await runtime._commit(
+            state, publication=True, object_write=write, registry_projection=projection
+        )
     else:
         await runtime._commit(state, publication=True)
     from .reconfiguration import same_ha_subscription

@@ -15,7 +15,7 @@ from time import perf_counter
 from typing import TYPE_CHECKING, Any
 
 from . import slots
-from .object_storage import ObjectKey, ObjectWrite
+from .object_storage import ConfigurationConflict, ObjectConflict, ObjectKey, ObjectWrite
 from .operation_timing import Timing, current
 from .persistence import State, Store
 from .registry import (
@@ -269,12 +269,16 @@ async def commit(runtime: Runtime, plan: Preparation) -> Any:
     if plan.object_write is not None:
         projection = plan.registry_projection
         merged.adopt_projection(projection.config)
-        await runtime._commit(
-            merged,
-            publication=plan.publication,
-            object_write=plan.object_write,
-            registry_projection=projection,
-        )
+        try:
+            await runtime._commit(
+                merged,
+                publication=plan.publication,
+                object_write=plan.object_write,
+                registry_projection=projection,
+            )
+        except (ObjectConflict, ConfigurationConflict):
+            # A row or the configuration moved since the snapshot: plan afresh.
+            raise ValueError("active_revision_conflict") from None
     else:
         await runtime._commit(merged, publication=plan.publication)
     if activation:
