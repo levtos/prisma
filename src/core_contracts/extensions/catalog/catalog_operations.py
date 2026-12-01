@@ -281,12 +281,23 @@ async def operation_catalog_write(
                     raise ValueError("catalog_request_conflict")
                 return previous_care["result"]
         care_catalog = definition(config, care_request.catalog_id, care_request.definition_version)
+        family_scope = None
+        if rows_mode and care_request.action in {"promote", "group"}:
+            from core_contracts.extensions.catalog.catalog_rows import family_keys
+
+            # Families come from the master index, not from a pass over the catalog.
+            family_scope = await family_keys(runtime, state, care_catalog, care_request)
         payload = {
             **payload,
             # Row storage advances the configuration counter with every save; the
             # catalog content revision stays the care precondition.
             "request": change_request(
-                state, care_catalog, care_request, now, check_revision=not rows_mode
+                state,
+                care_catalog,
+                care_request,
+                now,
+                check_revision=not rows_mode,
+                family_scope=family_scope,
             ),
         }
         operation = "catalog_preview" if operation.endswith("preview") else "catalog_write"

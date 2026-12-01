@@ -27,6 +27,7 @@
 - Nach dem Speichern eines Vertrags sendet Wuschel an Home Assistant nur die Projektionszeilen, die sich geändert haben.
 - Der Titelabgleich liest im Zeilenmodus nur die abgeglichenen Einträge und schreibt nur die geänderten. Eine laufende Wiedergabe führt beim Abgleich zu keinem Konflikt mehr.
 - Die Bereichs-Reparatur schreibt im Zeilenmodus nur die verschobenen Einträge und ihre Sichtungen. Eine laufende Wiedergabe zwischen Vorschau und Ausführen führt zu keinem Konflikt mehr, ihre Zählungen bleiben erhalten. [#208](https://github.com/Levtos/wuschel/issues/208)
+- Hochstufen und Gruppieren in der Katalogpflege lesen im Zeilenmodus die Familie über den Master-Index statt den ganzen Katalog. [#208](https://github.com/Levtos/wuschel/issues/208)
 - Klassen speichern im Zeilenmodus je eine Zeile. Ein neuer Klassenwert oder eine neue Klasse ändert weder Vorlagen- noch Katalogversion. Das Werteschema einer Vorlage stammt aus der aktuellen Klassenzeile. [#208](https://github.com/Levtos/wuschel/issues/208)
 - Einen Klassenwert umbenennen oder löschen schreibt nur die Einträge, die ihn tragen. Verwendet ein Katalog, eine Vorlagenlogik oder ein Vertrag den Wert ausdrücklich, zeigt die Vorschau diese Stellen und das Speichern ist gesperrt.
 - Eine Klasse einem Katalog zuordnen oder entziehen schreibt die Katalogzeile ohne neue Version. Beim Entziehen werden nur die Einträge mit Werten dieser Klasse bereinigt. Klassenwerte sind über einen Index durchsuchbar.
