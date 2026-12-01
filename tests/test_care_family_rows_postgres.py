@@ -59,28 +59,38 @@ async def test_promote_and_group_take_families_from_the_master_index(database, c
             for row in all_rows(runtime.state, catalog).values()
         }
         family = [rows[f"Synthetic {name}"] for name in ("Original", "Remix", "Edit")]
-        calls = []
-        original = store.catalog_children
+        from core_contracts.extensions.catalog import catalog_care
 
-        async def children(key, masters):
-            calls.append(len(masters))
-            return await original(key, masters)
+        scopes = []
+        unbounded = catalog_care.all_rows
 
-        store.catalog_children = children
-        await runtime.submit(
-            "catalog_care_write",
-            {"request": care(runtime, family, "group", master=family[0], classification="boost")},
-        )
-        before = await written(store)
-        result = await runtime.submit(
-            "catalog_care_write", {"request": care(runtime, [family[1]], "promote")}
-        )
+        def bounded(state, catalog, *, identities=None):
+            scopes.append(identities)
+            return unbounded(state, catalog, identities=identities)
+
+        catalog_care.all_rows = bounded
+        try:
+            await runtime.submit(
+                "catalog_care_write",
+                {
+                    "request": care(
+                        runtime, family, "group", master=family[0], classification="boost"
+                    )
+                },
+            )
+            before = await written(store)
+            scopes.clear()
+            result = await runtime.submit(
+                "catalog_care_write", {"request": care(runtime, [family[1]], "promote")}
+            )
+        finally:
+            catalog_care.all_rows = unbounded
         # The family and its title aliases (one per synthetic title) move together.
         assert result["changed"] == 6
-        # Exactly these rows are written, and only the family was looked up.
+        # Exactly these rows are written.
         assert await written(store) - before == 6
-        # Index lookups name at most the family and its aliases, never the catalog.
-        assert calls and max(calls) <= 6
+        # Every family lookup stays within the index scope, never the whole catalog.
+        assert scopes and all(scope is not None and len(scope) < 10 for scope in scopes)
         current = all_rows(runtime.state, catalog)
         assert current[family[1]]["master_identity"] is None
         assert all(current[key]["master_identity"] == family[1] for key in (family[0], family[2]))
@@ -114,6 +124,35 @@ async def test_promote_and_group_take_families_from_the_master_index(database, c
         assert all(current[key]["master_identity"] == family[1] for key in other)
         # The other family's master and its variant move; the bystanders stay untouched.
         assert await written(store) - before <= 6
+
+        # A variant known only from playback joins over the sighting master index.
+        from core_contracts.extensions.catalog.managed_catalog import head_key, identity
+
+        master = current[family[1]]
+        found = identity(
+            master["scope"], master["media_type"], master["signal_type"], "Synthetic Live"
+        )
+        state = runtime.state.catalog_clone()
+        state.tables["catalog_sighting"][f"{head_key(catalog)}:{found}"] = {
+            "catalog": head_key(catalog),
+            "identity": found,
+            "key": "Synthetic Live",
+            "scope": master["scope"],
+            "media_type": master["media_type"],
+            "signal_type": master["signal_type"],
+            "source": "synthetic",
+            "master_key": master["key"],
+            "master_identity": family[1],
+            "first_seen": NOW.isoformat(),
+            "last_seen": NOW.isoformat(),
+            "seen_count": 1,
+        }
+        await runtime._commit(state)
+        promoted = care(runtime, [found], "promote")
+        await runtime.submit("catalog_care_write", {"request": promoted})
+        current = all_rows(runtime.state, catalog)
+        assert current[found]["master_identity"] is None
+        assert all(current[key]["master_identity"] == found for key in (*family, *other))
     finally:
         await runtime.stop()
         await store.close()
