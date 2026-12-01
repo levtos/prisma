@@ -1165,6 +1165,60 @@ class PostgresStore:
         )
         return {row["key"] for row in rows}
 
+    async def class_value_entries(
+        self, catalog_keys: list[str], class_key: str, values: list[Any]
+    ) -> set[tuple[str, str]]:
+        """Entries carrying one of these class values (index ``cc_object_catalog_class_values``)."""
+        if not self.object_storage or self.pool is None:
+            raise PersistenceUnavailable("persistence_unavailable")
+        found: set[tuple[str, str]] = set()
+        for value in values if catalog_keys else ():
+            rows = await self.pool.fetch(
+                "SELECT catalog_key, key FROM cc_object_catalog_entry"
+                " WHERE catalog_key = ANY($1::text[]) AND payload->'class_values' @> $2::jsonb",
+                catalog_keys,
+                json.dumps({class_key: value}),
+            )
+            found |= {(row["catalog_key"], row["key"]) for row in rows}
+        return found
+
+    async def class_key_entries(
+        self, catalog_keys: list[str], class_key: str
+    ) -> set[tuple[str, str]]:
+        """Entries carrying any value of this class (index ``cc_object_catalog_class_values``)."""
+        if not self.object_storage or self.pool is None:
+            raise PersistenceUnavailable("persistence_unavailable")
+        if not catalog_keys:
+            return set()
+        rows = await self.pool.fetch(
+            "SELECT catalog_key, key FROM cc_object_catalog_entry"
+            " WHERE catalog_key = ANY($1::text[]) AND payload->'class_values' ? $2",
+            catalog_keys,
+            class_key,
+        )
+        return {(row["catalog_key"], row["key"]) for row in rows}
+
+    async def class_values_outside(
+        self, catalog_keys: list[str], class_key: str, minimum: int, maximum: int
+    ) -> int:
+        """Entries whose integer class value leaves a narrowed range."""
+        if not self.object_storage or self.pool is None:
+            raise PersistenceUnavailable("persistence_unavailable")
+        if not catalog_keys:
+            return 0
+        return int(
+            await self.pool.fetchval(
+                "SELECT count(*) FROM cc_object_catalog_entry"
+                " WHERE catalog_key = ANY($1::text[]) AND payload->'class_values' ? $2"
+                " AND jsonb_typeof(payload->'class_values'->$2) = 'number'"
+                " AND (payload->'class_values'->>$2)::numeric NOT BETWEEN $3 AND $4",
+                catalog_keys,
+                class_key,
+                minimum,
+                maximum,
+            )
+        )
+
     async def sighting_children(self, catalog_key: str, masters: list[str]) -> list[dict[str, Any]]:
         """Discovered variant sightings of these masters (index ``cc_object_discovered_master``)."""
         if not self.object_storage or self.pool is None:

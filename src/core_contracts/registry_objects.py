@@ -31,7 +31,14 @@ from .object_storage import (
     ObjectRow,
     ObjectWrite,
 )
-from .registry import Contract, RegistryConfig, contract_fingerprint_delta, safe_document
+from .registry import (
+    Contract,
+    RegistryConfig,
+    contract_fingerprint_delta,
+    lineage_types,
+    safe_document,
+    template_classes,
+)
 from .revision_plan import ContractChange, RevisionPlan, StructureConflict, contract_change
 
 if TYPE_CHECKING:
@@ -378,7 +385,16 @@ class ObjectPreviews:
         draft = _parsed(payload)
         area = contract_neighbourhood(plan, key, draft)
         counters["validated_objects"] = area.size() + (payload is not None)
-        rows = await runtime.store.object_rows(_targets(area, plan, key)) if area.size() else {}
+        # The class rows behind the template's value schema are preconditions too:
+        # a changed class value makes this preview stale (ADR 0035, #208).
+        classes = sorted(
+            set().union(
+                *(template_classes(config, item) for item in (old, draft) if item is not None)
+            )
+        )
+        targets = _targets(area, plan, key) if area.size() else []
+        targets += [ObjectKey(ObjectKind.CATALOG_CLASS, item) for item in classes]
+        rows = await runtime.store.object_rows(targets) if targets else {}
         counters["read_rows"] = len(rows) + 1
         new: Contract | None = None
         if payload is not None:
@@ -473,6 +489,7 @@ def stage_contract(
             types=evaluation.types,
             fingerprint_version=config.fingerprint_version,
             current_refresh=evaluation.refresh_fingerprints,
+            lineage=lineage_types(change.config, runtime.types),
         )
         fingerprints = {**evaluation.fingerprints, **delta.context}
         refresh = {**evaluation.refresh_fingerprints, **delta.refresh}
@@ -502,6 +519,7 @@ def reevaluate(
     *,
     changed_sources: set[str] | None = None,
     incompatible_keys: set[str] | frozenset[str] = frozenset(),
+    initial_latches: dict[str, Any] | None = None,
 ) -> set[str]:
     """Preserve compatible stored contexts, then evaluate only affected contracts.
 
@@ -517,7 +535,7 @@ def reevaluate(
     new_evaluation: EvaluationPlan = projection.evaluation
     config: RegistryConfig = projection.config
     plan: RevisionPlan = projection.structure
-    latches: dict[str, Any] = runtime.latches
+    latches: dict[str, Any] = runtime.latches if initial_latches is None else initial_latches
     existing = sorted((affected | removed) & before.contract_rank.keys())
     state.detach_rows("node_state", existing)
     effects = []

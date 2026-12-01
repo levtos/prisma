@@ -457,6 +457,72 @@ async def publish_rows(
     return result
 
 
+def stage_rows(
+    state: State,
+    plans: Sequence[tuple[ManagedCatalog, RowsPlan, Mapping[str, int | None]]],
+    *,
+    request_id: str,
+    actor: Any,
+    now: datetime,
+    reason: str,
+) -> tuple[list[ObjectChange], list[tuple[str, dict[str, Any]]], list[dict[str, Any]]]:
+    """Stage planned rows, their history and head projections on the writer fork.
+
+    Returns the row changes, the catalog head states and the lookup effects.
+    """
+    from .managed_catalog import head
+
+    changes: list[ObjectChange] = []
+    states: list[tuple[str, dict[str, Any]]] = []
+    effects = []
+    for catalog, plan, expected in plans:
+        if not plan.rows:
+            continue
+        old = head(state, catalog)
+        revision_key = f"{plan.catalog_key}:{plan.revision}"
+        state.tables["catalog_content_revision"][revision_key] = {
+            "catalog": plan.catalog_key,
+            "revision": plan.revision,
+            "parent_revision": old["revision"],
+            "request_id": request_id,
+            "actor": actor,
+            "at": now.isoformat(),
+            "reason": reason,
+            "changed": sorted(plan.rows),
+            "affected": plan.affected,
+        }
+        for key, row in plan.rows.items():
+            state.tables["catalog_entry_revision"][f"{revision_key}:{key}"] = {
+                "catalog": plan.catalog_key,
+                "revision": plan.revision,
+                "identity": key,
+                "entry": row,
+            }
+        # The truth path keeps one in-memory head; only the edited keys change.
+        state.tables["catalog_head"][plan.catalog_key] = {
+            **old,
+            "revision": plan.revision,
+            "entries": {**old["entries"], **plan.rows},
+        }
+        states.append(
+            (
+                plan.catalog_key,
+                {k: v for k, v in old.items() if k != "entries"} | {"revision": plan.revision},
+            )
+        )
+        changes += [
+            ObjectChange(
+                ObjectKey(ObjectKind.CATALOG_ENTRY, key, plan.catalog_key),
+                expected.get(key),
+                row,
+            )
+            for key, row in sorted(plan.rows.items())
+        ]
+        if plan.affected:
+            effects.append(plan_result(plan))
+    return changes, states, effects
+
+
 async def publish_many(
     runtime: Runtime,
     state: State,
@@ -477,58 +543,13 @@ async def publish_many(
     ``receipts`` stages further receipts with the final result."""
     from core_contracts.object_storage import ObjectWrite
 
-    from .managed_catalog import affected_contracts, head, invalidate
+    from .managed_catalog import affected_contracts, invalidate
 
     table, receipt_key, record = receipt
     try:
-        changes: list[ObjectChange] = []
-        states: list[tuple[str, dict[str, Any]]] = []
-        effects = []
-        for catalog, plan, expected in plans:
-            if not plan.rows:
-                continue
-            old = head(state, catalog)
-            revision_key = f"{plan.catalog_key}:{plan.revision}"
-            state.tables["catalog_content_revision"][revision_key] = {
-                "catalog": plan.catalog_key,
-                "revision": plan.revision,
-                "parent_revision": old["revision"],
-                "request_id": request_id,
-                "actor": actor,
-                "at": now.isoformat(),
-                "reason": reason,
-                "changed": sorted(plan.rows),
-                "affected": plan.affected,
-            }
-            for key, row in plan.rows.items():
-                state.tables["catalog_entry_revision"][f"{revision_key}:{key}"] = {
-                    "catalog": plan.catalog_key,
-                    "revision": plan.revision,
-                    "identity": key,
-                    "entry": row,
-                }
-            # The truth path keeps one in-memory head; only the edited keys change.
-            state.tables["catalog_head"][plan.catalog_key] = {
-                **old,
-                "revision": plan.revision,
-                "entries": {**old["entries"], **plan.rows},
-            }
-            states.append(
-                (
-                    plan.catalog_key,
-                    {k: v for k, v in old.items() if k != "entries"} | {"revision": plan.revision},
-                )
-            )
-            changes += [
-                ObjectChange(
-                    ObjectKey(ObjectKind.CATALOG_ENTRY, key, plan.catalog_key),
-                    expected.get(key),
-                    row,
-                )
-                for key, row in sorted(plan.rows.items())
-            ]
-            if plan.affected:
-                effects.append(plan_result(plan))
+        changes, states, effects = stage_rows(
+            state, plans, request_id=request_id, actor=actor, now=now, reason=reason
+        )
         if not changes:
             return
         projection = runtime.stage_counter_projection(state, config)

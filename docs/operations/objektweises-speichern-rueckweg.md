@@ -7,6 +7,14 @@ Konfiguration, Kataloge, Aufträge und die Versionsliste des Datenbankschemas.
 Im Startlog erscheinen die kopierten Tabellen und die Anzahl der überprüften
 Objekte. Für Kopien und Archiv muss genügend Platz in der Datenbank sein.
 
+> **Wichtig: Alles, was du unter b38 änderst, geht beim Rückweg verloren.**
+> Der Rückweg stellt die Sicherung `cc_pre_b38_*` vom Zeitpunkt vor b38
+> wieder her. Unter b38 angelegte oder geänderte Verträge, Quellen,
+> Katalogeinträge, Klassen, neue Klassenwerte und Klassenzuordnungen
+> übernimmt b37 nicht. Sie bleiben nur im Archiv `b38_archive:<ID>:`
+> erhalten. b37 arbeitet wieder mit den Wertelisten, die seine Vorlagen vor
+> b38 eingebettet hatten.
+
 ## Rückweg über die Supervisor-App
 
 1. Wuschel b38 kontrolliert stoppen. In den App-Einstellungen

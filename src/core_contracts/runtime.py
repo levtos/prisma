@@ -599,6 +599,22 @@ class Runtime:
         self._cache_evaluation(state, evaluation)
         return RegistryProjection(config, self._structure(config), evaluation, reuse_deadlines=True)
 
+    def registry_projection(
+        self,
+        config: RegistryConfig,
+        structure: Any,
+        types: TypeRegistry,
+        fingerprints: dict[str, str],
+        refresh: dict[str, str],
+    ) -> RegistryProjection:
+        """A projected revision whose fingerprints the caller derived incrementally."""
+        return RegistryProjection(
+            config,
+            structure,
+            EvaluationPlan(fingerprints, types, structure.order, refresh),
+            reuse_deadlines=True,
+        )
+
     def stage_registry_metadata(self, state: State, change: ObjectChange) -> RegistryProjection:
         kind = change.target.kind
         if kind == ObjectKind.CONTRACT:

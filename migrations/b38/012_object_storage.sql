@@ -39,6 +39,10 @@ CREATE TABLE cc_object_catalog_entry (
 CREATE INDEX cc_object_catalog_master
     ON cc_object_catalog_entry (catalog_key, (payload->>'master_identity'))
     WHERE payload->>'master_identity' IS NOT NULL;
+-- Classes stay open-ended: entry values live in the JSON field class_values, and
+-- searching or cascading a value uses this index instead of a schema change.
+CREATE INDEX cc_object_catalog_class_values
+    ON cc_object_catalog_entry USING gin ((payload->'class_values'));
 CREATE INDEX cc_object_discovered_master
     ON catalog_sighting ((payload->>'catalog'), (payload->>'master_identity'))
     WHERE payload->>'master_key' IS NOT NULL;

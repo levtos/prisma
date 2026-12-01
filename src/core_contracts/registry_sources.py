@@ -27,6 +27,7 @@ from .registry import (
     Source,
     contract_fingerprint_delta,
     legacy_context_compatibility,
+    lineage_types,
     observation_fingerprints,
     safe_document,
 )
@@ -516,6 +517,7 @@ async def save_source_side(
             types=evaluation.types,
             fingerprint_version=config.fingerprint_version,
             current_refresh=refresh,
+            lineage=lineage_types(change.config, runtime.types),
         )
         fingerprints.update(delta.context)
         refresh.update(delta.refresh)

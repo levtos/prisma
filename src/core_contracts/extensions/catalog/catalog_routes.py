@@ -10,11 +10,48 @@ from core_contracts.extensions.catalog.catalog_care import CatalogReadCache
 
 
 async def dispatch(
-    self: Any, request: web.Request, *, cache: CatalogReadCache, previews: Any = None
+    self: Any,
+    request: web.Request,
+    *,
+    cache: CatalogReadCache,
+    previews: Any = None,
+    classes: Any = None,
 ) -> Any:
     path, method = request.path.removeprefix("/api/v1/"), request.method
     runtime, state, config = self.runtime, self.runtime.state, self.runtime.config
     result: Any
+    if (
+        path
+        in {
+            "catalogs/classes/preview",
+            "catalogs/classes/save",
+            "catalogs/classes/assignment/preview",
+            "catalogs/classes/assignment/save",
+        }
+        and method == "POST"
+    ):
+        from core_contracts.extensions.catalog.catalog_classes import (
+            AssignmentRequest,
+            ClassRequest,
+            ClassSave,
+            SaveClass,
+        )
+
+        body = await self.object_body(request)
+        if path.endswith("preview"):
+            parsed = (
+                AssignmentRequest.model_validate(body)
+                if "/assignment/" in path
+                else ClassRequest.model_validate(body)
+            )
+            return await classes.preview(runtime, parsed, request["actor"])
+        saved = ClassSave.model_validate(body)
+        result = await runtime.submit(
+            "catalog_class_save",
+            SaveClass(saved, request["actor"], classes.plans.get(saved.preview_id)),
+        )
+        classes.plans.pop(saved.preview_id, None)
+        return result
     if path in {"catalogs/rows/preview", "catalogs/rows/save"} and method == "POST":
         from core_contracts.extensions.catalog.catalog_rows import (
             RowsRequest,
@@ -306,15 +343,25 @@ async def dispatch(
 def register(app: web.Application, api: Any) -> None:
     from functools import partial
 
+    from core_contracts.extensions.catalog.catalog_classes import ClassPreviews
     from core_contracts.extensions.catalog.catalog_rows import RowsPreviews
 
     handler = partial(
         api.extension_dispatch,
-        handler=partial(dispatch, cache=CatalogReadCache(), previews=RowsPreviews()),
+        handler=partial(
+            dispatch,
+            cache=CatalogReadCache(),
+            previews=RowsPreviews(),
+            classes=ClassPreviews(),
+        ),
     )
     for path in [
         "catalogs/rows/preview",
         "catalogs/rows/save",
+        "catalogs/classes/preview",
+        "catalogs/classes/save",
+        "catalogs/classes/assignment/preview",
+        "catalogs/classes/assignment/save",
         "catalogs",
         "catalogs/care",
         "catalogs/care/queue",
