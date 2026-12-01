@@ -182,9 +182,14 @@ def resolve_links(
     return findings
 
 
-def build(state: Any, config: Any, clear_pc: bool) -> dict[str, Any]:
+def build(state: Any, config: Any, clear_pc: bool, *, rows: bool = False) -> dict[str, Any]:
     groups = []
-    sights = copy.deepcopy(state.tables["catalog_sighting"])
+    # Row storage writes only touched sightings; it never copies the whole table.
+    sights = (
+        dict(dict.items(state.tables["catalog_sighting"]))
+        if rows
+        else copy.deepcopy(state.tables["catalog_sighting"])
+    )
     mapping = copy.deepcopy(current_mapping(state)["mapping"])
     # Sighting keys the repair moves or removes; row storage writes only these.
     touched: set[str] = set()
@@ -348,7 +353,8 @@ def build(state: Any, config: Any, clear_pc: bool) -> dict[str, Any]:
                 "default",
             ) and scope not in {None, "default"}:
                 target["scope"] = scope
-    if total > LIMIT or len(canonical([groups, sights]).encode()) > 50 * 1024 * 1024:
+    measured = {key: sights[key] for key in touched if key in sights} if rows else sights
+    if total > LIMIT or len(canonical([groups, measured]).encode()) > 50 * 1024 * 1024:
         raise ValueError("catalog_expansion_limit")
     return {"groups": groups, "sightings": sights, "mapping": mapping, "touched": sorted(touched)}
 
@@ -573,7 +579,7 @@ async def rows_scope(
     ):
         raise ValueError("catalog_content_conflict")
     state = runtime.state.catalog_clone()
-    plan = build(state, config, clear_pc)
+    plan = build(state, config, clear_pc, rows=True)
     result: dict[str, Any] = {
         "complete": False,
         "plan_digest": digest,
@@ -583,8 +589,6 @@ async def rows_scope(
             for group in plan["groups"]
         ],
     }
-    if operation == "catalog_scope_preview":
-        return result
     plans = []
     for group in plan["groups"]:
         if not group["entries"]:
@@ -603,6 +607,9 @@ async def rows_scope(
         except AuthoringError as error:
             raise ValueError(error.code) from None
         plans.append((catalog, rows, {k: context.versions.get(k) for k in rows.rows}))
+    if operation == "catalog_scope_preview":
+        # The preview computes the moved rows too, so it reports their findings.
+        return result
     sightings = state.tables["catalog_sighting"]
     for key in plan["touched"]:
         if key in plan["sightings"]:
@@ -617,16 +624,24 @@ async def rows_scope(
             "mapping": plan["mapping"],
             "at": now.isoformat(),
         }
-    clear_pending(
-        state,
-        {
-            head_key(c)
-            for c in config.catalogs
-            if c.kind == "managed"
-            and clear_pc
-            and device_scope(config, c.catalog_id, c.version) == "pc"
-        },
+    cleared = {
+        head_key(c)
+        for c in config.catalogs
+        if c.kind == "managed"
+        and clear_pc
+        and device_scope(config, c.catalog_id, c.version) == "pc"
+    }
+    # The fork shares runtime rows: own only the trackers whose pending start is cleared.
+    state.detach_rows(
+        "service_state",
+        [
+            key
+            for key, tracker in dict.items(state.tables["service_state"])
+            if key.startswith("catalog_playback:")
+            and tracker.get("pending", {}).get("catalog") in cleared
+        ],
     )
+    clear_pending(state, cleared)
     actor = body.get("_actor")
     result.update(complete=True, request_id=request_id, publication_seq=state.publication_seq)
 
