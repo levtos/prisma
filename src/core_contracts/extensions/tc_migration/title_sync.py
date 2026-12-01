@@ -401,7 +401,8 @@ def plan(
             if row_mode:
                 from core_contracts.extensions.catalog.catalog_rows import estimate
 
-                prepared = estimate(state, config, request)
+                # The whole plan is estimated at once, like the document path's limit.
+                prepared = estimate(state, config, request, limit=MAX_ENTRIES)
                 affected.update(affected_contracts(state, prepared))
                 changes += prepared["changed"]
                 continue

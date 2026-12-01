@@ -2,6 +2,7 @@
 
 import asyncio
 import copy
+from collections.abc import Callable
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal
 from uuid import uuid4
@@ -418,8 +419,8 @@ async def process(
                 runtime.state.catalog_clone(),
                 page_payload(run, body, request_id, digest),
                 now,
+                cancelled=lambda: bool(run.get("_cancelled")),
             )
-            committed = True
             advance(run, result)
             return result
         finally:
@@ -544,13 +545,34 @@ def light_page(
 
 
 async def rows_page(
-    runtime: Any, state: Any, payload: dict[str, Any], now: datetime
+    runtime: Any,
+    state: Any,
+    payload: dict[str, Any],
+    now: datetime,
+    *,
+    cancelled: Callable[[], bool] | None = None,
 ) -> dict[str, Any]:
     """Apply one title page on row storage: read per key, write only changed rows.
 
     Preconditions are the mapping version and the catalog content revisions of the
     plan (configuration values); sightings are never compared.
     """
+    from core_contracts.errors import AuthoringError
+
+    try:
+        return await _rows_page(runtime, state, payload, now, cancelled)
+    except AuthoringError as error:
+        # The title routes answer with the known codes, as the document path does.
+        raise ValueError(error.code) from None
+
+
+async def _rows_page(
+    runtime: Any,
+    state: Any,
+    payload: dict[str, Any],
+    now: datetime,
+    cancelled: Callable[[], bool] | None,
+) -> dict[str, Any]:
     from core_contracts.extensions.catalog.catalog_rows import (
         RowsRequest,
         compute,
@@ -583,7 +605,7 @@ async def rows_page(
             row_versions={},
         )
         context = await gather(runtime, key, rows_request)
-        plan = compute(state, catalog, rows_request, context)
+        plan = compute(state, catalog, rows_request, context, limit=MAX_ENTRIES)
         plans.append((catalog, plan, {k: context.versions.get(k) for k in plan.rows}))
     saved = current_mapping(state)
     if saved["mapping"] != payload["mapping"]:
@@ -605,6 +627,9 @@ async def rows_page(
         mapping_version=result["mapping_version"], heads={**payload["heads"], **revisions}
     )
     record = {"digest": payload["digest"], "title_sync_progress": progress}
+    # A cancel may arrive while the page's rows are read; nothing is committed then.
+    if cancelled is not None and cancelled():
+        raise ValueError("title_sync_plan_conflict")
     if result["changed"]:
         await publish_many(
             runtime,

@@ -173,6 +173,8 @@ def compute(
     catalog: ManagedCatalog,
     request: RowsRequest,
     context: Context,
+    *,
+    limit: int = EXPANSION_LIMIT,
 ) -> RowsPlan:
     """``managed_catalog.prepare`` restricted to the edited subgraph."""
     from .managed_catalog import (
@@ -266,7 +268,7 @@ def compute(
         raise AuthoringError(
             str(error) if str(error).isidentifier() else "catalog_invalid"
         ) from None
-    if len({item.partition(".")[0] for item in traces}) > EXPANSION_LIMIT:
+    if len({item.partition(".")[0] for item in traces}) > limit:
         raise AuthoringError("catalog_expansion_limit")
     changed = {key: row for key, row in rows.items() if row != entries.get(key)}
     counters: Counter[str] = Counter(
@@ -569,7 +571,9 @@ async def publish_many(
     runtime.mqtt_revision_changed.set()
 
 
-def estimate(state: Any, config: Any, request: Any) -> dict[str, Any]:
+def estimate(
+    state: Any, config: Any, request: Any, *, limit: int = EXPANSION_LIMIT
+) -> dict[str, Any]:
     """Plan-time estimate without database reads (title sync preview).
 
     Uses only in-memory rows and sightings of the requested keys; the apply
@@ -591,7 +595,7 @@ def estimate(state: Any, config: Any, request: Any) -> dict[str, Any]:
         sighting = state.peek("catalog_sighting", f"{key}:{identity}")
         if sighting and (sighting.get("master_key") or sighting.get("hierarchy_master")):
             discovered[identity] = sighting
-    plan = compute(state, catalog, rows_request, Context({}, frozenset(), discovered))
+    plan = compute(state, catalog, rows_request, Context({}, frozenset(), discovered), limit=limit)
     return plan_result(plan)
 
 

@@ -536,6 +536,8 @@ class API:
                 "catalogs/care/preview",
                 "catalogs/care/write",
             }
+            # Title sync plans live in the writer; their pages apply through rows.
+            or path.startswith("title-sync/")
         )
         if (
             self.work
