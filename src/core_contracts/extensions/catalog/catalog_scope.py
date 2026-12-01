@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from uuid import UUID
 
 from core_contracts import slots
+from core_contracts.errors import AuthoringError
 from core_contracts.extensions.catalog.catalog_care import fields
 from core_contracts.extensions.catalog.catalog_mapping import ImportWrite, current_mapping
 from core_contracts.extensions.catalog.managed_catalog import (
@@ -185,6 +186,8 @@ def build(state: Any, config: Any, clear_pc: bool) -> dict[str, Any]:
     groups = []
     sights = copy.deepcopy(state.tables["catalog_sighting"])
     mapping = copy.deepcopy(current_mapping(state)["mapping"])
+    # Sighting keys the repair moves or removes; row storage writes only these.
+    touched: set[str] = set()
     total = 0
     for catalog in config.catalogs if config else ():
         if catalog.kind != "managed":
@@ -218,6 +221,7 @@ def build(state: Any, config: Any, clear_pc: bool) -> dict[str, Any]:
                 if key in entries and not empty:
                     changes[key] = {**fields(row), "tombstone": True}
                 sights.pop(ck + ":" + key, None)
+                touched.add(ck + ":" + key)
                 removed += 1
                 continue
             if scope in {None, "default"} or row["scope"] != "default":
@@ -265,6 +269,7 @@ def build(state: Any, config: Any, clear_pc: bool) -> dict[str, Any]:
                 changes[key] = {**fields(row), "tombstone": True}
             changes[target] = merged
             old_sighting = sights.pop(ck + ":" + key, {})
+            touched.add(ck + ":" + key)
             live_sighting = sights.get(ck + ":" + target, {})
             counts = telemetry(old_sighting, live_sighting)
             if metadata := merged.get("tc_metadata"):
@@ -277,6 +282,7 @@ def build(state: Any, config: Any, clear_pc: bool) -> dict[str, Any]:
                 if combined:
                     metadata["telemetry"] = combined
             if counts:
+                touched.add(ck + ":" + target)
                 sights[ck + ":" + target] = {
                     **(live_sighting or old_sighting),
                     **counts,
@@ -344,7 +350,7 @@ def build(state: Any, config: Any, clear_pc: bool) -> dict[str, Any]:
                 target["scope"] = scope
     if total > LIMIT or len(canonical([groups, sights]).encode()) > 50 * 1024 * 1024:
         raise ValueError("catalog_expansion_limit")
-    return {"groups": groups, "sightings": sights, "mapping": mapping}
+    return {"groups": groups, "sightings": sights, "mapping": mapping, "touched": sorted(touched)}
 
 
 def basis(state: Any, clear_pc: bool) -> str:
@@ -392,6 +398,18 @@ async def process(
     config = runtime._config(state)
     if config is None:
         raise ValueError("catalog_definition_missing")
+    if getattr(runtime.store, "object_storage", False) is True:
+        return await rows_scope(
+            runtime,
+            config,
+            operation,
+            body,
+            now,
+            request_id=request_id,
+            request_digest=request_digest,
+            clear_pc=clear_pc,
+            prepare_only=prepare_only,
+        )
     plan = build(state, config, clear_pc)
     digest = checksum([basis(state, clear_pc), plan])
     result = {
@@ -493,6 +511,153 @@ def clear_pending(state: State, cleared: set[str]) -> None:
             tracker.pop("pending", None)
 
 
+def row_digest(state: State, clear_pc: bool) -> str:
+    """Row storage: the plan rests on preconditions only, never on sightings."""
+    return checksum(
+        [
+            "rows",
+            state.active_revision,
+            head_revisions(state),
+            current_mapping(state)["version"],
+            clear_pc,
+        ]
+    )
+
+
+async def rows_scope(
+    runtime: Runtime,
+    config: RegistryConfig,
+    operation: str,
+    body: dict[str, Any],
+    now: datetime,
+    *,
+    request_id: str,
+    request_digest: str,
+    clear_pc: bool,
+    prepare_only: bool,
+) -> Any:
+    """Scope repair on row storage: write the moved entry rows and sightings only.
+
+    Playback may continue between preview and save: the save rebuilds the plan
+    from the current sightings, and only configuration, catalog revisions and
+    the title mapping are preconditions.
+    """
+    from core_contracts.extensions.catalog.catalog_rows import (
+        RowsRequest,
+        compute,
+        gather,
+        publish_many,
+    )
+    from core_contracts.extensions.catalog.managed_catalog import definition
+    from core_contracts.rules.catalog_models import EntryChange
+
+    if prepare_only:
+        # The worker forwards the request; the writer reads and writes the rows.
+        return PreparedScopeWrite(
+            expected_active_revision=None,
+            expected_heads={},
+            expected_sightings="",
+            expected_mapping_version=0,
+            request_id=request_id,
+            request_digest=request_digest,
+            actor=body.get("_actor"),
+            cleared=[],
+            effects=[],
+            sightings={},
+            result={"object_rows": body},
+            rows={},
+        )
+    digest = row_digest(runtime.state, clear_pc)
+    if operation == "catalog_scope_apply" and (
+        body.get("confirmed") is not True or body.get("plan_digest") != digest
+    ):
+        raise ValueError("catalog_content_conflict")
+    state = runtime.state.catalog_clone()
+    plan = build(state, config, clear_pc)
+    result: dict[str, Any] = {
+        "complete": False,
+        "plan_digest": digest,
+        "clear_pc": clear_pc,
+        "catalogs": [
+            {k: v for k, v in group.items() if k not in {"entries", "expected"}}
+            for group in plan["groups"]
+        ],
+    }
+    if operation == "catalog_scope_preview":
+        return result
+    plans = []
+    for group in plan["groups"]:
+        if not group["entries"]:
+            continue
+        catalog = definition(config, group["catalog_id"], group["definition_version"])
+        request = RowsRequest.model_construct(
+            catalog_id=catalog.catalog_id,
+            definition_version=catalog.version,
+            reason="Katalogbereiche korrigieren",
+            changes=tuple(EntryChange.model_validate(row) for row in group["entries"]),
+            row_versions={},
+        )
+        context = await gather(runtime, head_key(catalog), request)
+        try:
+            rows = compute(state, catalog, request, context, limit=LIMIT)
+        except AuthoringError as error:
+            raise ValueError(error.code) from None
+        plans.append((catalog, rows, {k: context.versions.get(k) for k in rows.rows}))
+    sightings = state.tables["catalog_sighting"]
+    for key in plan["touched"]:
+        if key in plan["sightings"]:
+            sightings[key] = plan["sightings"][key]
+        else:
+            sightings.pop(key, None)
+    saved = current_mapping(state)
+    if saved["mapping"] != plan["mapping"]:
+        version = saved["version"] + 1
+        state.tables["title_sync_mapping"][str(version)] = {
+            "version": version,
+            "mapping": plan["mapping"],
+            "at": now.isoformat(),
+        }
+    clear_pending(
+        state,
+        {
+            head_key(c)
+            for c in config.catalogs
+            if c.kind == "managed"
+            and clear_pc
+            and device_scope(config, c.catalog_id, c.version) == "pc"
+        },
+    )
+    actor = body.get("_actor")
+    result.update(complete=True, request_id=request_id, publication_seq=state.publication_seq)
+
+    def receipt(final: dict[str, Any]) -> None:
+        state.tables["catalog_request"][RECEIPT] = {
+            "result": final,
+            "at": now.isoformat(),
+            "actor": actor,
+        }
+
+    if any(rows.rows for _, rows, _ in plans):
+        await publish_many(
+            runtime,
+            state,
+            config,
+            plans,
+            actor=actor,
+            now=now,
+            request_id=request_id,
+            reason="Katalogbereiche korrigieren",
+            receipt=("catalog_request", request_id, {"digest": request_digest}),
+            result=result,
+            receipts=receipt,
+        )
+        return result
+    state.tables["catalog_request"][request_id] = {"digest": request_digest, "result": result}
+    receipt(result)
+    await runtime._commit(state)
+    return result
+
+
 async def save_scope(
     runtime: Runtime,
     state: State,
@@ -575,6 +740,13 @@ async def publish_scope(
     if previous := await runtime.store.get("catalog_request", RECEIPT):
         prior: dict[str, Any] = copy.deepcopy(previous["result"])
         return prior
+    if "object_rows" in payload.result:
+        applied: dict[str, Any] = await process(
+            runtime, runtime.state, "catalog_scope_apply", payload.result["object_rows"], now
+        )
+        return applied
+    # Registered without a writer fork so the row path above reads in place.
+    state = runtime.state.clone()
     if config is None or state.active_revision != payload.expected_active_revision:
         raise ValueError("active_revision_conflict")
     if (
@@ -611,5 +783,5 @@ async def publish_scope(
 
 
 slots.OPERATIONS["catalog_scope_prepared"] = slots.Operation(
-    publish_scope, state="full", early=False
+    publish_scope, state="none", early=False
 )
