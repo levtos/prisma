@@ -636,8 +636,16 @@ def queue(
 
 
 def change_request(
-    state: Any, catalog: Any, request: CareRequest, now: Any, *, check_revision: bool = True
+    state: Any,
+    catalog: Any,
+    request: CareRequest,
+    now: Any,
+    *,
+    check_revision: bool = True,
+    family_scope: set[str] | None = None,
 ) -> CareWrite:
+    """``family_scope`` bounds family lookups to keys read over the master index
+    (row storage); without it the families come from the whole in-memory catalog."""
     current = head(state, catalog)
     if check_revision and state.active_revision != request.expected_active_revision:
         raise ValueError("active_revision_conflict")
@@ -664,7 +672,7 @@ def change_request(
         old_root = child.get("master_identity")
         if not old_root:
             raise ValueError("catalog_master_missing")
-        family = all_rows(state, catalog)
+        family = all_rows(state, catalog, identities=family_scope)
         selected = {
             key: fields(row)
             for key, row in family.items()
@@ -747,7 +755,7 @@ def change_request(
         if previous_master := master_row.get("master_identity"):
             roots.add(previous_master)
         if roots:
-            family = all_rows(state, catalog)
+            family = all_rows(state, catalog, identities=family_scope)
             rows.update(
                 {
                     key: row

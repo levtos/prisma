@@ -624,6 +624,24 @@ def estimate(
     return plan_result(plan)
 
 
+async def family_keys(runtime: Runtime, state: State, catalog: Any, request: Any) -> set[str]:
+    """Keys a promote or group can reach: the selection, its masters and their
+    stored or discovered variants, read over the master indexes."""
+    from .managed_catalog import head_key
+
+    key = head_key(catalog)
+    entries = (state.peek("catalog_head", key) or {}).get("entries", {})
+    selected = set(request.identities) | ({request.master} if request.master else set())
+    roots = set(selected)
+    for identity in selected:
+        for row in (entries.get(identity), state.peek("catalog_sighting", f"{key}:{identity}")):
+            if row and (master := row.get("master_identity")):
+                roots.add(master)
+    children: set[str] = await runtime.store.catalog_children(key, sorted(roots))
+    sightings = await runtime.store.sighting_children(key, sorted(roots))
+    return roots | children | {str(row["identity"]) for row in sightings}
+
+
 async def legacy_write(
     runtime: Runtime,
     state: State,
