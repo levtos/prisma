@@ -26,6 +26,7 @@
 - Katalogpflege, Eintragseditor und vorbereitete Katalogaufträge schreiben im Zeilenmodus nur die geänderten Eintragszeilen. Wiedergaben während der Bearbeitung führen zu keinem Konflikt mehr. Das Wiederherstellen eines alten Katalogstands entfällt.
 - Nach dem Speichern eines Vertrags sendet Wuschel an Home Assistant nur die Projektionszeilen, die sich geändert haben.
 - Der Titelabgleich liest im Zeilenmodus nur die abgeglichenen Einträge und schreibt nur die geänderten. Eine laufende Wiedergabe führt beim Abgleich zu keinem Konflikt mehr.
+- Die Bereichs-Reparatur schreibt im Zeilenmodus nur die verschobenen Einträge und ihre Sichtungen. Eine laufende Wiedergabe zwischen Vorschau und Ausführen führt zu keinem Konflikt mehr, ihre Zählungen bleiben erhalten. [#208](https://github.com/Levtos/wuschel/issues/208)
 
 ## 1.0.0b37 - Klassen-Umzug und Wiedergabe korrigiert
 

@@ -11,7 +11,7 @@ looked up an affected key, all in one commit.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, cast
@@ -469,10 +469,12 @@ async def publish_many(
     reason: str,
     receipt: tuple[str, str, dict[str, Any]],
     result: dict[str, Any],
+    receipts: Callable[[dict[str, Any]], None] | None = None,
 ) -> None:
     """Rows of one or more catalogs, their history and head projections, the
     reevaluation of contracts that looked up an affected key and the receipt
-    commit together. The caller's ``result`` gains the publication sequence."""
+    commit together. The caller's ``result`` gains the publication sequence;
+    ``receipts`` stages further receipts with the final result."""
     from core_contracts.object_storage import ObjectWrite
 
     from .managed_catalog import affected_contracts, head, invalidate
@@ -548,6 +550,8 @@ async def publish_many(
                 raise AuthoringError("catalog_evaluation_failed")
         result["publication_seq"] = state.publication_seq
         state.tables[table][receipt_key] = {**record, "result": result}
+        if receipts is not None:
+            receipts(result)
         await runtime._commit(
             state,
             publication=bool(effects),

@@ -36,14 +36,18 @@ async def operation_catalog_scope_preview(
 ) -> Any:
     from core_contracts.extensions.catalog.catalog_scope import process as scope_process
 
+    # Row storage reads the live state and forks only the catalog tables it writes;
+    # the document path keeps its full writer fork.
+    if getattr(runtime.store, "object_storage", False) is not True:
+        state = runtime.state.clone()
     return await scope_process(runtime, state, operation, payload, now)
 
 
 slots.OPERATIONS["catalog_scope_preview"] = slots.Operation(
-    operation_catalog_scope_preview, state="full", early=False, heavy=True
+    operation_catalog_scope_preview, state="none", early=False, heavy=True
 )
 slots.OPERATIONS["catalog_scope_apply"] = slots.Operation(
-    operation_catalog_scope_preview, state="full", early=False, heavy=True
+    operation_catalog_scope_preview, state="none", early=False, heavy=True
 )
 
 
