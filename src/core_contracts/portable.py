@@ -815,8 +815,13 @@ def stage(
             "plan_id": str(uuid4()),
         },
     }
+    from .authoring import base_delta, bind_plan
+
+    # The import draft carries its base, as every draft does (#241).
+    draft["base_delta"] = base_delta(
+        (state.registry_head() or {}).get("config", {}), plan["config"]
+    )
     state.tables["registry_draft"][key] = draft
-    from .authoring import bind_plan
 
     bind_plan(draft)
     return draft
