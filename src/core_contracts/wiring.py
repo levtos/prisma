@@ -18,6 +18,7 @@ from . import (  # noqa: F401
     validation,
 )
 from .extensions.catalog import (  # noqa: F401
+    catalog_classes,
     catalog_cleanup,
     catalog_contributions,
     catalog_operations,

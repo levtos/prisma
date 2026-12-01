@@ -1,5 +1,7 @@
 """Stable identities, strict validation, graph ordering and semantic fingerprints."""
 
+import copy
+import json
 import re
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass
@@ -380,14 +382,96 @@ def _compile_definition(document: str) -> ContractType:
     return compile_definition(DeclarativeDefinition.model_validate_json(document))
 
 
+def class_keys(document: Any) -> set[str]:
+    """Classes a template looks up by ``class_key``."""
+    keys: set[str] = set()
+
+    def visit(node: Any) -> None:
+        if isinstance(node, list):
+            for item in node:
+                visit(item)
+        elif isinstance(node, dict):
+            if node.get("op") == "managed_catalog_lookup" and node.get("class_key"):
+                keys.add(node["class_key"])
+            for item in node.values():
+                visit(item)
+
+    visit(document)
+    return keys
+
+
+def template_classes(config: RegistryConfig, contract: Any) -> set[str]:
+    """Classes whose rows decide the value schema of this contract's template."""
+    for definition in config.definitions:
+        if (definition.type_id, definition.type_version) == (
+            contract.type_id,
+            contract.type_version,
+        ):
+            return class_keys(definition.model_dump(mode="json"))
+    return set()
+
+
+def resolve_class_schemas(document: dict[str, Any], classes: Mapping[str, Any]) -> dict[str, Any]:
+    """Template class fields reference their class; the value schema comes from its row.
+
+    A template keeps its version when a class gains or changes values (ADR 0035):
+    every catalog lookup with a ``class_key``, the output field of that class and the
+    schema copies inside that output take the class row's current field schema.
+    """
+    keys = class_keys(document) & classes.keys()
+    if not keys:
+        return document
+    result = copy.deepcopy(document)
+    fields = result.get("schema", {}).get("fields", {})
+    for key in sorted(keys):
+        schema = classes[key].field_schema().model_dump(mode="json")
+        stale = {canonical(fields[key])} if key in fields else set()
+
+        def resolve(node: Any, inside: bool) -> Any:
+            if isinstance(node, list):
+                return [resolve(item, inside) for item in node]
+            if not isinstance(node, dict):
+                return node
+            updated = {name: resolve(item, inside) for name, item in node.items()}
+            if node.get("op") == "managed_catalog_lookup" and node.get("class_key") == key:
+                stale.add(canonical(node.get("schema")))
+                updated["schema"] = schema
+            elif inside and "schema" in node and canonical(node["schema"]) in stale:
+                # Typed absences and maps of the class output copy its schema.
+                updated["schema"] = schema
+            return updated
+
+        for name, rule in list(result.get("outputs", {}).items()):
+            result["outputs"][name] = resolve(rule, name == key)
+        for name, rule in list(result.get("rules", {}).items()):
+            result["rules"][name] = resolve(rule, False)
+        if key in fields:
+            fields[key] = schema
+    return result
+
+
+@lru_cache(maxsize=256)
+def _resolved_definition(document: str, classes: str) -> str:
+    rows = {row["class_key"]: CatalogClass.model_validate(row) for row in json.loads(classes)}
+    return canonical(resolve_class_schemas(json.loads(document), rows))
+
+
 def registry_types(config: RegistryConfig, base: TypeRegistry) -> TypeRegistry:
     """Compile into a revision-local registry; drafts cannot modify live types."""
     if not config.definitions:
         return base
     result = TypeRegistry()
     result.types.update(base.types)
+    classes = (
+        canonical([item.model_dump(mode="json") for item in config.catalog_classes])
+        if config.catalog_classes
+        else ""
+    )
     for definition in config.definitions:
-        result.register(_compile_definition(canonical(definition)))
+        document = canonical(definition)
+        if classes and '"class_key"' in document:
+            document = _resolved_definition(document, classes)
+        result.register(_compile_definition(document))
     return result
 
 
