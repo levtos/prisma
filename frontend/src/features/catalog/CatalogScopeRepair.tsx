@@ -2,23 +2,24 @@ import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from '@/i18n';
 import { api, ApiError, describeError } from '@/lib/api';
-import { refreshRevisionViews } from '@/lib/queries';
+import { refreshRevisionViews, useActiveRevision } from '@/lib/queries';
 import { uuid } from '@/lib/uuid';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { EffectStrip } from '@/features/authoring/DraftEditor';
 import { useEditorGuard } from '@/features/authoring/EditorGuard';
-import { PreviewSections } from '@/components/PreviewSections';
+import { PreviewContracts, PreviewSections } from '@/components/PreviewSections';
 import { ElapsedTime } from '@/components/ElapsedTime';
 import { Notice } from '@/components/ui/layout';
 import { catalogLabel } from './catalogLabels';
 import { titleLabel } from './titleLabel';
 
 interface Finding { identity: string; key: string; display_name: string; reason: string; master_before: string | null; master_after: string | null }
-interface Plan { complete: boolean; plan_digest: string; clear_pc: boolean; catalogs: { catalog_id: string; definition_version: number; moved: number; collisions: number; removed: number; conflicts?: number; findings?: Finding[] }[] }
+interface Plan { affected_contracts?: string[]; complete: boolean; plan_digest: string; clear_pc: boolean; catalogs: { catalog_id: string; definition_version: number; moved: number; collisions: number; removed: number; conflicts?: number; findings?: Finding[] }[] }
 
 export function CatalogScopeRepair({ activeRevision }: { activeRevision: number }) {
   const cache = useQueryClient();
+  const active = useActiveRevision();
   const [open, setOpen] = useState(false); const [clearPc, setClearPc] = useState(true);
   const [plan, setPlan] = useState<Plan | null>(null); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   const guard = useEditorGuard(open && !clearPc && !plan?.complete, () => { setOpen(false); setClearPc(true); ++sequence.current; }, busy);
@@ -69,7 +70,7 @@ export function CatalogScopeRepair({ activeRevision }: { activeRevision: number 
             <p>{t('b21.repair.masterBefore')}: {finding.master_before ? titleLabel({ key: finding.master_before }) : t('alpha10.catalog.independent')}</p>
             <p>{t('b21.repair.masterAfter')}: {finding.master_after ? titleLabel({ key: finding.master_after }) : t('alpha10.catalog.independent')}</p>
           </li>)}</ul></details>}
-        </li>)}</ul></>} warnings={<Notice tone="warn">{t('b21.repair.explain')}</Notice>} />}
+        </li>)}</ul></>} contracts={plan.affected_contracts && <PreviewContracts ids={plan.affected_contracts} config={active.data?.config} />} warnings={<Notice tone="warn">{t('b21.repair.explain')}</Notice>} />}
       </div>
     </Dialog>
     {guard.confirmation}

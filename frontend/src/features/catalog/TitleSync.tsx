@@ -8,7 +8,7 @@ import { refreshRevisionViews, useActiveRevision, useObjectStorage } from '@/lib
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/form';
 import { Dialog } from '@/components/ui/dialog';
-import { PreviewSections } from '@/components/PreviewSections';
+import { PreviewContracts, PreviewSections } from '@/components/PreviewSections';
 import { Notice, PageHeader } from '@/components/ui/layout';
 import { ElapsedTime } from '@/components/ElapsedTime';
 import { titleKeyParts, titleLabel } from './titleLabel';
@@ -19,6 +19,7 @@ interface Mapping { mappings: Record<string, Target>; standalone: string[] }
 interface Finding { row: number; key?: string; standalone_key?: string; reasons: string[] }
 interface Preview {
   plan_id: string; plan_digest: string; at: string; counts: Record<string, number>;
+  affected_contracts?: string[];
   can_apply: boolean; mapping: Mapping; mapping_version: number; page: number; page_count: number; page_source_rows: number;
   contexts: { key: string; context: string; source_app: string }[];
   class_warnings?: { catalog_id: string; number: number; count: number }[];
@@ -196,7 +197,7 @@ export function TitleSync({ catalogs, page = false }: { catalogs: SyncCatalog[];
           <td className="p-2">{meta?.telemetry ? t('b18.sightings', { n: meta?.telemetry.seen_count }) : t('b18.empty')}</td><td className="p-2">{date(meta?.telemetry?.first_seen)}</td><td className="p-2">{date(meta?.telemetry?.last_seen)}</td><td className="p-2">{t(`b17.diff.${item.change}`)}</td>
         </tr>; })}</tbody>
       </table></div>{!filtered.length && !complete && <p>{t('b18.noRows')}</p>}
-    </>} warnings={<>
+    </>} contracts={preview.affected_contracts && <PreviewContracts ids={preview.affected_contracts} config={active.data?.config} />} warnings={<>
       {!!preview.class_warnings?.length && <Notice tone="warn"><ul>{preview.class_warnings.map(row =>
         <li key={`${row.catalog_id}:${row.number}`}>{t('b31.classes.tcFallback', { catalog: row.catalog_id, count: row.count, number: row.number })}</li>
       )}</ul></Notice>}

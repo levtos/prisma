@@ -5,7 +5,12 @@ import { useSearchParams } from 'react-router';
  * several filter resets in the same event without dropping adjacent parameters. */
 export function useRouteFilters() {
   const [params, setParams] = useSearchParams();
-  const latest = useRef(params); latest.current = params;
+  const reported = useRef(params);
+  const latest = useRef(params);
+  if (reported.current !== params) {
+    reported.current = params;
+    latest.current = params;
+  }
   const update = (patch: Record<string, string | undefined>) => {
     const next = new URLSearchParams(latest.current);
     for (const [key, value] of Object.entries(patch)) { if (!value) next.delete(key); else next.set(key, value); }

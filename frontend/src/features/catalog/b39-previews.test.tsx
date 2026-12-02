@@ -22,7 +22,7 @@ function ScopeRepair() {
 it('explains a newer revision and only saves a newly checked scope plan', async () => {
   const fake = installFakeApi({ revisions: [{ revision: 13, checksum: 'a', config: {}, created_at }] });
   const result = {
-    plan_digest: 'fresh-plan', clear_pc: true,
+    plan_digest: 'fresh-plan', clear_pc: true, affected_contracts: ['synthetic.contract'],
     catalogs: [{ catalog_id: catalog.catalog_id, definition_version: 1, moved: 2, collisions: 0, removed: 1, conflicts: 3 }],
   };
   fake.routes.push({ match: /^catalogs\/scope\/preview$/, respond: (_path, body) => {
@@ -42,6 +42,7 @@ it('explains a newer revision and only saves a newly checked scope plan', async 
   await waitFor(() => expect(fake.calls.filter(call => call.path === 'registry/active').length).toBeGreaterThan(1));
   await user.click(dialog.getByRole('button', { name: 'Erneut prüfen' }));
   expect(await dialog.findByText('Verschoben: 2 · Entfernt: 1 · Strittig: 3')).toBeVisible();
+  expect(dialog.getByRole('link', { name: 'synthetic.contract' })).toHaveAttribute('href', '/contracts/view/synthetic.contract');
   await user.click(dialog.getByRole('button', { name: 'Speichern' }));
   expect(await dialog.findByText(t('b21.repair.done'))).toBeVisible();
   expect(fake.calls.filter(call => call.path === 'catalogs/scope/apply').map(call => call.body)).toEqual([

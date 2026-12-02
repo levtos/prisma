@@ -52,6 +52,7 @@ test('Back restores filters and the main scroll position in Firefox', async ({ p
   await expect(page.getByRole('link', { name: 'Synthetic entry 030', exact: true })).toBeAttached();
   await page.getByLabel('Kategorie', { exact: true }).selectOption('media');
   await expect(page).toHaveURL(/category=media/);
+  await expect(page.getByLabel('Kategorie', { exact: true })).toHaveValue('media');
   await page.getByLabel('Verträge suchen', { exact: true }).fill('Synthetic entry');
   await expect(page).toHaveURL(/category=media/);
   await expect(page).toHaveURL(/q=Synthetic(?:\+|%20)entry/);
@@ -65,6 +66,7 @@ test('Back restores filters and the main scroll position in Firefox', async ({ p
   expect(position).toBeGreaterThan(100);
   await target.click();
   await expect(page).toHaveURL(/contracts\/view\/synthetic\.030/);
+  await expect(main.getByRole('heading', { name: 'Synthetic entry 030', exact: true })).toBeVisible();
   await page.goBack();
   await expect(page.getByLabel('Verträge suchen', { exact: true })).toHaveValue('Synthetic entry');
   await expect(page.getByLabel('Kategorie', { exact: true })).toHaveValue('media');
