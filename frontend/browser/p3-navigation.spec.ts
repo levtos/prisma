@@ -107,11 +107,9 @@ for (const width of [915, 1440]) {
     await search.fill('synthetic.000');
     await expect(row.getByText('Treffer in Kennung')).toBeVisible();
     const menu = row.getByRole('button', { name: `Aktionen für ${longName}` });
-    await menu.focus();
-    await menu.press('Enter');
+    await menu.press('ArrowDown');
     const edit = page.getByRole('menuitem', { name: 'Bearbeiten' });
-    await expect(edit).toBeVisible();
-    await edit.focus();
+    await expect(edit).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/contracts\/view\/synthetic\.000/);
     await expect(page.getByRole('dialog')).toBeVisible();
