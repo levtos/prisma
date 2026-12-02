@@ -16,6 +16,12 @@ export function LiveProvider({ children, store }: { children: ReactNode; store?:
   installationId.current = info.data?.installation_id;
   const live = useMemo(() => store ?? createBrowserLive(() => installationId.current), [store]);
   const session = useSyncExternalStore(browserSession.subscribe, browserSession.getSnapshot);
+  const lastRecovery = useRef(session.recoveries);
+  useEffect(() => {
+    if (lastRecovery.current === session.recoveries) return;
+    lastRecovery.current = session.recoveries;
+    void cache.invalidateQueries({}, { cancelRefetch: false });
+  }, [cache, session.recoveries]);
   useEffect(() => {
     let { catalogVersion, registryRevision } = live.getSnapshot();
     let catalogChanged = false;

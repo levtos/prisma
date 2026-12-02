@@ -6,6 +6,8 @@ import { browserSession, reloadAfterRestart } from './browser-session';
 import { useProblems } from './queries';
 import { ConnectionNotice } from '@/components/ConnectionNotice';
 import { t } from '@/i18n';
+import { LiveProvider } from './live-context';
+import { idleLive } from '../../test/harness';
 
 function visible(value: boolean) {
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: value ? 'visible' : 'hidden' });
@@ -35,7 +37,7 @@ const json = (body: unknown, status = 200) =>
 it('recovers after the tab returns, refetches reads and never resends interrupted writes', async () => {
   vi.useFakeTimers();
   let release!: (response: Response) => void;
-  let valid = false;
+  let valid = true;
   const fetcher = vi.fn((path: string, init?: RequestInit): Promise<Response> => {
     if (init?.method === 'POST') return new Promise(resolve => { release = resolve; });
     if (path === './api/v1/info') return Promise.resolve(valid ? json({ installation_id: 'synthetic' }) : json({}, 403));
@@ -44,7 +46,7 @@ it('recovers after the tab returns, refetches reads and never resends interrupte
   vi.stubGlobal('fetch', fetcher);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
   function Reads() { useProblems(120_000); return null; }
-  const view = render(<QueryClientProvider client={client}><ConnectionNotice /><Reads /></QueryClientProvider>);
+  const view = render(<QueryClientProvider client={client}><LiveProvider store={idleLive()}><ConnectionNotice /><Reads /></LiveProvider></QueryClientProvider>);
   await act(async () => { await vi.advanceTimersByTimeAsync(10); });
   expect(fetcher.mock.calls.filter(([url]) => url.endsWith('/diagnostics/problems'))).toHaveLength(1);
   const writes = Promise.allSettled([
@@ -54,6 +56,7 @@ it('recovers after the tab returns, refetches reads and never resends interrupte
   await vi.waitFor(() => expect(release).toBeTypeOf('function'));
   await act(async () => {
     visible(false);
+    valid = false;
     release(new Response('<html>synthetic expired session</html>', { headers: { 'Content-Type': 'text/html' } }));
     const outcomes = await writes;
     expect(outcomes.every(outcome => outcome.status === 'rejected' && outcome.reason instanceof ApiError
@@ -61,10 +64,11 @@ it('recovers after the tab returns, refetches reads and never resends interrupte
     await vi.advanceTimersByTimeAsync(60_000);
   });
   expect(browserSession.getSnapshot()).toMatchObject({ phase: 'recovering', visible: false });
-  expect(fetcher.mock.calls.some(([url]) => url.endsWith('/info'))).toBe(false);
+  const probes = () => fetcher.mock.calls.filter(([url, request]) => url.endsWith('/info') && request?.cache === 'no-store');
+  expect(probes()).toHaveLength(0);
 
   await act(async () => { visible(true); await vi.advanceTimersByTimeAsync(10); });
-  expect(fetcher.mock.calls.filter(([url]) => url.endsWith('/info'))).toHaveLength(1);
+  expect(probes()).toHaveLength(1);
   expect(screen.getByText(t('b39.connection.recovering'))).toBeVisible();
   expect(screen.queryByRole('button', { name: t('b22.connection.reload') })).not.toBeInTheDocument();
 
