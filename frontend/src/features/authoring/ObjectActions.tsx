@@ -13,7 +13,7 @@ import type { Registry } from '@/lib/types';
 import { asArray, str } from './model';
 import { consumersOfContract, resolveRef } from './usage';
 import { typeCatalog } from './catalog';
-import { useCapabilities, useInfo } from '@/lib/queries';
+import { useCapabilities, useObjectStorage } from '@/lib/queries';
 import { useWorkingDocument } from './WorkingDocument';
 import { EffectStrip } from './DraftEditor';
 import { useEditorGuard } from './EditorGuard';
@@ -31,9 +31,9 @@ export function ObjectActions({ collection, idKey, value, editing, onEdit, onSav
 }) {
   const doc = useWorkingDocument();
   const caps = useCapabilities();
-  const info = useInfo();
+  const rows = useObjectStorage();
   const kind = OBJECT_COLLECTIONS.find(field => field.collection === collection)?.kind;
-  const immediate = info.data?.object_storage === true && kind !== undefined && !onLocalPatch;
+  const immediate = rows && kind !== undefined && !onLocalPatch;
   const [opened, setOpened] = useState<ObjectRow<JsonObject> | null>(null);
   const [planned, setPlanned] = useState<PlannedObject | null>(null);
   const [renaming, setRenaming] = useState(false); const [name, setName] = useState('');

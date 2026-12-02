@@ -44,9 +44,11 @@ def ident(key):
     return managed_catalog.identity("example", "music", "title", key)
 
 
-async def stocked(database, config, aiohttp_client, tmp_path, count=10_000):
+async def stocked(
+    database, config, aiohttp_client, tmp_path, count=10_000, document_builder=configured
+):
     clock = FakeClock(NOW)
-    await seed_legacy(database, configured(config), clock)
+    await seed_legacy(database, document_builder(config), clock)
     store = PostgresStore(database, MIGRATIONS, tls=False, object_storage=True)
     await store.open()
     runtime = Runtime(store, clock, type_registry())
@@ -54,9 +56,10 @@ async def stocked(database, config, aiohttp_client, tmp_path, count=10_000):
     catalog = runtime.config.catalogs[0]
     key = managed_catalog.head_key(catalog)
     await runtime.stop()
-    rows = [entry(f"Synthetic {index:05}") for index in range(count)]
+    classification = catalog.classification_schema.values[-1]
+    rows = [entry(f"Synthetic {index:05}", classification=classification) for index in range(count)]
     rows += [
-        entry("Synthetic Master"),
+        entry("Synthetic Master", classification=classification),
         entry("Synthetic Variant", classification=None, master_key="Synthetic Master"),
     ]
     await store.writer.executemany(
@@ -160,7 +163,10 @@ async def test_three_changes_in_ten_thousand_entries_write_three_rows(
             )
         )
         assert stored["revision"] == 2
+        record_property("preview_read_entry_rows", counters["direct_rows"])
         record_property("written_entry_rows", 3)
+        record_property("written_change_log_rows", 3)
+        record_property("written_catalog_state_rows", 1)
     finally:
         await runtime.stop()
         await store.close()

@@ -20,6 +20,7 @@ from uuid import UUID, uuid4
 from pydantic import Field
 
 from . import slots
+from .editorial import EditorialWrite, put_current_contract
 from .errors import AuthoringError, RegistryValidationError
 from .model import Model, checksum
 from .numeric_equivalence import preserve_numbers
@@ -55,6 +56,7 @@ class ObjectRequest(Model):
     row_version: int | None = Field(default=None, ge=1, strict=True)
     payload: dict[str, Any] | None = None
     delete: bool = False
+    editorial: EditorialWrite | None = None
 
 
 class ObjectSave(Model):
@@ -71,6 +73,7 @@ class ObjectPreview:
     old: Any
     new: Any
     readers: frozenset[str] = frozenset()
+    editorial: EditorialWrite | None = None
 
 
 @dataclass
@@ -346,6 +349,20 @@ class ObjectPreviews:
     async def preview(
         self, runtime: Runtime, target: ObjectKey, body: ObjectRequest, actor: dict[str, Any]
     ) -> dict[str, Any]:
+        if body.editorial is not None:
+            ref = body.editorial.object
+            if (
+                target.kind != ObjectKind.CONTRACT
+                or ref.kind != "contract"
+                or ref.id != target.key
+                or body.delete
+                or body.editorial.draft_id is not None
+            ):
+                raise AuthoringError("editorial_scope_conflict")
+            current = runtime.state.peek("editorial_current", ref.key)
+            version = current["editorial_version"] if current else 0
+            if version != body.editorial.expected_editorial_version:
+                raise AuthoringError("editorial_version_conflict", object_id=target.key)
         if target.kind in SOURCE_SIDE:
             from .registry_sources import preview_source_side
 
@@ -427,6 +444,7 @@ class ObjectPreviews:
             old,
             new,
             readers_of(plan, key) if old is not None else frozenset(),
+            body.editorial,
         )
         self.last_counters = counters
         affected = sorted(change.affected)
@@ -625,6 +643,8 @@ async def publish(
     }
     state.tables["activation_receipt"][receipt_key] = {"request_digest": digest, "result": result}
     try:
+        if preview.editorial is not None:
+            put_current_contract(runtime, state, preview.editorial, actor)
         reevaluation()
         await runtime._commit(
             state,

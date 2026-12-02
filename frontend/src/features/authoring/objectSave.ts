@@ -1,3 +1,4 @@
+import type { EditorialEntry } from '@/features/editorial/model';
 import { api, ApiError } from '@/lib/api';
 import { deepEqual } from '@/lib/json';
 import type { Registry } from '@/lib/types';
@@ -19,6 +20,7 @@ export interface PlannedObject {
   payload: Record<string, unknown> | null;
   rowVersion?: number | null;
   basis?: Record<string, unknown> | null;
+  editorial?: EditorialEntry;
 }
 
 export interface ObjectPreview {
@@ -95,7 +97,7 @@ export async function previewObject(item: PlannedObject): Promise<ObjectPreview>
     }
     rowVersion = opened?.row_version ?? null;
   }
-  const body = item.payload === null ? { row_version: rowVersion, delete: true } : { row_version: rowVersion, payload: item.payload };
+  const body = item.payload === null ? { row_version: rowVersion, delete: true } : { row_version: rowVersion, payload: item.payload, editorial: item.editorial };
   return api<ObjectPreview>(`${path(item)}/preview`, { method: 'POST', body, interactive: true });
 }
 

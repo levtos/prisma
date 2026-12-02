@@ -22,7 +22,66 @@ pytestmark = pytest.mark.postgres
 MIGRATIONS = Path(__file__).resolve().parents[1] / "migrations"
 
 
-async def test_title_page_writes_exactly_the_changed_entries(database, config):
+async def test_title_page_writes_exactly_the_changed_entries(
+    database, config, aiohttp_client, tmp_path, monkeypatch, record_property
+):
+    from core_contracts.object_storage import ObjectKind
+
+    from .test_catalog_rows_postgres import stocked
+
+    # Fill the catalog separately from the transfer. Each source row has one key.
+    store, runtime, _api, _client, _admin, key = await stocked(
+        database, config, aiohttp_client, tmp_path, count=9_998, document_builder=document
+    )
+    try:
+        catalog = runtime.config.catalogs[0]
+        before = head(runtime.state, catalog)["revision"]
+        assert (
+            await store.writer.fetchval(
+                "SELECT count(*) FROM cc_object_catalog_entry WHERE catalog_key=$1", key
+            )
+            == 10_000
+        )
+        rows = [
+            observed(
+                f"Synthetic title {i}",
+                key=f"Synthetic title {i}",
+                normalized_key=f"synthetic title {i}",
+                artist=None,
+            )
+            for i in range(3)
+        ]
+        gathered = []
+        get_rows = store.object_rows
+
+        async def counted(targets):
+            result = await get_rows(targets)
+            gathered.append((len(targets), len(result)))
+            assert all(target.kind == ObjectKind.CATALOG_ENTRY for target in targets)
+            return result
+
+        monkeypatch.setattr(store, "object_rows", counted)
+        plan = await inspect(runtime, rows, mapping())
+        assert plan["can_apply"], plan["errors"]
+        assert plan["changed_targets"] == 3
+        result = await apply(runtime, plan)
+        assert result["changed"] == 3 and result["complete"]
+        assert gathered == [(3, 0)]
+        assert await store.writer.fetchval("SELECT count(*) FROM cc_object_change") == 3
+        assert head(runtime.state, catalog)["revision"] == before + 1
+        record_property("targeted_entry_keys", 3)
+        record_property("read_entry_rows", 0)
+        record_property("written_entry_rows", 3)
+        record_property("written_change_log_rows", 3)
+        again = await apply(runtime, await inspect(runtime, rows))
+        assert again["changed"] == 0
+        assert await store.writer.fetchval("SELECT count(*) FROM cc_object_change") == 3
+    finally:
+        await runtime.stop()
+        await store.close()
+
+
+async def test_title_aliases_are_also_written(database, config):
     rows = [observed(f"Synthetic title {index:04}") for index in range(300)]
     legacy = PostgresStore(database, MIGRATIONS, tls=False)
     await legacy.open()

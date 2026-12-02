@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Notice } from '@/components/ui/layout';
@@ -8,8 +9,8 @@ import { IssueList } from '@/features/registry/IssueList';
 import type { EditorialEntry } from '@/features/editorial/model';
 import { ApiError, describeError } from '@/lib/api';
 import { deepEqual } from '@/lib/json';
-import { useActiveRevision, useInfo, validateConfig } from '@/lib/queries';
-import type { Draft, Registry, ValidationResult } from '@/lib/types';
+import { keys, useActiveRevision, useObjectStorage, validateConfig } from '@/lib/queries';
+import type { Draft, Registry, RevisionRow, ValidationResult } from '@/lib/types';
 import { t } from '@/i18n';
 import { useEditorGuard } from './EditorGuard';
 import { applyEditorChanges, EditorInputError, SavedDraftAccepted } from './editorChanges';
@@ -59,11 +60,11 @@ interface DraftEditorProps {
 
 export function DraftEditor({ title, description, size, base, dirty, input, plan, ready = true, footer, otherEditors, children, onClose, onNavigateAway, onSaved, onApply, templateDraft = false }: DraftEditorProps) {
   const doc = useWorkingDocument();
-  const info = useInfo();
-  const active = useActiveRevision();
-  const [revision] = useState(() => active.data?.revision ?? 0);
+  const cache = useQueryClient();
+  const rows = useObjectStorage();
+  const [revision] = useState(() => cache.getQueryData<RevisionRow | null>(keys.active)?.revision ?? 0);
   const [batch, setBatch] = useState<EditorCandidate | null>(null);
-  const immediate = info.data?.object_storage === true && !templateDraft && !onApply;
+  const immediate = rows && !templateDraft && !onApply;
   const [objectPlan, setObjectPlan] = useState<{ item: PlannedObject; config: Registry } | null>(null);
   const [action, setAction] = useState<'check' | 'save' | null>(null);
   const [error, setError] = useState('');
@@ -73,10 +74,14 @@ export function DraftEditor({ title, description, size, base, dirty, input, plan
   const result = check && deepEqual(check.input, input) ? check : null;
 
   const rowObject = ({ config, editorial }: EditorCandidate): boolean => {
-    if (!immediate || editorial?.length) return false;
+    if (!immediate) return false;
     const planned = plannedObject(base, config);
-    if (planned) setObjectPlan({ item: { ...planned, basis: objectBasis(base, planned) }, config });
-    return planned !== null;
+    if (!planned) return false;
+    const metadata = editorial?.[0];
+    if (metadata && (editorial?.length !== 1 || planned.payload === null || planned.kind !== 'contract' ||
+        metadata.object.kind !== 'contract' || metadata.object.id !== planned.id)) return false;
+    setObjectPlan({ item: { ...planned, basis: objectBasis(base, planned), editorial: metadata }, config });
+    return true;
   };
 
   const run = async (next: 'check' | 'save') => {

@@ -66,8 +66,8 @@ async def open_row(client, admin, key):
     return await response.json()
 
 
-async def preview(client, admin, key, payload=None, *, row_version=None, delete=False):
-    body = {"row_version": row_version, "payload": payload, "delete": delete}
+async def preview(client, admin, key, payload=None, *, row_version=None, delete=False, **extra):
+    body = {"row_version": row_version, "payload": payload, "delete": delete, **extra}
     return await client.post(ROOT + key + "/preview", json=body, headers=admin)
 
 
@@ -134,7 +134,16 @@ async def test_contract_edit_writes_one_row_and_reevaluates_only_its_dependants(
                 count("full_lineage", runtime_module.legacy_context_compatibility),
             )
             response = await preview(
-                client, admin, "fixture.echo", edited, row_version=row["row_version"]
+                client,
+                admin,
+                "fixture.echo",
+                edited,
+                row_version=row["row_version"],
+                editorial={
+                    "object": {"kind": "contract", "id": "fixture.echo"},
+                    "category": "system",
+                    "expected_editorial_version": 0,
+                },
             )
             assert response.status == 200
             body = await response.json()
@@ -169,7 +178,12 @@ async def test_contract_edit_writes_one_row_and_reevaluates_only_its_dependants(
         assert set(runtime.state.tables["registry_revision"]) == {str(revision)}
         assert values(runtime)["fixture.echo"] is True
         assert values(runtime)["fixture.d2"] is True
+        editorial = runtime.state.peek("editorial_current", "contract:fixture.echo")
+        assert editorial["category"] == "system" and editorial["editorial_version"] == 1
+        assert await store.writer.fetchval("SELECT count(*) FROM editorial_current") == 1
         record_property("written_contract_rows", 1)
+        record_property("written_change_log_rows", 1)
+        record_property("written_editorial_rows", 1)
         record_property("validated_contracts", validated["contracts"])
         record_property("evaluated_contracts", runtime.evaluation_stats["evaluated"])
         # The incrementally derived maps must equal the full startup computation.

@@ -170,9 +170,9 @@ function Collection({ name, idKey, singular, make, render, subtitle, usage, onMo
         const id = str(editValue?.[idKey]);
         const index = asArray(saved.config[name]).findIndex(row => isObject(row) && row[idKey] === id);
         const params = new URLSearchParams(filterParams);
-        params.delete(idKey);
-        if (index < 0) params.delete('item');
-        else params.set('item', String(index));
+        params.delete('item');
+        if (index < 0) params.delete(idKey);
+        else params.set(idKey, id);
         setFilterParams(params, { replace: true });
       }} footer={editValue && editor.original && <>
         <ObjectActions collection={name} idKey={idKey} value={editValue} config={editor.config} editing rename={name === 'sources' || name === 'bindings'} onLocalPatch={patch => updateCurrent({ ...editValue, ...patch })} />

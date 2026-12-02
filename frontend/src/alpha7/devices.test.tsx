@@ -127,10 +127,11 @@ it('keeps selection across source subpages and keeps the editor mounted while cl
   await user.type(screen.getByLabelText('Name'), 'Mein Sensor');
   await user.click(screen.getByRole('button', { name: 'In Entwurf speichern' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(await screen.findByRole('heading', { name: 'Mein Sensor' })).toBeVisible();
   await user.click(screen.getByRole('link', { name: 'Verknüpfungen' }));
   await screen.findByRole('heading', { level: 1, name: 'Verknüpfungen' });
   await user.click(screen.getByRole('link', { name: 'Meine Quellen' }));
-  expect(await screen.findByLabelText('Name')).toHaveValue('Mein Sensor');
+  expect(await screen.findByRole('heading', { name: 'Mein Sensor' })).toBeVisible();
   await waitFor(() => expect([...api.drafts.values()][0]!.config.sources).toEqual([expect.objectContaining({ source_id: 'source.temperatur' })]));
   expect(Object.values(sessionStorage).some(value => typeof value === 'string' && value.includes('Mein Sensor'))).toBe(false);
   expect(isObject([...api.drafts.values()][0]!.config)).toBe(true);

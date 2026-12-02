@@ -19,12 +19,12 @@ import { formatTime } from '@/lib/format';
 import { canonicalJson } from '@/lib/json';
 import { asObject } from '@/features/authoring/model';
 import { useLive } from '@/lib/live-context';
-import { fetchDraft, useActiveRevision, useDraftMutations, useDrafts, useHistory, useInfo, useRevisions } from '@/lib/queries';
+import { fetchDraft, useActiveRevision, useDraftMutations, useDrafts, useHistory, useObjectStorage, useRevisions } from '@/lib/queries';
 import type { Draft, DraftSummary, RevisionRow } from '@/lib/types';
 import { RollbackDialog } from './ActivationDialogs';
 
 function DraftsTab() {
-  const templatesOnly = useInfo().data?.object_storage === true;
+  const templatesOnly = useObjectStorage();
   const [completed, setCompleted] = useState(false);
   const drafts = useDrafts();
   const completedDrafts = useDrafts('completed', completed);
@@ -159,7 +159,7 @@ function DraftsTab() {
 }
 
 function RevisionsTab() {
-  const rowsMode = useInfo().data?.object_storage === true;
+  const rowsMode = useObjectStorage();
   const revisions = useRevisions();
   const active = useActiveRevision();
   const activations = useHistory('activations', { limit: 200 });

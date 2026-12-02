@@ -50,6 +50,13 @@ export const keys = {
 
 export const useInfo = () => useQuery({ queryKey: keys.info, queryFn: () => api<Info>('info') });
 
+export const useObjectStorage = () => useQuery({
+  queryKey: keys.info,
+  queryFn: () => api<Info>('info'),
+  refetchOnMount: false,
+  select: info => info.object_storage === true,
+}).data === true;
+
 /** Capability metadata is the contract for every editor; refetched after activation. */
 export const useCapabilities = () =>
   useQuery({

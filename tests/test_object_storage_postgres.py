@@ -124,7 +124,13 @@ async def test_cleanup_checks_only_its_catalog_definition_and_selected_rows(
         prepared = await prepare_work_cleanup(runtime, request)
         stored_key = scope + ":" + selected
         if changed_precondition is None:
+            clock.advance(1)
+            await runtime.submit("observation", obs(runtime))
+            await runtime.submit("tick")
+            node = runtime.state.peek("node_state", contract_key.key)
             result = await runtime.submit("catalog_cleanup_prepared", prepared)
+            assert runtime.state.peek("node_state", contract_key.key) == node
+            assert runtime.state.peek("source_observation_current", "binding.a") is not None
             assert result["removed"] == 1
             assert await store.get("catalog_sighting", stored_key) is None
             assert await runtime.submit("catalog_cleanup_prepared", prepared) == result

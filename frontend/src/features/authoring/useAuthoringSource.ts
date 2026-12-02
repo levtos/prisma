@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { currentDraft } from '@/features/registry/authoring';
-import { useActiveRevision, useActiveExport, useCapabilities, useInfo, useRevisions } from '@/lib/queries';
+import { useActiveRevision, useActiveExport, useCapabilities, useObjectStorage, useRevisions } from '@/lib/queries';
 import type { Registry } from '@/lib/types';
 import { typeCatalog, type TypeEntry } from './catalog';
 import { definitionKey } from './model';
@@ -28,7 +28,7 @@ export function useAuthoringSource(forTemplates = false): AuthoringSource {
   const activeHead = useActiveRevision();
   const caps = useCapabilities();
   const revisions = useRevisions();
-  const rows = useInfo().data?.object_storage === true;
+  const rows = useObjectStorage();
   const draftOpen = doc.editing && (!rows || forTemplates);
   const config = (draftOpen ? doc.config : null) ?? active.data ?? null;
   const types = useMemo(() => typeCatalog(caps.data, config), [caps.data, config]);
