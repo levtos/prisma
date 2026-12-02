@@ -196,14 +196,19 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     await user.click(within(migration).getByRole('button', { name: 'In Entwurf speichern' }));
     await waitFor(() => expect(migration).not.toBeInTheDocument(), { timeout: 65_000 });
     await user.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
-    await screen.findByRole('dialog', { name: 'Vorlage bearbeiten' });
+    const templateEditor = await screen.findByRole('dialog', { name: 'Vorlage bearbeiten' });
     await f.tab(/Ausgaben/);
     await f.setOp('/definitions/5/outputs/value', 'not'); // v2 negates its input (unlocked, never activated)
     await user.click(await f.saveButton());
+    // The global save status may still refer to the earlier version migration.
+    await waitFor(() => expect(templateEditor).not.toBeInTheDocument(), { timeout: 65_000 });
     await screen.findByText('Im Entwurf gespeichert');
     const changed = await raw<{ config: { definitions: JsonObject[] } }>(`registry/drafts/${reimported.draft_id}`);
     expect(changed.status).toBe(200);
     expect(changed.body.config.definitions).toHaveLength(6);
+    expect(changed.body.config.definitions.at(-1)).toMatchObject({
+      type_id: 'test.truth', type_version: 2, outputs: { value: { op: 'not' } },
+    });
     const second = await f.activateOpenDraft(reimported.draft_id);
     try { await within(second).findByText("Konfiguration 2 ist übernommen.", {}, { timeout: 65_000 }); }
     catch (error) { console.info('synthetic_activation_dialog', second.textContent?.slice(-1200)); throw error; }
