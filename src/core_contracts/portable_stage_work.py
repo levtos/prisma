@@ -53,6 +53,8 @@ async def prepare_stage(
         runtime, payload, kind="title" if kind == "title-stage" else "portable", active_target=False
     )
     plan = record["plan"]
+    if plan.get("can_stage") is False or plan["unresolved"]:
+        raise ValueError("import_unresolved_conflicts")
     if kind == "title-stage":
         imported = plan["title_import"]
         if applied := await runtime.store.get("catalog_import", "title:" + imported["import_id"]):

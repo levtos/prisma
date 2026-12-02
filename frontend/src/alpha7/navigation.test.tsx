@@ -82,7 +82,7 @@ describe('P1: separate module routes and retained links', () => {
     const file = new File([text], 'vertraege.json', { type: 'application/json' });
     Object.defineProperty(file, 'text', { value: async () => text });
     await user.upload(screen.getByLabelText('Datei auswählen'), file);
-    await user.click(screen.getByRole('button', { name: 'Datei prüfen und Vorschau anzeigen' }));
+    await user.click(screen.getByRole('button', { name: 'Prüfen' }));
     await screen.findByText('0 neue Objekte · 0 unverändert · 0 Konflikte');
     expect(fake.drafts.size).toBe(0);
     expect(fake.calls.find(call => call.path === 'portable/preview')?.body).toMatchObject({ package_text: text });

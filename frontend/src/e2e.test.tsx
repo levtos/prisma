@@ -577,7 +577,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     const text = JSON.stringify(exported); const file = new File([text], 'synthetic-b4.json', { type: 'application/json' });
     Object.defineProperty(file, 'text', { value: async () => text });
     await user.upload(await screen.findByLabelText('Datei auswählen'), file);
-    const importPreview = screen.getByRole('button', { name: 'Datei prüfen und Vorschau anzeigen' });
+    const importPreview = screen.getByRole('button', { name: 'Prüfen' });
     await waitFor(() => expect(importPreview).toBeEnabled());
     await user.click(importPreview);
     await screen.findByRole('heading', { name: 'Aktualität zuordnen' });
@@ -643,7 +643,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     const file = new File([text], 'synthetic-b12-full.json', { type: 'application/json' });
     Object.defineProperty(file, 'text', { value: async () => text });
     await user.upload(await screen.findByLabelText('Datei auswählen'), file);
-    await clickReadyButton(user, screen.getByRole('button', { name: 'Datei prüfen und Vorschau anzeigen' }), 'Datei prüfen und Vorschau anzeigen');
+    await clickReadyButton(user, screen.getByRole('button', { name: 'Prüfen' }), 'Prüfen');
     await waitFor(() => expect(previews.length).toBeGreaterThan(0));
     expect(previews[0]!.status, JSON.stringify(previews[0]!.body)).toBe(200);
     expect(Object.values(previews[0]!.body.editorial_changed).filter(changed => !changed)).toHaveLength(40);
@@ -655,7 +655,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     expect(screen.getAllByLabelText('Kategorie und Bereich')).toHaveLength(2);
     const conflicts = screen.getByRole('region', { name: 'Konflikte (2)' });
     const stage = screen.getByRole('button', { name: 'Als Entwurf einlesen' });
-    const recheck = screen.getByRole('button', { name: 'Vorschau neu prüfen' });
+    const recheck = screen.getByRole('button', { name: 'Erneut prüfen' });
     expect(stage).toBeDisabled(); expect(recheck).toBeVisible();
     expect(recheck.parentElement).toBe(stage.parentElement);
     expect(recheck.parentElement).toHaveClass('sticky', 'bottom-0');
@@ -666,7 +666,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     await user.click(await screen.findByRole('link', { name: '2 Konflikte noch nicht entschieden' }));
     expect(first.scrollIntoView).toHaveBeenCalled(); expect(first).toHaveFocus();
     for (const select of within(conflicts).getAllByLabelText('Umgang mit dem vorhandenen Objekt')) await user.selectOptions(select, 'file');
-    await clickReadyButton(user, recheck, 'Vorschau neu prüfen');
+    await clickReadyButton(user, recheck, 'Erneut prüfen');
     await waitFor(() => expect(stage).toBeEnabled());
     expect(screen.queryByRole('link', { name: /Konflikte noch nicht entschieden/ })).not.toBeInTheDocument();
     expect(stageCalls).toEqual([]);
@@ -768,7 +768,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     const file = new File([text], 'synthetic-b14-names.json', { type: 'application/json' });
     Object.defineProperty(file, 'text', { value: async () => text });
     await user.upload(await screen.findByLabelText('Datei auswählen'), file);
-    await clickReadyButton(user, screen.getByRole('button', { name: 'Datei prüfen und Vorschau anzeigen' }), 'Datei prüfen und Vorschau anzeigen');
+    await clickReadyButton(user, screen.getByRole('button', { name: 'Prüfen' }), 'Prüfen');
     await screen.findByText('„Schlafzustand“ wird zu „Neuer Schlafzustand“');
     expect(screen.queryByRole('region', { name: /Konflikte/ })).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Als Entwurf einlesen' })).toBeEnabled());
@@ -826,7 +826,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
       const file = new File([text], filenames[0]!, { type: 'application/json' });
       Object.defineProperty(file, 'text', { value: async () => text });
       await user.upload(await screen.findByLabelText('Datei auswählen'), file);
-      await user.click(screen.getByRole('button', { name: 'Datei prüfen und Vorschau anzeigen' }));
+      await user.click(screen.getByRole('button', { name: 'Prüfen' }));
       await screen.findByRole('heading', { name: 'Aktualität zuordnen' });
       expect(screen.queryByText('Die Anfrage ist ungültig.')).not.toBeInTheDocument();
       await waitFor(() => expect(screen.getByRole('button', { name: 'Als Entwurf einlesen' })).toBeEnabled());

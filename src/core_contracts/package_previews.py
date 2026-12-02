@@ -42,7 +42,7 @@ async def seal(
     actor = request.get("_actor")
     rows_mode = getattr(runtime.store, "object_storage", False) is True
     targets: list[ObjectKey] = []
-    if rows_mode:
+    if rows_mode and plan.get("can_stage") is not False and not plan["unresolved"]:
         before = (state.registry_head() or {}).get("config", {})
         after = plan["config"]
         for field, object_kind, identity in COLLECTIONS:

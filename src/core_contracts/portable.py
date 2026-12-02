@@ -904,8 +904,7 @@ async def operation_portable_preview(
         verified_package=package,
         active_target=payload.get("apply_to_active") is True,
     )
-    if plan.get("can_stage") is not False and not plan["unresolved"]:
-        plan["preview_id"] = await seal(runtime, state, plan, payload)
+    plan["preview_id"] = await seal(runtime, state, plan, payload)
     return plan
 
 

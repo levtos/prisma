@@ -11,6 +11,7 @@ from core_contracts.api import API
 from core_contracts.app import apply_work
 from core_contracts.clock import SystemClock
 from core_contracts.extensions.catalog.named_class_migration import seal
+from core_contracts.freshness_templates import upgrade_document
 from core_contracts.operations import OperationsSettings
 from core_contracts.persistence import PostgresStore
 from core_contracts.portable import export
@@ -41,7 +42,11 @@ pytestmark = [
 async def test_worker_package_preview_requires_current_basis(
     route, database, b37_schema, config, aiohttp_client, tmp_path
 ):
-    registry = class_document(config) if route == "classes" else title_document(config)
+    registry = (
+        class_document(config)
+        if route == "classes"
+        else upgrade_document(title_document(config), version=5)
+    )
     installation = str(uuid4())
     settings = OperationsSettings(work_max_workers=1)
     clock = SystemClock()
@@ -124,7 +129,9 @@ async def test_worker_package_preview_requires_current_basis(
             else:
                 body["apply_to_active"] = True
             result = await accepted(client, headers, clock, "POST", "portable/preview", body)
-        assert not result["unresolved"]
+        assert not result["unresolved"], [
+            issue.get("code") for issue in result.get("configuration_issues", ())
+        ]
         key = result["preview_id"]
         # The writer did not serve this preview, so a save needs the persisted worker artifact.
         assert not runtime.package_previews

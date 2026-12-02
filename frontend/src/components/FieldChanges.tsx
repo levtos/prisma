@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { deepEqual } from '@/lib/json';
 import { fieldLabel } from '@/i18n/codes';
 
@@ -18,7 +19,7 @@ export function changedFields(before: object, after: object): FieldChange[] {
 function valueLabel(value: unknown): string {
   if (value == null || value === '') return '—';
   if (typeof value === 'string') return value;
-  if (typeof value === 'boolean') return value ? 'Ja' : 'Nein';
+  if (typeof value === 'boolean') return t(value ? 'editors.common.wahr_167f97' : 'editors.common.falsch_b3c3e0');
   return JSON.stringify(value);
 }
 

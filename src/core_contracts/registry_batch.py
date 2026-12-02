@@ -97,6 +97,8 @@ async def prepare(
         )
         package_expires = datetime.fromisoformat(record["expires"])
         import_plan = record["plan"]
+        if import_plan.get("can_stage") is False or import_plan["unresolved"]:
+            raise AuthoringError("import_unresolved_conflicts")
         versions = record["row_versions"]
         await check_basis(runtime, state, import_plan, versions)
         document = import_plan["config"]

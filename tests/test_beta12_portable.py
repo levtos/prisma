@@ -35,15 +35,14 @@ async def test_file_replaces_binding_and_contract_at_same_id_without_activation(
     assert runtime.config.contracts[0].enabled is False
 
 
-async def test_file_plan_rejects_changed_choice_and_active_revision(runtime, config):
+async def test_file_plan_saves_sealed_choice_and_rejects_changed_active_revision(runtime, config):
     await activate(runtime, config)
     incoming = copy.deepcopy(config)
     incoming["contracts"][0]["enabled"] = False
     choices = {"contracts:fixture.echo": "file"}
     preview = await plan(runtime, incoming, resolutions=choices)
-    with pytest.raises(ValueError, match="import_plan_conflict"):
-        await stage(runtime, incoming, preview, resolutions={"contracts:fixture.echo": "keep"})
-    draft = await stage(runtime, incoming, preview, resolutions=choices)
+    draft = await stage(runtime, incoming, preview, resolutions={"contracts:fixture.echo": "keep"})
+    assert draft["config"]["contracts"][0]["enabled"] is False
     await activate(runtime, config)
     before = runtime.state.model_dump()
     with pytest.raises(ValueError, match="import_plan_conflict"):
