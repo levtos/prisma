@@ -61,6 +61,8 @@ it('edits only the selected contract through its action and leaves active config
   expect(fake.drafts.size).toBe(0);
   await user.click(screen.getByRole('button', { name: t('b22.object.edit') }));
   const editor = await screen.findByRole('dialog', { name: 'Vertrag bearbeiten' });
+  expect(within(editor).queryByRole('button', { name: t('b22.object.rename') })).not.toBeInTheDocument();
+  expect(within(editor).getByRole('textbox', { name: 'Vertragskennung' })).toHaveAttribute('readonly');
   const field = within(editor).getByLabelText('Anzeigename');
   expect(field).toBeEnabled();
   await user.clear(field); await user.type(field, 'Synthetic edited contract');
@@ -72,28 +74,21 @@ it('edits only the selected contract through its action and leaves active config
   expect(screen.getByRole('button', { name: t('b22.object.applyChanges') })).toBeVisible();
 });
 
-it.each(['rename', 'disable'] as const)('allows %s only after editing and confirmation, without activating', async action => {
+it('allows disabling only after editing and confirmation, without activating', async () => {
   const fake = installFakeApi({ revisions: [revision()] });
   app('#/contracts/view/synthetic.one');
   const user = userEvent.setup();
   const edit = await screen.findByRole('button', { name: t('b22.object.edit') });
-  expect(screen.queryByRole('button', { name: t(`b22.object.${action}`) })).toBeNull();
+  expect(screen.queryByRole('button', { name: t('b22.object.disable') })).toBeNull();
   await user.click(edit);
-  await user.click(await screen.findByRole('button', { name: t(`b22.object.${action}`) }));
-  if (action === 'rename') {
-    const dialog = await screen.findByRole('dialog', { name: t('b22.object.rename') });
-    await user.clear(within(dialog).getByLabelText(t('b22.object.name')));
-    await user.type(within(dialog).getByLabelText(t('b22.object.name')), 'Synthetic renamed contract');
-    await user.click(within(dialog).getByRole('button', { name: t('a2.edit.apply') }));
-  }
+  await user.click(await screen.findByRole('button', { name: t('b22.object.disable') }));
   expect(fake.calls.some(call => call.method === 'PUT' && call.path.startsWith('registry/drafts/'))).toBe(false);
-  const confirmation = await screen.findByRole('alertdialog', { name: t(`b22.object.${action}`) });
+  const confirmation = await screen.findByRole('alertdialog', { name: t('b22.object.disable') });
   expect(confirmation).toHaveTextContent('Synthetic contract');
-  if (action === 'rename') expect(confirmation).toHaveTextContent('Synthetic renamed contract');
   await user.click(within(confirmation).getByRole('button', { name: t('a2.edit.apply') }));
   expect(fake.drafts.size).toBe(0);
   await user.click(within(screen.getByRole('dialog', { name: 'Vertrag bearbeiten' })).getByRole('button', { name: t('a2.edit.save') }));
-  await waitFor(() => expect(asArray([...fake.drafts.values()][0]?.config.contracts)[0]).toMatchObject(action === 'rename' ? { contract_id: contract.contract_id, display_name: 'Synthetic renamed contract' } : { contract_id: contract.contract_id, enabled: false }));
+  await waitFor(() => expect(asArray([...fake.drafts.values()][0]?.config.contracts)[0]).toMatchObject({ contract_id: contract.contract_id, enabled: false }));
   expect(fake.revisions).toHaveLength(1);
   expect(fake.revisions[0]!.config).toEqual(config());
 });
