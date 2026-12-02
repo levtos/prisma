@@ -4041,6 +4041,7 @@
   "b38.objects.title.dependency": "Abhängigkeit {id} speichern",
   "b38.objects.description": "Gespeichert wird nur dieses Objekt. Die Vorschau zeigt, was die Änderung betrifft.",
   "b38.objects.preview": "Vorschau",
+  "b38.objects.opening": "Objekt wird geladen …",
   "b38.objects.previewing": "Vorschau wird berechnet …",
   "b38.objects.operation.create": "Das Objekt wird neu angelegt.",
   "b38.objects.operation.update": "Das Objekt wird geändert.",

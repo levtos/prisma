@@ -754,7 +754,7 @@ async def test_startup_from_10_000_entry_rows_preserves_runtime_values(
 
 
 async def test_object_http_reads_one_key_and_its_version(
-    database, config, aiohttp_client, tmp_path, monkeypatch
+    database, config, aiohttp_client, tmp_path, monkeypatch, record_property
 ):
     legacy = PostgresStore(database, MIGRATIONS, tls=False)
     await legacy.open()
@@ -777,6 +777,9 @@ async def test_object_http_reads_one_key_and_its_version(
         api, client, admin = await api_client(runtime, aiohttp_client, tmp_path)
         calls = []
         get_object = rows.get_object
+        exported = await client.get("/api/v1/registry/active/export", headers=admin)
+        assert exported.status == 200
+        displayed = (await exported.json())["contracts"][0]
 
         async def counted(key):
             calls.append(key)
@@ -798,10 +801,13 @@ async def test_object_http_reads_one_key_and_its_version(
             assert response.status == 200
             body = await response.json()
             assert body["row_version"] == 1 and body["payload"]["contract_id"] == "fixture.echo"
+            assert body["payload"] == displayed
             assert calls == [ObjectKey(ObjectKind.CONTRACT, "fixture.echo")]
+            started = perf_counter()
             response = await client.get(
                 f"{root}/catalog-entry/{entry_id}?catalog=example.titles&version=1", headers=admin
             )
+            record_property("catalog_entry_open_ms", round((perf_counter() - started) * 1000, 2))
             assert response.status == 200
             assert (await response.json())["row_version"] == 1
             assert calls[-1] == ObjectKey(ObjectKind.CATALOG_ENTRY, entry_id, catalog)

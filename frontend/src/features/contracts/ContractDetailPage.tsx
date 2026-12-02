@@ -208,7 +208,7 @@ export default function ContractDetailPage() {
           },
         ]}
       />
-      {editor && <DraftEditor base={editor.base} input={editor.config} dirty={!deepEqual(editor.base, editor.config)} plan={() => ({ config: editor.config })} onClose={() => setEditor(null)} onSaved={() => { if (!editingContract) navigate('/contracts/list/all'); }} size="xl" title={uiText('a2.read.editContract')} footer={editingContract && <>
+      {editor && <DraftEditor objectTarget={{ kind: 'contract', id: contractId }} base={editor.base} input={editor.config} dirty={!deepEqual(editor.base, editor.config)} plan={() => ({ config: editor.config })} onClose={() => setEditor(null)} onSaved={() => { if (!editingContract) navigate('/contracts/list/all'); }} size="xl" title={uiText('a2.read.editContract')} footer={editingContract && <>
         <Button size="sm" variant="danger" onClick={() => setRemoving(true)}><Trash2 size={14} /> {uiText('features.contracts.ContractDetailPage.entfernen_382837')}</Button>
         <ObjectActions key={contractId} collection="contracts" idKey="contract_id" value={editingContract} editing onLocalPatch={patch => apply(c => setAt(c, editingPointer, { ...editingContract, ...patch }))} config={editor.config} toggle />
       </>}>

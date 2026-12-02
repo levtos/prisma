@@ -24,7 +24,7 @@ function Subject({ onSaved }: { onSaved: (config: Registry) => void }) {
   const next = () => ({ ...base, contracts: [{ ...contract, display_name: name }] }) as Registry;
   return <>
     <button onClick={() => setOpen(true)}>Open editor</button>
-    {open && <DraftEditor title="Synthetic editor" base={base} input={name} dirty={name !== contract.display_name} plan={() => ({ config: next() })} onClose={() => setOpen(false)} onSaved={saved => onSaved(saved.config)}>
+    {open && <DraftEditor title="Synthetic editor" objectTarget={{ kind: 'contract', id: 'synthetic.contract' }} base={base} input={name} dirty={name !== contract.display_name} plan={() => ({ config: next() })} onClose={() => setOpen(false)} onSaved={saved => onSaved(saved.config)}>
       <label>Name<input value={name} onChange={event => setName(event.target.value)} /></label>
     </DraftEditor>}
   </>;
@@ -60,6 +60,7 @@ it('saves one object on row storage after its preview, without a draft', async (
   mount(config => saved.push(config));
   await user.click(screen.getByRole('button', { name: 'Open editor' }));
   const editor = within(await screen.findByRole('dialog', { name: 'Synthetic editor' }));
+  await waitFor(() => expect(api.calls.filter(call => call.path === 'registry/objects/contract/synthetic.contract')).toHaveLength(1));
   await user.clear(editor.getByLabelText('Name'));
   await user.type(editor.getByLabelText('Name'), 'Synthetic renamed');
   await waitFor(() => expect(api.calls.some(call => call.path === 'info')).toBe(true));
@@ -70,6 +71,7 @@ it('saves one object on row storage after its preview, without a draft', async (
   expect(preview.getByText('synthetic.reader')).toBeInTheDocument();
   const previewCall = api.calls.find(call => call.path.endsWith('/preview'));
   expect(previewCall?.body).toMatchObject({ row_version: 3, payload: { display_name: 'Synthetic renamed' } });
+  expect(api.calls.filter(call => call.path === 'registry/objects/contract/synthetic.contract')).toHaveLength(1);
 
   await user.click(preview.getByRole('button', { name: 'Speichern' }));
   await waitFor(() => expect(saved).toHaveLength(1));

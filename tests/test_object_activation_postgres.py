@@ -1,11 +1,15 @@
 """Draft activation and import write exactly the changed objects on row storage (#208)."""
 
 import copy
+import json
+from pathlib import Path
+from uuid import uuid4
 
 import pytest
 
 from core_contracts.clock import FakeClock
 from core_contracts.extensions.catalog.managed_catalog import head
+from core_contracts.freshness_templates import upgrade_document
 from core_contracts.persistence import PostgresStore
 from core_contracts.registry import storage_document
 from core_contracts.runtime import Runtime
@@ -43,6 +47,42 @@ async def opened(database, config):
     rows = [change(f"Synthetic {index}") for index in range(5)]
     await runtime.submit("catalog_write", {"request": request(runtime, rows)})
     return store, runtime
+
+
+async def test_first_configuration_can_be_saved_without_a_draft(database, aiohttp_client, tmp_path):
+    from .test_workbench_api import api_client
+
+    fixture = Path(__file__).resolve().parents[1] / "dev/fixtures/container-registry.json"
+    document = upgrade_document(json.loads(fixture.read_text(encoding="utf-8")))
+    store = PostgresStore(database, MIGRATIONS, tls=False, object_storage=True)
+    await store.open()
+    runtime = Runtime(store, FakeClock(NOW), type_registry())
+    try:
+        await runtime.start()
+        _, client, headers = await api_client(runtime, aiohttp_client, tmp_path)
+        response = await client.post(
+            "/api/v1/registry/batch/preview",
+            json={"expected_active_revision": 0, "config": document},
+            headers=headers,
+        )
+        assert response.status == 200, await response.text()
+        batch = await response.json()
+        response = await client.post(
+            "/api/v1/registry/batch/save",
+            json={
+                "preview_id": batch["preview_id"],
+                "request_id": str(uuid4()),
+                "confirm_retention": True,
+            },
+            headers=headers,
+        )
+        assert response.status == 200, await response.text()
+        assert (await response.json())["revision"] == 1
+        assert not runtime.state.tables["registry_draft"]
+        assert (await changes(store))["contract"] == 1
+    finally:
+        await runtime.stop()
+        await store.close()
 
 
 async def test_draft_activation_writes_only_changed_objects_and_survives_restart(database, config):
