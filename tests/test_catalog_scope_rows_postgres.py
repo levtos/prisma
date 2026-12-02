@@ -204,7 +204,12 @@ async def test_scope_repair_writes_only_moved_rows_while_playback_continues(data
         await playback(runtime, key, {**value, "seen_count": 3})
         other, unrelated = sighting(ck, "Synthetic placed 005", "homepods", 1)
         await playback(runtime, other, unrelated)
+        await observe(runtime, "applicable", True)
+        await runtime.submit("tick")
+        observation = runtime.state.peek("source_observation_current", "binding.applicable")
+        assert observation is not None
         result = await repair(runtime, plan)
+        assert runtime.state.peek("source_observation_current", "binding.applicable") == observation
         assert result["complete"]
         # Three tombstones in the default scope and three entries in the device scope.
         written = await store.writer.fetchval("SELECT count(*) FROM cc_object_change")

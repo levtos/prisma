@@ -14,7 +14,7 @@ from .editorial import EditorialWrite, put
 from .errors import AuthoringError
 from .model import Model, canonical, checksum
 from .persistence import State
-from .registry import RegistryConfig, diff, safe_document
+from .registry import RegistryConfig, diff, safe_document, storage_document
 
 if TYPE_CHECKING:
     from .runtime import Runtime
@@ -90,6 +90,13 @@ async def prepare(
     if import_plan is None and len(canonical(document).encode()) > 2_000_000:
         raise AuthoringError("object_request_invalid")
     candidate = await runtime._checked_config(document)
+    if config is None and import_plan is None and candidate.config_schema_version < 4:
+        # The manual editor can start from an empty legacy-shaped document.
+        from .freshness_templates import upgrade_document
+
+        candidate = await runtime._checked_config(
+            upgrade_document(storage_document(candidate), version=5)
+        )
     if config and config.config_schema_version == 5 and candidate.config_schema_version < 5:
         raise AuthoringError("legacy_draft_upgrade_required")
     if check_legacy_catalogs := slots.AUTHORING.get("catalog_legacy_transition"):

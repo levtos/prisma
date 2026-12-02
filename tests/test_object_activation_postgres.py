@@ -9,7 +9,6 @@ import pytest
 
 from core_contracts.clock import FakeClock
 from core_contracts.extensions.catalog.managed_catalog import head
-from core_contracts.freshness_templates import upgrade_document
 from core_contracts.persistence import PostgresStore
 from core_contracts.registry import storage_document
 from core_contracts.runtime import Runtime
@@ -53,7 +52,7 @@ async def test_first_configuration_can_be_saved_without_a_draft(database, aiohtt
     from .test_workbench_api import api_client
 
     fixture = Path(__file__).resolve().parents[1] / "dev/fixtures/container-registry.json"
-    document = upgrade_document(json.loads(fixture.read_text(encoding="utf-8")))
+    document = json.loads(fixture.read_text(encoding="utf-8"))
     store = PostgresStore(database, MIGRATIONS, tls=False, object_storage=True)
     await store.open()
     runtime = Runtime(store, FakeClock(NOW), type_registry())
@@ -78,6 +77,7 @@ async def test_first_configuration_can_be_saved_without_a_draft(database, aiohtt
         )
         assert response.status == 200, await response.text()
         assert (await response.json())["revision"] == 1
+        assert runtime.config.fingerprint_version == 4
         assert not runtime.state.tables["registry_draft"]
         assert (await changes(store))["contract"] == 1
     finally:
@@ -234,7 +234,11 @@ async def test_batch_portable_import_keeps_new_observations_and_changes_one_entr
         )
         assert response.status == 200
         batch = await response.json()
+        runtime.clock.advance(1)
         await runtime.submit("observation", obs(runtime))
+        await runtime.submit("tick")
+        observation = runtime.state.peek("source_observation_current", "binding.a")
+        assert observation is not None
         response = await client.post(
             "/api/v1/registry/batch/save",
             json={"preview_id": batch["preview_id"], "request_id": str(uuid4())},
@@ -243,6 +247,7 @@ async def test_batch_portable_import_keeps_new_observations_and_changes_one_entr
         assert response.status == 200
         assert set(runtime.state.tables["registry_draft"]) == drafts
         assert delta(await changes(store), before) == {"catalog_entry": 1}
+        assert runtime.state.peek("source_observation_current", "binding.a") == observation
         entries = head(runtime.state, runtime.config.catalogs[0])["entries"]
         assert {row["classification"] for row in entries.values()} == {"example"}
     finally:
@@ -299,6 +304,42 @@ async def test_added_rows_keep_document_order_and_an_open_draft_survives_restart
         assert runtime.state.registry_head()["checksum"] == checksum
         await activate_draft(runtime, draft)
         assert runtime.config.sources[0].display_name == "Synthetic later"
+    finally:
+        await runtime.stop()
+        await store.close()
+
+
+async def test_row_mode_exposes_only_template_drafts(database, config, aiohttp_client, tmp_path):
+    from .test_declarative import definition
+    from .test_workbench_api import api_client
+
+    store, runtime = await opened(database, config)
+    try:
+        _, client, headers = await api_client(runtime, aiohttp_client, tmp_path)
+        base = storage_document(runtime.config)
+        revision = runtime.state.active_revision
+        url = "/api/v1/registry/drafts"
+        other = copy.deepcopy(base)
+        other["contracts"][0]["display_name"] = "Synthetic change outside the template"
+        refused = await client.post(
+            url, json={"config": other, "expected_active_revision": revision}, headers=headers
+        )
+        assert (await refused.json())["error"] == "template_draft_only"
+        draft = await client.post(
+            url,
+            json={
+                "config": {**base, "definitions": [definition()]},
+                "expected_active_revision": revision,
+            },
+            headers=headers,
+        )
+        assert draft.status == 200, await draft.text()
+        saved = await draft.json()
+        assert saved["purpose"] == "templates"
+        opened_drafts = await client.get(url, headers=headers)
+        assert [item["draft_id"] for item in await opened_drafts.json()] == [saved["draft_id"]]
+        archived = await client.get(url, params={"lifecycle": "completed"}, headers=headers)
+        assert archived.status == 200 and await archived.json() == []
     finally:
         await runtime.stop()
         await store.close()

@@ -19,6 +19,7 @@ from .test_managed_catalog import change, configured, lookup_rule, request
 from .test_object_publication_postgres import seed_legacy
 from .test_postgres import MIGRATIONS
 from .test_postgres import database as database
+from .test_runtime import obs
 from .test_workbench_api import api_client
 
 pytestmark = pytest.mark.postgres
@@ -97,10 +98,16 @@ async def test_class_move_writes_the_new_catalog_version_in_one_save_during_play
         assert response.status == 200, await response.text()
         plan = await response.json()
         preview_ms = (perf_counter() - started) * 1000
-        # Playback between preview and save is no precondition.
+        # Playback and observations advance after the preview has been sealed.
+        clock.advance(1)
+        await runtime.submit("observation", obs(runtime))
+        await runtime.submit("tick")
+        observation = runtime.state.peek("source_observation_current", "binding.a")
+        assert observation is not None
         old = runtime.config.catalogs[0]
         state = runtime.state.catalog_clone()
-        state.tables["catalog_sighting"][f"{head_key(old)}:synthetic-playback"] = {
+        sighting_key = f"{head_key(old)}:synthetic-playback"
+        state.tables["catalog_sighting"][sighting_key] = {
             "catalog": head_key(old),
             "identity": "synthetic-playback",
             "seen_count": 1,
@@ -118,6 +125,8 @@ async def test_class_move_writes_the_new_catalog_version_in_one_save_during_play
         assert response.status == 200, await response.text()
         save_ms = (perf_counter() - started) * 1000
         assert set(runtime.state.tables["registry_draft"]) == drafts
+        assert runtime.state.peek("source_observation_current", "binding.a") == observation
+        assert runtime.state.peek("catalog_sighting", sighting_key)["seen_count"] == 1
         catalog = runtime.config.catalogs[0]
         assert catalog.version == old.version + 1
         assert {item.class_key for item in catalog.class_assignments} == {"damped", "offset"}
