@@ -76,7 +76,7 @@ def base_delta(base: dict[str, Any], document: dict[str, Any]) -> dict[str, Any]
     collections: dict[str, Any] = {}
     for name, key in fields.items():
         old, new = base.get(name), document.get(name)
-        if old == new:
+        if name not in base or (name in document and canonical(old) == canonical(new)):
             continue
         old_items, new_items = _keyed(old, key), _keyed(new, key)
         if old_items is None or new_items is None:
@@ -84,9 +84,17 @@ def base_delta(base: dict[str, Any], document: dict[str, Any]) -> dict[str, Any]
             continue
         collections[name] = {
             "order": list(old_items),
-            "items": {k: v for k, v in old_items.items() if new_items.get(k) != v},
+            "items": {
+                k: v
+                for k, v in old_items.items()
+                if k not in new_items or canonical(new_items[k]) != canonical(v)
+            },
         }
-    values = {k: v for k, v in base.items() if k not in fields and document.get(k) != v}
+    values = {
+        k: v
+        for k, v in base.items()
+        if k not in fields and (k not in document or canonical(document[k]) != canonical(v))
+    }
     missing = sorted(k for k in document if k not in fields and k not in base)
     absent = sorted(k for k in fields if k not in base and k in document)
     return {"collections": collections, "values": values, "missing": missing + absent}
@@ -101,9 +109,7 @@ def rebuild_base(document: dict[str, Any], delta: dict[str, Any]) -> dict[str, A
     result.update(deepcopy(delta["values"]))
     for name, change in delta["collections"].items():
         if "whole" in change:
-            if change["whole"] is None:
-                result.pop(name, None)
-            else:
+            if name not in delta["missing"]:
                 result[name] = deepcopy(change["whole"])
             continue
         current = _keyed(document.get(name, []), fields[name]) or {}
@@ -120,9 +126,13 @@ def draft_base(draft: dict[str, Any]) -> dict[str, Any] | None:
     return base if checksum(base) == draft.get("base_checksum") else None
 
 
+def draft_payload(draft: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in draft.items() if key != "base_delta"}
+
+
 def view(state: Any, draft: dict[str, Any]) -> dict[str, Any]:
     return {
-        **draft,
+        **draft_payload(draft),
         "base_current": draft.get("base_status", "needs_review") == "known"
         and draft.get("base_revision") == state.active_revision
         and draft.get("base_checksum") == base_fields(state)["base_checksum"],
@@ -763,7 +773,7 @@ async def continuation(
             if operation == "continuation_finish" and session["status"] == "completed":
                 if session.get("finish_digest") != finish_digest:
                     raise AuthoringError("request_identity_conflict")
-                return dict(session["result"])
+                return draft_payload(session["result"])
             raise AuthoringError("continuation_closed")
         if (
             type(payload.get("session_version")) is not int
@@ -883,13 +893,14 @@ async def continuation(
                 f"{target_id}:{row['object']['kind']}:{row['object']['id']}"
             ] = item
     carry_draft(state, target, runtime)
+    result = draft_payload(target)
     session.update(
         status="completed",
         result_draft_id=target_id,
         finish_digest=finish_digest,
-        result=deepcopy(target),
+        result=deepcopy(result),
     )
-    return target
+    return result
 
 
 async def rebuild_plan(
@@ -1200,7 +1211,10 @@ async def operation_draft_create(
     if not isinstance(result["display_name"], str) or len(result["display_name"]) > 256:
         raise ValueError("invalid_draft_display_name")
     # The base stays the one the draft started from, also after preservation saves.
-    base = draft_base(old) if old else (state.registry_head() or {}).get("config")
+    head = state.registry_head() or {}
+    base = draft_base(old) if old else head.get("config")
+    if old and "base_delta" not in old and old.get("base_checksum") == head.get("checksum"):
+        base = head.get("config")
     if base is not None:
         result["base_delta"] = base_delta(base, document)
     else:

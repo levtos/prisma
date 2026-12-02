@@ -224,7 +224,9 @@ class WorkClient:
                 operation != "portable_stage_prepared"
                 or result.get("draft_id") != plan["draft"]["draft_id"]
             ):
-                replacement = (await asyncio.to_thread(canonical, result)).encode()
+                from .authoring import draft_payload
+
+                replacement = (await asyncio.to_thread(canonical, draft_payload(result))).encode()
         except AuthoringError as error:
             status = 409
             replacement = canonical(
