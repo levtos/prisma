@@ -13,6 +13,9 @@ from . import slots
 from .editorial import EditorialWrite, put
 from .errors import AuthoringError
 from .model import Model, canonical, checksum
+from .object_activation import configuration_rows
+from .object_storage import COLLECTIONS
+from .package_previews import check_basis, load
 from .persistence import State
 from .registry import RegistryConfig, diff, safe_document, storage_document
 
@@ -43,6 +46,28 @@ class BatchPlan:
     editorial: tuple[EditorialWrite, ...]
     retention_fields: tuple[str, ...]
     portable: dict[str, Any] | None
+    row_versions: list[list[Any]]
+    package_expires: datetime | None
+
+
+def field_changes(before: dict[str, Any], after: dict[str, Any]) -> list[dict[str, Any]]:
+    changes = []
+    for field, _, identity in COLLECTIONS:
+        old = configuration_rows(before, field, identity)
+        new = configuration_rows(after, field, identity)
+        for key in sorted(old.keys() | new.keys()):
+            left, right = old.get(key, {}), new.get(key, {})
+            fields = [
+                {"field": name, "before": left.get(name), "after": right.get(name)}
+                for name in sorted(left.keys() | right.keys())
+                if name not in identity and canonical(left.get(name)) != canonical(right.get(name))
+            ]
+            if fields:
+                row = right or left
+                changes.append(
+                    {"object_id": " · ".join(str(row[name]) for name in identity), "fields": fields}
+                )
+    return changes
 
 
 async def prepare(
@@ -60,30 +85,22 @@ async def prepare(
         raise AuthoringError("object_request_invalid")
     import_plan = None
     document = body.config
-    if body.portable is not None:
-        from .portable import preview, request_package
-
-        incoming = {**body.portable, "_actor": actor}
-        if incoming.get("target_draft_id"):
-            raise AuthoringError("object_request_invalid")
-        package = request_package(incoming)
-        import_plan = preview(
+    package = body.portable if body.portable is not None else body.title_import
+    versions: list[list[Any]] = []
+    package_expires = None
+    if package is not None:
+        record = await load(
             runtime,
-            state,
-            incoming,
-            restored=await runtime._portable_numbers(incoming, package),
-            verified_package=package,
+            {**package, "_actor": actor},
+            kind="portable" if body.portable is not None else "title",
             active_target=True,
         )
-        if incoming.get("plan_digest") != import_plan["plan_digest"]:
-            raise AuthoringError("import_plan_conflict")
+        package_expires = datetime.fromisoformat(record["expires"])
+        import_plan = record["plan"]
         if import_plan.get("can_stage") is False or import_plan["unresolved"]:
             raise AuthoringError("import_unresolved_conflicts")
-        import_plan["actor"] = actor
-        document = import_plan["config"]
-    if body.title_import is not None:
-        prepare_title = slots.PORTABLE["title_batch"]
-        import_plan = await prepare_title(runtime, state, {**body.title_import, "_actor": actor})
+        versions = record["row_versions"]
+        await check_basis(runtime, state, import_plan, versions)
         document = import_plan["config"]
     assert document is not None
     safe_document(document)
@@ -120,8 +137,13 @@ async def prepare(
         body.editorial,
         retention,
         import_plan,
+        versions,
+        package_expires,
     )
     return plan, {
+        "field_changes": field_changes(
+            storage_document(config) if config else {}, storage_document(candidate)
+        ),
         "diff": diff(config, candidate, runtime.types),
         "retention_shortening": list(retention),
         "catalog_entries": import_plan["catalog_entries"] if import_plan else 0,

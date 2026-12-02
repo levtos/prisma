@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0b40 - Prüfen und speichern
+
+- Klassen-Umzug, Dateiimport, Übernahme in eine Vorlage und Titelübernahme speichern den geprüften Stand. Hat sich das Ziel inzwischen geändert, kannst du erneut prüfen.
+- Bestehende Kennungen bleiben fest. Beim Prüfen siehst du die geänderten Felder vor den Auswirkungen.
+- Ein Klick auf einen Katalogtitel öffnet die Bearbeitung. Den Wiedergabezähler kannst du dort ablesen. [#208](https://github.com/Levtos/wuschel/issues/208)
+
 ## 1.0.0b39 - Stand und Bedienung
 
 - Nach dem Speichern zeigt Wuschel den aktuellen Konfigurationsstand. Die Bereichs-Reparatur nennt bei einem veralteten Stand die Abweichung. [#208](https://github.com/Levtos/wuschel/issues/208)

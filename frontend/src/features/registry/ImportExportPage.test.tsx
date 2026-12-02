@@ -67,7 +67,7 @@ async function openImport(respond: (body: any) => Response | Promise<Response> =
   const file = new File([packageText], 'synthetic-full-config.json', { type: 'application/json' });
   Object.defineProperty(file, 'text', { value: async () => packageText });
   await user.upload(await screen.findByLabelText('Datei auswählen'), file);
-  await user.click(screen.getByRole('button', { name: 'Datei prüfen und Vorschau anzeigen' }));
+  await user.click(screen.getByRole('button', { name: 'Prüfen' }));
   await screen.findByText('28 bestehende Quellen bleiben unverändert');
   return { fake, user, stage: screen.getByRole('button', { name: 'Als Entwurf einlesen' }) };
 }
@@ -112,7 +112,7 @@ it('rechecks a first preview whose active revision arrives late before allowing 
   const file = new File([packageText], 'synthetic-late-revision.json', { type: 'application/json' });
   Object.defineProperty(file, 'text', { value: async () => packageText });
   await user.upload(await screen.findByLabelText('Datei auswählen'), file);
-  await user.click(screen.getByRole('button', { name: 'Datei prüfen und Vorschau anzeigen' }));
+  await user.click(screen.getByRole('button', { name: 'Prüfen' }));
   await waitFor(() => expect(count).toBe(1));
   await act(async () => { cache.setQueryData(['registry', 'active'], { revision: 5, config: target, checksum: 'new-revision', created_at: '2026-10-26T00:00:00Z' }); });
   await act(async () => finish(reply(200, preview('obsolete-revision'))));
@@ -151,7 +151,7 @@ it('shows a failed recheck beside staging, keeps it blocked and ignores an older
   await user.selectOptions(screen.getByLabelText('Aktualität zuordnen'), '');
   await screen.findByText('Die Vorschau konnte nicht aktualisiert werden. Prüfe den Fehler und versuche es erneut.');
   expect(stage).toBeDisabled();
-  const retry = screen.getByRole('button', { name: 'Vorschau neu prüfen' });
+  const retry = screen.getByRole('button', { name: 'Erneut prüfen' });
   expect(retry.parentElement).toBe(stage.parentElement);
   await act(async () => resolveOld(reply(200, preview('obsolete'))));
   expect(stage).toBeDisabled();
@@ -162,13 +162,13 @@ it('shows a failed recheck beside staging, keeps it blocked and ignores an older
 it('always offers a visible recheck beside staging and blocks a failed manual recheck until success', async () => {
   let count = 0; let finish!: (value: Response) => void;
   const { user, stage } = await openImport(() => ++count === 2 ? new Promise(resolve => { finish = resolve; }) : reply(200, preview(`digest-${count}`)));
-  await user.click(screen.getByRole('button', { name: 'Vorschau neu prüfen' }));
+  await user.click(screen.getByRole('button', { name: 'Erneut prüfen' }));
   expect(stage).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'Vorschau wird geprüft …' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Wird geprüft …' })).toBeDisabled();
   await act(async () => finish(reply(409, { error: 'draft_version_conflict' })));
   expect(stage).toBeDisabled();
   expect(screen.getByText('Die Vorschau konnte nicht aktualisiert werden. Prüfe den Fehler und versuche es erneut.')).toBeInTheDocument();
-  await user.click(screen.getByRole('button', { name: 'Vorschau neu prüfen' }));
+  await user.click(screen.getByRole('button', { name: 'Erneut prüfen' }));
   await waitFor(() => expect(stage).toBeEnabled());
 });
 
@@ -183,7 +183,7 @@ it('puts compact conflicts first, explains the blocked action with a working jum
   const conflicts = screen.getByRole('region', { name: 'Konflikte (2)' });
   expect(conflicts.compareDocumentPosition(screen.getByRole('heading', { name: 'Aktualität zuordnen' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   for (const select of within(conflicts).getAllByLabelText('Umgang mit dem vorhandenen Objekt')) await user.selectOptions(select, 'file');
-  await user.click(screen.getByRole('button', { name: 'Vorschau neu prüfen' }));
+  await user.click(screen.getByRole('button', { name: 'Erneut prüfen' }));
   await waitFor(() => expect(stage).toBeEnabled());
   expect(screen.queryByRole('link', { name: /Konflikte noch nicht entschieden/ })).not.toBeInTheDocument();
   await user.click(stage);

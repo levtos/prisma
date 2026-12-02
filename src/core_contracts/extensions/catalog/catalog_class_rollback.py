@@ -103,6 +103,24 @@ def record_for(
     return max(candidates, key=lambda row: row["migration_revision"], default=None)
 
 
+def rollback_basis(state: State, record: dict[str, Any]) -> str:
+    minima = {item["catalog_id"]: item["new_version"] for item in record["catalogs"]}
+    heads = {
+        key: row["revision"]
+        for key, row in state.tables["catalog_head"].items()
+        if row["catalog_id"] in minima and row["definition_version"] >= minima[row["catalog_id"]]
+    }
+    return checksum(
+        [
+            state.active_revision,
+            record,
+            heads,
+            legacy_sightings(state, heads),
+            current_mapping(state)["version"],
+        ]
+    )
+
+
 def preview(
     state: Any, current: RegistryConfig | None, *, migration_revision: int | None = None
 ) -> Any:
@@ -155,7 +173,7 @@ def preview(
         "catalogs": impacts,
         "mapping_version": current_mapping(state)["version"],
     }
-    return {**result, "plan_digest": checksum(result)}
+    return {**result, "plan_digest": rollback_basis(state, record)}
 
 
 def receipt_key(payload: Any) -> str:
@@ -219,15 +237,13 @@ async def apply(
         return
     if current is None:
         raise ValueError("catalog_migration_conflict")
-    planned = preview(state, current, migration_revision=movement)
+    record = record_for(state, current, migration_revision=movement)
     if (
-        not planned
-        or payload["revision"] != planned["target_revision"]
-        or payload.get("plan_digest") != planned["plan_digest"]
+        not record
+        or payload["revision"] != record["before_revision"]
+        or payload.get("plan_digest") != rollback_basis(state, record)
     ):
         raise ValueError("catalog_migration_conflict")
-    record = record_for(state, current, migration_revision=movement)
-    assert record is not None
     if prepared is not None:
         if (
             any(

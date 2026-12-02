@@ -765,18 +765,11 @@ def preview(
 
 
 def stage(
-    runtime: Any,
     state: Any,
-    request: dict[str, Any],
+    plan: dict[str, Any],
     actor: Any,
     now: Any,
-    *,
-    restored: dict[str, Any] | None = None,
-    verified_package: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    plan = preview(runtime, state, request, restored=restored, verified_package=verified_package)
-    if request.get("plan_digest") != plan["plan_digest"]:
-        raise ValueError("import_plan_conflict")
     if plan.get("can_stage") is False or plan["unresolved"]:
         raise ValueError("import_unresolved_conflicts")
     target = state.tables["registry_draft"].get(plan["target_draft_id"])
@@ -822,8 +815,6 @@ def stage(
     draft["base_delta"] = base_delta(
         (state.registry_head() or {}).get("config", {}), plan["config"]
     )
-    state.tables["registry_draft"][key] = draft
-
     bind_plan(draft)
     return draft
 
@@ -903,7 +894,9 @@ async def operation_portable_preview(
     from .portable import preview as portable_preview
 
     package = request_package(payload)
-    return portable_preview(
+    from .package_previews import seal
+
+    plan = portable_preview(
         runtime,
         state,
         payload,
@@ -911,6 +904,8 @@ async def operation_portable_preview(
         verified_package=package,
         active_target=payload.get("apply_to_active") is True,
     )
+    plan["preview_id"] = await seal(runtime, state, plan, payload)
+    return plan
 
 
 slots.OPERATIONS["portable_preview"] = slots.Operation(
@@ -926,32 +921,11 @@ async def operation_portable_stage(
     now: datetime,
     config: RegistryConfig | None,
 ) -> Any:
-    from uuid import UUID
+    from .portable_stage_work import prepare_stage, publish_stage
 
-    from .portable import stage
-
-    import_record = "stage:" + str(UUID(payload["request_id"]))
-    import_digest = checksum(payload)
-    import_previous = await runtime.store.get("catalog_import", import_record)
-    if import_previous:
-        if import_previous["digest"] != import_digest:
-            raise ValueError("import_plan_conflict")
-        return import_previous["result"]
-    package = request_package(payload)
-    result = stage(
-        runtime,
-        state,
-        payload,
-        payload.get("_actor"),
-        now,
-        restored=await runtime._portable_numbers(payload, package),
-        verified_package=package,
-    )
-    state.tables["catalog_import"][import_record] = {
-        "digest": import_digest,
-        "result": result,
-    }
-    await runtime._commit(state)
+    result, prepared = await prepare_stage(runtime, payload, state=state)
+    if prepared is not None:
+        return await publish_stage(runtime, state, operation, prepared, now, config)
     return result
 
 

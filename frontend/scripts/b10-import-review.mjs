@@ -19,7 +19,7 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('http://127.0.0.1:8139/#/import-export');
   await page.getByLabel('Datei auswählen').setInputFiles({ name: 'synthetisches-vollpaket.json', mimeType: 'application/json', buffer: Buffer.from(packageText) });
-  await page.getByRole('button', { name: 'Datei prüfen und Vorschau anzeigen' }).click();
+  await page.getByRole('button', { name: 'Prüfen' }).click();
   await expect(page.getByText('28 bestehende Quellen bleiben unverändert')).toBeVisible();
   const stage = page.getByRole('button', { name: 'Als Entwurf einlesen' });
   await expect(stage).toBeEnabled();

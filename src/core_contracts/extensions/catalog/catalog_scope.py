@@ -4,7 +4,7 @@ import copy
 from collections import defaultdict
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from core_contracts import slots
 from core_contracts.errors import AuthoringError
@@ -418,8 +418,39 @@ async def process(
             clear_pc=clear_pc,
             prepare_only=prepare_only,
         )
-    plan = build(state, config, clear_pc)
-    digest = checksum([basis(state, clear_pc), plan])
+    from core_contracts.package_previews import LIFETIME, load, remember
+
+    previewing = operation == "catalog_scope_preview"
+    prerequisites = basis(state, clear_pc)
+    if previewing:
+        digest = str(uuid4())
+        plan = build(state, config, clear_pc)
+        remember(
+            runtime,
+            {
+                (checksum(body.get("_actor")), digest): {
+                    "expires": (now + LIFETIME).isoformat(),
+                    "kind": "legacy_scope",
+                    "active_target": True,
+                    "basis": prerequisites,
+                    "plan": plan,
+                }
+            },
+        )
+    else:
+        key = body.get("plan_digest")
+        if not isinstance(key, str):
+            raise ValueError("catalog_content_conflict")
+        digest = key
+        try:
+            sealed = await load(
+                runtime, {**body, "preview_id": digest}, kind="legacy_scope", active_target=True
+            )
+        except AuthoringError:
+            raise ValueError("catalog_content_conflict") from None
+        if body.get("confirmed") is not True or sealed["basis"] != prerequisites:
+            raise ValueError("catalog_content_conflict")
+        plan = sealed["plan"]
     result = {
         "complete": False,
         "plan_digest": digest,
@@ -429,9 +460,6 @@ async def process(
             for group in plan["groups"]
         ],
     }
-    previewing = operation == "catalog_scope_preview"
-    if not previewing and (body.get("confirmed") is not True or body.get("plan_digest") != digest):
-        raise ValueError("catalog_content_conflict")
     from core_contracts.rules.catalog_models import EntryChange
 
     affected: set[str] = set()

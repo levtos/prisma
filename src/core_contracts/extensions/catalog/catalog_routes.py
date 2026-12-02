@@ -159,7 +159,13 @@ async def dispatch(
             }
         resolutions = {key: "file" for key in objects(package["config"])}
         plan = await runtime.submit(
-            "portable_preview", {"package": package, "resolutions": resolutions}
+            "portable_preview",
+            {
+                "package": package,
+                "resolutions": resolutions,
+                "apply_to_active": getattr(runtime.store, "object_storage", False) is True,
+                "_actor": request["actor"],
+            },
         )
         result = {
             "package": package,

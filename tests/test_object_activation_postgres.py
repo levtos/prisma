@@ -217,18 +217,20 @@ async def test_batch_portable_import_keeps_new_observations_and_changes_one_entr
         await runtime.submit("catalog_write", {"request": edited})
         comparison = await plan(runtime, package)
         resolutions = {item: "file" for item in comparison["unresolved"]}
-        comparison = await plan(runtime, package, resolutions=resolutions)
+        preview = await client.post(
+            "/api/v1/portable/preview",
+            json={"package": package, "resolutions": resolutions, "apply_to_active": True},
+            headers=headers,
+        )
+        assert preview.status == 200
+        comparison = await preview.json()
         before = await changes(store)
         drafts = set(runtime.state.tables["registry_draft"])
         response = await client.post(
             "/api/v1/registry/batch/preview",
             json={
                 "expected_active_revision": runtime.state.active_revision,
-                "portable": {
-                    "package": package,
-                    "plan_digest": comparison["plan_digest"],
-                    "resolutions": resolutions,
-                },
+                "portable": {"preview_id": comparison["preview_id"]},
             },
             headers=headers,
         )

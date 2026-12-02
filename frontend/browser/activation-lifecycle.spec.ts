@@ -54,13 +54,9 @@ async function installRegistry(page: Page) {
 }
 
 async function renameAndApply(page: Page, name: string, revision: number) {
-  await page.getByRole('button', { name: 'Umbenennen', exact: true }).click();
   const editor = page.getByRole('dialog', { name: 'Vertrag bearbeiten', exact: true });
-  const rename = page.getByRole('dialog', { name: 'Umbenennen', exact: true });
-  await rename.getByRole('textbox').fill(name);
-  await rename.getByRole('button', { name: 'Übernehmen' }).click();
-  await page.getByRole('alertdialog', { name: 'Umbenennen' }).getByRole('button', { name: 'Übernehmen' }).click();
-  await expect(rename).not.toBeVisible();
+  await expect(editor.getByRole('textbox', { name: 'Vertragskennung' })).not.toBeEditable();
+  await editor.getByRole('textbox', { name: 'Anzeigename' }).fill(name);
   await editor.getByRole('button', { name: 'In Entwurf speichern', exact: true }).click();
   await expect(editor).not.toBeVisible();
   const apply = page.getByRole('button', { name: 'Änderungen übernehmen', exact: true });
@@ -92,8 +88,8 @@ for (const next of ['Bearbeiten', 'Neuer Vertrag']) test(`after X, ${next} start
     const create = page.getByRole('dialog', { name: 'Neuer Vertrag' });
     await create.getByRole('textbox').fill('synthetic.new');
     await create.getByRole('button', { name: 'In Entwurf speichern', exact: true }).click();
+    await expect(page).toHaveURL(/synthetic\.new/);
   }
-  await expect(page.getByRole('button', { name: 'Umbenennen', exact: true })).toBeVisible();
   await renameAndApply(page, 'Zweiter neuer Name', 3);
   expect(errors).toEqual([]);
   await page.evaluate(() => { window.location.hash = '#/changes/drafts/synthetic-draft-2'; });

@@ -41,12 +41,15 @@ const TYPE_ID = /^[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)+$/;
  * server accepts in `definitions[]` is reachable here; the "JSON" tab is an
  * optional expert view of the very same data, never a prerequisite.
  */
+import { IdentityInput } from '@/components/IdentityInput';
+
 export function DefinitionEditor({
   value,
   onChange,
   pointer,
   caps,
   locked: semanticLocked,
+  identityLocked = false,
   readOnly = false,
   lockReason,
   initialTab,
@@ -57,6 +60,7 @@ export function DefinitionEditor({
   pointer: string;
   caps: Capabilities | undefined;
   locked: boolean;
+  identityLocked?: boolean;
   readOnly?: boolean;
   lockReason?: string;
   initialTab?: string;
@@ -145,7 +149,7 @@ export function DefinitionEditor({
         <div className="flex max-w-3xl flex-col gap-4">
           <div className="grid gap-3 sm:grid-cols-3">
             <Fld label={uiText("editors.DefinitionEditor.typ_id_b7db41")} pointer={join(pointer, 'type_id')} hint={TYPE_ID.test(str(value.type_id)) ? uiText("editors.DefinitionEditor.synthetischer_test_namensraum_8ac977") : uiText("editors.DefinitionEditor.muss_mit_test_beginnen_01622a")}>
-              {(p) => <Input {...p} disabled={locked} value={str(value.type_id)} onChange={(e) => set({ type_id: e.target.value })} />}
+              {(p) => <IdentityInput {...p} locked={identityLocked || locked} value={str(value.type_id)} onChange={(e) => set({ type_id: e.target.value })} />}
             </Fld>
             <Fld label={uiText("editors.DefinitionEditor.version_dd1679")} pointer={join(pointer, 'type_version')} hint={uiText("editors.DefinitionEditor.logikanderungen_neue_version_28d5cf")}>
               {(p) => <Input {...p} disabled={locked} type="number" min={1} step={1} value={Number(value.type_version ?? 1)} onChange={(e) => set({ type_version: Math.max(1, Math.trunc(Number(e.target.value) || 1)) })} />}

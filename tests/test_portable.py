@@ -26,7 +26,7 @@ async def stage(runtime, package, preview, **kwargs):
         "portable_stage",
         {
             "package": package,
-            "plan_digest": preview["plan_digest"],
+            "preview_id": preview["preview_id"],
             "request_id": str(uuid4()),
             **kwargs,
         },

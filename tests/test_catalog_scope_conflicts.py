@@ -2,8 +2,6 @@
 
 import copy
 
-import pytest
-
 from core_contracts.extensions.catalog.managed_catalog import head, head_key, identity
 
 from .test_catalog_scope import entry, preview, repair, setup, write
@@ -162,7 +160,7 @@ async def test_imported_family_follows_a_preserved_live_master_without_grandchil
     )
 
 
-async def test_apply_rejects_a_different_resolution_even_with_the_same_source_basis(
+async def test_apply_consumes_the_sealed_resolution_without_rebuilding(
     runtime, config, monkeypatch
 ):
     from core_contracts.extensions.catalog import catalog_scope
@@ -177,8 +175,8 @@ async def test_apply_rejects_a_different_resolution_even_with_the_same_source_ba
         result["groups"][0]["entries"][-1]["note"] = "Synthetic changed plan"
         return result
 
-    before = runtime.state.model_dump()
     monkeypatch.setattr(catalog_scope, "build", different)
-    with pytest.raises(ValueError, match="catalog_content_conflict"):
-        await repair(runtime, plan)
-    assert runtime.state.model_dump() == before
+    result = await repair(runtime, plan)
+    assert result["complete"]
+    entries = head(runtime.state, catalog)["entries"]
+    assert all(row["note"] != "Synthetic changed plan" for row in entries.values())

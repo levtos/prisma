@@ -215,7 +215,7 @@ const MESSAGES: Record<string, string> = {
   draft_base_conflict: uiText('b3.error.draft_base_conflict'),
   draft_base_unknown: uiText('b3.error.draft_base_unknown'),
   draft_closed: uiText('b3.error.draft_closed'),
-  import_plan_conflict: uiText('b3.error.import_plan_conflict'),
+  import_plan_conflict: uiText('codes.import_plan_conflict'),
   catalog_content_conflict: uiText('b3.error.catalog_content_conflict'),
   editorial_version_conflict: uiText('b3.error.editorial_version_conflict'),
   comparison_expired: uiText('b3.error.comparison_expired'),

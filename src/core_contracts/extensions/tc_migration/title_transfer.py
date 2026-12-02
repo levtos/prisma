@@ -1,6 +1,5 @@
 """Explicit v3 device mapping into the existing portable transaction boundary."""
 
-import copy
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -16,7 +15,6 @@ if TYPE_CHECKING:
 
 from collections import Counter
 from typing import Literal
-from uuid import UUID
 
 from core_contracts.extensions.catalog.catalog_mapping import music_forms as music_forms
 from core_contracts.extensions.catalog.managed_catalog import (
@@ -31,8 +29,10 @@ from core_contracts.extensions.tc_migration.title_import import (
     plan_title_import,
     source_identity,
 )
-from core_contracts.portable import export, payload_digest, stage, strict_json
+from core_contracts.package_previews import seal
+from core_contracts.portable import export, payload_digest, strict_json
 from core_contracts.portable import preview as portable_preview
+from core_contracts.portable_stage_work import prepare_stage, publish_stage
 from core_contracts.rules.catalog_models import EntryChange
 
 
@@ -126,7 +126,7 @@ def preview(runtime: Any, state: Any, request: dict[str, Any]) -> dict[str, Any]
         "include_hidden",
         "excluded_rows",
         "resolutions",
-        "plan_digest",
+        "apply_to_active",
         "request_id",
         "_actor",
     }:
@@ -471,122 +471,32 @@ def preview(runtime: Any, state: Any, request: dict[str, Any]) -> dict[str, Any]
         "package": package,
         "resolutions": request.get("resolutions", {}),
         "_actor": request.get("_actor"),
+        "apply_to_active": request.get("apply_to_active") is True,
     }
-    plan = portable_preview(runtime, state, portable_request)
+    plan = portable_preview(
+        runtime, state, portable_request, active_target=portable_request["apply_to_active"]
+    )
     # While TC leads, its overlapping content wins after the explicit file preview.
     portable_request["resolutions"] = {
         **portable_request["resolutions"],
         **{key: "file" for key in plan["conflicts"] if key.startswith("catalog-entry:")},
     }
-    plan = portable_preview(runtime, state, portable_request)
+    plan = portable_preview(
+        runtime, state, portable_request, active_target=portable_request["apply_to_active"]
+    )
     result.update(
         unresolved=plan["unresolved"],
         conflicts=plan["conflicts"],
         plan_digest=checksum([import_id, plan["plan_digest"]]),
     )
     # Private processor handoff; API removes this internal package from its response.
-    result["_portable_request"] = portable_request
-    result["_portable_digest"] = plan["plan_digest"]
+    result["_portable_plan"] = plan
     return result
-
-
-def prepare(
-    runtime: Any, state: Any, request: dict[str, Any], now: Any, plan: dict[str, Any]
-) -> dict[str, Any]:
-    if plan["already_applied"]:
-        return plan
-    if plan["unresolved"] or request.get("plan_digest") != plan.get("plan_digest"):
-        raise ValueError("import_plan_conflict")
-    draft = stage(
-        runtime,
-        state,
-        {
-            **plan["_portable_request"],
-            "plan_digest": plan["_portable_digest"],
-        },
-        request.get("_actor"),
-        now,
-    )
-    draft["display_name"] = "Titelkataloge einlesen"
-    draft["portable"]["title_import"] = {
-        "import_id": plan["import_id"],
-        "result": {k: v for k, v in plan.items() if not k.startswith("_")},
-    }
-    return draft
-
-
-async def process(
-    runtime: Any,
-    state: Any,
-    operation: str,
-    request: dict[str, Any],
-    now: Any,
-    *,
-    prepare_only: bool = False,
-) -> Any:
-    if operation == "title_preview":
-        plan = preview(runtime, state, request)
-        applied = await runtime.store.get("catalog_import", "title:" + plan["import_id"])
-        if applied:
-            return {**applied["result"], "already_applied": True}
-        return {k: v for k, v in plan.items() if not k.startswith("_")}
-    request_id = str(UUID(request["request_id"]))
-    key = "title-stage:" + request_id
-    digest = checksum(request)
-    previous = await runtime.store.get("catalog_import", key)
-    if previous:
-        if previous["digest"] != digest:
-            raise ValueError("import_plan_conflict")
-        return copy.deepcopy(previous["result"])
-    plan = preview(runtime, state, request)
-    applied = await runtime.store.get("catalog_import", "title:" + plan["import_id"])
-    if applied:
-        return {**applied["result"], "already_applied": True}
-    result = prepare(runtime, state, request, now, plan)
-    if prepare_only:
-        from core_contracts.portable_stage_work import seal_stage
-
-        return seal_stage(UUID(request_id), digest, result, kind="title-stage")
-    state.tables["catalog_import"][key] = {"digest": digest, "result": result}
-    await runtime._commit(state)
-    return result
-
-
-async def prepare_title_batch(
-    runtime: Runtime, state: State, request: dict[str, Any]
-) -> dict[str, Any]:
-    result = preview(runtime, state, request)
-    if result["unresolved"] or request.get("plan_digest") != result.get("plan_digest"):
-        raise ValueError("import_plan_conflict")
-    if result["already_applied"] or await runtime.store.get(
-        "catalog_import", "title:" + result["import_id"]
-    ):
-        raise ValueError("import_plan_consumed")
-    plan = portable_preview(runtime, state, result["_portable_request"])
-    if plan["plan_digest"] != result["_portable_digest"]:
-        raise ValueError("import_plan_conflict")
-    return {
-        **plan,
-        "actor": request["_actor"],
-        "title_import": {
-            "import_id": result["import_id"],
-            "result": {key: value for key, value in result.items() if not key.startswith("_")},
-        },
-    }
-
-
-slots.PORTABLE["title_batch"] = prepare_title_batch
 
 
 async def prepare_work_title_stage(runtime: Runtime, payload: Any) -> Any:
-    return await process(
-        runtime,
-        runtime.state.catalog_clone(),
-        "title_stage",
-        payload,
-        runtime.clock.now_utc(),
-        prepare_only=True,
-    )
+    result, prepared = await prepare_stage(runtime, payload, kind="title-stage")
+    return prepared if prepared is not None else result
 
 
 async def operation_title_preview(
@@ -597,9 +507,26 @@ async def operation_title_preview(
     now: datetime,
     config: RegistryConfig | None,
 ) -> Any:
-    from core_contracts.extensions.tc_migration.title_transfer import process as title_process
-
-    return await title_process(runtime, state, operation, payload, now)
+    if operation == "title_stage":
+        result, prepared = await prepare_stage(runtime, payload, state=state, kind="title-stage")
+        if prepared is not None:
+            return await publish_stage(runtime, state, operation, prepared, now, config)
+        return result
+    result = preview(runtime, state, payload)
+    if applied := await runtime.store.get("catalog_import", "title:" + result["import_id"]):
+        return {**applied["result"], "already_applied": True}
+    plan = result.pop("_portable_plan", None)
+    if plan and plan.get("can_stage") is not False and not plan["unresolved"]:
+        title_import = {"import_id": result["import_id"], "result": dict(result)}
+        result["preview_id"] = await seal(
+            runtime,
+            state,
+            {**plan, "title_import": title_import},
+            payload,
+            kind="title",
+            digest=result["plan_digest"],
+        )
+    return result
 
 
 slots.OPERATIONS["title_preview"] = slots.Operation(

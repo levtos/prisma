@@ -61,7 +61,7 @@ Der Client installiert sich aus `client/` und importiert keinen Plattformcode.
 | GET / POST | tokens / tokens/rotate | Rollen / `{role}` → einmaliger neuer Token |
 
 Bereich 5 (#75) ergänzt die administrativen POST-Endpunkte
-`title-import/preview` und `title-import/stage`. Beide erhalten `source_text`
+`title-import/preview` und `title-import/stage`. Die Vorschau erhält `source_text`
 (strikter v3-Export als JSON-Text), `expected_active_revision`, `mappings`
 (Schlüssel = kanonisches JSON-Paar aus context/source_app; Wert = `exclude`
 oder `{catalog_id,definition_version,scope,profile}`), optional `include_hidden`,
@@ -69,10 +69,16 @@ oder `{catalog_id,definition_version,scope,profile}`), optional `include_hidden`
 enthält die einbasierten Zeilennummern bewusst ausgeschlossener Einträge.
 Musikschlüssel werden automatisch als Titel-allein-Form und sämtliche
 Zweiteilungen an ` - ` erzeugt; eine Handtrennung wird nicht verlangt.
-Stage verlangt außerdem `plan_digest`, UUID `request_id` und
-`X-Authoring-Protocol: 2`. Es erzeugt ausschließlich einen Ersatzentwurf;
-die bestehende versionierte Aktivierung übernimmt atomar. Vorschau schreibt
-nichts. Grenzwerte, private Berichte, OCC und Wiederholung:
+Die Prüfung gibt eine `preview_id` aus, sobald alle Entscheidungen vorliegen.
+`title-import/stage` und `portable/stage` speichern den geprüften Entwurf mit
+`preview_id` und UUID `request_id`. Für die aktive Konfiguration setzt du
+`apply_to_active: true` beim Prüfen und übergibst die `preview_id` als
+`title_import.preview_id` oder `portable.preview_id` an `registry/batch/preview`.
+Der Klassen-Umzug liefert dieselbe Paket-ID. `registry/batch/save` verwendet
+die resultierende Batch-ID und eine UUID `request_id`. Schreibaufrufe
+benötigen `X-Authoring-Protocol: 2`. Der Paketplan gilt 15 Minuten und ist
+an den Eigentümer, das Ziel und die geprüften Versionsstände gebunden.
+Grenzwerte, private Berichte und Wiederholung:
 [Bereich 5 A2](beta/bereich-5/A2.md).
 
 Commands: `command_id`, `contract_id`, `command`, `args`, `origin {kind,actor,client_name}`,

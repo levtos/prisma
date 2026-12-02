@@ -450,14 +450,19 @@ class ObjectPreviews:
         affected = sorted(change.affected)
         before = old.model_dump(mode="json") if old is not None else {}
         after = stored or {}
+        fields = sorted(
+            name for name in before.keys() | after.keys() if before.get(name) != after.get(name)
+        )
         return {
             "preview_id": str(preview_id),
             "object_id": key,
             "operation": "delete" if new is None else "create" if old is None else "update",
             "row_version": row.version if row else None,
-            "changed_fields": sorted(
-                name for name in before.keys() | after.keys() if before.get(name) != after.get(name)
-            ),
+            "changed_fields": fields,
+            "field_changes": [
+                {"field": name, "before": before.get(name), "after": after.get(name)}
+                for name in fields
+            ],
             "affected_contracts": affected[:LISTED_CONTRACTS],
             "affected_count": len(affected),
             "findings": [],

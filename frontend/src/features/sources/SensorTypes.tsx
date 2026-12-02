@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { IdentityInput } from '@/components/IdentityInput';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/form';
 import { Notice, Spinner } from '@/components/ui/layout';
@@ -125,8 +126,8 @@ export function ManageSensorTypes({ base, onClose, onSaved }: EditorProps) {
     {query.isPending && <Spinner />}
     {query.isError && <Notice tone="bad">{t('b31.sensor.typesError')} <Button onClick={() => void query.refetch()}>{t('b31.sensor.retry')}</Button></Notice>}
     <div className="space-y-4">{rows.map((row, index) => <div className="grid gap-2 sm:grid-cols-2" key={index}>
-      <Field label={t('b31.sensor.key')}>{props => <Input {...props} value={row.sensor_kind}
-        readOnly={original.some(item => item.sensor_kind === row.sensor_kind)}
+      <Field label={t('b31.sensor.key')}>{props => <IdentityInput {...props} value={row.sensor_kind}
+        locked={original.some(item => item.sensor_kind === row.sensor_kind)}
         onChange={event => setEdited(rows.map((item, i) => i === index ? { ...item, sensor_kind: event.target.value } : item))} />}</Field>
       <Field label={t('b31.sensor.name')}>{props => <Input {...props} value={row.display_name} maxLength={80}
         onChange={event => setEdited(rows.map((item, i) => i === index ? { ...item, display_name: event.target.value } : item))} />}</Field>

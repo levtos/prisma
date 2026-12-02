@@ -48,7 +48,7 @@ interface CollectionProps {
   idKey: string;
   singular: string;
   make: (config: JsonObject, ids: string[]) => JsonObject;
-  render: (item: JsonObject, pointer: string, onChange: (next: JsonObject) => void, config: JsonObject) => ReactNode;
+  render: (item: JsonObject, pointer: string, onChange: (next: JsonObject) => void, config: JsonObject, identityLocked?: boolean) => ReactNode;
   subtitle: (item: JsonObject) => string;
   usage: (item: JsonObject, config: JsonObject) => ReactNode;
   copyKeys?: string[];
@@ -177,11 +177,11 @@ function Collection({ name, idKey, singular, make, render, subtitle, usage, onMo
         else params.set(idKey, id);
         setFilterParams(params, { replace: true });
       }} footer={editValue && editor.original && <>
-        <ObjectActions collection={name} idKey={idKey} value={editValue} config={editor.config} editing rename={name === 'sources' || name === 'bindings'} onLocalPatch={patch => updateCurrent({ ...editValue, ...patch })} />
+        <ObjectActions collection={name} idKey={idKey} value={editValue} config={editor.config} editing rename={false} onLocalPatch={patch => updateCurrent({ ...editValue, ...patch })} />
         <Button size="sm" onClick={duplicate}><Copy size={13} /> {uiText('features.sources.SourcesPage.duplizieren_9d400c')}</Button>
         <Button size="sm" variant="danger" onClick={() => setRemoving(true)}><Trash2 size={13} /> {uiText('features.sources.SourcesPage.entfernen_382837')}</Button>
       </>}>
-        {editValue ? render(editValue, editPointer, updateCurrent, editor.config) : <p>{uiText('a2.edit.removalPending')}</p>}
+        {editValue ? render(editValue, editPointer, updateCurrent, editor.config, !!editor.original) : <p>{uiText('a2.edit.removalPending')}</p>}
       </DraftEditor>}
       <ConfirmDialog
         open={removing}
@@ -268,8 +268,8 @@ export default function SourcesPage() {
                   const used = consumersOfSource(config, str(item.source_id));
                   return <span className="flex flex-col gap-1">{chips(uiText('alpha7.nav.bindings'), used.bindings)}{chips(uiText('alpha7.nav.contracts'), used.contracts, (id) => `/contracts/view/${encodeURIComponent(id)}`)}{used.sources.length > 0 && chips(uiText("features.sources.SourcesPage.liveness_fur_09aba4"), used.sources)}</span>;
                 }}
-                render={(item, pointer, onChange, config) => (
-                  <SourceEditor
+                render={(item, pointer, onChange, config, identityLocked) => (
+                  <SourceEditor identityLocked={identityLocked}
                     freshnessConfig={config}
                     sources={asArray(config.sources).filter(isObject)}
                     value={item}
@@ -311,8 +311,8 @@ export default function SourcesPage() {
                     {chips(uiText("features.sources.SourcesPage.contracts_uber_diese_quelle_22a5c9"), consumersOfSource(config, str(item.source_id)).contracts, (id) => `/contracts/view/${encodeURIComponent(id)}`)}
                   </span>
                 )}
-                render={(item, pointer, onChange, config) => (
-                  <BindingEditor
+                render={(item, pointer, onChange, config, identityLocked) => (
+                  <BindingEditor identityLocked={identityLocked}
                     value={item}
                     pointer={pointer}
                     onChange={onChange}
@@ -340,7 +340,7 @@ export default function SourcesPage() {
                 }}
                 make={(_, ids) => ({ catalog_id: uniqueName('catalog.neu', ids), kind: 'map', version: 1, entries: { an: true } })}
                 usage={(item, config) => <>{chips(uiText("features.sources.SourcesPage.verwendet_von_bindings_6b4d50"), bindingsUsingCatalog(config, str(item.catalog_id)))}{item.kind === 'managed' && <Link className="ml-3 underline" to={`/catalog-care?catalog=${encodeURIComponent(`${str(item.catalog_id)}@${String(item.version ?? 1)}`)}`}>{uiText('b26.sources.openCatalog')}</Link>}</>}
-                render={(item, pointer, onChange) => <CatalogEditor value={item} pointer={pointer} onChange={onChange} />}
+                render={(item, pointer, onChange, _config, identityLocked) => <CatalogEditor identityLocked={identityLocked} value={item} pointer={pointer} onChange={onChange} />}
               />
             ),
           },
@@ -355,8 +355,8 @@ export default function SourcesPage() {
                 subtitle={(d) => `${codeLabel(d.kind)} · ${codeLabel(d.monitor)}`}
                 make={(_, ids) => ({ dependency_id: uniqueName('dep.neu', ids), kind: 'ha', monitor: 'internal' })}
                 usage={(item, config) => chips(uiText('alpha7.nav.sources'), sourcesUsingDependency(config, str(item.dependency_id)))}
-                render={(item, pointer, onChange, config) => (
-                  <DependencyEditor value={item} pointer={pointer} onChange={onChange} schema={registrySchema} sourceIds={asArray(config.sources).filter(isObject).map((s) => str(s.source_id))} />
+                render={(item, pointer, onChange, config, identityLocked) => (
+                  <DependencyEditor identityLocked={identityLocked} value={item} pointer={pointer} onChange={onChange} schema={registrySchema} sourceIds={asArray(config.sources).filter(isObject).map((s) => str(s.source_id))} />
                 )}
               />
             ),

@@ -11,7 +11,7 @@ import asyncpg
 
 ARTIFACT_CHUNK = 128 * 1024
 
-PLAN_KINDS = frozenset({"catalog_cleanup", "title_sync"})
+PLAN_KINDS = frozenset({"catalog_cleanup", "title_sync", "package_save"})
 
 
 async def load_plan(
@@ -19,13 +19,24 @@ async def load_plan(
 ) -> dict[str, Any] | None:
     if kind not in PLAN_KINDS or not key or len(key) > 64:
         return None
-    parts = await reader.fetch(
-        "SELECT a.content FROM cc_work_plan p JOIN cc_work_artifact a ON a.job_id=p.job_id "
-        "WHERE p.kind=$1 AND p.plan_key=$2 AND p.owner=$3 AND a.kind='plan' ORDER BY a.part",
-        kind,
-        key,
-        owner,
-    )
+    if kind == "package_save":
+        parts = await reader.fetch(
+            "SELECT a.content FROM cc_work_job j JOIN cc_work_artifact a ON a.job_id=j.id "
+            "WHERE j.id=(SELECT id FROM cc_work_job WHERE phase='finished' "
+            "AND updated_at > clock_timestamp() - interval '16 minutes' "
+            "AND metadata->>'package_preview_id'=$1 AND metadata->>'package_preview_owner'=$2 "
+            "ORDER BY updated_at DESC LIMIT 1) AND a.kind='plan' ORDER BY a.part",
+            key,
+            owner,
+        )
+    else:
+        parts = await reader.fetch(
+            "SELECT a.content FROM cc_work_plan p JOIN cc_work_artifact a ON a.job_id=p.job_id "
+            "WHERE p.kind=$1 AND p.plan_key=$2 AND p.owner=$3 AND a.kind='plan' ORDER BY a.part",
+            kind,
+            key,
+            owner,
+        )
     if not parts:
         return None
     plan = cast(dict[str, Any], json.loads(b"".join(row["content"] for row in parts)))
