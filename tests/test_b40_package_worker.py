@@ -10,6 +10,7 @@ import pytest
 from core_contracts.api import API
 from core_contracts.app import apply_work
 from core_contracts.clock import SystemClock
+from core_contracts.contract_types import type_registry
 from core_contracts.extensions.catalog.named_class_migration import seal
 from core_contracts.freshness_templates import upgrade_document
 from core_contracts.operations import OperationsSettings
@@ -17,7 +18,6 @@ from core_contracts.persistence import PostgresStore
 from core_contracts.portable import export
 from core_contracts.runtime import Runtime
 from core_contracts.security import Tokens
-from core_contracts.testing.contract_types import type_registry
 from core_contracts.work_client import WorkClient
 
 from .conftest import activate
@@ -26,6 +26,7 @@ from .test_beta_media_import import request as title_request
 from .test_beta_media_import import row
 from .test_class_migration_rows_postgres import OFFSET
 from .test_class_migration_rows_postgres import document as class_document
+from .test_declarative import definition, registry
 from .test_object_storage_postgres import b37_schema as b37_schema
 from .test_postgres import MIGRATIONS
 from .test_postgres import database as database
@@ -42,10 +43,10 @@ pytestmark = [
 async def test_worker_package_preview_requires_current_basis(
     route, database, b37_schema, config, aiohttp_client, tmp_path
 ):
-    registry = (
+    document = (
         class_document(config)
         if route == "classes"
-        else upgrade_document(title_document(config), version=5)
+        else upgrade_document(title_document(registry(config, definition())), version=5)
     )
     installation = str(uuid4())
     settings = OperationsSettings(work_max_workers=1)
@@ -56,7 +57,7 @@ async def test_worker_package_preview_requires_current_basis(
     legacy.installation_id = installation
     try:
         await legacy.start()
-        await activate(legacy, registry)
+        await activate(legacy, document)
     finally:
         await legacy.stop()
         await legacy_store.close()
@@ -92,7 +93,7 @@ async def test_worker_package_preview_requires_current_basis(
                 "catalogs/classes/migration",
                 {
                     "expected_active_revision": revision,
-                    "catalog_classes": [*registry["catalog_classes"], OFFSET],
+                    "catalog_classes": [*document["catalog_classes"], OFFSET],
                     "assignments": {
                         "example.titles": [{"class_key": "damped"}, {"class_key": "offset"}]
                     },
