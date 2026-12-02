@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0b38 - Objektweises Speichern (in Vorbereitung)
+## 1.0.0b38 - Objektweises Speichern
 
 - Die Oberfläche nutzt `react-router` 7.18.7. Das behebt zwei Sicherheitshinweise (GHSA-2rq8-3rm6-2w8f, GHSA-qhgm-jj2j-75wj). [#236](https://github.com/Levtos/wuschel/issues/236)
 - Die Migrationsprüfung vergleicht über 27 Prüfpunkte Wahrheiten, Nebenwirkungen und die Home-Assistant-Projektion nach dem Neustart.
