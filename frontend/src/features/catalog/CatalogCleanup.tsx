@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from '@/i18n';
 import { api, ApiError, describeError, type ChangedEntry } from '@/lib/api';
+import { refreshRevisionViews } from '@/lib/queries';
 import { uuid } from '@/lib/uuid';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
@@ -50,7 +51,7 @@ export function CatalogCleanup({ catalog }: { catalog: Catalog }) {
     try {
       const answer = await api<{ removed: number; reset_counters: boolean }>('catalogs/cleanup/apply', { method: 'POST', interactive: true, body: { plan_id: plan.plan_id, plan_digest: plan.plan_digest, request_id: requestId, confirmed: true } });
       setResult(t(answer.reset_counters ? 'b20.cleanup.done' : 'b20.cleanup.removed', { n: answer.removed })); setPlan(null); setConfirmed(false);
-      await Promise.all(['catalog-entries', 'catalog-history', 'catalog-masters', 'catalog-details', 'catalog-detail'].map(name => cache.invalidateQueries({ queryKey: [name] })));
+      await refreshRevisionViews(cache, 'catalog');
     } catch (failure) { setError(describeError(failure)); setChangedEntries(failure instanceof ApiError ? failure.changedEntries : []); setChecked(''); setConfirmed(false); }
     finally { setBusy(false); }
   };

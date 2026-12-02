@@ -5,7 +5,7 @@ import { t } from '@/i18n';
 import { codeLabel } from '@/i18n/codes';
 import { api, describeError } from '@/lib/api';
 import { uuid } from '@/lib/uuid';
-import { useActiveRevision } from '@/lib/queries';
+import { refreshRevisionViews, useActiveRevision, useObjectStorage } from '@/lib/queries';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/form';
 import { Notice } from '@/components/ui/layout';
@@ -45,6 +45,7 @@ const idle: SyncSession = { runId: '', requestId: '', expected: 0, preview: null
 
 export function TitleSync({ catalogs }: { catalogs: SyncCatalog[] }) {
   const active = useActiveRevision();
+  const rows = useObjectStorage();
   const cache = useQueryClient();
   const { data: session = idle } = useQuery<SyncSession>({ queryKey: sessionKey, queryFn: skipToken, gcTime: Infinity });
   const [open, setOpen] = useState(() => !!cache.getQueryData<SyncSession>(sessionKey)?.runId);
@@ -53,6 +54,8 @@ export function TitleSync({ catalogs }: { catalogs: SyncCatalog[] }) {
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const { preview, complete, error, message, work } = session;
   const busy = work !== undefined || session.cancelToken !== undefined;
+  // Row-backed pages check the affected catalog and mapping in the writer.
+  const legacyStandChanged = !rows && session.expected !== active.data?.revision;
   const items = complete ? [] : preview?.items ?? [];
   const mapping = mappingEdit ?? preview?.mapping ?? null;
   const dirty = mappingEdit !== null;
@@ -93,7 +96,7 @@ export function TitleSync({ catalogs }: { catalogs: SyncCatalog[] }) {
 
   const apply = async () => {
     const previous = cache.getQueryData<SyncSession>(sessionKey);
-    if (!preview || dirty || !preview.can_apply || complete || session.expected !== active.data?.revision
+    if (!preview || dirty || !preview.can_apply || complete || legacyStandChanged
       || previous?.work || previous?.cancelToken) return;
     const token = uuid();
     cache.setQueryData<SyncSession>(sessionKey, {
@@ -110,8 +113,7 @@ export function TitleSync({ catalogs }: { catalogs: SyncCatalog[] }) {
         const next = await loadPage(preview.plan_id);
         finish(token, { preview: next, message: progress, requestId: uuid() });
       }
-      await cache.invalidateQueries({ queryKey: ['catalog-entries'] });
-      await cache.invalidateQueries({ queryKey: ['catalog-history'] });
+      await refreshRevisionViews(cache, 'catalog');
     } catch (failure) {
       finish(token, { error: describeError(failure) });
       void cache.invalidateQueries({ queryKey: ['registry', 'active'] });
@@ -179,7 +181,7 @@ export function TitleSync({ catalogs }: { catalogs: SyncCatalog[] }) {
     </>}
     <div className="sticky bottom-0 z-10 space-y-3 border-t border-line bg-panel p-3">
       <div className="flex flex-wrap gap-3">
-        <Button variant="primary" disabled={busy || dirty || !preview?.can_apply || !items.length || complete || session.expected !== active.data?.revision} onClick={() => void apply()}>{t('b18.applyPage')}</Button>
+        <Button variant="primary" disabled={busy || dirty || !preview?.can_apply || !items.length || complete || legacyStandChanged} onClick={() => void apply()}>{t('b18.applyPage')}</Button>
         <Button disabled={busy} onClick={() => void read()}>{t('b17.syncAgain')}</Button>
         <Button onClick={() => setOpen(false)}>{t('alpha7.restart.close')}</Button>
         <Button disabled={session.cancelToken !== undefined} onClick={() => void abort()}>{t('b18.abort')}</Button>

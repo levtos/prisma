@@ -21,6 +21,7 @@ from .history import HISTORY_TABLES, HistoryQuery
 from .model import canonical, checksum
 from .object_storage import ObjectKey, ObjectKind
 from .operations import OperationsFile
+from .persistence import State
 from .registry import RegistryConfig
 from .registry_batch import BatchPreviews, BatchRequest, BatchSave
 from .registry_metadata import MetadataPreviews, MetadataRequest, MetadataSave, SaveMetadata
@@ -154,7 +155,9 @@ class API:
         runtime.configuration_error = bool(setup and setup.configuration_error)
         self.auth_limiter = RateLimiter(runtime.clock)
         self._metadata_lock = asyncio.Lock()
-        self._metadata: dict[str, tuple[RegistryConfig | None, str]] = {}
+        self._metadata: dict[
+            str, tuple[RegistryConfig | None, tuple[int, str | None] | None, str]
+        ] = {}
         self._metadata_previews = MetadataPreviews()
         self._object_previews = ObjectPreviews()
         self._batch_previews = BatchPreviews()
@@ -573,15 +576,27 @@ class API:
         return web.Response(text=canonical(result), content_type="application/json")
 
     async def configuration_metadata(
-        self, path: str, config: RegistryConfig | None, build: Callable[[], Any]
+        self,
+        path: str,
+        config: RegistryConfig | None,
+        build: Callable[[], Any],
+        *,
+        state: State | None = None,
     ) -> web.Response:
+        stamp = None
+        if state is not None:
+            revision = state.active_revision
+            head = state.peek("registry_revision", str(revision))
+            # Entry-only saves intentionally keep the config object. Use the committed
+            # counter even when its compatibility checksum has not been materialized.
+            stamp = revision, head.get("checksum") if head is not None else None
         async with self._metadata_lock:
             cached = self._metadata.get(path)
-            if cached is None or cached[0] is not config:
+            if cached is None or cached[0] is not config or cached[1] != stamp:
                 body = await asyncio.to_thread(lambda: canonical(build()))
-                self._metadata[path] = (config, body)
+                self._metadata[path] = (config, stamp, body)
             else:
-                body = cached[1]
+                body = cached[2]
         return web.Response(text=body, content_type="application/json")
 
     async def dispatch(self, request: web.Request) -> web.StreamResponse:
@@ -689,11 +704,11 @@ class API:
             result = {"projection_paused": runtime.projection_paused}
         elif path == "types" and method == "GET":
             return await self.configuration_metadata(
-                path, config, lambda: describe_types(config, runtime.types)
+                path, config, lambda: describe_types(config, runtime.types), state=state
             )
         elif path == "capabilities" and method == "GET":
             return await self.configuration_metadata(
-                path, config, lambda: capabilities(config, runtime.types)
+                path, config, lambda: capabilities(config, runtime.types), state=state
             )
         elif path == "reasons" and method == "GET":
             result = reasons()
@@ -1036,6 +1051,7 @@ class API:
                 lambda: (
                     [v.model_dump(mode="json") for v in getattr(config, path)] if config else []
                 ),
+                state=state,
             )
         elif path.startswith("evidence/") and method == "GET":
             source_id = path.removeprefix("evidence/")
@@ -1052,9 +1068,9 @@ class API:
                 return web.json_response({"error": "no_active_registry"}, status=409)
             if path.endswith("export") and config:
                 return await self.configuration_metadata(
-                    path, config, lambda: config.model_dump(mode="json")
+                    path, config, lambda: config.model_dump(mode="json"), state=state
                 )
-            return await self.configuration_metadata(path, config, state.registry_head)
+            return await self.configuration_metadata(path, config, state.registry_head, state=state)
         elif path == "registry/revisions" and method == "GET":
             result = await runtime.store.rows("registry_revision")
         elif path.startswith("registry/revisions/") and method == "GET":

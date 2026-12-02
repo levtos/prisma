@@ -5,7 +5,7 @@ import { t } from '@/i18n';
 import { api, ApiError, describeError } from '@/lib/api';
 import { formatTime } from '@/lib/format';
 import { uuid } from '@/lib/uuid';
-import { useActiveRevision, useObjectStorage } from '@/lib/queries';
+import { refreshRevisionViews, useActiveRevision, useObjectStorage } from '@/lib/queries';
 import { ElapsedTime } from '@/components/ElapsedTime';
 import { Button } from '@/components/ui/button';
 import { CatalogTable, entryKey } from './CatalogTable';
@@ -155,8 +155,8 @@ export default function CatalogPage() {
         await api(mode === 'promote' ? 'catalogs/care/write' : 'catalogs/entries', { method: 'POST', interactive: true, body: body() });
       }
       if (removingEntry) setSelected(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => key !== entryKey(editing))));
-      await cache.invalidateQueries({ queryKey: ['managed-catalogs'] });
-      editGuard.finish(); setSaved(true); await cache.invalidateQueries({ queryKey: ['catalog-entries'] }); await cache.invalidateQueries({ queryKey: ['catalog-history'] }); await cache.invalidateQueries({ queryKey: ['catalog-details'] }); await cache.invalidateQueries({ queryKey: ['catalog-masters'] });
+      editGuard.finish(); setSaved(true);
+      await refreshRevisionViews(cache, 'catalog');
     } catch (failure) { setConfirmSave(false); setError(describeError(failure)); }
     finally { setBusy(false); }
   };

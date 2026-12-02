@@ -23,7 +23,7 @@ import { IssueList } from '@/features/registry/IssueList';
 import { ApiError, describeError, type Issue } from '@/lib/api';
 import { clone, deepEqual, type JsonObject } from '@/lib/json';
 import { validIdentifier } from '@/lib/identifiers';
-import { useActiveRevision, useInfo, useRevisions, validateConfig } from '@/lib/queries';
+import { refreshRevisionViews, useActiveRevision, useInfo, useRevisions, validateConfig } from '@/lib/queries';
 import { deviceValue } from './DeviceWizard';
 import { useHaCatalog } from './useHaCatalog';
 import { migrationSourceId, objects, planSourceMigration, sourceSchema, SourceMigrationError, type MigrationOptions } from './sourceMigration';
@@ -107,7 +107,7 @@ function EntityChangeDialog({ sourceId, bindingId, onClose }: { sourceId: string
       if (review.rowPlan) {
         const { item, preview, requestId } = review.rowPlan;
         await saveObject(item, preview, requestId);
-        await cache.invalidateQueries();
+        await refreshRevisionViews(cache, 'registry');
       } else await saveMigration(doc, base, review.config);
       guard.finish();
     } catch (failure) { if (failure instanceof SavedDraftAccepted) guard.finish(); else setError(failure instanceof EditorInputError ? failure.message : describeError(failure)); }
@@ -195,7 +195,7 @@ function MigrationDialog({ sourceId, onClose }: { sourceId: string; onClose: () 
     try {
       if (review.batch && review.requestId) {
         await saveBatch(review.batch, review.requestId);
-        await cache.invalidateQueries();
+        await refreshRevisionViews(cache, 'registry');
       } else await saveMigration(doc, base, review.result.config);
       guard.finish();
     } catch (failure) { if (failure instanceof SavedDraftAccepted) guard.finish(); else setError(failure instanceof EditorInputError ? failure.message : describeError(failure)); }
