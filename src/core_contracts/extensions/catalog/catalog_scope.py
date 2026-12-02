@@ -452,13 +452,15 @@ async def process(
             }
         )
         prepared = prepare(state, config, request, body.get("_actor"), now, expanded_limit=LIMIT)
-        if not previewing:
-            if prepare_only:
-                effects.append(prepared)
-            else:
-                affected.update(affected_contracts(state, prepared))
-                latches = invalidate(state, prepared, latches)
+        if previewing:
+            affected.update(affected_contracts(runtime.state, prepared))
+        elif prepare_only:
+            effects.append(prepared)
+        else:
+            affected.update(affected_contracts(state, prepared))
+            latches = invalidate(state, prepared, latches)
     if previewing:
+        result["affected_contracts"] = sorted(affected)
         return result
     state.tables["catalog_sighting"] = plan["sightings"]
     saved = current_mapping(state)
@@ -554,6 +556,7 @@ async def rows_scope(
         RowsRequest,
         compute,
         gather,
+        plan_result,
         publish_many,
     )
     from core_contracts.extensions.catalog.managed_catalog import definition
@@ -610,7 +613,10 @@ async def rows_scope(
             raise ValueError(error.code) from None
         plans.append((catalog, rows, {k: context.versions.get(k) for k in rows.rows}))
     if operation == "catalog_scope_preview":
-        # The preview computes the moved rows too, so it reports their findings.
+        contracts: set[str] = set()
+        for _, rows, _ in plans:
+            contracts.update(affected_contracts(runtime.state, plan_result(rows)))
+        result["affected_contracts"] = sorted(contracts)
         return result
     sightings = state.tables["catalog_sighting"]
     for key in plan["touched"]:

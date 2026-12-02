@@ -6,5 +6,8 @@ import { Notice } from './ui/layout';
 
 export function ConnectionNotice() {
   const session = useSyncExternalStore(browserSession.subscribe, browserSession.getSnapshot);
-  return session.blocked ? <Notice tone="warn"><p>{t('b22.connection.expired')}</p><Button onClick={() => location.reload()}>{t('b22.connection.reload')}</Button></Notice> : null;
+  if (session.phase === 'recovering') return <Notice tone="info">{t('b39.connection.recovering')}</Notice>;
+  return session.phase === 'reload'
+    ? <Notice tone="warn"><p>{t('b22.connection.expired')}</p><Button onClick={() => location.reload()}>{t('b22.connection.reload')}</Button></Notice>
+    : null;
 }

@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '@/i18n';
 import { api, ApiError, describeError } from '@/lib/api';
-import { refreshRevisionViews } from '@/lib/queries';
+import { refreshRevisionViews, useObjectStorage } from '@/lib/queries';
 import { formatTime } from '@/lib/format';
 import { uuid } from '@/lib/uuid';
 import { Button } from '@/components/ui/button';
+import { PreviewSections } from '@/components/PreviewSections';
 import { ElapsedTime } from '@/components/ElapsedTime';
 import { Field, Input, Select } from '@/components/ui/form';
 import { Dialog } from '@/components/ui/dialog';
@@ -47,11 +48,12 @@ interface CareBody {
 interface Group { members: Entry[]; master: string }
 interface Queue { groups: Group[]; content_revision: number; active_revision: number }
 interface Impact { affected_keys: number; affected_contracts: number; context_effects: { contract_id?: string; storage?: string; slot?: string }[]; changes: Entry[]; timings_ms?: Record<string, number> }
-export function CatalogCare({ catalog, rows, selected, setSelected, revision, activeRevision, parameters }: {
+export function CatalogCare({ catalog, rows, selected, setSelected, revision, activeRevision, parameters, showSelection = false }: {
   catalog: Catalog; rows: Entry[]; selected: Record<string, Entry>; setSelected: (value: Record<string, Entry>) => void;
-  revision: number; activeRevision: number; parameters: string;
+  revision: number; activeRevision: number; parameters: string; showSelection?: boolean;
 }) {
   const cache = useQueryClient();
+  const rowsMode = useObjectStorage();
   const [body, setBody] = useState<CareBody | null>(null); const [work, setWork] = useState<Queue | null>(null);
   const [members, setMembers] = useState<Entry[]>([]); const [impact, setImpact] = useState<{ value: Impact; body: string } | null>(null);
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
@@ -126,13 +128,22 @@ export function CatalogCare({ catalog, rows, selected, setSelected, revision, ac
     await cache.invalidateQueries({ queryKey: ['catalog-entries'] });
     setBody(null); setChanged(false); setError(''); setErrorCode('');
   };
+  const count = Object.keys(selected).length;
+  const actions = ['classify', 'group', 'review', 'open', 'hide', 'unhide', 'ungroup']
+    .filter(action => !isGameCatalog(catalog) || !['group', 'ungroup'].includes(action))
+    .map(action => <Button key={action} disabled={busy || !count || count > 100} onClick={() => { setWork(null); begin(action); }}>{t(`b17.action.${action}`)}</Button>);
   return <div className="space-y-3">
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <Button onClick={() => { const next = { ...selected }; const all = rows.every(row => !!selected[entryKey(row)]); for (const row of rows) { if (all) delete next[entryKey(row)]; else next[entryKey(row)] = row; } setSelected(next); }}>{t('b17.selectVisible')}</Button>
       <Button disabled={!Object.keys(selected).length} onClick={() => setSelected({})}>{t('b17.clearSelection')}</Button>
-      <p>{t('b17.selected', { n: Object.keys(selected).length })}</p>
+      {!rowsMode && <p>{t('b17.selected', { n: count })}</p>}
     </div>
-    <div className="flex flex-wrap gap-2">{['classify', 'group', 'review', 'open', 'hide', 'unhide', 'ungroup'].filter(action => !isGameCatalog(catalog) || !['group', 'ungroup'].includes(action)).map(action => <Button key={action} disabled={busy || !Object.keys(selected).length || Object.keys(selected).length > 100} onClick={() => { setWork(null); begin(action); }}>{t(`b17.action.${action}`)}</Button>)}
+    {rowsMode && showSelection && count > 0 && <section className="space-y-2 rounded-lg border border-line p-3">
+      <h3 className="font-semibold">{catalogLabel(catalog)} · {t('b17.selected', { n: count })}</h3>
+      <ul className="max-h-40 list-disc overflow-auto pl-5 text-sm">{Object.values(selected).map(row => <li key={entryKey(row)}>{titleLabel(row)}</li>)}</ul>
+      <div className="flex flex-wrap gap-2">{actions}</div>
+    </section>}
+    <div className="flex flex-wrap gap-2">{!rowsMode && actions}
       {!isGameCatalog(catalog) && <Button disabled={busy} onClick={() => void startQueue()}>{t('b17.variantsCheck')}</Button>}
     </div>
     {Object.keys(selected).length > 100 && <Notice tone="warn">{t('b17.selectionLimit')}</Notice>}
@@ -144,8 +155,10 @@ export function CatalogCare({ catalog, rows, selected, setSelected, revision, ac
       {work && <><Button disabled={busy} title={t('a2.care.skipHelp')} onClick={() => guard.requestClose(() => next({ ...work, groups: work.groups.slice(1) }))}>{t('b17.skip')}</Button>
         <Button disabled={busy} title={t('a2.care.independentHelp')} onClick={() => edit({ action: 'standalone_review' })}>{t('b17.keepIndependent')}</Button></>}
       <Button disabled={saving} onClick={() => guard.requestClose()}>{t('common.cancel')}</Button>
+      {rowsMode ? <Button variant="primary" disabled={busy || !body || !groupReady || !selectionCurrent || body.identities.length > 100}
+        onClick={() => impact?.body === JSON.stringify(body) && !error ? void save() : void check()}>{t(impact?.body === JSON.stringify(body) && !error ? 'b39.preview.save' : 'b39.preview.check')}</Button> : <>
       <Button disabled={busy || !body || !groupReady || !selectionCurrent || body.identities.length > 100} onClick={() => void check()}>{t('alpha10.catalog.preview')}</Button>
-      <Button variant="primary" disabled={busy || !!error || !groupReady || !selectionCurrent || !body || !impact || impact.body !== JSON.stringify(body)} onClick={() => void save()}>{t('alpha10.catalog.save')}</Button>
+      <Button variant="primary" disabled={busy || !!error || !groupReady || !selectionCurrent || !body || !impact || impact.body !== JSON.stringify(body)} onClick={() => void save()}>{t('alpha10.catalog.save')}</Button></>}
     </>}>
       <EffectStrip effect="catalog" />
       {saved && <Notice tone="ok">{t('a2.edit.catalogSaved')}</Notice>}
@@ -174,12 +187,13 @@ export function CatalogCare({ catalog, rows, selected, setSelected, revision, ac
               : body?.action === 'group' ? <Button disabled={busy} onClick={() => edit({ action: 'standalone_review' })}>{t('a2.care.reviewIndividually')}</Button>
                 : <Button disabled={busy} onClick={() => void check()}>{t('alpha10.catalog.preview')}</Button>}
         </Notice>}
-        {impact && impact.body === JSON.stringify(body) && <>
+        {impact && impact.body === JSON.stringify(body) && <PreviewSections changes={<>
           <p>{t('alpha10.catalog.impact', { keys: impact.value.affected_keys, contracts: impact.value.affected_contracts })}</p>
           {impact.value.changes.length === 0 && <p>{t('a2.care.noChanges')}</p>}
           <ul>{impact.value.changes.map((row, index) => <li key={index}>{titleLabel(row)} · {row.classification ? classLabel(row.classification) : row.master_key ? titleLabel({ key: row.master_key }) : ''}</li>)}</ul>
-          <ul>{impact.value.context_effects.map((effect, index) => <li key={index}>{effect.contract_id} · {effect.storage} · {effect.slot}</li>)}</ul>
-        </>}
+        </>} contracts={<><p>{t('b39.catalog.contractCount', { count: impact.value.affected_contracts })}</p>
+          <ul>{impact.value.context_effects.map((effect, index) => <li key={index}>{effect.contract_id}</li>)}</ul></>} />
+        }
       </div>
     </Dialog>
     {guard.confirmation}

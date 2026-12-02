@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '@/i18n';
 import { codeLabel } from '@/i18n/codes';
-import { api, describeError } from '@/lib/api';
+import { api, ApiError, describeError } from '@/lib/api';
 import { uuid } from '@/lib/uuid';
 import { refreshRevisionViews, useActiveRevision, useObjectStorage } from '@/lib/queries';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/form';
-import { Notice } from '@/components/ui/layout';
+import { Dialog } from '@/components/ui/dialog';
+import { PreviewContracts, PreviewSections } from '@/components/PreviewSections';
+import { Notice, PageHeader } from '@/components/ui/layout';
 import { ElapsedTime } from '@/components/ElapsedTime';
 import { titleKeyParts, titleLabel } from './titleLabel';
 import { catalogLabel, catalogValue, contextLabel } from './catalogLabels';
@@ -18,6 +19,7 @@ interface Mapping { mappings: Record<string, Target>; standalone: string[] }
 interface Finding { row: number; key?: string; standalone_key?: string; reasons: string[] }
 interface Preview {
   plan_id: string; plan_digest: string; at: string; counts: Record<string, number>;
+  affected_contracts?: string[];
   can_apply: boolean; mapping: Mapping; mapping_version: number; page: number; page_count: number; page_source_rows: number;
   contexts: { key: string; context: string; source_app: string }[];
   class_warnings?: { catalog_id: string; number: number; count: number }[];
@@ -34,6 +36,7 @@ interface SyncSession {
   preview: Page | null;
   complete: boolean;
   error: string;
+  needsRecheck?: boolean;
   message: string;
   work?: { token: string; startedAt: number };
   cancelToken?: string;
@@ -43,7 +46,7 @@ const date = (value?: string) => value ? new Date(value).toLocaleString('de-DE',
 const sessionKey = ['title-sync-session'] as const;
 const idle: SyncSession = { runId: '', requestId: '', expected: 0, preview: null, complete: false, error: '', message: '' };
 
-export function TitleSync({ catalogs }: { catalogs: SyncCatalog[] }) {
+export function TitleSync({ catalogs, page = false }: { catalogs: SyncCatalog[]; page?: boolean }) {
   const active = useActiveRevision();
   const rows = useObjectStorage();
   const cache = useQueryClient();
@@ -66,6 +69,14 @@ export function TitleSync({ catalogs }: { catalogs: SyncCatalog[] }) {
       previous?.work?.token === token ? { ...previous, ...patch, work: undefined } : previous);
   };
 
+  const refreshAfterFailure = async (failure: unknown, expected: number) => {
+    if (!(failure instanceof ApiError) || failure.status !== 409) return { error: describeError(failure), needsRecheck: false };
+    const { data: current } = await active.refetch();
+    const error = failure.code === 'active_revision_conflict' && current && current.revision !== expected
+      ? t('b39.preview.revisionConflict', { expected, current: current.revision }) : describeError(failure);
+    return { error, needsRecheck: true };
+  };
+
   const read = async (edit = false) => {
     const previous = cache.getQueryData<SyncSession>(sessionKey);
     if (previous?.work || previous?.cancelToken || (edit && (!preview || !mapping))) return;
@@ -74,7 +85,7 @@ export function TitleSync({ catalogs }: { catalogs: SyncCatalog[] }) {
     const expected = active.data?.revision ?? 0;
     const token = uuid();
     cache.setQueryData<SyncSession>(sessionKey, {
-      ...session, runId: id, expected, error: '', message: '', work: { token, startedAt: Date.now() },
+      ...session, runId: id, expected, error: '', message: '', needsRecheck: false, work: { token, startedAt: Date.now() },
     });
     try {
       const result = await api<Preview>('title-sync/preview', { method: 'POST', interactive: true, body: {
@@ -88,15 +99,14 @@ export function TitleSync({ catalogs }: { catalogs: SyncCatalog[] }) {
       if (!currentWork(token)) return;
       finish(token, { preview: page, complete: false, requestId: uuid() });
     } catch (failure) {
-      finish(token, { error: describeError(failure), ...(edit ? {} : { preview: null }) });
-      void cache.invalidateQueries({ queryKey: ['registry', 'active'] });
+      finish(token, { ...await refreshAfterFailure(failure, expected), ...(edit ? {} : { preview: null }) });
     }
   };
   useEffect(() => { setMappingEdit(null); setDevice(''); setChange(''); }, [session.requestId]);
 
   const apply = async () => {
     const previous = cache.getQueryData<SyncSession>(sessionKey);
-    if (!preview || dirty || !preview.can_apply || complete || legacyStandChanged
+    if (!preview || dirty || !preview.can_apply || complete || legacyStandChanged || session.needsRecheck
       || previous?.work || previous?.cancelToken) return;
     const token = uuid();
     cache.setQueryData<SyncSession>(sessionKey, {
@@ -115,8 +125,7 @@ export function TitleSync({ catalogs }: { catalogs: SyncCatalog[] }) {
       }
       await refreshRevisionViews(cache, 'catalog');
     } catch (failure) {
-      finish(token, { error: describeError(failure) });
-      void cache.invalidateQueries({ queryKey: ['registry', 'active'] });
+      finish(token, await refreshAfterFailure(failure, session.expected));
     }
   };
   const abort = async () => {
@@ -143,9 +152,27 @@ export function TitleSync({ catalogs }: { catalogs: SyncCatalog[] }) {
   const locked = busy || complete || (preview?.page ?? 1) > 1;
   const filtered = items.filter(row => (!device || row.catalog_id === device) && (!change || row.change === change));
   const contextName = (key: string) => { const target = mapping?.mappings[key]; const named = catalogs.find(c => c.catalog_id === target?.catalog_id); const row = preview?.contexts.find(row => row.key === key); return named ? catalogLabel(named) : row ? contextLabel(row.key) : t('b15.withoutContext'); };
-  const panel = open && <section aria-label={t('b17.sync')} className="min-w-0 space-y-4 rounded-lg border border-line bg-panel p-5">
-    <h2>{t('b17.sync')}</h2><p>{t('b17.syncDescription')}</p>
-    {preview && <>
+  const recheck = legacyStandChanged || session.needsRecheck || !preview || complete;
+  const trigger = <Button variant="primary" disabled={!session.runId && (!catalogs.length || !active.isSuccess)}
+    onClick={() => { if (session.runId) setOpen(true); else void read(); }}>{t(session.runId && !open ? 'b38.showSync' : 'b17.sync')}</Button>;
+  return <>
+    {page ? <PageHeader title={t('b39.nav.titleSync')} description={t('b17.syncDescription')} actions={trigger} /> : trigger}
+    <Dialog open={open} onOpenChange={setOpen} title={t('b17.sync')} description={t('b17.syncDescription')} size="xl" footer={<>
+      <Button disabled={session.cancelToken !== undefined} onClick={() => void abort()}>{t('b18.abort')}</Button>
+      <Button variant="primary" disabled={busy || (!recheck && (dirty || !preview?.can_apply || !items.length))}
+        onClick={() => recheck ? void read(dirty && !!preview && !complete) : void apply()}>
+        {t(recheck ? (complete ? 'b17.syncAgain' : 'b39.preview.retry') : 'b39.titleSync.save')}
+      </Button>
+    </>}>
+    <div className="space-y-4">
+    <div aria-live="polite">
+      {busy && <p role="status">{t('b18.busy')}</p>}
+      {error && <Notice tone="bad">{error}</Notice>}
+      {legacyStandChanged && preview && <Notice tone="warn">{t('b39.preview.outdated')}</Notice>}
+      {message && <Notice tone="ok">{message}</Notice>}
+    </div>
+    {work && <ElapsedTime key={work.token} since={work.startedAt} />}
+    {preview && <PreviewSections changes={<>
       <div className="flex flex-wrap gap-5"><dl className="flex flex-wrap gap-5">{['new', 'changed', 'unchanged', 'unmappable'].map(key => <div key={key}><dt>{t(`b17.diff.${key}`)}</dt><dd>{preview.counts[key] ?? 0}</dd></div>)}</dl><p>{t('b18.page', { page: preview.page, total: preview.page_count })}</p></div>
       <p>{t('b17.sourceAt', { at: date(preview.at) })}</p>
       <details open={dirty || !!preview.error_groups.length}><summary>{t('b17.mapping')}</summary><p>{t('b18.mappingHint')}</p>
@@ -158,14 +185,6 @@ export function TitleSync({ catalogs }: { catalogs: SyncCatalog[] }) {
         </fieldset>; })}
         <Button disabled={locked || !dirty} onClick={() => void read(true)}>{t('b17.checkMapping')}</Button>
       </details>
-      {!!preview.class_warnings?.length && <Notice tone="warn"><ul>{preview.class_warnings.map(row =>
-          <li key={`${row.catalog_id}:${row.number}`}>{t('b31.classes.tcFallback', { catalog: row.catalog_id, count: row.count, number: row.number })}</li>
-        )}</ul></Notice>}
-        {!!preview.error_groups.length && <section aria-label={t('b18.findings')}>{preview.error_groups.map((group, index) => <details key={index} onToggle={event => { const shown = event.currentTarget.open; setExpanded(previous => ({ ...previous, [index]: shown })); }}><summary>{contextName(group.context)} · {codeLabel(group.reason)} · {t('b18.findingCount', { n: group.count })}</summary>
-        {expanded[index] && <ul>{group.details.map((finding, i) => <li key={i}>{finding.key ? titleLabel({ key: finding.key }) : t('b18.sourceRow', { n: finding.row })}
-          {finding.standalone_key && group.reason === 'title_sync_variant_override' && <Button disabled={locked} onClick={() => { if (mapping) setMappingEdit({ ...mapping, standalone: [...mapping.standalone, finding.standalone_key!] }); }}>{t('b17.standalone')}</Button>}</li>)}</ul>}
-      </details>)}</section>}
-      <Notice tone="warn">{t('b18.tcWins')}</Notice>
       <div className="flex flex-wrap gap-4">
         <Field label={t('b18.changeFilter')}>{p => <Select {...p} value={change} onChange={e => setChange(e.target.value)}><option value="">{t('alpha10.catalog.all')}</option>{['new', 'changed', 'unchanged'].map(key => <option key={key} value={key}>{t(`b17.diff.${key}`)}</option>)}</Select>}</Field>
         <Field label={t('b18.column.device')}>{p => <Select {...p} value={device} onChange={e => setDevice(e.target.value)}><option value="">{t('b18.allDevices')}</option>{catalogs.map(c => <option key={c.catalog_id} value={c.catalog_id}>{catalogLabel(c)}</option>)}</Select>}</Field>
@@ -178,18 +197,18 @@ export function TitleSync({ catalogs }: { catalogs: SyncCatalog[] }) {
           <td className="p-2">{meta?.telemetry ? t('b18.sightings', { n: meta?.telemetry.seen_count }) : t('b18.empty')}</td><td className="p-2">{date(meta?.telemetry?.first_seen)}</td><td className="p-2">{date(meta?.telemetry?.last_seen)}</td><td className="p-2">{t(`b17.diff.${item.change}`)}</td>
         </tr>; })}</tbody>
       </table></div>{!filtered.length && !complete && <p>{t('b18.noRows')}</p>}
-    </>}
-    <div className="sticky bottom-0 z-10 space-y-3 border-t border-line bg-panel p-3">
-      <div className="flex flex-wrap gap-3">
-        <Button variant="primary" disabled={busy || dirty || !preview?.can_apply || !items.length || complete || legacyStandChanged} onClick={() => void apply()}>{t('b18.applyPage')}</Button>
-        <Button disabled={busy} onClick={() => void read()}>{t('b17.syncAgain')}</Button>
-        <Button onClick={() => setOpen(false)}>{t('alpha7.restart.close')}</Button>
-        <Button disabled={session.cancelToken !== undefined} onClick={() => void abort()}>{t('b18.abort')}</Button>
-      </div><div aria-live="polite">{busy && <p role="status">{t('b18.busy')}</p>}{error && <Notice tone="bad">{error}</Notice>}{message && <Notice tone="ok">{message}</Notice>}</div>
-      {work && <ElapsedTime key={work.token} since={work.startedAt} />}
+    </>} contracts={preview.affected_contracts && <PreviewContracts ids={preview.affected_contracts} config={active.data?.config} />} warnings={<>
+      {!!preview.class_warnings?.length && <Notice tone="warn"><ul>{preview.class_warnings.map(row =>
+        <li key={`${row.catalog_id}:${row.number}`}>{t('b31.classes.tcFallback', { catalog: row.catalog_id, count: row.count, number: row.number })}</li>
+      )}</ul></Notice>}
+      {!!preview.error_groups.length && <section aria-label={t('b18.findings')}>{preview.error_groups.map((group, index) => <details key={index} onToggle={event => { const shown = event.currentTarget.open; setExpanded(previous => ({ ...previous, [index]: shown })); }}><summary>{contextName(group.context)} · {codeLabel(group.reason)} · {t('b18.findingCount', { n: group.count })}</summary>
+        {expanded[index] && <ul>{group.details.map((finding, i) => <li key={i}>{finding.key ? titleLabel({ key: finding.key }) : t('b18.sourceRow', { n: finding.row })}
+          {finding.standalone_key && group.reason === 'title_sync_variant_override' && <Button disabled={locked} onClick={() => { if (mapping) setMappingEdit({ ...mapping, standalone: [...mapping.standalone, finding.standalone_key!] }); }}>{t('b17.standalone')}</Button>}</li>)}</ul>}
+      </details>)}</section>}
+      <Notice tone="warn">{t('b18.tcWins')}</Notice>
+    </>} />}
     </div>
-  </section>;
-  const host = document.getElementById('title-sync-panel');
-  return <><Button variant="primary" disabled={!session.runId && (!catalogs.length || active.data === undefined)}
-    onClick={() => { if (session.runId) setOpen(true); else void read(); }}>{t(session.runId && !open ? 'b38.showSync' : 'b17.sync')}</Button>{host && panel ? createPortal(panel, host) : panel}</>;
+    </Dialog>
+  </>;
+
 }

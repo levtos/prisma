@@ -1,7 +1,7 @@
 import { hasTranslation, t as uiText } from '@/i18n';
 import type { Json } from './json';
 import { coolDownRequests, reserveRequest } from './request-budget';
-import { assertIngressResponse, browserSession, SessionExpired } from './browser-session';
+import { browserSession, SessionExpired } from './browser-session';
 
 interface LoadMeasurement {
   metric: string;
@@ -41,6 +41,7 @@ export class ApiError extends Error {
   waitSeconds?: number;
   failureReason?: string;
   objectVersion?: { id: string; expected?: number | null; current?: number | null };
+  activeRevision?: { expected: number; current: number };
   beforeExecution = false;
   constructor(status: number, code: string, issues: Issue[], detail: string, changedEntries: ChangedEntry[] = []) {
     super(detail);
@@ -79,6 +80,8 @@ interface ErrorBody {
     object_id?: string;
     expected_version?: number | null;
     current_version?: number | null;
+    expected_revision?: number;
+    current_revision?: number;
   };
 }
 
@@ -111,13 +114,11 @@ async function request(path: string, options: RequestOptions, reserved = false):
   const method = options.method ?? 'GET';
   const concurrentDraftRead = options.concurrentDraftRead && method === 'GET' && /^registry\/drafts\/[^/]+$/.test(path);
   let response: Response;
-  const sessionDocument = browserSession.getDocumentVersion();
+  const session = browserSession.snapshotRequest();
   try {
     const send = async () => {
       if (!reserved) await reserveRequest(options.signal);
-      await browserSession.waitReady(options.signal);
-      options.signal?.throwIfAborted();
-      if (sessionDocument !== browserSession.getDocumentVersion()) throw new DOMException('old_document', 'AbortError');
+      await browserSession.waitReady(options.signal, session);
       const result = await fetch(`./api/v1/${path}`, {
         method,
         headers: {
@@ -130,13 +131,16 @@ async function request(path: string, options: RequestOptions, reserved = false):
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
         signal: options.signal,
       });
-      assertIngressResponse(result, sessionDocument);
-      if (concurrentDraftRead && browserSession.getSnapshot().blocked) throw new SessionExpired();
+      browserSession.assertResponse(result, session, 'info');
       return result;
     };
     response = concurrentDraftRead ? await send() : await browserSession.run(send, options.signal);
   } catch (error) {
-    if (error instanceof SessionExpired) throw new ApiError(error.status, 'ingress_session_expired', [], uiText('b22.connection.reload'));
+    if (error instanceof SessionExpired) {
+      const message = error.phase === 'reload' ? 'b22.connection.reload' :
+        method === 'GET' ? 'b39.connection.recovering' : 'b39.connection.checkWrite';
+      throw new ApiError(error.status, 'ingress_session_expired', [], uiText(message));
+    }
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
     throw new ApiError(0, 'network_error', [], uiText("lib.api.der_dienst_ist_nicht_erreichbar_793240"));
   }
@@ -152,6 +156,10 @@ async function request(path: string, options: RequestOptions, reserved = false):
     const details = body?.details;
     if (code === 'object_version_conflict' && details && !Array.isArray(details) && details.object_id) {
       error.objectVersion = { id: details.object_id, expected: details.expected_version, current: details.current_version };
+    }
+    if (code === 'active_revision_conflict' && details && !Array.isArray(details) &&
+      typeof details.expected_revision === 'number' && typeof details.current_revision === 'number') {
+      error.activeRevision = { expected: details.expected_revision, current: details.current_revision };
     }
     throw error;
   }
@@ -242,9 +250,10 @@ const MESSAGES: Record<string, string> = {
 export function describeError(error: unknown, fallback = uiText('alpha9.form.unavailable')): string {
   if (error instanceof ActionCancelled) return '';
   if (error instanceof ApiError) {
-    if (error.code === 'ingress_session_expired') return uiText('b22.connection.reload');
+    if (error.code === 'ingress_session_expired') return error.message;
     if (error.kind === 'auth') return uiText("lib.api.keine_berechtigung_fur_diese_aktion_a1a527");
     if (error.kind === 'rate_limited') return MESSAGES.rate_limited!;
+    if (error.activeRevision) return uiText('b39.preview.revisionConflict', error.activeRevision);
     if (error.objectVersion) {
       const { id, expected, current } = error.objectVersion;
       return uiText('b38.objects.versionConflict', { id, expected: expected ?? '–', current: current ?? '–' });

@@ -8,7 +8,11 @@ export const NAVIGATION: NavigationModule[] = [
     { to: '/templates/own', label: t('alpha7.nav.ownTemplates') },
     { to: '/templates/built-in', label: t('alpha7.nav.builtinTemplates') },
   ] },
-  { id: 'catalog-care', label: t('alpha10.catalog.navigation'), children: [{ to: '/catalog-care', label: t('b22.nav.allCatalogs') }] },
+  { id: 'catalog-care', label: t('alpha10.catalog.navigation'), children: [
+    { to: '/catalog-care', label: t('b22.nav.allCatalogs') },
+    { to: '/catalog-care/classes', label: t('b39.nav.classes') },
+    { to: '/catalog-care/title-sync', label: t('b39.nav.titleSync') },
+  ] },
   { id: 'sources', label: t('alpha7.nav.sources'), children: [
       { to: '/sources/devices', label: t('alpha7.nav.devices') },
       { to: '/sources/freshness', label: t('b4.title') },
@@ -28,7 +32,6 @@ export const NAVIGATION: NavigationModule[] = [
     { to: '/settings/notifications', label: t('alpha9.notifications.title') },
     { to: '/settings/retention', label: t('alpha9.retention.title') },
     { to: '/settings/operations', label: t('b26.operations.title') },
-    { to: '/settings/catalog-care', label: t('alpha10.catalog.navigation') },
     { to: '/settings/keys', label: t('alpha7.nav.keys') },
     { to: '/settings/log', label: t('alpha7.nav.log') },
     { to: '/settings/diagnostics', label: t('alpha7.nav.diagnostics') },

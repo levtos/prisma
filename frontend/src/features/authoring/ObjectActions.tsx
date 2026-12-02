@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Power, PowerOff, TextCursorInput } from 'lucide-react';
+import { Menu } from '@base-ui/react/menu';
+import { MoreHorizontal, Power, PowerOff, TextCursorInput } from 'lucide-react';
 import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { EditButton } from '@/components/EditButton';
@@ -24,10 +25,10 @@ export function patchObject(config: Registry, collection: string, key: string, i
   return { ...config, [collection]: asArray(config[collection]).map(row => isObject(row) && row[key] === id ? { ...row, ...patch, [key]: id } : row) };
 }
 
-export function ObjectActions({ collection, idKey, value, editing, onEdit, onSaved, onLocalPatch, config, rename = true, toggle = false, primary = false }: {
+export function ObjectActions({ collection, idKey, value, editing, onEdit, onSaved, onLocalPatch, config, rename = true, toggle = false, primary = false, menu = false }: {
   collection: string; idKey: string; value: JsonObject; editing: boolean;
   onEdit?: () => void | Promise<void>; onSaved?: () => void; onLocalPatch?: (patch: JsonObject) => void; config?: Registry;
-  rename?: boolean; toggle?: boolean; primary?: boolean;
+  rename?: boolean; toggle?: boolean; primary?: boolean; menu?: boolean;
 }) {
   const doc = useWorkingDocument();
   const caps = useCapabilities();
@@ -86,12 +87,27 @@ export function ObjectActions({ collection, idKey, value, editing, onEdit, onSav
     finally { setBusy(false); }
   };
   const disabled = busy || doc.starting || doc.saving;
+  const toggleLabel = t(value.enabled === false ? 'b22.object.enable' : 'b22.object.disable');
+  const menuItem = 'flex min-h-11 cursor-pointer items-center rounded-md px-3 py-2 text-sm outline-none data-highlighted:bg-raised';
   return <>
-    <div className="flex flex-nowrap items-center gap-2" aria-label={t('b22.object.actions')}>
+    {menu ? <Menu.Root>
+      <Menu.Trigger render={<Button size="icon" variant="ghost" disabled={disabled} aria-label={t('b39.contracts.rowActions', { name: objectName })} />}>
+        <MoreHorizontal size={18} aria-hidden="true" />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner align="end" sideOffset={4} className="z-30">
+          <Menu.Popup className="min-w-40 rounded-xl border border-line bg-panel p-1 shadow-pop">
+            {onEdit && <Menu.Item className={menuItem} onClick={() => void onEdit()}>{t('b22.object.edit')}</Menu.Item>}
+            {(editing || immediate) && rename && <Menu.Item className={menuItem} onClick={() => void begin('rename')}>{t('b22.object.rename')}</Menu.Item>}
+            {(editing || immediate) && toggle && <Menu.Item className={menuItem} onClick={() => void begin('toggle')}>{toggleLabel}</Menu.Item>}
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root> : <div className="flex flex-nowrap items-center gap-2" aria-label={t('b22.object.actions')}>
       {onEdit && (editing ? <Button variant={primary ? 'primary' : 'secondary'} disabled={disabled} onClick={() => void onEdit()}>{t('b22.object.finish')}</Button> : <EditButton variant={primary ? 'primary' : 'ghost'} disabled={disabled} onClick={() => void onEdit()} />)}
       {(editing || immediate) && rename && <Button disabled={disabled} aria-label={t('b22.object.rename')} onClick={() => void begin('rename')}><TextCursorInput size={16} aria-hidden="true" />{t('b22.object.rename')}</Button>}
       {(editing || immediate) && toggle && <Button disabled={disabled} aria-label={t(value.enabled === false ? 'b22.object.enable' : 'b22.object.disable')} onClick={() => void begin('toggle')}>{value.enabled === false ? <Power size={16} aria-hidden="true" /> : <PowerOff size={16} aria-hidden="true" />}{t(value.enabled === false ? 'b22.object.enable' : 'b22.object.disable')}</Button>}
-    </div>
+    </div>}
     {error && !renaming && <p role="alert">{error}</p>}
     <Dialog open={(editing || immediate) && renaming} onOpenChange={open => !open && renameGuard.requestClose()} title={t('b22.object.rename')} description={t('b22.object.renameHelp')} footer={<><Button disabled={busy} onClick={() => renameGuard.requestClose()}>{t('common.cancel')}</Button><Button variant="primary" disabled={busy || !name.trim() || name.trim() === str(opened?.payload.display_name ?? value.display_name)} onClick={submitRename}>{t(immediate ? 'b38.objects.preview' : onLocalPatch ? 'a2.edit.apply' : 'a2.edit.save')}</Button></>}>
       <EffectStrip effect={immediate ? 'catalog' : 'draft'} />

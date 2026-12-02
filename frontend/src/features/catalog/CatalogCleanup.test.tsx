@@ -25,16 +25,17 @@ it('names selected entries changed since preview and blocks another apply until 
   const dialog = await screen.findByRole('dialog');
   const confirmation = await within(dialog).findByRole('checkbox', { name: t('b20.cleanup.confirm', { n: 1 }) });
   await user.click(confirmation);
-  const apply = within(dialog).getByRole('button', { name: t('b20.cleanup.apply') });
+  const apply = within(dialog).getByRole('button', { name: 'Aufräumen' });
   await waitFor(() => expect(apply).toBeEnabled());
   await user.click(apply);
   expect(await within(dialog).findByText(t('b20.cleanup.changed'))).toBeVisible();
   expect(within(dialog).getByText('Synthetic Artist – Synthetic Changed Title')).toBeVisible();
-  expect(apply).toBeDisabled(); expect(confirmation).not.toBeChecked();
+  expect(within(dialog).queryByRole('button', { name: 'Aufräumen' })).not.toBeInTheDocument();
+  expect(confirmation).not.toBeChecked();
   expect(fake.calls.filter(call => call.path === 'catalogs/cleanup/apply')).toHaveLength(1);
-  await user.click(within(dialog).getByRole('button', { name: t('b20.cleanup.reload') }));
+  await user.click(within(dialog).getByRole('button', { name: t('b39.preview.check') }));
   await waitFor(() => expect(within(dialog).queryByText(t('b20.cleanup.changed'))).not.toBeInTheDocument());
-  expect(apply).toBeDisabled();
+  expect(within(dialog).getByRole('button', { name: 'Aufräumen' })).toBeDisabled();
 });
 
 it('offers filtered bulk selection for unclear rows but never selects protected rows and requires confirmation', async () => {
@@ -57,12 +58,12 @@ it('offers filtered bulk selection for unclear rows but never selects protected 
   const protectedBox = within(dialog).getByRole('checkbox', { name: /Synthetic protected title/ });
   expect(protectedBox).toBeDisabled(); expect(protectedBox).not.toBeChecked();
   expect(within(dialog).getByRole('checkbox', { name: /Synthetic unclear title/ })).not.toBeChecked();
-  const apply = within(dialog).getByRole('button', { name: t('b20.cleanup.apply') });
-  expect(apply).toBeDisabled();
+  expect(within(dialog).getByRole('button', { name: 'Aufräumen' })).toBeDisabled();
   await user.selectOptions(within(dialog).getByLabelText(t('b20.cleanup.kind')), 'unclear');
   await user.click(within(dialog).getByRole('checkbox', { name: t('b20.cleanup.one') }));
   await user.click(within(dialog).getByRole('button', { name: t('b20.cleanup.selectFiltered') }));
   await waitFor(() => expect(within(dialog).getByRole('checkbox', { name: /Synthetic unclear title/ })).toBeChecked());
+  const apply = within(dialog).getByRole('button', { name: 'Aufräumen' });
   expect(protectedBox).not.toBeChecked(); expect(apply).toBeDisabled();
   const previewCalls = fake.calls.filter(call => call.path === 'catalogs/cleanup/preview');
   expect(previewCalls.at(-1)?.body).toMatchObject({ select_filtered: true, filters: { kind: 'unclear', one: true, unmaintained: true } });

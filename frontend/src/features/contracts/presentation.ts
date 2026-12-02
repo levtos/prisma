@@ -90,6 +90,20 @@ export function contractValue(envelope: Envelope | null, fields: Record<string, 
   return Object.entries(envelope.fields).filter(([name, field]) => fields[name]?.technical !== true && !technicalValue(name, field)).map(([name, field]) => `${Object.keys(envelope.fields).length > 1 ? `${fieldLabel(name)}: ` : ''}${contractFieldValue(typeId, name, field, fields[name])}`).join(' · ');
 }
 
+/** A sustained row keeps its last evaluation revision after a catalog-only commit. */
+export function currentContractEnvelope(
+  candidate: Envelope | undefined,
+  headRevision: number | undefined,
+  liveRevision: number | null,
+  rows: boolean,
+): Envelope | null {
+  if (!candidate || headRevision === undefined) return null;
+  if (rows && liveRevision !== null) {
+    return headRevision === liveRevision && candidate.registry_revision <= headRevision ? candidate : null;
+  }
+  return candidate.registry_revision === headRevision ? candidate : null;
+}
+
 export const CONTRACT_CATEGORIES = ['healthy', 'degraded', 'unknown', 'off', 'draft'] as const;
 export type ContractCategory = typeof CONTRACT_CATEGORIES[number];
 

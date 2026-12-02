@@ -19,7 +19,7 @@ import { useWorkingDocument } from '@/features/authoring/WorkingDocument';
 import { DraftEditor } from '@/features/authoring/DraftEditor';
 import { BindingEditor, CatalogEditor, DependencyEditor, EntityPicker, SourceEditor, sourceCast } from '@/editors/RegistryObjects';
 import { clone, deepEqual, isObject, setAt, type JsonObject } from '@/lib/json';
-import { useActiveRevision, useCapabilities } from '@/lib/queries';
+import { useActiveRevision, useCapabilities, useObjectStorage } from '@/lib/queries';
 import { DeviceWizard } from './DeviceWizard';
 import { CalendarSourceDialog } from './CalendarSourceDialog';
 import { CalendarSourceStatus } from './CalendarSourceStatus';
@@ -64,6 +64,7 @@ function Collection({ name, idKey, singular, make, render, subtitle, usage, onMo
   const doc = useWorkingDocument();
   const active = useActiveRevision();
   const issues = useAllIssues();
+  const rowsMode = useObjectStorage();
   const config = src.config ?? {};
   const ha = useHaCatalog(name === 'sources');
   const list = useMemo(() => asArray(config[name]).filter(isObject), [config, name]);
@@ -79,7 +80,7 @@ function Collection({ name, idKey, singular, make, render, subtitle, usage, onMo
   const items = list.map((item, index) => ({
     key: String(index),
     label: name === 'sources' ? str(item.display_name) || ha.entities.find(entity => asArray(config.bindings).filter(isObject).some(binding => binding.source_id === item.source_id && isObject(binding.adapter) && binding.adapter.ha_entity_id === entity.entity_id))?.display_name || str(item[idKey]) : str(item[idKey]),
-    sub: name === 'sources' ? `${str(item[idKey])} · ${freshnessLabel(config, item)}` : subtitle(item),
+    sub: name === 'sources' ? `${rowsMode ? '' : `${str(item[idKey])} · `}${freshnessLabel(config, item)}` : subtitle(item),
     errors: issues.filter((i) => i.path === `/${name}/${index}` || i.path.startsWith(`/${name}/${index}/`)).length,
   })).filter(item => { if (name !== 'sources') return true; const source = list[Number(item.key)]!; const selection = asObject(source.freshness_selection); return (!templateFilter || selection.template_id === templateFilter || selection.comparison_template_id === templateFilter) && (!deviationsOnly || freshnessLabel(config, source).includes(uiText('b4.differs'))); });
   const add = () => {
@@ -131,6 +132,8 @@ function Collection({ name, idKey, singular, make, render, subtitle, usage, onMo
 
   const kind = OBJECT_COLLECTIONS.find(field => field.collection === name)?.kind;
   const objectTarget = kind && editor?.original ? { kind, id: str(editor.original[idKey]) } : undefined;
+  const details = current && <fieldset disabled className="min-w-0">{render(current, `/${name}/${selected}`, () => undefined, config)}</fieldset>;
+  const technical = rowsMode && (name === 'sources' || name === 'bindings');
   return (
     <>
       {name !== 'sources' && <PageHeader title={uiText(`alpha7.nav.${name}`)} description={uiText(`alpha9.pages.${name}`)} actions={<Button variant="primary" disabled={doc.starting || doc.saving || src.loading || !active.isSuccess} disabledReason={uiText('alpha7.copy.inProgress')} onClick={add}>{uiText(`alpha9.actions.add${name === 'bindings' ? 'Binding' : name === 'catalogs' ? 'Catalog' : 'Dependency'}`)}</Button>} />}
@@ -144,7 +147,7 @@ function Collection({ name, idKey, singular, make, render, subtitle, usage, onMo
         onSelect={(key) => setSelected(Number(key))}
         onAdd={undefined}
         addLabel={uiText("features.sources.SourcesPage.v0_hinzufugen_198d5a", { v0: (singular) })}
-        empty={<Empty title={uiText("features.sources.SourcesPage.v0_wahlen_24a7a9", { v0: (singular) })}>{src.editable ? uiText("features.sources.SourcesPage.wahlen_sie_links_einen_eintrag_oder_legen_sie_mi_17add4") : uiText("features.sources.SourcesPage.wahlen_sie_links_einen_eintrag_zur_ansicht_257139")}</Empty>}
+        empty={<Empty title={uiText("features.sources.SourcesPage.v0_wahlen_24a7a9", { v0: (singular) })}>{uiText('b39.source.select')}</Empty>}
       >
         {current && selected !== null && (
           <div className="flex flex-col gap-5">
@@ -156,16 +159,12 @@ function Collection({ name, idKey, singular, make, render, subtitle, usage, onMo
             </div>
             <div className="text-xs text-muted">{usage(current, config)}</div>
             {activeSource && activeCalendar && !editor && <CalendarSourceStatus sourceId={str(activeSource.source_id)} config={active.data?.config} focus={filterParams.get('panel') === 'calendar'} onEdit={beginEdit} />}
-            {!activeCalendar && sourceBindings.length > 0 && <ul className="space-y-1">{sourceBindings.map(binding => <li key={str(binding.binding_id)}><ObjectReadLink to={bindingHref(str(binding.binding_id))}>{str(binding.display_name) || uiText('a2.read.viewBinding')}</ObjectReadLink></li>)}</ul>}
+            {(!activeCalendar || rowsMode) && sourceBindings.length > 0 && <section><h3 className="mb-1 font-medium">{uiText('alpha7.nav.bindings')}</h3><ul className="space-y-1">{sourceBindings.map(binding => <li key={str(binding.binding_id)}><ObjectReadLink to={bindingHref(str(binding.binding_id))}>{str(binding.display_name) || uiText('a2.read.viewBinding')}</ObjectReadLink></li>)}</ul></section>}
             {name === 'bindings' && !!str(current.source_id) && <ObjectReadLink to={sourceHref(str(current.source_id))}>{uiText('a2.read.viewSource')}</ObjectReadLink>}
-            {activeSource?.origin === 'manual' ? <>
-              <ManualSourcePanel key={str(current.source_id)} sourceId={str(current.source_id)} />
-              <Collapsible title={uiText('alpha9.manual.configuration')}><fieldset disabled className="min-w-0">
-              {render(current, `/${name}/${selected}`, () => undefined, config)}
-            </fieldset></Collapsible>
-            </> : <><fieldset disabled className="min-w-0">
-              {render(current, `/${name}/${selected}`, () => undefined, config)}
-            </fieldset></>}
+            {activeSource?.origin === 'manual' && <ManualSourcePanel key={str(current.source_id)} sourceId={str(current.source_id)} />}
+            {technical || activeSource?.origin === 'manual'
+              ? <Collapsible title={uiText(technical ? 'b39.source.details' : 'alpha9.manual.configuration')}>{details}</Collapsible>
+              : details}
           </div>
         )}
       </MasterDetail>

@@ -10,7 +10,9 @@ import { EffectStrip } from '@/features/authoring/DraftEditor';
 import { useEditorGuard } from '@/features/authoring/EditorGuard';
 import { deepEqual } from '@/lib/json';
 import { Field, Input, Select } from '@/components/ui/form';
-import { Notice, Spinner } from '@/components/ui/layout';
+import { ElapsedTime } from '@/components/ElapsedTime';
+import { PreviewSections } from '@/components/PreviewSections';
+import { Notice } from '@/components/ui/layout';
 import { titleLabel } from './titleLabel';
 import type { Catalog } from './CatalogPage';
 
@@ -23,6 +25,7 @@ export function CatalogCleanup({ catalog }: { catalog: Catalog }) {
   const [open, setOpen] = useState(false); const [plan, setPlan] = useState<Plan | null>(null);
   const [filters, setFilters] = useState(initialFilters);
   const [selected, setSelected] = useState<string[]>([]); const [reset, setReset] = useState(true);
+  const [started, setStarted] = useState(Date.now);
   const [checked, setChecked] = useState(''); const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [result, setResult] = useState('');
   const [requestId, setRequestId] = useState(''); const sequence = useRef(0);
@@ -30,9 +33,10 @@ export function CatalogCleanup({ catalog }: { catalog: Catalog }) {
   const guard = useEditorGuard(open && !result && (selected.length > 0 || !reset || confirmed || !deepEqual(filters, initialFilters)), () => {
     setOpen(false); setFilters(initialFilters); setSelected([]); setReset(true); setConfirmed(false); sequence.current++;
   }, busy);
-  const key = JSON.stringify([selected, reset]);
+  const key = JSON.stringify([filters, selected, reset]);
+  const canApply = !busy && checked === key && !error && (selected.length > 0 || reset);
   const inspect = async (fresh = false, offset = 0, selectFiltered = false) => {
-    const seq = ++sequence.current; setBusy(true); setError(''); setChangedEntries([]); setConfirmed(false); setChecked('');
+    const seq = ++sequence.current; setStarted(Date.now()); setBusy(true); setError(''); setChangedEntries([]); setConfirmed(false); setChecked('');
     try {
       const answer = await api<Plan>('catalogs/cleanup/preview', { method: 'POST', interactive: true, body: {
         catalog_id: catalog.catalog_id, definition_version: catalog.version,
@@ -41,13 +45,13 @@ export function CatalogCleanup({ catalog }: { catalog: Catalog }) {
         offset, select_filtered: selectFiltered, reset_counters: reset,
       } });
       if (seq !== sequence.current) return;
-      setPlan(answer); setSelected(answer.selected); setChecked(JSON.stringify([answer.selected, answer.reset_counters])); setRequestId(uuid());
+      setPlan(answer); setSelected(answer.selected); setChecked(JSON.stringify([filters, answer.selected, answer.reset_counters])); setRequestId(uuid());
     } catch (failure) { if (seq === sequence.current) setError(describeError(failure)); }
     finally { if (seq === sequence.current) setBusy(false); }
   };
   const apply = async () => {
-    if (!plan || !confirmed || checked !== key || busy) return;
-    setBusy(true); setError('');
+    if (!plan || !confirmed || !canApply) return;
+    setStarted(Date.now()); setBusy(true); setError('');
     try {
       const answer = await api<{ removed: number; reset_counters: boolean }>('catalogs/cleanup/apply', { method: 'POST', interactive: true, body: { plan_id: plan.plan_id, plan_digest: plan.plan_digest, request_id: requestId, confirmed: true } });
       setResult(t(answer.reset_counters ? 'b20.cleanup.done' : 'b20.cleanup.removed', { n: answer.removed })); setPlan(null); setConfirmed(false);
@@ -58,17 +62,16 @@ export function CatalogCleanup({ catalog }: { catalog: Catalog }) {
   return <>
     <Button onClick={() => { setOpen(true); setResult(''); setPlan(null); setSelected([]); void inspect(true); }}>{t('b20.cleanup.title')}</Button>
     <Dialog open={open} onOpenChange={value => !value && guard.requestClose()} title={t('b20.cleanup.title')} footer={<>
-      <Button disabled={busy} onClick={() => guard.requestClose()}>{t('common.cancel')}</Button>
-      <Button disabled={busy} onClick={() => void inspect(true)}>{t('b20.cleanup.reload')}</Button>
-      <Button disabled={busy || !plan} onClick={() => void inspect()}>{t('b20.cleanup.preview')}</Button>
-      <Button variant="danger" disabled={busy || !plan || !confirmed || checked !== key || !!error || (!selected.length && !reset)} onClick={() => void apply()}>{t('b20.cleanup.apply')}</Button>
+      {!result && <Button disabled={busy} onClick={() => guard.requestClose()}>{t('common.cancel')}</Button>}
+      {canApply && plan ? <Button variant="danger" disabled={!confirmed} onClick={() => void apply()}>{t('b39.cleanup.apply')}</Button> :
+        <Button variant="primary" disabled={busy} onClick={() => result ? guard.requestClose() : void inspect(!plan || !!error)}>{t(result ? 'alpha7.restart.close' : 'b39.preview.check')}</Button>}
     </>}>
       <EffectStrip effect="catalog" />
       <div className="space-y-4">
-        <Notice tone="warn">{t('b20.cleanup.explain')}</Notice>
-        {busy && <Spinner />}{error && <Notice tone="bad">{error}</Notice>}{result && <Notice tone="info">{result}</Notice>}
+        {busy && <div role="status">{t('b39.cleanup.busy')} <ElapsedTime since={started} /></div>}{error && <Notice tone="bad">{error}</Notice>}{result && <Notice tone="info">{result}</Notice>}
         {changedEntries.length > 0 && <Notice tone="warn"><p>{t('b20.cleanup.changed')}</p><ul>{changedEntries.map(row => <li key={row.identity}>{titleLabel(row)}</li>)}</ul></Notice>}
         {plan && <>
+          <h3 className="font-semibold">{t('b39.cleanup.selection')}</h3>
           <p>{t('b20.cleanup.counts', { total: plan.total, transition: plan.counts.transition ?? 0, unclear: plan.counts.unclear ?? 0, protected: plan.counts.protected ?? 0 })}</p>
           <div className="grid gap-3 md:grid-cols-2">
             <Field label={t('b20.cleanup.kind')}>{p => <Select {...p} value={filters.kind} onChange={e => setFilters({ ...filters, kind: e.target.value })}><option value="">{t('b20.cleanup.all')}</option>{['transition', 'unclear', 'protected'].map(kind => <option key={kind} value={kind}>{t(`b20.cleanup.${kind}`)}</option>)}</Select>}</Field>
@@ -78,15 +81,19 @@ export function CatalogCleanup({ catalog }: { catalog: Catalog }) {
           </div>
           <label className="block"><input type="checkbox" checked={filters.one} onChange={e => setFilters({ ...filters, one: e.target.checked })} /> {t('b20.cleanup.one')}</label>
           <label className="block"><input type="checkbox" checked={filters.unmaintained} onChange={e => setFilters({ ...filters, unmaintained: e.target.checked })} /> {t('b20.cleanup.unmaintained')}</label>
-          <Button disabled={busy} onClick={() => void inspect()}>{t('b20.cleanup.filter')}</Button>
           <Button disabled={busy} onClick={() => void inspect(false, 0, true)}>{t('b20.cleanup.selectFiltered')}</Button>
           <Button disabled={busy} onClick={() => { setSelected([]); setConfirmed(false); }}>{t('b20.cleanup.clear')}</Button>
           <p>{t('b20.cleanup.selection', { n: selected.length, filtered: plan.filtered })}</p>
           <ul className="max-h-80 space-y-2 overflow-auto">{plan.items.map(row => <li key={row.identity}><label><input type="checkbox" disabled={busy || row.protected} checked={selected.includes(row.identity)} onChange={e => { setSelected(e.target.checked ? [...selected, row.identity] : selected.filter(id => id !== row.identity)); setConfirmed(false); }} /> {titleLabel({ key: row.key })} · {t(`b20.cleanup.${row.kind}`)} · {t('b20.cleanup.observations', { n: row.seen_count })}</label></li>)}</ul>
           <Button disabled={busy} onClick={() => void inspect(false, 0)}>{t('alpha10.catalog.first')}</Button>
           <Button disabled={busy || plan.next_offset === null} onClick={() => void inspect(false, plan.next_offset ?? 0)}>{t('alpha10.catalog.next')}</Button>
-          <label className="block"><input type="checkbox" checked={reset} disabled={busy} onChange={e => { setReset(e.target.checked); setConfirmed(false); }} /> {t('b20.cleanup.reset', { n: plan.catalog_count, before: plan.counters_before })}</label>
-          <label className="block"><input type="checkbox" checked={confirmed} disabled={busy || checked !== key || !!error} onChange={e => setConfirmed(e.target.checked)} /> {t('b20.cleanup.confirm', { n: selected.length })}</label>
+          {!busy && checked !== key && <Notice tone="warn">{t('b39.preview.outdated')}</Notice>}
+          <PreviewSections changes={<>
+            <p className="font-medium">{t('b39.cleanup.effects')}</p>
+            <p>{t('b39.cleanup.impact', { count: selected.length })}</p>
+            <label className="block"><input type="checkbox" checked={reset} disabled={busy} onChange={e => { setReset(e.target.checked); setConfirmed(false); }} /> {t('b20.cleanup.reset', { n: plan.catalog_count, before: plan.counters_before })}</label>
+          <label className="block"><input type="checkbox" checked={confirmed} disabled={!canApply} onChange={e => setConfirmed(e.target.checked)} /> {t('b20.cleanup.confirm', { n: selected.length })}</label>
+          </>} warnings={<Notice tone="warn">{t('b20.cleanup.explain')}</Notice>} />
         </>}
       </div>
     </Dialog>

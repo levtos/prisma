@@ -9,10 +9,12 @@ import { sourceHref } from '@/features/authoring/ObjectReadLinks';
 export function contractCounts(config: Registry | null | undefined, envelopes: Record<string, Envelope> | null) {
   const contracts = asArray(config?.contracts).filter(isObject);
   const enabled = contracts.filter(contract => contract.enabled !== false);
+  const categories = envelopes === null ? null : enabled.map(contract => contractState(envelopes[str(contract.contract_id)] ?? null, true).category);
   return {
     active: enabled.length,
-    healthy: envelopes === null ? null : enabled.filter(contract => contractState(envelopes[str(contract.contract_id)] ?? null, true).category === 'healthy').length,
-    degraded: envelopes === null ? null : enabled.filter(contract => contractState(envelopes[str(contract.contract_id)] ?? null, true).category === 'degraded').length,
+    healthy: categories?.filter(category => category === 'healthy').length ?? null,
+    degraded: categories?.filter(category => category === 'degraded').length ?? null,
+    unknown: categories?.filter(category => category === 'unknown').length ?? null,
     off: contracts.length - enabled.length,
   };
 }

@@ -1,10 +1,11 @@
 import { t as uiText } from '@/i18n';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { PageLoading } from '@/components/PageLoading';
 import { SetupWizard } from '@/setup/SetupWizard';
 import { setupRequest, type SetupStatus } from '@/setup/setup';
 import { Workbench } from '@/Workbench';
 import { ConnectionNotice } from '@/components/ConnectionNotice';
+import { browserSession, SessionExpired } from '@/lib/browser-session';
 
 /**
  * The setup status is asked first: before an installation identity exists only
@@ -17,7 +18,10 @@ export function App() {
   const [manual, setManual] = useState(false);
   const [error, setError] = useState('');
 
+  const { recoveries } = useSyncExternalStore(browserSession.subscribe, browserSession.getSnapshot);
   useEffect(() => {
+    if (status) return;
+    setError('');
     let cancelled = false;
     setupRequest<SetupStatus>('status')
       .then((value) => {
@@ -25,13 +29,13 @@ export function App() {
         setStatus(value);
         setWizard(value.phase !== 'completed' || !value.onboarding_complete);
       })
-      .catch(() => {
-        if (!cancelled) setError(uiText("App.einrichtungsstatus_nicht_erreichbar_weboberflach_04e47b"));
+      .catch(failure => {
+        if (!cancelled && !(failure instanceof SessionExpired)) setError(uiText("App.einrichtungsstatus_nicht_erreichbar_weboberflach_04e47b"));
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [recoveries, status]);
 
   if (error) {
     return (
@@ -46,6 +50,7 @@ export function App() {
     return (
       <main className="mx-auto max-w-2xl p-10">
         <PageLoading loading={!error} />
+        <ConnectionNotice />
       </main>
     );
   }

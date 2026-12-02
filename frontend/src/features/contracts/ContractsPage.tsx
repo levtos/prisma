@@ -18,9 +18,9 @@ import { DraftEditor, useEditorBase } from '@/features/authoring/DraftEditor';
 import { setAt, isObject } from '@/lib/json';
 import { useLive } from '@/lib/live-context';
 import type { Envelope } from '@/lib/types';
-import { useActiveRevision, useCapabilities } from '@/lib/queries';
+import { useActiveRevision, useCapabilities, useObjectStorage } from '@/lib/queries';
 import { useHaCatalog } from '@/features/sources/useHaCatalog';
-import { CONTRACT_CATEGORIES, contractState, contractSources, contractTitle, contractValue, fieldsForContract, type ContractCategory } from './presentation';
+import { CONTRACT_CATEGORIES, contractState, contractSources, contractTitle, contractValue, currentContractEnvelope, fieldsForContract, type ContractCategory } from './presentation';
 import { ContractStateChip } from './ContractStateChip';
 import { DeviceWizard } from '@/features/sources/DeviceWizard';
 import { CategoryBadge, CategorySelect, RoomBadge, useEditorial } from '@/features/editorial/Editorial';
@@ -30,6 +30,7 @@ import { SourceProblems } from './SourceProblems';
 import { groupedInputs } from './presentation';
 import { fieldLabel } from '@/i18n/codes';
 import { NO_ROOM, groupItems, roomKey, type Category, type Room } from '@/features/editorial/model';
+import './contracts-list.css';
 
 export function ContractsTabs() {
   return null;
@@ -39,6 +40,7 @@ interface Row {
   id: string;
   name: string;
   type: string;
+  template: string;
   version: number;
   enabled: boolean;
   envelope: Envelope | null;
@@ -110,6 +112,7 @@ export default function ContractsPage() {
   const [params, setParams] = useSearchParams();
   const live = useLive();
   const active = useActiveRevision();
+  const rowsMode = useObjectStorage();
   const caps = useCapabilities();
   const ha = useHaCatalog(asArray(src.config?.bindings).filter(isObject).some(binding => isObject(binding.adapter) && String(binding.adapter.kind).startsWith('ha_')));
   const navigate = useNavigate();
@@ -123,6 +126,7 @@ export default function ContractsPage() {
   const [enabledFilter, setEnabledFilter] = route.field<'all' | 'on' | 'off'>('enabled', ['active', 'healthy', 'degraded'].includes(overviewFilter ?? '') ? 'on' : overviewFilter === 'off' ? 'off' : 'all');
   const [healthFilter, setHealthFilter] = route.field<'all' | ContractCategory>('health', CONTRACT_CATEGORIES.includes(overviewFilter as ContractCategory) ? overviewFilter as ContractCategory : 'all');
   const [creating, setCreating] = useState(false);
+  const [moreFilters, setMoreFilters] = useState(false);
   const requested = useRef(false);
   const start = () => setCreating(true);
   useEffect(() => {
@@ -140,36 +144,48 @@ export default function ContractsPage() {
     const id = str(c.contract_id);
     const activeContract = activeContracts.find(item => item.contract_id === id);
     const candidate = live.contracts?.[id];
-    const envelope = activeContract && candidate && candidate.registry_revision === active.data?.revision ? candidate : null;
+    const envelope = activeContract ? currentContractEnvelope(candidate, active.data?.revision, live.registryRevision, rowsMode) : null;
     return {
       id,
       category: metadata.item({ kind: 'contract', id }).category,
       room: metadata.item({ kind: 'contract', id }).room,
       name: contractTitle(c),
       type: str(c.type_id),
+      template: src.types.find(item => item.type_id === c.type_id && item.type_version === c.type_version)?.displayName || str(c.type_id),
       version: Number(c.type_version),
       enabled: c.enabled !== false,
       envelope,
-      value: contractValue(envelope, activeContract ? fieldsForContract(activeContract, active.data?.config ?? null, activeTypes) : {}),
+      value: rowsMode && !envelope && c.enabled !== false
+        ? uiText(live.contracts === null || live.registryRevision !== active.data?.revision ? 'b39.contracts.updating' : 'b39.contracts.noValue')
+        : contractValue(envelope, activeContract ? fieldsForContract(activeContract, active.data?.config ?? null, activeTypes) : {}),
       source: groupedInputs(contractSources(id, src.config, ha.entities)).map(source => source.name).join(', ') || uiText('alpha7.contract.noSource'),
       sourceInputs: groupedInputs(contractSources(id, src.config, ha.entities)),
-      draftOnly: src.source === 'draft' && active.data !== undefined && !activeContract,
+      draftOnly: !rowsMode && src.source === 'draft' && active.data !== undefined && !activeContract,
       stale: live.stale || live.registryRevision !== active.data?.revision,
     };
   });
-  const typeOptions = [...new Set(rows.map((r) => r.type))].sort();
+  const typeOptions = [...new Map(rows.map(row => [row.type, row.template])).entries()]
+    .sort((left, right) => left[1].localeCompare(right[1], 'de'));
+  const term = search.trim().toLocaleLowerCase('de');
+  const matchFields = (row: Row) => !term ? [] : [
+    ['alpha7.contract.name', row.name],
+    ['b39.contracts.identifier', row.id],
+    ['a2.read.template', `${row.template} ${row.type}`],
+    ['alpha7.contract.source', row.source],
+    ['alpha9.room.label', row.room.name],
+  ].filter(([, value]) => value?.toLocaleLowerCase('de').includes(term)).map(([label]) => uiText(label!));
   const filtered = rows.filter(
     (r) =>
       (!categoryFilter || r.category === categoryFilter) && (!roomFilter || roomKey(r.room) === roomFilter) &&
-      (!search || `${r.name} ${r.id} ${r.type} ${r.source} ${r.room.name}`.toLocaleLowerCase('de').includes(search.toLocaleLowerCase('de'))) &&
+      (!term || matchFields(r).length > 0) &&
       (!typeFilter || r.type === typeFilter) &&
       (enabledFilter === 'all' || (enabledFilter === 'on') === r.enabled) &&
-      (healthFilter === 'all' || contractState(r.envelope, r.enabled, r.draftOnly).category === healthFilter),
+      (healthFilter === 'all' || (rowsMode && healthFilter === 'draft') || contractState(r.envelope, r.enabled, r.draftOnly).category === healthFilter),
   );
 
   const roomOptions = [...new Map(rows.map(row => [roomKey(row.room), row.room])).entries()];
   const groups = groupItems(filtered, row => groupBy === 'category' ? row.category : groupBy === 'room' ? roomKey(row.room) : 'all');
-  const columns = [
+  const legacyColumns = [
     col.display({ id: 'actions', header: uiText('b22.object.actions'), cell: cell => { const object = configured.find(row => row.contract_id === cell.row.original.id)!; return <div onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}><ObjectActions collection="contracts" idKey="contract_id" value={object} editing={false} toggle onEdit={() => navigate(`/contracts/view/${encodeURIComponent(cell.row.original.id)}?edit=1`)} /></div>; } }),
     col.accessor(row => row.name || row.id, { id: 'name', header: uiText('alpha7.contract.name'), cell: cell => <div className="min-w-0"><Link to={`/contracts/view/${encodeURIComponent(cell.row.original.id)}`} title={cell.row.original.id} className="block whitespace-normal font-medium hover:text-fg [overflow-wrap:anywhere]" onClick={event => event.stopPropagation()}>{cell.getValue()}</Link></div> }),
     col.accessor('category', { header: uiText('alpha9.category.label'), cell: cell => <CategoryBadge category={cell.getValue()} /> }),
@@ -178,12 +194,41 @@ export default function ContractsPage() {
     col.accessor(row => row.envelope?.contract_health ?? '', { id: 'state', header: uiText('alpha7.contract.state'), cell: cell => <ContractStateChip envelope={cell.row.original.envelope} enabled={cell.row.original.enabled} draftOnly={cell.row.original.draftOnly} stale={cell.row.original.stale} /> }),
     col.accessor('source', { header: uiText('alpha7.contract.source'), cell: cell => <div className="flex flex-col gap-2" onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>{cell.row.original.sourceInputs.length ? cell.row.original.sourceInputs.map(input => <div key={`${input.kind}:${input.id}`}><span className="text-xs text-muted">{uiText(`beta16.inputs.${input.kind}`)}: </span><Link to={input.href} aria-label={uiText('beta16.inputs.link', { name: input.name, kind: uiText(`beta16.inputs.${input.kind}`) })} className="hover:underline">{input.name}</Link>{input.members.length > 1 && <details><summary>{uiText('b22.inputs.count', { count: input.members.length })}</summary><ul>{input.members.map(member => <li key={member.ref}>{fieldLabel(member.inputName)}</li>)}</ul></details>}</div>) : cell.getValue()}</div> }),
   ];
+  const columns = rowsMode ? [
+    col.accessor(row => row.name || row.id, {
+      id: 'name', header: uiText('alpha7.contract.name'), cell: ({ row }) => {
+        const { id, name, sourceInputs } = row.original;
+        const matched = matchFields(row.original);
+        return <div className="min-w-0">
+          <Link to={`/contracts/view/${encodeURIComponent(id)}`} className="block whitespace-normal font-medium [overflow-wrap:anywhere] hover:underline" onClick={event => event.stopPropagation()}>{name || id}</Link>
+          <p className="mt-1 text-xs text-muted">{uiText('b39.contracts.inputs', { count: sourceInputs.length })}</p>
+          {matched.length > 0 && <p className="mt-1 text-xs text-muted">{uiText('b39.contracts.match', { fields: matched.join(', ') })}</p>}
+        </div>;
+      },
+    }),
+    legacyColumns[4]!,
+    legacyColumns[5]!,
+    legacyColumns[3]!,
+    col.display({
+      id: 'actions', header: uiText('b22.object.actions'), cell: ({ row }) => {
+        const id = row.original.id;
+        const value = configured.find(object => object.contract_id === id)!;
+        return <div onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
+          <ObjectActions collection="contracts" idKey="contract_id" value={value} editing={false} toggle menu onEdit={() => navigate(`/contracts/view/${encodeURIComponent(id)}?edit=1`)} />
+        </div>;
+      },
+    }),
+  ] : legacyColumns;
+  const healthSelect = <Field label={uiText('alpha7.contract.state')}>{props => <Select {...props} className="w-full max-w-48" value={healthFilter === 'draft' && rowsMode ? 'all' : healthFilter} onChange={(e) => setHealthFilter(e.target.value as typeof healthFilter)}>
+    <option value="all">{uiText('features.contracts.ContractsPage.jede_gesundheit_b848a7')}</option>
+    {CONTRACT_CATEGORIES.filter(category => !rowsMode || category !== 'draft').map(category => <option key={category} value={category}>{uiText(`alpha7.contract.state.${category === 'degraded' ? 'limited' : category}`)}</option>)}
+  </Select>}</Field>;
 
   return (
     <>
-      <PageHeader
-        title={uiText("features.contracts.ContractsPage.contracts_definitionen_499616")}
-        description={uiText('alpha9.pages.contracts')}
+      <PageHeader pinAction={rowsMode}
+        title={uiText(rowsMode ? 'b39.contracts.mine' : 'features.contracts.ContractsPage.contracts_definitionen_499616')}
+        description={uiText(rowsMode ? 'b39.contracts.intro' : 'alpha9.pages.contracts')}
         actions={
           <Button variant="primary" disabled={doc.starting || src.loading || !active.isSuccess} disabledReason={uiText('alpha7.copy.inProgress')} onClick={start}>
             <Plus size={15} /> {uiText("features.contracts.ContractsPage.neue_instanz_e3e518")}</Button>
@@ -194,10 +239,13 @@ export default function ContractsPage() {
       <ReadOnlyNotice what={uiText("features.contracts.ContractsPage.contract_instanzen_1a0c12")} />
       <PanelLayout view="contracts"><LayoutPanel id="filters" title={uiText("features.contracts.ContractsPage.filter_638e24")}><Panel>
         <div className="flex flex-wrap items-end gap-3 p-3">
-          <div className="relative min-w-56 flex-1">
+          <div className="relative min-w-0 flex-1 basis-56">
             <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" />
-            <Input aria-label={uiText("features.contracts.ContractsPage.contracts_suchen_453163")} className="pl-8" placeholder={uiText("features.contracts.ContractsPage.suchen_nach_id_name_typ_43b8d8")} value={search} onChange={(e) => setSearch(e.target.value)} />
+            <Input aria-label={uiText("features.contracts.ContractsPage.contracts_suchen_453163")} className="pl-8" placeholder={uiText(rowsMode ? 'b39.contracts.search' : 'features.contracts.ContractsPage.suchen_nach_id_name_typ_43b8d8')} value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
+          {rowsMode && healthSelect}
+          {rowsMode && <Button aria-expanded={moreFilters} onClick={() => setMoreFilters(!moreFilters)}>{uiText('b39.moreFilters')}</Button>}
+          {(!rowsMode || moreFilters) && <>
           <div className="w-48"><CategorySelect value={categoryFilter} onChange={setCategoryFilter} all /></div>
           <Field label={uiText('alpha9.room.label')}>{props => <Select {...props} className="w-48" value={roomFilter} onChange={event => setRoomFilter(event.target.value)}><option value="">{uiText('alpha9.room.all')}</option>{roomOptions.map(([key, room]) => <option key={key} value={key}>{room.mode === 'none' ? uiText('alpha9.room.none') : room.name}</option>)}</Select>}</Field>
           <Field label={uiText("features.contracts.ContractsPage.aktivierung_90ba1a")}>{props => <Select {...props} aria-label={uiText("features.contracts.ContractsPage.aktivierung_90ba1a")} className="w-40" value={enabledFilter} onChange={(e) => setEnabledFilter(e.target.value as typeof enabledFilter)}>
@@ -207,31 +255,33 @@ export default function ContractsPage() {
           </Select>}</Field>
           <Field label={uiText("features.contracts.ContractsPage.typ_1b0241")}>{props => <Select {...props} aria-label={uiText("features.contracts.ContractsPage.typ_1b0241")} className="w-52" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
             <option value="">{uiText("features.contracts.ContractsPage.alle_typen_83162a")}</option>
-            {typeOptions.map((t) => (
-              <option key={t} value={t}>{t}</option>
+            {typeOptions.map(([id, label]) => (
+              <option key={id} value={id}>{rowsMode ? label : id}</option>
             ))}
           </Select>}</Field>
-          <Field label={uiText("features.contracts.ContractsPage.gesundheit_1c7f2f")}>{props => <Select {...props} aria-label={uiText("features.contracts.ContractsPage.gesundheit_1c7f2f")} className="w-44" value={healthFilter} onChange={(e) => setHealthFilter(e.target.value as typeof healthFilter)}>
+          {!rowsMode && <Field label={uiText("features.contracts.ContractsPage.gesundheit_1c7f2f")}>{props => <Select {...props} aria-label={uiText("features.contracts.ContractsPage.gesundheit_1c7f2f")} className="w-44" value={healthFilter} onChange={(e) => setHealthFilter(e.target.value as typeof healthFilter)}>
             <option value="all">{uiText("features.contracts.ContractsPage.jede_gesundheit_b848a7")}</option>
             {CONTRACT_CATEGORIES.map(category => <option key={category} value={category}>{uiText(`alpha7.contract.state.${category === 'degraded' ? 'limited' : category}`)}</option>)}
-          </Select>}</Field>
+          </Select>}</Field>}
           <Field label={uiText('alpha9.editorial.group')}>{props => <Select {...props} className="w-52" value={groupBy} onChange={event => setGroupBy(event.target.value as typeof groupBy)}><option value="none">{uiText('alpha9.editorial.noGrouping')}</option><option value="category">{uiText('alpha9.category.group')}</option><option value="room">{uiText('alpha9.room.group')}</option></Select>}</Field>
+          </>}
         </div>
       </Panel></LayoutPanel><LayoutPanel id="instances" title={uiText("features.contracts.ContractsPage.contract_instanzen_1a0c12")}><Panel>
         {src.loading && configured.length === 0 ? (
           <Spinner />
         ) : (
-          <div>{(groups.length ? groups : [['empty', []] as [string, Row[]]]).map(([key, members]) => <section key={key}>
+          <div className={rowsMode ? 'contract-list' : undefined}>{(groups.length ? groups : [['empty', []] as [string, Row[]]]).map(([key, members]) => <section key={key}>
             {groupBy !== 'none' && members[0] && <h2 className="border-b border-line bg-raised px-4 py-3">{groupBy === 'category' ? <CategoryBadge category={members[0].category} /> : <RoomBadge room={members[0].room} />}</h2>}
           <DataTable
             caption={uiText("features.contracts.ContractsPage.contract_instanzen_1a0c12")}
+            className={rowsMode ? 'contract-list-table' : undefined}
             data={members}
             columns={columns}
             getRowId={(r) => r.id}
             onRowClick={(r) => navigate(`/contracts/view/${encodeURIComponent(r.id)}`)}
             empty={
               <Empty title={rows.length === 0 ? uiText("features.contracts.ContractsPage.noch_keine_contract_instanzen_c7f1ae") : uiText("features.contracts.ContractsPage.keine_treffer_6df7e9")}>
-                {rows.length === 0 ? uiText("features.contracts.ContractsPage.legen_sie_in_einem_draft_die_erste_instanz_an_od_1842ad") : uiText("features.contracts.ContractsPage.filter_oder_suche_anpassen_3493b0")}
+                {rows.length === 0 ? uiText(rowsMode ? 'b39.contracts.empty' : "features.contracts.ContractsPage.legen_sie_in_einem_draft_die_erste_instanz_an_od_1842ad") : uiText("features.contracts.ContractsPage.filter_oder_suche_anpassen_3493b0")}
               </Empty>
             }
           /></section>)}</div>

@@ -20,9 +20,9 @@ export function PanelHeader({ title, aside, description }: { title: ReactNode; a
   );
 }
 
-export function PageHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({ title, description, actions, pinAction = false }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; pinAction?: boolean }) {
   return (
-    <header data-page-header className="mb-5 flex flex-wrap items-end justify-between gap-3 pr-12">
+    <header data-page-header className={cn('mb-5 gap-3 pr-12', pinAction ? 'grid grid-cols-[minmax(0,1fr)_auto] items-start' : 'flex flex-wrap items-end justify-between')}>
       <div className="flex min-w-0 items-center gap-4">
         <HerdFigure />
         <div>

@@ -4,6 +4,7 @@ import { ElapsedTime } from '@/components/ElapsedTime';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { Dialog } from '@/components/ui/dialog';
+import { PreviewSections } from '@/components/PreviewSections';
 import { Notice } from '@/components/ui/layout';
 import type { EditorialEntry } from '@/features/editorial/model';
 import { DiffView } from '@/features/registry/DiffView';
@@ -36,16 +37,18 @@ export function saveBatch(preview: BatchPreview, requestId: string, confirmReten
   });
 }
 
-export function BatchSaveDialog({ edit, revision, onClose, onSaved }: {
+export function BatchSaveDialog({ edit, revision, onClose, onSaved, onRecheck }: {
   edit: BatchEdit;
   revision: number;
   onClose: () => void;
   onSaved: () => void;
+  onRecheck?: () => void;
 }) {
   const cache = useQueryClient();
   const [preview, setPreview] = useState<BatchPreview | null>(null);
   const [error, setError] = useState('');
   const [issues, setIssues] = useState<Issue[]>([]);
+  const [conflict, setConflict] = useState(false);
   const [saving, setSaving] = useState(false);
   const [checking, setChecking] = useState(true);
   const [confirmed, setConfirmed] = useState(false);
@@ -53,6 +56,10 @@ export function BatchSaveDialog({ edit, revision, onClose, onSaved }: {
   const [requestId] = useState(uuid);
 
   const handleError = (failure: unknown) => {
+    if (failure instanceof ApiError && failure.status === 409) {
+      setConflict(true);
+      void refreshRevisionViews(cache, 'both');
+    }
     if (failure instanceof ApiError && failure.issues.length) setIssues(failure.issues);
     else setError(describeError(failure));
   };
@@ -83,15 +90,15 @@ export function BatchSaveDialog({ edit, revision, onClose, onSaved }: {
   return <Dialog open onOpenChange={shown => !shown && !saving && onClose()} title={t('b38.batch.title')}
     description={t('b38.batch.description')} size="lg" footer={<>
       <Button disabled={saving} onClick={onClose}>{t('common.cancel')}</Button>
-      <Button variant="primary" disabled={!preview || saving || !!preview.retention_shortening.length && !confirmed}
-        onClick={() => void save()}>{t('b38.objects.save')}</Button>
+      {conflict && onRecheck ? <Button variant="primary" onClick={onRecheck}>{t('b39.preview.retry')}</Button> :
+        <Button variant="primary" disabled={!preview || saving || conflict || !!preview.retention_shortening.length && !confirmed}
+          onClick={() => void save()}>{t('b38.objects.save')}</Button>}
     </>}>
     {(checking || saving) && <p role="status">{t(checking ? 'b38.objects.previewing' : 'b38.objects.saving')} <ElapsedTime since={started} /></p>}
-    {preview && <>
+    {preview && <PreviewSections changes={<>
       <DiffView diff={preview.diff} config={config ?? {}} />
       {preview.catalog_entries > 0 && <p>{t('b38.batch.entries', { count: preview.catalog_entries })}</p>}
-      {preview.retention_shortening.length > 0 && <Checkbox label={t('b38.batch.retention')} checked={confirmed} onCheckedChange={setConfirmed} />}
-    </>}
+    </>} contracts={<p>{t('b39.catalog.contractCount', { count: preview.diff.affected_contracts.length })}</p>} warnings={preview.retention_shortening.length > 0 ? <Checkbox label={t('b38.batch.retention')} checked={confirmed} onCheckedChange={setConfirmed} /> : null} />}
     {issues.length > 0 && <IssueList issues={issues} config={config} />}
     {error && <Notice tone="bad">{error}</Notice>}
   </Dialog>;

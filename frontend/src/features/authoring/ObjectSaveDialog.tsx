@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button';
 import { ElapsedTime } from '@/components/ElapsedTime';
 import { uuid } from '@/lib/uuid';
 import { Dialog } from '@/components/ui/dialog';
+import { PreviewSections } from '@/components/PreviewSections';
+import { fieldLabel } from '@/i18n/codes';
 import { Notice } from '@/components/ui/layout';
 import { describeError } from '@/lib/api';
 import { refreshRevisionViews } from '@/lib/queries';
@@ -63,13 +65,14 @@ export function ObjectSaveDialog({ item, onClose, onSaved }: { item: PlannedObje
     >
       <div className="space-y-3 text-sm">
         {state === 'previewing' && <p role="status">{t('b38.objects.previewing')}</p>}
-        {preview && <>
+        {preview && <PreviewSections changes={<>
           <p>{t(`b38.objects.operation.${preview.operation}`)}</p>
-          {preview.changed_fields.length > 0 && <p>{t('b38.objects.fields', { fields: preview.changed_fields.join(', ') })}</p>}
+          {preview.changed_fields.length > 0 && <p>{t('b38.objects.fields', { fields: preview.changed_fields.map(fieldLabel).join(', ') })}</p>}
+        </>} contracts={<>
           <p>{preview.affected_count === 0 ? t('b38.objects.noneAffected') : t('b38.objects.affected', { count: preview.affected_count })}</p>
           {shown.length > 0 && <ul className="list-disc pl-5">{shown.map(id => <li key={id}><code>{id}</code></li>)}</ul>}
           {preview.affected_count > shown.length && <p className="text-muted">{t('b38.objects.more', { count: preview.affected_count - shown.length })}</p>}
-        </>}
+        </>} />}
         {state === 'saving' && <p role="status">{t('b38.objects.savingDetail')}</p>}
         {state !== 'ready' && <ElapsedTime since={started} />}
         {error && <Notice tone="bad">{error}</Notice>}

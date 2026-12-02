@@ -21,8 +21,8 @@ import { DraftEditor, EffectStrip } from '@/features/authoring/DraftEditor';
 import { clone, deepEqual, isObject, setAt, type JsonObject } from '@/lib/json';
 import type { Registry } from '@/lib/types';
 import { useLive } from '@/lib/live-context';
-import { useActiveRevision, useCapabilities } from '@/lib/queries';
-import { contractSources, contractTitle, fieldsForContract } from './presentation';
+import { useActiveRevision, useCapabilities, useObjectStorage } from '@/lib/queries';
+import { contractSources, contractTitle, currentContractEnvelope, fieldsForContract } from './presentation';
 import { ContractSummary } from './ContractSummary';
 import { DeviceWizard } from '@/features/sources/DeviceWizard';
 import { EditorialPanel } from '@/features/editorial/Editorial';
@@ -41,6 +41,7 @@ export default function ContractDetailPage() {
   const doc = useWorkingDocument();
   const live = useLive();
   const active = useActiveRevision();
+  const rowsMode = useObjectStorage();
   const caps = useCapabilities();
   const navigate = useNavigate();
   const location = useLocation();
@@ -55,9 +56,9 @@ export default function ContractDetailPage() {
   const index = list.findIndex((c) => str(c.contract_id) === contractId);
   const contract = index >= 0 ? list[index]! : null;
   const activeContract = asArray(active.data?.config?.contracts).filter(isObject).find(item => item.contract_id === contractId);
-  const draftOnly = src.source === 'draft' && active.data !== undefined && !activeContract;
+  const draftOnly = !rowsMode && src.source === 'draft' && active.data !== undefined && !activeContract;
   const candidate = live.contracts?.[contractId];
-  const envelope = activeContract && candidate && candidate.registry_revision === active.data?.revision ? candidate : null;
+  const envelope = activeContract ? currentContractEnvelope(candidate, active.data?.revision, live.registryRevision, rowsMode) : null;
 
   const beginEdit = () => {
     if (!src.config || !contract) return;
@@ -127,22 +128,28 @@ export default function ContractDetailPage() {
   const displayFields = activeContract ? fieldsForContract(activeContract, active.data?.config ?? null, activeTypes) : {};
   const activeType = activeTypes.find(item => item.type_id === activeContract?.type_id && item.type_version === activeContract?.type_version);
 
+  const secondary = <>
+    {!editor && rowsMode && <ObjectActions key={contractId} collection="contracts" idKey="contract_id" value={contract} editing={false} toggle menu />}
+    {asObject(typeEntry?.parameterSchema?.properties).wake_settings && <Button disabled={doc.starting || doc.saving} onClick={() => setWakeBase(src.config)}>{uiText('b22.wake.edit')}</Button>}
+    <ContractExport contractId={contractId} source={src.source === 'draft' ? 'draft' : 'active'} />
+    <Button size="sm" onClick={() => navigate(`/settings/diagnostics?contract=${encodeURIComponent(contractId)}`)}><Stethoscope size={14} /> {uiText('features.contracts.ContractDetailPage.diagnose_64dd65')}</Button>
+  </>;
+  const activation = draftOnly ? <Badge tone="info">{uiText('alpha7.contract.state.draft')}</Badge> : <Badge>{uiText(enabled ? 'features.contracts.ContractDetailPage.aktiviert_acb27b' : 'features.contracts.ContractDetailPage.deaktiviert_10f33e')}</Badge>;
+
   return (
     <>
       <ObjectReadBack fallback={{ to: '/contracts/list/all', label: uiText('features.contracts.ContractDetailPage.alle_contracts_67b49f') }} />
-      <PageHeader
+      <PageHeader pinAction={rowsMode}
         title={<span className="block whitespace-normal [overflow-wrap:anywhere]" title={contractId}>{str(contract.display_name) || contractId}</span>}
         description={uiText('alpha9.pages.contract')}
         actions={
           <>
-            {!editor && <ObjectActions key={contractId} collection="contracts" idKey="contract_id" value={contract} editing={false} onEdit={beginEdit} primary />}
-            {asObject(typeEntry?.parameterSchema?.properties).wake_settings && <Button disabled={doc.starting || doc.saving} onClick={() => setWakeBase(src.config)}>{uiText('b22.wake.edit')}</Button>}
-            {draftOnly ? <Badge tone="info">{uiText('alpha7.contract.state.draft')}</Badge> : <Badge>{enabled ? uiText("features.contracts.ContractDetailPage.aktiviert_acb27b") : uiText("features.contracts.ContractDetailPage.deaktiviert_10f33e")}</Badge>}
-            <ContractExport contractId={contractId} source={src.source === 'draft' ? 'draft' : 'active'} />
-            <Button size="sm" onClick={() => navigate(`/settings/diagnostics?contract=${encodeURIComponent(contractId)}`)}><Stethoscope size={14} /> {uiText("features.contracts.ContractDetailPage.diagnose_64dd65")}</Button>
+            {!editor && (rowsMode ? <Button variant="primary" onClick={beginEdit}>{uiText('b22.object.edit')}</Button> : <ObjectActions key={contractId} collection="contracts" idKey="contract_id" value={contract} editing={false} onEdit={beginEdit} primary />)}
+            {!rowsMode && <>{activation}{secondary}</>}
           </>
         }
       />
+      {rowsMode && <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div>{activation}</div><div className="flex flex-wrap gap-2">{secondary}</div></div>}
       {wakeBase && typeEntry?.parameterSchema && <WakePlanningDialog base={wakeBase} contractId={contractId} parameterSchema={typeEntry.parameterSchema} onClose={() => setWakeBase(null)} />}
       <ReadOnlyNotice what={uiText("features.contracts.ContractDetailPage.contract_konfiguration_d1e14f")} />
       <EditorialPanel object={{ kind: 'contract', id: contractId }} />
@@ -163,8 +170,8 @@ export default function ContractDetailPage() {
             ) : envelope ? (
               <ContractSummary envelope={envelope} stale={live.stale || live.registryRevision !== active.data?.revision} fields={displayFields} config={active.data?.config ?? null} machine={activeType?.machine ?? false} contracts={live.contracts} />
             ) : (
-              <Empty title={uiText("features.contracts.ContractDetailPage.kein_live_zustand_85efdc")}>
-                {live.contracts === null ? uiText("features.contracts.ContractDetailPage.es_wurde_noch_kein_snapshot_empfangen_e56b2e") : uiText("features.contracts.ContractDetailPage.der_aktive_stand_enthalt_diesen_contract_nicht_e_15aef3")}
+              <Empty title={uiText(rowsMode ? (live.contracts === null || live.registryRevision !== active.data?.revision ? 'b39.contracts.updating' : 'b39.contracts.noValue') : 'features.contracts.ContractDetailPage.kein_live_zustand_85efdc')}>
+                {rowsMode ? null : live.contracts === null ? uiText("features.contracts.ContractDetailPage.es_wurde_noch_kein_snapshot_empfangen_e56b2e") : uiText("features.contracts.ContractDetailPage.der_aktive_stand_enthalt_diesen_contract_nicht_e_15aef3")}
               </Empty>
             ),
           },
