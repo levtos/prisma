@@ -95,7 +95,7 @@ it('keeps the catalog view between pages and shows the selected rows behind the 
       <Workbench onSetup={() => {}} live={idleLive()} />
     </QueryClientProvider>);
     const user = userEvent.setup();
-    const reviewed = await screen.findByRole('button', { name: 'Geprüft', exact: true });
+    const reviewed = await screen.findByRole('button', { name: 'Geprüft' });
     await user.click(reviewed);
     expect(reviewed).toHaveAttribute('aria-pressed', 'true');
     await user.click(await screen.findByRole('checkbox', { name: 'Titel auswählen: Synthetic Paper Planet' }));
@@ -108,7 +108,7 @@ it('keeps the catalog view between pages and shows the selected rows behind the 
     await user.click(navigation.getByRole('link', { name: 'Titel abgleichen' }));
     expect(await screen.findByRole('heading', { name: 'Titel abgleichen', level: 1 })).toBeVisible();
     await user.click(navigation.getByRole('link', { name: t('b22.nav.allCatalogs') }));
-    expect(await screen.findByRole('button', { name: 'Geprüft', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('button', { name: 'Geprüft' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Bearbeiten (0)' })).toBeDisabled();
   } finally {
     sessionStorage.removeItem('wuschel.catalogCareView');

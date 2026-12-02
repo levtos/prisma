@@ -7,6 +7,8 @@
 - Meine Verträge passen ins schmale Home-Assistant-Seitenpanel. Die Liste zeigt Wert, Zustand, Bereich, Quellenanzahl und den Grund eines Suchtreffers. Quellen und Verknüpfungen führen gezielt zu ihren Einstellungen.
 - Klassen-Umzug, Titelabgleich und Katalogpflege zeigen Änderungen vor dem Speichern. Aufräumen und Bereichs-Reparatur zeigen Auswahl, Auswirkungen und den nächsten Schritt nach einem Konflikt.
 
+- Läuft die Home-Assistant-Sitzung im Hintergrund ab, prüft Wuschel beim Zurückkehren die Verbindung und lädt die Ansichten neu. Gesendete Änderungen werden dabei nicht erneut ausgeführt.
+
 ## 1.0.0b38 - Objektweises Speichern
 
 - Die Oberfläche nutzt `react-router` 7.18.7. Das behebt zwei Sicherheitshinweise (GHSA-2rq8-3rm6-2w8f, GHSA-qhgm-jj2j-75wj). [#236](https://github.com/Levtos/wuschel/issues/236)

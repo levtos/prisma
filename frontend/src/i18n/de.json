@@ -29,6 +29,8 @@
   "b39.scope.busy": "Wuschel gleicht die Bereiche ab …",
   "b39.catalog.reviewed": "Geprüft",
   "b39.cleanup.apply": "Aufräumen",
+  "b39.connection.recovering": "Wuschel prüft die Verbindung automatisch …",
+  "b39.connection.checkWrite": "Die Verbindung war unterbrochen. Prüfe danach, ob deine Änderung gespeichert wurde.",
   "b39.moreFilters": "Weitere Filter",
   "b39.preview.changes": "Was ändert sich?",
   "b39.preview.contracts": "Betroffene Verträge",
