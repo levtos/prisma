@@ -18,7 +18,7 @@ import { Notice } from '@/components/ui/layout';
 interface Catalog { catalog_id: string; version: number }
 interface Mapping { catalog_id: string; definition_version: number; scope: string; profile: string }
 interface Preview {
-  import_id: string; plan_digest?: string; already_applied: boolean;
+  import_id: string; preview_id?: string; plan_digest?: string; already_applied: boolean;
   contexts: { key: string; context: string; source_app?: string }[];
   report: { input_rows: number; target_entries: number; additional_forms_created: number; additional_forms_skipped: number; error_count: number; outcomes: Record<string, number>; errors: { row: number; key?: string; reasons: string[] }[] };
   unresolved: string[]; conflicts?: string[];
@@ -44,7 +44,7 @@ export function TitleImport() {
   const [batch, setBatch] = useState<{ edit: BatchEdit; revision: number } | null>(null);
   const [started, setStarted] = useState(Date.now);
   const catalogs = useQuery({ queryKey: ['managed-catalogs'], queryFn: () => api<Catalog[]>('catalogs'), enabled: open });
-  const body = { source_text: text, mappings, excluded_rows: excludedRows, resolutions, expected_active_revision: active.data?.revision ?? 0 };
+  const body = { source_text: text, mappings, excluded_rows: excludedRows, resolutions, expected_active_revision: active.data?.revision ?? 0, ...(rows ? { apply_to_active: true } : {}) };
   const key = JSON.stringify(body); const latest = useRef(key); latest.current = key;
   const current = !!preview && checked === key;
   const check = async () => {
@@ -53,18 +53,16 @@ export function TitleImport() {
       const result = await api<Preview>('title-import/preview', { method: 'POST', interactive: true, body });
       if (token !== sequence.current || latest.current !== submitted) return;
       setPreview(result); setChecked(submitted); requestId.current = uuid();
+      if (rows && result.preview_id) setBatch({ edit: { title_import: { preview_id: result.preview_id } }, revision: body.expected_active_revision });
     } catch (failure) { if (token === sequence.current) { setError(describeError(failure)); setChecked(''); void cache.invalidateQueries({ queryKey: ['registry', 'active'] }); } }
     finally { if (token === sequence.current) setBusy(false); }
   };
   const save = async () => {
     if (!preview || !current || preview.already_applied || preview.unresolved.length) return;
-    if (rows) {
-      setBatch({ edit: { title_import: { ...body, plan_digest: preview.plan_digest } }, revision: body.expected_active_revision });
-      return;
-    }
+    if (rows) return;
     setBusy(true); setError('');
     try {
-      const result = await api<Draft | Preview>('title-import/stage', { method: 'POST', interactive: true, body: { ...body, plan_digest: preview.plan_digest, request_id: requestId.current } });
+      const result = await api<Draft | Preview>('title-import/stage', { method: 'POST', interactive: true, body: { ...(preview.preview_id ? { preview_id: preview.preview_id } : { ...body, plan_digest: preview.plan_digest }), request_id: requestId.current } });
       if ('already_applied' in result) { setPreview(result); return; }
       await cache.invalidateQueries({ queryKey: ['registry', 'drafts'] }); doc.requestOpen(result);
       setOpen(false); navigate(`/changes/drafts/${encodeURIComponent(result.draft_id)}`);
@@ -75,7 +73,7 @@ export function TitleImport() {
     <Button onClick={() => setOpen(true)}>{t('b15.import')}</Button>
     <Dialog open={open} onOpenChange={value => { if (!busy) setOpen(value); }} title={t('b15.import')} footer={<>
       <Button disabled={busy || !text} onClick={() => void check()}>{t('b15.check')}</Button>
-      <Button variant="primary" disabled={busy || !current || !preview || preview.already_applied || preview.unresolved.length > 0} onClick={() => void save()}>{t(rows ? 'b38.objects.preview' : 'b15.stage')}</Button>
+      {!rows && <Button variant="primary" disabled={busy || !current || !preview || preview.already_applied || preview.unresolved.length > 0} onClick={() => void save()}>{t('b15.stage')}</Button>}
     </>}>
       <div className="space-y-4">
         <p>{t('b15.description')}</p><Notice tone="info">{t(rows ? 'b38.batch.description' : 'b15.draftOnly')}</Notice>

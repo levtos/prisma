@@ -87,11 +87,7 @@ async def test_class_move_writes_the_new_catalog_version_in_one_save_during_play
             "/api/v1/registry/batch/preview",
             json={
                 "expected_active_revision": runtime.state.active_revision,
-                "portable": {
-                    "package": result["package"],
-                    "resolutions": result["resolutions"],
-                    "plan_digest": result["preview"]["plan_digest"],
-                },
+                "portable": {"preview_id": result["preview"]["preview_id"]},
             },
             headers=headers,
         )

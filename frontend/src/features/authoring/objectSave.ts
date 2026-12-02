@@ -29,6 +29,7 @@ export interface ObjectPreview {
   operation: 'create' | 'update' | 'delete';
   row_version: number | null;
   changed_fields: string[];
+  field_changes?: { field: string; before: unknown; after: unknown }[];
   affected_contracts: string[];
   affected_count: number;
   findings: unknown[];

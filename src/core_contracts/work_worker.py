@@ -123,7 +123,8 @@ class WorkerRuntime(Runtime):
         restored = await super()._portable_numbers(request, package)
         # Preview and stage need only the captured state from this point.
         # The serial writer rechecks the draft and catalog versions at publication.
-        await self.read_snapshot.aclose()
+        if not self.store.object_storage:
+            await self.read_snapshot.aclose()
         return restored
 
     async def submit(self, operation: str, payload: Any = None) -> Any:
@@ -197,6 +198,10 @@ async def run(
     plan_kind = {
         "catalogs/cleanup/preview": "catalog_cleanup",
         "title-sync/preview": "title_sync",
+        "portable/preview": "package_save",
+        "title-import/preview": "package_save",
+        "catalogs/classes/migration": "package_save",
+        "catalogs/scope/preview": "package_save",
     }.get(path)
     key = None
     titles: dict[str, Any] | None = None
@@ -336,6 +341,13 @@ async def run(
                         artifact = None
                         if response.status < 400 and plan_kind is not None and plans:
                             key, artifact = next(iter(plans.items()))
+                            plan_info = (plan_kind, key)
+                        if (
+                            response.status < 400
+                            and plan_kind == "package_save"
+                            and runtime.package_previews
+                        ):
+                            (_, key), artifact = next(iter(runtime.package_previews.items()))
                             plan_info = (plan_kind, key)
                         commit = None
                         if response.status < 400 and runtime.prepared_work is not None:

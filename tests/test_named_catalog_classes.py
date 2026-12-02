@@ -328,9 +328,13 @@ async def test_publish_new_class_in_selected_contract_and_ha_projection(
     assert projection["primary_field"] == "value"
     assert projection["old_fields"] == ["value"]
     assert set(projection["fields"]) == {"value", "offset"}
-    draft = await stage(
-        runtime, result["package"], result["preview"], resolutions=result["resolutions"]
+    staged = await client.post(
+        "/api/v1/portable/stage",
+        headers=headers,
+        json={"preview_id": result["preview"]["preview_id"], "request_id": str(uuid4())},
     )
+    draft = await staged.json()
+    assert staged.status == 200, draft
     assert runtime.config.contracts[0].type_version == 1
     await activate_draft(runtime, draft)
     selected, sibling = runtime.config.contracts

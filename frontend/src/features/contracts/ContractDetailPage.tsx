@@ -217,11 +217,11 @@ export default function ContractDetailPage() {
       />
       {editor && <DraftEditor objectTarget={{ kind: 'contract', id: contractId }} base={editor.base} input={editor.config} dirty={!deepEqual(editor.base, editor.config)} plan={() => ({ config: editor.config })} onClose={() => setEditor(null)} onSaved={() => { if (!editingContract) navigate('/contracts/list/all'); }} size="xl" title={uiText('a2.read.editContract')} footer={editingContract && <>
         <Button size="sm" variant="danger" onClick={() => setRemoving(true)}><Trash2 size={14} /> {uiText('features.contracts.ContractDetailPage.entfernen_382837')}</Button>
-        <ObjectActions key={contractId} collection="contracts" idKey="contract_id" value={editingContract} editing onLocalPatch={patch => apply(c => setAt(c, editingPointer, { ...editingContract, ...patch }))} config={editor.config} toggle />
+        <ObjectActions key={contractId} collection="contracts" idKey="contract_id" value={editingContract} editing rename={false} onLocalPatch={patch => apply(c => setAt(c, editingPointer, { ...editingContract, ...patch }))} config={editor.config} toggle />
       </>}>
         {editingContract ? <>
           <p className="text-sm text-muted">{uiText('a2.read.calculationInTemplate')}{' '}<ContractTemplateLink contract={editingContract} config={editor.config} />{' '}{uiText('a2.read.changeTemplateVersion')}</p>
-          <ContractEditor value={editingContract} pointer={editingPointer} types={alternatives} refs={refs} refreshSources={refreshSources} onChange={next => apply(c => ({ ...setAt(c, editingPointer, next), ...(next.refresh_plan !== undefined ? { config_schema_version: Math.max(2, Number(c.config_schema_version ?? 1)) } : {}) }))} onAddDevice={setDeviceInput} />
+          <ContractEditor identityLocked value={editingContract} pointer={editingPointer} types={alternatives} refs={refs} refreshSources={refreshSources} onChange={next => apply(c => ({ ...setAt(c, editingPointer, next), ...(next.refresh_plan !== undefined ? { config_schema_version: Math.max(2, Number(c.config_schema_version ?? 1)) } : {}) }))} onAddDevice={setDeviceInput} />
           <OpeningHeartbeatSettings config={editor.config} contract={editingContract} onChange={(sourceIndex, interval) => apply(c => { const source = asObject(asArray(c.sources)[sourceIndex]); return setAt(c, `/sources/${sourceIndex}`, ownRule(source, { ...effectiveRule(c, source), interval_s: interval })); })} />
         </> : <p>{uiText('a2.edit.removalPending')}</p>}
       </DraftEditor>}

@@ -173,7 +173,7 @@ async def test_migrated_workbench_keeps_the_committed_revision(
                 "portable": {
                     "package": migration["package"],
                     "resolutions": migration["resolutions"],
-                    "plan_digest": migration["preview"]["plan_digest"],
+                    "preview_id": migration["preview"]["preview_id"],
                 },
             },
         )

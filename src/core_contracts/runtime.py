@@ -299,6 +299,7 @@ class Runtime:
         self.subscribers: set[asyncio.Queue[dict[str, Any]]] = set()
         self.latches: dict[str, Bucket] = {}
         self.title_sync_plans: dict[str, dict[str, Any]] = {}
+        self.package_previews: dict[tuple[str, str], dict[str, Any]] = {}
         self.catalog_cleanup_plans: dict[str, dict[str, Any]] = {}
         self.pending_latches: dict[str, Bucket] | LatchTransaction | None = None
         self.stopping = False

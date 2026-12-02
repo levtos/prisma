@@ -28,7 +28,9 @@ def object_key(item: dict[str, Any], fields: tuple[str, ...]) -> str:
     return checksum([item[field] for field in fields])
 
 
-def _rows(document: dict[str, Any], field: str, fields: tuple[str, ...]) -> dict[str, Any]:
+def configuration_rows(
+    document: dict[str, Any], field: str, fields: tuple[str, ...]
+) -> dict[str, Any]:
     rows = {}
     for item in document.get(field, ()):
         payload = dict(item)
@@ -71,8 +73,8 @@ async def activation_write(
     targets: dict[ObjectKey, Any] = {}
     map_scopes: set[str] = set()
     for field, kind, fields in COLLECTIONS:
-        old_rows = _rows(old_document, field, fields)
-        new_rows = _rows(new_document, field, fields)
+        old_rows = configuration_rows(old_document, field, fields)
+        new_rows = configuration_rows(new_document, field, fields)
         for key, payload in new_rows.items():
             if canonical(old_rows.get(key)) != canonical(payload):
                 targets[ObjectKey(kind, key)] = payload

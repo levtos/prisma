@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { IdentityInput } from '@/components/IdentityInput';
 import { Button } from '@/components/ui/button';
 import { ElapsedTime } from '@/components/ElapsedTime';
 import { readObjectRow } from '@/features/authoring/objectSave';
@@ -8,6 +9,7 @@ import { codeLabel } from '@/i18n/codes';
 import { refreshRevisionViews, useObjectStorage } from '@/lib/queries';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Input, Select } from '@/components/ui/form';
+import { changedFields, FieldChanges } from '@/components/FieldChanges';
 import { PreviewSections } from '@/components/PreviewSections';
 import { Notice, PageHeader } from '@/components/ui/layout';
 import { IssueList } from '@/features/registry/IssueList';
@@ -29,14 +31,14 @@ type MovePlan = {
   package: Record<string, unknown>; resolutions: Record<string, string>; projections?: Projection[];
   blockers?: { catalog_id: string; values: Record<string, number> }[];
   preview: {
-    plan_digest: string; can_stage?: boolean; unresolved: string[]; catalog_migrations?: Change[];
+    preview_id?: string; can_stage?: boolean; unresolved: string[]; catalog_migrations?: Change[];
     configuration_issues?: ValidationResult['issues'];
   };
 };
 const seed: ClassDefinition = { class_key: '', display_name: '', kind: 'boolean', default: false };
 function ClassEditor({ row, existing, onChange }: { row: ClassDefinition; existing: boolean; onChange: (row: ClassDefinition) => void }) {
   return <fieldset className="space-y-2 rounded-lg border border-line p-3">
-    <Field label={t('b31.sensor.key')}>{props => <Input {...props} readOnly={existing} value={row.class_key} onChange={event => onChange({ ...row, class_key: event.target.value })} />}</Field>
+    <Field label={t('b31.sensor.key')}>{props => <IdentityInput {...props} locked={existing} value={row.class_key} onChange={event => onChange({ ...row, class_key: event.target.value })} />}</Field>
     <Field label={t('b31.sensor.name')}>{props => <Input {...props} value={row.display_name} onChange={event => onChange({ ...row, display_name: event.target.value })} />}</Field>
     <Field label={t('b31.classes.kind')}>{props => <Select {...props} disabled={existing} value={row.kind} onChange={event => {
       const kind = event.target.value as ClassDefinition['kind'];
@@ -110,9 +112,11 @@ function CatalogClassMove({ config, revision, catalogs }: CatalogClassesProps) {
     setError('');
     setPlan(null);
     try {
-      setPlan(await api<MovePlan>('catalogs/classes/migration', {
+      const result = await api<MovePlan>('catalogs/classes/migration', {
         method: 'POST', interactive: true, body: { expected_active_revision: baseRevision },
-      }));
+      });
+      setPlan(result);
+      if (result.preview.preview_id) setBatch({ portable: { preview_id: result.preview.preview_id } });
     } catch (failure) {
       setError(describeError(failure));
       if (failure instanceof ApiError && failure.status === 409) await refreshRevisionViews(cache, 'both');
@@ -126,8 +130,8 @@ function CatalogClassMove({ config, revision, catalogs }: CatalogClassesProps) {
       footer={<>
         <Button disabled={busy} onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
         <Button variant="primary" disabled={busy || !current || plan?.preview.can_stage === false || !!plan?.preview.unresolved.length}
-          onClick={() => plan ? setBatch({ portable: { package: plan.package, resolutions: plan.resolutions, plan_digest: plan.preview.plan_digest } }) : void check()}>
-          {t(plan ? 'b38.objects.preview' : error ? 'b39.preview.retry' : 'b39.preview.check')}
+          onClick={() => void check()}>
+          {t(error ? 'b39.preview.retry' : 'b39.preview.check')}
         </Button>
       </>}>
       <p>{t('b31.classes.description')}</p>
@@ -166,8 +170,8 @@ function CatalogClassMove({ config, revision, catalogs }: CatalogClassesProps) {
 }
 
 type RowClassEdit =
-  | { kind: 'class'; version: number | null; value: ClassDefinition; deleting: boolean; originalValues: string[]; renames: Record<string, string> }
-  | { kind: 'assignment'; version: number; catalog: Catalog; definition: ClassDefinition; assigned: boolean; defaultValue?: ClassValue };
+  | { kind: 'class'; version: number | null; original?: ClassDefinition; value: ClassDefinition; deleting: boolean; originalValues: string[]; renames: Record<string, string> }
+  | { kind: 'assignment'; version: number; catalog: Catalog; definition: ClassDefinition; original?: Assignment; assigned: boolean; defaultValue?: ClassValue };
 
 type ClassRowPreview = {
   preview_id?: string;
@@ -210,7 +214,7 @@ function RowCatalogClasses({ config, revision, catalogs, page }: CatalogClassesP
     const row = definition ? await readObjectRow<ClassDefinition>('catalog-class', definition.class_key) : null;
     setSelectedValue('');
     setRenamedValue('');
-    change({ kind: 'class', version: row?.row_version ?? null, value: row?.payload ?? seed, deleting, originalValues: Object.keys(row?.payload.values ?? {}), renames: {} });
+    change({ kind: 'class', version: row?.row_version ?? null, original: row?.payload, value: row?.payload ?? seed, deleting, originalValues: Object.keys(row?.payload.values ?? {}), renames: {} });
   });
   const startAssignment = () => run(async () => {
     const definition = classes.find(item => item.class_key === selectedClass);
@@ -218,7 +222,7 @@ function RowCatalogClasses({ config, revision, catalogs, page }: CatalogClassesP
     if (!definition || !catalog) return;
     const row = await readObjectRow<{ class_assignments?: Assignment[] }>('catalog', catalog.catalog_id, catalog.version);
     const assignment = row.payload.class_assignments?.find(item => item.class_key === definition.class_key);
-    change({ kind: 'assignment', version: row.row_version, catalog, definition, assigned: !!assignment, defaultValue: assignment?.default ?? undefined });
+    change({ kind: 'assignment', version: row.row_version, catalog, definition, original: assignment, assigned: !!assignment, defaultValue: assignment?.default ?? undefined });
   });
   const changeValueKey = (nextKey?: string) => {
     if (edit?.kind !== 'class') return;
@@ -326,7 +330,14 @@ function RowCatalogClasses({ config, revision, catalogs, page }: CatalogClassesP
       </fieldset>
       {started !== null && <ElapsedTime since={started} />}
       {preview && <PreviewSections
-        changes={<p>{t('b38.classes.impact', { entries: preview.entries, contracts: preview.contract_count })}</p>}
+        changes={<>
+          {edit?.kind === 'class' && <FieldChanges changes={changedFields(edit.original ?? {}, edit.deleting ? {} : edit.value)} />}
+          {edit?.kind === 'assignment' && <FieldChanges changes={changedFields(
+            { assigned: !!edit.original, default: edit.original?.default ?? null },
+            { assigned: edit.assigned, default: edit.assigned ? edit.defaultValue ?? null : null }
+          )} />}
+          <p>{t('b38.classes.impact', { entries: preview.entries, contracts: preview.contract_count })}</p>
+        </>}
         contracts={preview.contracts.length ? <ul>{preview.contracts.map(id => <li key={id}><code>{id}</code></li>)}</ul> : null}
         warnings={preview.findings.length ? <Notice tone="warn"><ul>{preview.findings.map((finding, index) => <li key={index}>{codeLabel(finding.code)} {finding.object_id ?? finding.path}</li>)}</ul></Notice> : null}
       />}

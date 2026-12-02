@@ -4,6 +4,7 @@ import { ElapsedTime } from '@/components/ElapsedTime';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { Dialog } from '@/components/ui/dialog';
+import { FieldChanges, type FieldChange } from '@/components/FieldChanges';
 import { PreviewSections } from '@/components/PreviewSections';
 import { Notice } from '@/components/ui/layout';
 import type { EditorialEntry } from '@/features/editorial/model';
@@ -19,6 +20,7 @@ export type BatchEdit = { config: Registry; editorial?: EditorialEntry[] } | { p
 
 export interface BatchPreview {
   preview_id: string;
+  field_changes?: { object_id: string; fields: FieldChange[] }[];
   diff: NonNullable<ValidationResult['diff']>;
   retention_shortening: string[];
   catalog_entries: number;
@@ -96,6 +98,10 @@ export function BatchSaveDialog({ edit, revision, onClose, onSaved, onRecheck }:
     </>}>
     {(checking || saving) && <p role="status">{t(checking ? 'b38.objects.previewing' : 'b38.objects.saving')} <ElapsedTime since={started} /></p>}
     {preview && <PreviewSections changes={<>
+      {preview.field_changes?.map(({ object_id, fields }, index) => <section key={index} className="space-y-2">
+        <h4 className="font-medium">{object_id}</h4>
+        <FieldChanges changes={fields} />
+      </section>)}
       <DiffView diff={preview.diff} config={config ?? {}} />
       {preview.catalog_entries > 0 && <p>{t('b38.batch.entries', { count: preview.catalog_entries })}</p>}
     </>} contracts={<p>{t('b39.catalog.contractCount', { count: preview.diff.affected_contracts.length })}</p>} warnings={preview.retention_shortening.length > 0 ? <Checkbox label={t('b38.batch.retention')} checked={confirmed} onCheckedChange={setConfirmed} /> : null} />}

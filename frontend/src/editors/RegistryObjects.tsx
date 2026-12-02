@@ -1,3 +1,4 @@
+import { IdentityInput } from '@/components/IdentityInput';
 import { SourceQualityEditor } from './SourceQualityEditor';
 import { codeLabel, fieldLabel } from '@/i18n/codes';
 import { t as uiText } from '@/i18n';
@@ -40,13 +41,13 @@ function patcher(value: JsonObject, onChange: (next: JsonObject) => void) {
 
 /* ───────────────────────────── Dependency ───────────────────────────── */
 
-export function DependencyEditor({ value, onChange, pointer, sourceIds, schema }: { value: JsonObject; onChange: (n: JsonObject) => void; pointer: string; sourceIds: string[]; schema?: JsonSchema }) {
+export function DependencyEditor({ value, onChange, pointer, sourceIds, schema, identityLocked }: { identityLocked?: boolean; value: JsonObject; onChange: (n: JsonObject) => void; pointer: string; sourceIds: string[]; schema?: JsonSchema }) {
   const set = patcher(value, onChange);
   const needsSource = requiredWhen(schema, 'Dependency', 'monitor', str(value.monitor)).includes('source_id') || value.monitor === 'source';
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <Fld label={uiText("editors.RegistryObjects.dependency_id_62578d")} pointer={join(pointer, 'dependency_id')}>
-        {(p) => <Input {...p} value={str(value.dependency_id)} onChange={(e) => set({ dependency_id: e.target.value })} />}
+        {(p) => <IdentityInput {...p} locked={identityLocked} value={str(value.dependency_id)} onChange={(e) => set({ dependency_id: e.target.value })} />}
       </Fld>
       <Fld label={uiText("editors.RegistryObjects.art_75df35")} pointer={join(pointer, 'kind')}>
         {(p) => (
@@ -85,7 +86,7 @@ export function DependencyEditor({ value, onChange, pointer, sourceIds, schema }
 
 /* ─────────────────────────────── Source ─────────────────────────────── */
 
-export function SourceEditor({ value, onChange, pointer, dependencyIds, sourceIds, livenessSourceIds = sourceIds, sources = [], schema, freshnessConfig }: { value: JsonObject; onChange: (n: JsonObject) => void; pointer: string; dependencyIds: string[]; sourceIds: string[]; livenessSourceIds?: string[]; sources?: JsonObject[]; schema?: JsonSchema; freshnessConfig?: JsonObject }) {
+export function SourceEditor({ value, onChange, pointer, dependencyIds, sourceIds, livenessSourceIds = sourceIds, sources = [], schema, freshnessConfig, identityLocked }: { identityLocked?: boolean; value: JsonObject; onChange: (n: JsonObject) => void; pointer: string; dependencyIds: string[]; sourceIds: string[]; livenessSourceIds?: string[]; sources?: JsonObject[]; schema?: JsonSchema; freshnessConfig?: JsonObject }) {
   const set = patcher(value, onChange);
   const freshness = asObject(value.freshness);
   const mode = str(freshness.mode);
@@ -116,7 +117,7 @@ export function SourceEditor({ value, onChange, pointer, dependencyIds, sourceId
       <Collapsible title={uiText('alpha7.device.advanced')}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Fld label={uiText("editors.RegistryObjects.source_id_a3a484")} pointer={join(pointer, 'source_id')} hint={uiText("editors.RegistryObjects.beginnt_mit_source_ea3ff7")}>
-          {(p) => <Input {...p} value={str(value.source_id)} onChange={(e) => set({ source_id: e.target.value })} />}
+          {(p) => <IdentityInput {...p} locked={identityLocked} value={str(value.source_id)} onChange={(e) => set({ source_id: e.target.value })} />}
         </Fld>
         <Fld label={uiText("editors.RegistryObjects.typ_1b0241")} pointer={join(pointer, 'source_type')}>
           {(p) => (
@@ -216,7 +217,7 @@ export function SourceEditor({ value, onChange, pointer, dependencyIds, sourceId
 
 export { sourceCast } from '@/lib/sourceCast';
 
-export function BindingEditor({ value, onChange, pointer, sourceIds, sources = [], catalogIds, schema, onPickEntity }: { value: JsonObject; onChange: (n: JsonObject) => void; pointer: string; sourceIds: string[]; sources?: JsonObject[]; catalogIds: string[]; schema?: JsonSchema; onPickEntity: (apply: (entityId: string, attributes: string[]) => void) => void }) {
+export function BindingEditor({ value, onChange, pointer, sourceIds, sources = [], catalogIds, schema, onPickEntity, identityLocked }: { identityLocked?: boolean; value: JsonObject; onChange: (n: JsonObject) => void; pointer: string; sourceIds: string[]; sources?: JsonObject[]; catalogIds: string[]; schema?: JsonSchema; onPickEntity: (apply: (entityId: string, attributes: string[]) => void) => void }) {
   const set = patcher(value, onChange);
   const adapter = asObject(value.adapter);
   const kind = str(adapter.kind);
@@ -248,7 +249,7 @@ export function BindingEditor({ value, onChange, pointer, sourceIds, sources = [
     <div className="flex flex-col gap-5">
       <div className="grid gap-3 sm:grid-cols-3">
         <Fld label={uiText("editors.RegistryObjects.binding_id_45ba45")} pointer={join(pointer, 'binding_id')}>
-          {(p) => <Input {...p} value={str(value.binding_id)} onChange={(e) => set({ binding_id: e.target.value })} />}
+          {(p) => <IdentityInput {...p} locked={identityLocked} value={str(value.binding_id)} onChange={(e) => set({ binding_id: e.target.value })} />}
         </Fld>
         <Fld label={uiText("editors.RegistryObjects.quelle_037889")} pointer={join(pointer, 'source_id')}>
           {(p) => (
@@ -444,8 +445,8 @@ export function CatalogEditor({ value, onChange, pointer, identityLocked = false
     else onChange({ catalog_id: value.catalog_id ?? '', version: value.version ?? 1, kind: 'map', entries: {} });
   }}><option value="map">{uiText('alpha10.catalog.inline')}</option><option value="managed">{uiText('alpha10.catalog.managed')}</option></Select>}</Fld>;
   if (value.kind === 'managed') return <div className="space-y-4">
+    <Fld label={uiText('editors.RegistryObjects.katalog_id_e6aea3')} pointer={join(pointer, 'catalog_id')}>{p => <IdentityInput {...p} locked={identityLocked} value={str(value.catalog_id)} onChange={e => set({ catalog_id: e.target.value })} />}</Fld>
     {!identityLocked && <>
-      <Fld label={uiText('editors.RegistryObjects.katalog_id_e6aea3')} pointer={join(pointer, 'catalog_id')}>{p => <Input {...p} value={str(value.catalog_id)} onChange={e => set({ catalog_id: e.target.value })} />}</Fld>
       {kindField}
       <NumberField label={uiText('editors.RegistryObjects.version_dd1679')} pointer={join(pointer, 'version')} min={1} step={1} value={Number(value.version ?? 1)} onChange={n => set({ version: Math.max(1, Math.trunc(n)) })} />
     </>}
@@ -466,10 +467,10 @@ export function CatalogEditor({ value, onChange, pointer, identityLocked = false
     <div className="flex flex-col gap-4">
       <div className="grid gap-3 sm:grid-cols-3">
         <Fld label={uiText("editors.RegistryObjects.katalog_id_e6aea3")} pointer={join(pointer, 'catalog_id')}>
-          {(p) => <Input {...p} value={str(value.catalog_id)} onChange={(e) => set({ catalog_id: e.target.value })} />}
+          {(p) => <IdentityInput {...p} locked={identityLocked} value={str(value.catalog_id)} onChange={(e) => set({ catalog_id: e.target.value })} />}
         </Fld>
-        {kindField}
-        <NumberField label={uiText("editors.RegistryObjects.version_dd1679")} pointer={join(pointer, 'version')} min={1} step={1} value={Number(value.version ?? 1)} onChange={(n) => set({ version: Math.max(1, Math.trunc(n)) })} />
+        {!identityLocked && kindField}
+        {!identityLocked && <NumberField label={uiText("editors.RegistryObjects.version_dd1679")} pointer={join(pointer, 'version')} min={1} step={1} value={Number(value.version ?? 1)} onChange={(n) => set({ version: Math.max(1, Math.trunc(n)) })} />}
       </div>
       <SectionTitle
         aside={
@@ -517,7 +518,7 @@ export function CatalogEditor({ value, onChange, pointer, identityLocked = false
 
 /* ────────────────────────── Contract instance ───────────────────────── */
 
-export function ContractEditor({ value, onChange, pointer, types, refs, onAddDevice, refreshSources = [] }: { value: JsonObject; onChange: (n: JsonObject) => void; pointer: string; types: TypeEntry[]; refs: RefOption[]; onAddDevice?: (input: string) => void; refreshSources?: RefreshSource[] }) {
+export function ContractEditor({ value, onChange, pointer, types, refs, onAddDevice, refreshSources = [], identityLocked }: { identityLocked?: boolean; value: JsonObject; onChange: (n: JsonObject) => void; pointer: string; types: TypeEntry[]; refs: RefOption[]; onAddDevice?: (input: string) => void; refreshSources?: RefreshSource[] }) {
   const set = patcher(value, onChange);
   const key = typeKey(str(value.type_id), Number(value.type_version));
   const entry = types.find((t) => t.key === key);
@@ -533,7 +534,7 @@ export function ContractEditor({ value, onChange, pointer, types, refs, onAddDev
     <div className="flex flex-col gap-5">
       <div className="grid gap-3 sm:grid-cols-2">
         <Fld label={uiText("editors.RegistryObjects.contract_id_f9f7ff")} pointer={join(pointer, 'contract_id')} hint={uiText("editors.RegistryObjects.z_b_wohnzimmer_licht_807245")}>
-          {(p) => <Input {...p} value={str(value.contract_id)} onChange={(e) => set({ contract_id: e.target.value })} />}
+          {(p) => <IdentityInput {...p} locked={identityLocked} contract value={str(value.contract_id)} onChange={(e) => set({ contract_id: e.target.value })} />}
         </Fld>
         <Fld label={uiText("editors.RegistryObjects.anzeigename_3ab2ea")} pointer={join(pointer, 'display_name')}>
           {(p) => <Input {...p} value={str(value.display_name)} onChange={(e) => set({ display_name: e.target.value })} />}

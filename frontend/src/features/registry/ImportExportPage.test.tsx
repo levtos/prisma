@@ -67,7 +67,7 @@ async function openImport(respond: (body: any) => Response | Promise<Response> =
   const file = new File([packageText], 'synthetic-full-config.json', { type: 'application/json' });
   Object.defineProperty(file, 'text', { value: async () => packageText });
   await user.upload(await screen.findByLabelText('Datei auswählen'), file);
-  await user.click(screen.getByRole('button', { name: 'Datei prüfen und Vorschau anzeigen' }));
+  await user.click(screen.getByRole('button', { name: 'Prüfen' }));
   await screen.findByText('28 bestehende Quellen bleiben unverändert');
   return { fake, user, stage: screen.getByRole('button', { name: 'Als Entwurf einlesen' }) };
 }
@@ -112,7 +112,7 @@ it('rechecks a first preview whose active revision arrives late before allowing 
   const file = new File([packageText], 'synthetic-late-revision.json', { type: 'application/json' });
   Object.defineProperty(file, 'text', { value: async () => packageText });
   await user.upload(await screen.findByLabelText('Datei auswählen'), file);
-  await user.click(screen.getByRole('button', { name: 'Datei prüfen und Vorschau anzeigen' }));
+  await user.click(screen.getByRole('button', { name: 'Prüfen' }));
   await waitFor(() => expect(count).toBe(1));
   await act(async () => { cache.setQueryData(['registry', 'active'], { revision: 5, config: target, checksum: 'new-revision', created_at: '2026-10-26T00:00:00Z' }); });
   await act(async () => finish(reply(200, preview('obsolete-revision'))));

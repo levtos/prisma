@@ -181,14 +181,24 @@ class WorkJournal:
                 kind, key, owner = plan
                 if kind not in PLAN_KINDS or not key or len(key) > 64:
                     raise ValueError("work_plan_identity_invalid")
-                await self.connection.execute(
-                    "INSERT INTO cc_work_plan (kind, plan_key, owner, job_id) VALUES ($1,$2,$3,$4) "
-                    "ON CONFLICT (kind, plan_key, owner) DO UPDATE SET job_id=EXCLUDED.job_id",
-                    kind,
-                    key,
-                    owner,
-                    job_id,
-                )
+                if kind == "package_save":
+                    await self.connection.execute(
+                        "UPDATE cc_work_job SET metadata=metadata || "
+                        "jsonb_build_object('package_preview_id',$2::text,'package_preview_owner',$3::text) "
+                        "WHERE id=$1",
+                        job_id,
+                        key,
+                        owner,
+                    )
+                else:
+                    await self.connection.execute(
+                        "INSERT INTO cc_work_plan (kind, plan_key, owner, job_id) VALUES ($1,$2,$3,$4) "
+                        "ON CONFLICT (kind, plan_key, owner) DO UPDATE SET job_id=EXCLUDED.job_id",
+                        kind,
+                        key,
+                        owner,
+                        job_id,
+                    )
             await self.connection.execute(
                 "DELETE FROM cc_work_artifact WHERE job_id=$1 AND "
                 "(kind='request' OR ($2 AND kind!='request'))",

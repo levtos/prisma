@@ -9,7 +9,7 @@ import asyncio
 import copy
 import logging
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from time import perf_counter
 from typing import TYPE_CHECKING, Any
@@ -89,6 +89,7 @@ class Preparation:
     result: Any = None
     staged: State | None = None
     publication: bool = False
+    package_previews: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
     pending_latches: Any = None
     pending_refresh: Any = None
     changes: Any = None
@@ -161,6 +162,8 @@ def prepare(
     worker.preparation = plan
     worker.validation_cache = runtime.validation_cache
     worker.state = plan.base.clone()
+    previous_previews = runtime.package_previews.copy()
+    worker.package_previews = previous_previews.copy()
     for name, value in plan.environment.items():
         setattr(worker, name, copy.deepcopy(value))
 
@@ -185,6 +188,12 @@ def prepare(
             current.reset(token)
 
     plan.result = asyncio.run(run())
+    if plan.operation in {"portable_preview", "title_preview"}:
+        plan.package_previews = {
+            key: value
+            for key, value in worker.package_previews.items()
+            if previous_previews.get(key) is not value
+        }
     if plan.staged is not None:
         missing = object()
         plan.changes = {
@@ -243,6 +252,10 @@ async def commit(runtime: Runtime, plan: Preparation) -> Any:
     ):
         raise ValueError("active_revision_conflict")
     if plan.staged is None:
+        if plan.package_previews:
+            from .package_previews import remember
+
+            remember(runtime, plan.package_previews)
         return plan.result
     activation = plan.operation in {"activate", "activate_batch", "rollback"}
     if activation and (

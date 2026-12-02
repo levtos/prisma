@@ -1334,6 +1334,8 @@ async def operation_activate(
             return prior["result"]
         if plan is None or plan.actor != owner or plan.expires <= runtime.clock.monotonic():
             raise AuthoringError("object_preview_expired")
+        if plan.package_expires and plan.package_expires <= runtime.clock.now_utc():
+            raise AuthoringError("import_plan_conflict")
         if plan.retention_fields and not command.confirm_retention:
             raise AuthoringError("confirmation_required")
         payload = {**payload, "expected_active_revision": plan.revision}
@@ -1406,6 +1408,10 @@ async def operation_activate(
         from .editorial import put
         from .portable import apply
 
+        if plan.portable is not None:
+            from .package_previews import check_basis
+
+            await check_basis(runtime, state, plan.portable, plan.row_versions)
         for editorial in plan.editorial:
             put(runtime, state, editorial, actor, candidate=new_config)
         imported_latches = apply(runtime, state, {"portable": plan.portable}, new_config, now)

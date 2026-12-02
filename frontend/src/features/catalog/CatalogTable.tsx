@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Music2, ChevronDown } from 'lucide-react';
+import { Music2, ChevronDown, Info } from 'lucide-react';
 import { t } from '@/i18n';
 import { EditButton } from '@/components/EditButton';
 import { Button } from '@/components/ui/button';
@@ -56,7 +56,7 @@ function Family({ entry, catalog, props }: { entry: Entry; catalog: Catalog; pro
     const key = entryKey(enriched);
     return <tr key={key} data-catalog-role={nested ? 'variant' : 'root'} className={nested ? 'border-b border-line' : entry.variant_count ? 'border-b border-line bg-accent/10' : 'border-b border-line'}>
       <td className="p-3"><input type="checkbox" aria-label={t('b17.selectTitle', { title: titleLabel(value) })} checked={!!props.selected[key]} onChange={event => { const next = { ...props.selected }; if (event.target.checked) next[key] = enriched; else delete next[key]; props.setSelected(next); }} /></td>
-      <td className={nested ? 'border-l-2 border-accent pl-8 py-3' : 'p-3'}><div className="flex min-w-0 items-center gap-2">{!nested && <Music2 size={16} className="shrink-0" aria-hidden="true" />}<Button variant="ghost" className="min-w-0 justify-start text-left [overflow-wrap:anywhere]" onClick={() => props.onDetails(enriched, catalog)}>{titleLabel(value)}</Button></div>
+      <td className={nested ? 'border-l-2 border-accent pl-8 py-3' : 'p-3'}><div className="flex min-w-0 items-center gap-2">{!nested && <Music2 size={16} className="shrink-0" aria-hidden="true" />}<Button variant="ghost" className="min-w-0 justify-start text-left [overflow-wrap:anywhere]" onClick={() => multiGame ? props.onDetails(enriched, catalog) : props.onEdit(enriched, catalog)}>{titleLabel(value)}</Button></div>
         {nested && <p className="text-xs text-muted">{t('b22.catalog.inheritedClass')}</p>}{value.candidate && <p className="text-xs text-muted">{t('b17.candidate')}</p>}
         {value.matches_filter === false && <p className="text-xs text-muted">{t('b22.catalog.variantMatch', { n: value.matching_variant_count ?? 0 })}</p>}
         {value.display_metadata?.artist && <p className="text-sm text-muted">{t('b22.stash.performers')}: {value.display_metadata.artist}</p>}
@@ -82,7 +82,10 @@ function Family({ entry, catalog, props }: { entry: Entry; catalog: Catalog; pro
       })}
       <td className="p-3 tabular-nums">{pluralize(nested ? value.seen_count ?? 0 : value.family_seen_count ?? value.seen_count ?? 0, t('b26.catalog.playOne'), t('b26.catalog.playMany'))}</td>
       <td className="p-3 whitespace-nowrap">{formatTime(nested ? value.last_seen : value.family_last_seen ?? value.last_seen)}</td>
-      <td className="p-3"><EditButton disabled={multiGame} aria-describedby={multiGame ? 'catalog-game-edit-help' : undefined} onClick={() => props.onEdit(enriched, catalog)} /></td>
+      <td className="p-3"><div className="flex items-center gap-1">
+        {!multiGame && <Button variant="ghost" size="icon" aria-label={t('b17.details')} onClick={() => props.onDetails(enriched, catalog)}><Info size={16} aria-hidden="true" /></Button>}
+        <EditButton disabled={multiGame} aria-describedby={multiGame ? 'catalog-game-edit-help' : undefined} onClick={() => props.onEdit(enriched, catalog)} />
+      </div></td>
     </tr>;
   };
   return <tbody>{row(entry)}{open && !!entry.variant_count && (variants.isPending ? <tr><td colSpan={columns + 1}><Spinner /></td></tr> : variants.isError ? <tr><td colSpan={columns + 1}><Notice tone="bad">{describeError(variants.error)}</Notice></td></tr> : <>{variants.data.variants.map(value => row(value, true))}{variants.data.next_cursor && <tr><td colSpan={columns + 1}><Button onClick={() => setAfter(variants.data.next_cursor ?? '')}>{t('alpha10.catalog.next')}</Button></td></tr>}</>)}</tbody>;

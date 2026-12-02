@@ -22,6 +22,25 @@ function mount(initial: JsonObject, render: (value: JsonObject, set: (n: JsonObj
 }
 
 describe('registry objects are fully editable without JSON', () => {
+  it.each([true, false])('keeps an existing contract identity fixed (locked: %s)', async (locked) => {
+    const result = mount({ contract_id: 'synthetic.contract', display_name: 'Synthetic' }, (value, set) => (
+      <ContractEditor value={value} onChange={set} pointer="/contracts/0" types={[]} refs={[]} identityLocked={locked} />
+    ));
+    const identity = screen.getByRole('textbox', { name: 'Vertragskennung' });
+    if (locked) {
+      expect(identity).toHaveAttribute('readonly');
+      expect(identity).toHaveAccessibleDescription(/Kennung ist fest. Für eine andere Kennung legst du einen neuen Vertrag an./);
+      await user.type(identity, 'x');
+      expect(result().contract_id).toBe('synthetic.contract');
+    } else {
+      expect(identity).not.toHaveAttribute('readonly');
+      await type(identity, 'synthetic.new');
+      expect(result().contract_id).toBe('synthetic.new');
+    }
+    await type(screen.getByRole('textbox', { name: 'Anzeigename' }), 'Synthetic edited');
+    expect(result().display_name).toBe('Synthetic edited');
+  });
+
   it('dependency', async () => {
     const result = mount({ dependency_id: 'dep.neu', kind: 'ha', monitor: 'internal' }, (v, set) => <DependencyEditor value={v} onChange={set} pointer="/dependencies/0" sourceIds={[]} schema={schema} />);
     await type(screen.getByLabelText("Kennung der Verbindung"), 'dep.test');

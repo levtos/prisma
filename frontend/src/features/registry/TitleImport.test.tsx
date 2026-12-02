@@ -39,7 +39,7 @@ async function open(respond: (body: any) => Response | Promise<Response> = () =>
   const file = new File([text], 'synthetic-v3.json', { type: 'application/json' });
   Object.defineProperty(file, 'text', { value: async () => text });
   await user.upload(dialog.getByLabelText('Datei auswählen'), file);
-  const check = dialog.getByRole('button', { name: 'Datei und Zuordnungen prüfen' });
+  const check = dialog.getByRole('button', { name: 'Prüfen' });
   const stage = dialog.getByRole('button', { name: 'In Entwurf übernehmen' });
   return { fake, cache, user, dialog, check, stage, text };
 }

@@ -52,7 +52,7 @@ it('saves one object on row storage after its preview, without a draft', async (
   api.routes.push(
     { match: /^info$/, respond: () => new Response(JSON.stringify({ version: 'b38', api_protocol: 1, object_storage: true, bridge_protocol: 1, config_schema_version: 1, installation_id: 'inst-1', installation_label: 'Test', epoch_id: 'e1', publication_seq: 1, server_time: '2026-01-01T00:00:00Z' }), { status: 200 }) },
     { match: /^registry\/objects\/contract\/synthetic\.contract$/, method: 'GET', respond: () => new Response(JSON.stringify({ payload: contract, row_version: 3 }), { status: 200 }) },
-    { match: /\/preview$/, method: 'POST', respond: () => new Response(JSON.stringify({ preview_id: 'preview-1', object_id: 'synthetic.contract', operation: 'update', row_version: 3, changed_fields: ['display_name'], affected_contracts: ['synthetic.reader'], affected_count: 1, findings: [] }), { status: 200 }) },
+    { match: /\/preview$/, method: 'POST', respond: () => new Response(JSON.stringify({ preview_id: 'preview-1', object_id: 'synthetic.contract', operation: 'update', row_version: 3, changed_fields: ['display_name'], field_changes: [{ field: 'display_name', before: 'Synthetic', after: 'Synthetic renamed' }], affected_contracts: ['synthetic.reader'], affected_count: 1, findings: [] }), { status: 200 }) },
     { match: /\/save$/, method: 'POST', respond: () => new Response(JSON.stringify({ object_id: 'synthetic.contract', row_version: 4, affected_contracts: 1 }), { status: 200 }) },
   );
   const saved: Registry[] = [];
@@ -64,10 +64,12 @@ it('saves one object on row storage after its preview, without a draft', async (
   await user.clear(editor.getByLabelText('Name'));
   await user.type(editor.getByLabelText('Name'), 'Synthetic renamed');
   await waitFor(() => expect(api.calls.some(call => call.path === 'info')).toBe(true));
-  await user.click(editor.getByRole('button', { name: 'Vorschau' }));
+  await user.click(editor.getByRole('button', { name: 'Prüfen' }));
 
   const preview = within(await screen.findByRole('dialog', { name: 'Vertrag synthetic.contract speichern' }));
-  expect(await preview.findByText('1 Verträge werden neu bewertet:')).toBeInTheDocument();
+  const fields = await preview.findByText('Synthetic → Synthetic renamed');
+  const effects = await preview.findByText('1 Verträge werden neu bewertet:');
+  expect(fields.compareDocumentPosition(effects) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(preview.getByText('synthetic.reader')).toBeInTheDocument();
   const previewCall = api.calls.find(call => call.path.endsWith('/preview'));
   expect(previewCall?.body).toMatchObject({ row_version: 3, payload: { display_name: 'Synthetic renamed' } });
@@ -95,7 +97,7 @@ it('shows the conflict reason when the object changed since its preview', async 
   const editor = within(await screen.findByRole('dialog', { name: 'Synthetic editor' }));
   await user.type(editor.getByLabelText('Name'), ' changed');
   await waitFor(() => expect(api.calls.some(call => call.path === 'info')).toBe(true));
-  await user.click(editor.getByRole('button', { name: 'Vorschau' }));
+  await user.click(editor.getByRole('button', { name: 'Prüfen' }));
   const preview = within(await screen.findByRole('dialog', { name: 'Vertrag synthetic.contract speichern' }));
   await user.click(await preview.findByRole('button', { name: 'Speichern' }));
   expect(await preview.findByText(/inzwischen geändert/)).toBeInTheDocument();
