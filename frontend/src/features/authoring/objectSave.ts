@@ -17,6 +17,8 @@ export interface PlannedObject {
   id: string;
   /** The saved object, or null when the change removes it. */
   payload: Record<string, unknown> | null;
+  rowVersion?: number | null;
+  basis?: Record<string, unknown> | null;
 }
 
 export interface ObjectPreview {
@@ -64,22 +66,43 @@ export function plannedObject(active: Registry, next: Registry): PlannedObject |
 
 const path = (item: Pick<PlannedObject, 'kind' | 'id'>) => `registry/objects/${item.kind}/${encodeURIComponent(item.id)}`;
 
-/** Reads the open row version and asks the server for the save's effects. */
+export interface ObjectRow<T = Record<string, unknown>> {
+  row_version: number;
+  payload: T;
+}
+
+export function readObjectRow<T = Record<string, unknown>>(kind: string, id: string, version?: number): Promise<ObjectRow<T>> {
+  const resource = `registry/objects/${kind}/${encodeURIComponent(id)}`;
+  return api<ObjectRow<T>>(version === undefined ? resource : `${resource}?version=${version}`);
+}
+
+export function objectBasis(config: Registry, item: PlannedObject): Record<string, unknown> | null {
+  const field = OBJECT_COLLECTIONS.find(collection => collection.kind === item.kind)!;
+  return rows(config, field.collection).find(row => row[field.id] === item.id) ?? null;
+}
+
 export async function previewObject(item: PlannedObject): Promise<ObjectPreview> {
-  let rowVersion: number | null = null;
-  try {
-    rowVersion = (await api<{ row_version: number }>(path(item))).row_version;
-  } catch (failure) {
-    if (!(failure instanceof ApiError) || failure.status !== 404) throw failure;
+  let rowVersion = item.rowVersion;
+  if (rowVersion === undefined) {
+    let opened: ObjectRow | null = null;
+    try {
+      opened = await readObjectRow(item.kind, item.id);
+    } catch (failure) {
+      if (!(failure instanceof ApiError) || failure.status !== 404) throw failure;
+    }
+    if (item.basis !== undefined && !deepEqual(item.basis, opened?.payload ?? null)) {
+      throw new ApiError(409, 'object_version_conflict', [], item.id);
+    }
+    rowVersion = opened?.row_version ?? null;
   }
   const body = item.payload === null ? { row_version: rowVersion, delete: true } : { row_version: rowVersion, payload: item.payload };
   return api<ObjectPreview>(`${path(item)}/preview`, { method: 'POST', body, interactive: true });
 }
 
-export function saveObject(item: PlannedObject, preview: ObjectPreview): Promise<ObjectSaved> {
+export function saveObject(item: PlannedObject, preview: ObjectPreview, requestId: string): Promise<ObjectSaved> {
   return api<ObjectSaved>(`${path(item)}/save`, {
     method: 'POST',
-    body: { preview_id: preview.preview_id, request_id: crypto.randomUUID() },
+    body: { preview_id: preview.preview_id, request_id: requestId },
     interactive: true,
   });
 }

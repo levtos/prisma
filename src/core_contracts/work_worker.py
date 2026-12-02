@@ -267,11 +267,10 @@ async def run(
                 runtime.state = await store.load_export_state(connection, body)
             else:
                 catalog_page = method == "GET" and path == "catalogs/entries"
-                if catalog_page or path in {"catalogs/cleanup/preview", "catalogs/cleanup/apply"}:
-                    store.object_storage = await connection.fetchval(
-                        "SELECT EXISTS(SELECT 1 FROM cc_schema_migrations WHERE version=$1)",
-                        B38_OBJECT_MIGRATION,
-                    )
+                store.object_storage = await connection.fetchval(
+                    "SELECT EXISTS(SELECT 1 FROM cc_schema_migrations WHERE version=$1)",
+                    B38_OBJECT_MIGRATION,
+                )
                 if catalog_page and store.object_storage:
                     tables = {"registry_revision"}
                 runtime.state = await store.load_read_state(

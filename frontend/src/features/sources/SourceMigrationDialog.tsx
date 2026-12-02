@@ -1,4 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { previewBatch, saveBatch, type BatchPreview } from '@/features/authoring/BatchSaveDialog';
+import { ElapsedTime } from '@/components/ElapsedTime';
+import { previewObject, readObjectRow, saveObject, type ObjectPreview, type ObjectRow, type PlannedObject } from '@/features/authoring/objectSave';
+import { uuid } from '@/lib/uuid';
 import { Link } from 'react-router';
 import { t } from '@/i18n';
 import { codeLabel } from '@/i18n/codes';
@@ -18,7 +23,7 @@ import { IssueList } from '@/features/registry/IssueList';
 import { ApiError, describeError, type Issue } from '@/lib/api';
 import { clone, deepEqual, type JsonObject } from '@/lib/json';
 import { validIdentifier } from '@/lib/identifiers';
-import { useRevisions, validateConfig } from '@/lib/queries';
+import { useActiveRevision, useInfo, useRevisions, validateConfig } from '@/lib/queries';
 import { deviceValue } from './DeviceWizard';
 import { useHaCatalog } from './useHaCatalog';
 import { migrationSourceId, objects, planSourceMigration, sourceSchema, SourceMigrationError, type MigrationOptions } from './sourceMigration';
@@ -45,22 +50,48 @@ async function saveMigration(doc: WorkingDocument, base: JsonObject, checked: Js
 
 function EntityChangeDialog({ sourceId, bindingId, onClose }: { sourceId: string; bindingId?: string; onClose: () => void }) {
   const doc = useWorkingDocument(); const base = useEditorBase(); const owner = useRef({ id: doc.draft?.draft_id, config: doc.config });
+  const rows = useInfo().data?.object_storage === true;
+  const cache = useQueryClient();
   const triedSaving = useRef(false);
   const latest = useRef(doc); latest.current = doc;
   const bindings = objects(base.bindings).filter(row => row.source_id === sourceId && str(asObject(row.adapter).kind).startsWith('ha_'));
   const [selectedBinding, setSelectedBinding] = useState(bindingId || str(bindings[0]?.binding_id));
   const [entity, setEntity] = useState(''); const [picker, setPicker] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [issues, setIssues] = useState<Issue[]>([]);
-  const [review, setReview] = useState<{ config: JsonObject; binding: string; entity: string; diff?: ValidationResult['diff'] } | null>(null);
+  const [review, setReview] = useState<{ config: JsonObject; binding: string; entity: string; diff?: ValidationResult['diff']; rowPlan?: { item: PlannedObject; preview: ObjectPreview; requestId: string } } | null>(null);
+  const [opened, setOpened] = useState<{ id: string; row: ObjectRow<JsonObject> } | null>(null);
+  const [started, setStarted] = useState(Date.now);
   const chosen = bindings.find(row => row.binding_id === selectedBinding);
-  const unchanged = () => triedSaving.current || (owner.current.id === latest.current.draft?.draft_id && deepEqual(owner.current.config, latest.current.config));
+  useEffect(() => {
+    if (!rows || !selectedBinding) return;
+    let active = true;
+    setOpened(null);
+    readObjectRow<JsonObject>('binding', selectedBinding).then(row => {
+      if (active) setOpened({ id: selectedBinding, row });
+    }).catch(failure => {
+      if (active) setError(describeError(failure));
+    });
+    return () => { active = false; };
+  }, [rows, selectedBinding]);
+  const unchanged = () => rows || triedSaving.current || (owner.current.id === latest.current.draft?.draft_id && deepEqual(owner.current.config, latest.current.config));
   const fresh = review && unchanged() && review.binding === selectedBinding && review.entity === entity;
   const guard = useEditorGuard(!!entity || selectedBinding !== (bindingId || str(bindings[0]?.binding_id)), onClose, busy);
   const check = async () => {
     if (!unchanged()) { setError(t('b22.object.changed')); return; }
-    setBusy(true); setError(''); setIssues([]); setReview(null);
+    setBusy(true); setStarted(Date.now()); setError(''); setIssues([]); setReview(null);
     const binding = selectedBinding; const target = entity;
     try {
+      if (rows && opened?.id === binding) {
+        const document = { bindings: [opened.row.payload] };
+        const config = planEntityChange(document, sourceId, binding, target);
+        const item: PlannedObject = {
+          kind: 'binding', id: binding, rowVersion: opened.row.row_version,
+          payload: objects(config.bindings)[0]!,
+        };
+        const preview = await previewObject(item);
+        setReview({ config, binding, entity: target, rowPlan: { item, preview, requestId: uuid() } });
+        return;
+      }
       const config = planEntityChange(base, sourceId, binding, target);
       const result = await validateConfig(config, true);
       if (!unchanged()) { setError(t('b22.object.changed')); return; }
@@ -71,18 +102,29 @@ function EntityChangeDialog({ sourceId, bindingId, onClose }: { sourceId: string
   const save = async () => {
     if (!fresh || !review) return;
     triedSaving.current = true;
-    setBusy(true); setError('');
-    try { await saveMigration(doc, base, review.config); guard.finish(); }
-    catch (failure) { if (failure instanceof SavedDraftAccepted) guard.finish(); else setError(failure instanceof EditorInputError ? failure.message : describeError(failure)); }
+    setBusy(true); setStarted(Date.now()); setError('');
+    try {
+      if (review.rowPlan) {
+        const { item, preview, requestId } = review.rowPlan;
+        await saveObject(item, preview, requestId);
+        await cache.invalidateQueries();
+      } else await saveMigration(doc, base, review.config);
+      guard.finish();
+    } catch (failure) { if (failure instanceof SavedDraftAccepted) guard.finish(); else setError(failure instanceof EditorInputError ? failure.message : describeError(failure)); }
     finally { setBusy(false); }
   };
-  return <><Dialog open onOpenChange={open => !open && guard.requestClose()} title={t('b22.entity.change')} description={t('b22.entity.help')} footer={<><Button disabled={busy} onClick={() => guard.requestClose()}>{t('common.cancel')}</Button><Button disabled={busy || !entity || !chosen} onClick={() => void check()}>{t('a2.edit.check')}</Button><Button variant="primary" disabled={busy || !fresh} onClick={() => void save()}>{t('a2.edit.save')}</Button></>}>
-    <EffectStrip effect="draft" />
+  return <><Dialog open onOpenChange={open => !open && guard.requestClose()} title={t('b22.entity.change')} description={t('b22.entity.help')} footer={<><Button disabled={busy} onClick={() => guard.requestClose()}>{t('common.cancel')}</Button><Button disabled={busy || !entity || !chosen || rows && opened?.id !== selectedBinding} onClick={() => void check()}>{t(rows ? 'b38.objects.preview' : 'a2.edit.check')}</Button><Button variant="primary" disabled={busy || !fresh || rows && !review?.rowPlan?.preview.preview_id} onClick={() => void save()}>{t(rows ? 'b38.objects.save' : 'a2.edit.save')}</Button></>}>
+    <EffectStrip effect={rows ? 'catalog' : 'draft'} />
+    {busy && <ElapsedTime since={started} />}
     {bindings.length > 1 && <Field label={t('alpha7.nav.bindings')}>{props => <Select {...props} value={selectedBinding} onChange={event => { setSelectedBinding(event.target.value); setReview(null); }}>{bindings.map(row => <option key={str(row.binding_id)} value={str(row.binding_id)}>{str(row.display_name) || str(row.binding_id)}</option>)}</Select>}</Field>}
     <p>{entity || t('b22.entity.chooseFirst')}</p><Button disabled={busy} onClick={() => setPicker(true)}>{t('b22.entity.choose')}</Button>
     {error && <p role="alert">{error}</p>}{issues.length > 0 && <IssueList issues={issues} config={review?.config ?? base} />}
     {fresh && <p role="status">{t('b22.entity.retained')}</p>}
     {fresh && review?.diff && <DiffView diff={review.diff} config={review.config} />}
+    {fresh && review?.rowPlan && <>
+      <p>{t('b38.objects.affected', { count: review.rowPlan.preview.affected_count })}</p>
+      <ul>{review.rowPlan.preview.affected_contracts.map(id => <li key={id}><code>{id}</code></li>)}</ul>
+    </>}
   </Dialog>{guard.confirmation}<EntityPicker open={picker} onOpenChange={setPicker} onPick={(id, attributes) => {
     const attribute = str(asObject(chosen?.adapter).ha_attribute);
     if (attribute && !attributes.includes(attribute)) { setError(t('b22.entity.attributeMissing')); return; }
@@ -91,7 +133,14 @@ function EntityChangeDialog({ sourceId, bindingId, onClose }: { sourceId: string
 }
 
 function MigrationDialog({ sourceId, onClose }: { sourceId: string; onClose: () => void }) {
-  const doc = useWorkingDocument(); const revisions = useRevisions(); const base = useEditorBase();
+  const doc = useWorkingDocument();
+  const rows = useInfo().data?.object_storage === true;
+  const active = useActiveRevision();
+  const revisions = useRevisions();
+  const base = useEditorBase(rows ? active.data?.config : undefined);
+  const cache = useQueryClient();
+  const [basis] = useState(() => active.data?.revision ?? 0);
+  const [started, setStarted] = useState(Date.now);
   const owner = useRef({ id: doc.draft?.draft_id, config: doc.config });
   const triedSaving = useRef(false);
   const ha = useHaCatalog(true, true);
@@ -109,12 +158,12 @@ function MigrationDialog({ sourceId, onClose }: { sourceId: string; onClose: () 
   const [transform, setTransform] = useState<JsonObject | undefined>(() => binding && asObject(binding.transform).kind !== 'type_cast' ? clone(asObject(binding.transform)) : undefined);
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   const [issues, setIssues] = useState<Issue[]>([]);
-  const [review, setReview] = useState<{ options: MigrationOptions; result: ReturnType<typeof planSourceMigration>; diff?: ValidationResult['diff'] } | null>(null);
+  const [review, setReview] = useState<{ options: MigrationOptions; result: ReturnType<typeof planSourceMigration>; diff?: ValidationResult['diff']; batch?: BatchPreview; requestId?: string } | null>(null);
   const options: MigrationOptions = { sourceId: id, name, schema, adapter, contracts: chosen, templates, adaptPassthrough: adapt, ...(transform ? { transform } : {}) };
   const currentOptions = useRef(options); currentOptions.current = options;
   const initial = useRef(options);
   const guard = useEditorGuard(!deepEqual(options, initial.current) || !!review, onClose, busy);
-  const unchanged = () => triedSaving.current || (owner.current.id === latest.current.draft?.draft_id && deepEqual(owner.current.config, latest.current.config));
+  const unchanged = () => rows || triedSaving.current || (owner.current.id === latest.current.draft?.draft_id && deepEqual(owner.current.config, latest.current.config));
   let plan: ReturnType<typeof planSourceMigration> | null = null; let problem = '';
   try { plan = planSourceMigration(base, revisions.data ?? [], sourceId, options); }
   catch (failure) { problem = failure instanceof SourceMigrationError ? failure.message : describeError(failure); }
@@ -123,8 +172,14 @@ function MigrationDialog({ sourceId, onClose }: { sourceId: string; onClose: () 
   const check = async () => {
     if (disabledReason || !plan) return;
     const candidate = plan; const form = clone(options);
-    setBusy(true); setError(''); setIssues([]); setReview(null);
+    setBusy(true); setStarted(Date.now()); setError(''); setIssues([]); setReview(null);
     try {
+      if (rows) {
+        const batch = await previewBatch({ config: candidate.config }, basis);
+        if (!deepEqual(currentOptions.current, form)) { setError(t('alpha7.move.changed')); return; }
+        setReview({ options: form, result: candidate, diff: batch.diff, batch, requestId: uuid() });
+        return;
+      }
       const verdict = await validateConfig(candidate.config, true);
       if (!unchanged() || !deepEqual(currentOptions.current, form)) { setError(t('alpha7.move.changed')); return; }
       if (!verdict.valid) { setIssues(verdict.issues); return; }
@@ -136,18 +191,24 @@ function MigrationDialog({ sourceId, onClose }: { sourceId: string; onClose: () 
   const apply = async () => {
     if (!fresh || !review || disabledReason) return;
     triedSaving.current = true;
-    setBusy(true); setError('');
-    try { await saveMigration(doc, base, review.result.config); guard.finish(); }
-    catch (failure) { if (failure instanceof SavedDraftAccepted) guard.finish(); else setError(failure instanceof EditorInputError ? failure.message : describeError(failure)); }
+    setBusy(true); setStarted(Date.now()); setError('');
+    try {
+      if (review.batch && review.requestId) {
+        await saveBatch(review.batch, review.requestId);
+        await cache.invalidateQueries();
+      } else await saveMigration(doc, base, review.result.config);
+      guard.finish();
+    } catch (failure) { if (failure instanceof SavedDraftAccepted) guard.finish(); else setError(failure instanceof EditorInputError ? failure.message : describeError(failure)); }
     finally { setBusy(false); }
   };
   const definitions = objects(base.definitions);
   return <><Dialog open onOpenChange={open => !open && guard.requestClose()} size="xl" title={t('alpha7.move.title')} description={t('alpha7.move.explanation')} footer={<>
     <Button disabled={busy} disabledReason={t('alpha7.copy.inProgress')} onClick={() => guard.requestClose()}>{t('common.cancel')}</Button>
-    <Button disabled={!!disabledReason} onClick={() => void check()}>{t('a2.edit.check')}</Button>
-    <Button variant="primary" disabled={!fresh || !!disabledReason} onClick={() => void apply()}>{t('a2.edit.save')}</Button>
+    <Button disabled={!!disabledReason} onClick={() => void check()}>{t(rows ? 'b38.objects.preview' : 'a2.edit.check')}</Button>
+    <Button variant="primary" disabled={!fresh || !!disabledReason} onClick={() => void apply()}>{t(rows ? 'b38.objects.save' : 'a2.edit.save')}</Button>
   </>}>
-    <EffectStrip effect="draft" />
+    <EffectStrip effect={rows ? 'catalog' : 'draft'} />
+    {busy && <ElapsedTime since={started} />}
     <fieldset disabled={busy} className="space-y-4">
       <div className="grid grid-cols-2 gap-4">
         <Field label={t('alpha7.move.name')}>{props => <Input {...props} value={name} onChange={event => setName(event.target.value)} maxLength={128} />}</Field>

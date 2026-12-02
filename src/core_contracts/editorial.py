@@ -115,9 +115,14 @@ def contains(document: dict[str, Any] | None, ref: ObjectRef, runtime: Runtime) 
 
 
 def put(
-    runtime: Runtime, state: State, request: EditorialWrite, actor: dict[str, Any]
+    runtime: Runtime,
+    state: State,
+    request: EditorialWrite,
+    actor: dict[str, Any],
+    *,
+    candidate: RegistryConfig | None = None,
 ) -> dict[str, Any]:
-    active = runtime._config(state)
+    active = candidate if candidate is not None else runtime._config(state)
     active_doc = active.model_dump(mode="json") if active else None
     existing = contains(active_doc, request.object, runtime)
     pending = request.draft_id is not None

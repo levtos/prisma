@@ -10,6 +10,7 @@ import { DraftEditor } from './DraftEditor';
 import { EditorNavigationGuard } from './EditorGuard';
 import { WorkingDocumentProvider } from './WorkingDocument';
 import { plannedObject } from './objectSave';
+import { asArray } from './model';
 
 beforeEach(() => sessionStorage.clear());
 
@@ -38,10 +39,10 @@ function mount(onSaved: (config: Registry) => void) {
 
 it('plans exactly one changed object and leaves several or other changes to the multi-change path', () => {
   const renamed = { ...base, contracts: [{ ...contract, display_name: 'Synthetic other' }] } as Registry;
-  expect(plannedObject(base, renamed)).toEqual({ kind: 'contract', id: 'synthetic.contract', payload: renamed.contracts![0] });
+  expect(plannedObject(base, renamed)).toEqual({ kind: 'contract', id: 'synthetic.contract', payload: asArray(renamed.contracts)[0] });
   const removed = { ...base, contracts: [] } as Registry;
   expect(plannedObject(base, removed)).toEqual({ kind: 'contract', id: 'synthetic.contract', payload: null });
-  const two = { ...renamed, contracts: [...renamed.contracts!, { ...contract, contract_id: 'synthetic.second' }] } as Registry;
+  const two = { ...renamed, contracts: [...asArray(renamed.contracts), { ...contract, contract_id: 'synthetic.second' }] } as Registry;
   expect(plannedObject(base, two)).toBeNull();
   expect(plannedObject(base, { ...renamed, notifications: { enabled: true } } as unknown as Registry)).toBeNull();
 });
@@ -62,7 +63,7 @@ it('saves one object on row storage after its preview, without a draft', async (
   await user.clear(editor.getByLabelText('Name'));
   await user.type(editor.getByLabelText('Name'), 'Synthetic renamed');
   await waitFor(() => expect(api.calls.some(call => call.path === 'info')).toBe(true));
-  await user.click(editor.getByRole('button', { name: 'In Entwurf speichern' }));
+  await user.click(editor.getByRole('button', { name: 'Vorschau' }));
 
   const preview = within(await screen.findByRole('dialog', { name: 'Vertrag synthetic.contract speichern' }));
   expect(await preview.findByText('1 Verträge werden neu bewertet:')).toBeInTheDocument();
@@ -73,7 +74,7 @@ it('saves one object on row storage after its preview, without a draft', async (
   await user.click(preview.getByRole('button', { name: 'Speichern' }));
   await waitFor(() => expect(saved).toHaveLength(1));
   expect(api.calls.find(call => call.path.endsWith('/save'))?.body).toMatchObject({ preview_id: 'preview-1' });
-  expect(saved[0]!.contracts![0]).toMatchObject({ display_name: 'Synthetic renamed' });
+  expect(asArray(saved[0]!.contracts)[0]).toMatchObject({ display_name: 'Synthetic renamed' });
   expect(api.drafts.size).toBe(0);
   expect(api.calls.some(call => call.path === 'registry/drafts' && call.method === 'POST')).toBe(false);
 });
@@ -92,7 +93,7 @@ it('shows the conflict reason when the object changed since its preview', async 
   const editor = within(await screen.findByRole('dialog', { name: 'Synthetic editor' }));
   await user.type(editor.getByLabelText('Name'), ' changed');
   await waitFor(() => expect(api.calls.some(call => call.path === 'info')).toBe(true));
-  await user.click(editor.getByRole('button', { name: 'In Entwurf speichern' }));
+  await user.click(editor.getByRole('button', { name: 'Vorschau' }));
   const preview = within(await screen.findByRole('dialog', { name: 'Vertrag synthetic.contract speichern' }));
   await user.click(await preview.findByRole('button', { name: 'Speichern' }));
   expect(await preview.findByText(/inzwischen geändert/)).toBeInTheDocument();

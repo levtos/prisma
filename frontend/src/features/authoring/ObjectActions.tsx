@@ -6,12 +6,14 @@ import { EditButton } from '@/components/EditButton';
 import { ConfirmDialog, Dialog } from '@/components/ui/dialog';
 import { Field, Input } from '@/components/ui/form';
 import { describeError } from '@/lib/api';
+import { ObjectSaveDialog } from './ObjectSaveDialog';
+import { OBJECT_COLLECTIONS, readObjectRow, type ObjectRow, type PlannedObject } from './objectSave';
 import { isObject, type JsonObject } from '@/lib/json';
 import type { Registry } from '@/lib/types';
 import { asArray, str } from './model';
 import { consumersOfContract, resolveRef } from './usage';
 import { typeCatalog } from './catalog';
-import { useCapabilities } from '@/lib/queries';
+import { useCapabilities, useInfo } from '@/lib/queries';
 import { useWorkingDocument } from './WorkingDocument';
 import { EffectStrip } from './DraftEditor';
 import { useEditorGuard } from './EditorGuard';
@@ -29,6 +31,11 @@ export function ObjectActions({ collection, idKey, value, editing, onEdit, onSav
 }) {
   const doc = useWorkingDocument();
   const caps = useCapabilities();
+  const info = useInfo();
+  const kind = OBJECT_COLLECTIONS.find(field => field.collection === collection)?.kind;
+  const immediate = info.data?.object_storage === true && kind !== undefined && !onLocalPatch;
+  const [opened, setOpened] = useState<ObjectRow<JsonObject> | null>(null);
+  const [planned, setPlanned] = useState<PlannedObject | null>(null);
   const [renaming, setRenaming] = useState(false); const [name, setName] = useState('');
   const [confirming, setConfirming] = useState<'rename' | 'toggle' | null>(null);
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
@@ -45,6 +52,31 @@ export function ObjectActions({ collection, idKey, value, editing, onEdit, onSav
     const type = types.find(item => item.type_id === row.type_id && item.type_version === row.type_version);
     return asArray(row.inputs).filter(isObject).some(input => resolveRef(str(input.ref), registry)?.id === id && type?.inputs.some(slot => slot.name === input.name && slot.required));
   }).map(row => `${str(row.display_name) || str(row.contract_id)} (${str(row.contract_id)})`);
+  const begin = async (action: 'rename' | 'toggle') => {
+    setError('');
+    if (!immediate || !kind) {
+      if (action === 'rename') { setName(str(value.display_name)); setRenaming(true); }
+      else setConfirming(action);
+      return;
+    }
+    setBusy(true);
+    try {
+      const row = await readObjectRow<JsonObject>(kind, id);
+      if (action === 'rename') {
+        setOpened(row);
+        setName(str(row.payload.display_name));
+        setRenaming(true);
+      } else {
+        setPlanned({ kind, id, rowVersion: row.row_version, payload: { ...row.payload, enabled: row.payload.enabled === false } });
+      }
+    } catch (failure) { setError(describeError(failure)); }
+    finally { setBusy(false); }
+  };
+  const submitRename = () => {
+    if (immediate && kind && opened) {
+      setPlanned({ kind, id, rowVersion: opened.row_version, payload: { ...opened.payload, display_name: name.trim() } });
+    } else setConfirming('rename');
+  };
   const save = async (patch: JsonObject) => {
     if (!editing) return;
     if (onLocalPatch) { onLocalPatch(patch); setConfirming(null); renameGuard.finish(); return; }
@@ -57,16 +89,22 @@ export function ObjectActions({ collection, idKey, value, editing, onEdit, onSav
   return <>
     <div className="flex flex-nowrap items-center gap-2" aria-label={t('b22.object.actions')}>
       {onEdit && (editing ? <Button variant={primary ? 'primary' : 'secondary'} disabled={disabled} onClick={() => void onEdit()}>{t('b22.object.finish')}</Button> : <EditButton variant={primary ? 'primary' : 'ghost'} disabled={disabled} onClick={() => void onEdit()} />)}
-      {editing && rename && <Button disabled={disabled} aria-label={t('b22.object.rename')} onClick={() => { setName(str(value.display_name)); setError(''); setRenaming(true); }}><TextCursorInput size={16} aria-hidden="true" />{t('b22.object.rename')}</Button>}
-      {editing && toggle && <Button disabled={disabled} aria-label={t(value.enabled === false ? 'b22.object.enable' : 'b22.object.disable')} onClick={() => setConfirming('toggle')}>{value.enabled === false ? <Power size={16} aria-hidden="true" /> : <PowerOff size={16} aria-hidden="true" />}{t(value.enabled === false ? 'b22.object.enable' : 'b22.object.disable')}</Button>}
+      {(editing || immediate) && rename && <Button disabled={disabled} aria-label={t('b22.object.rename')} onClick={() => void begin('rename')}><TextCursorInput size={16} aria-hidden="true" />{t('b22.object.rename')}</Button>}
+      {(editing || immediate) && toggle && <Button disabled={disabled} aria-label={t(value.enabled === false ? 'b22.object.enable' : 'b22.object.disable')} onClick={() => void begin('toggle')}>{value.enabled === false ? <Power size={16} aria-hidden="true" /> : <PowerOff size={16} aria-hidden="true" />}{t(value.enabled === false ? 'b22.object.enable' : 'b22.object.disable')}</Button>}
     </div>
     {error && !renaming && <p role="alert">{error}</p>}
-    <Dialog open={editing && renaming} onOpenChange={open => !open && renameGuard.requestClose()} title={t('b22.object.rename')} description={t('b22.object.renameHelp')} footer={<><Button disabled={busy} onClick={() => renameGuard.requestClose()}>{t('common.cancel')}</Button><Button variant="primary" disabled={busy || !name.trim() || name.trim() === str(value.display_name)} onClick={() => setConfirming('rename')}>{t(onLocalPatch ? 'a2.edit.apply' : 'a2.edit.save')}</Button></>}>
-      <EffectStrip effect="draft" />
+    <Dialog open={(editing || immediate) && renaming} onOpenChange={open => !open && renameGuard.requestClose()} title={t('b22.object.rename')} description={t('b22.object.renameHelp')} footer={<><Button disabled={busy} onClick={() => renameGuard.requestClose()}>{t('common.cancel')}</Button><Button variant="primary" disabled={busy || !name.trim() || name.trim() === str(opened?.payload.display_name ?? value.display_name)} onClick={submitRename}>{t(immediate ? 'b38.objects.preview' : onLocalPatch ? 'a2.edit.apply' : 'a2.edit.save')}</Button></>}>
+      <EffectStrip effect={immediate ? 'catalog' : 'draft'} />
       <Field label={t('b22.object.name')}>{props => <Input {...props} autoFocus value={name} maxLength={128} onChange={event => setName(event.target.value)} />}</Field>
       {error && <p role="alert">{error}</p>}
     </Dialog>
     <ConfirmDialog open={editing && confirming !== null} onOpenChange={open => !open && !busy && setConfirming(null)} busy={busy} title={t(confirming === 'rename' ? 'b22.object.rename' : value.enabled === false ? 'b22.object.enable' : 'b22.object.disable')} description={confirming === 'rename' ? t('b26.object.renameConfirm', { old: objectName, next: name.trim() }) : t('b26.object.toggleConfirm', { name: objectName, action: t(value.enabled === false ? 'b22.object.enable' : 'b22.object.disable'), affected: affectedNames.join(', ') || t('b26.object.none') })} confirmLabel={t(onLocalPatch ? 'a2.edit.apply' : 'a2.edit.save')} onConfirm={() => void save(confirming === 'rename' ? { display_name: name.trim() } : { enabled: value.enabled === false })}>{confirming === 'toggle' && value.enabled !== false && requiredConsumers.length > 0 && <p>{t('b26.object.requiredConsumers', { names: requiredConsumers.join(', ') })}</p>}</ConfirmDialog>
+    {planned && <ObjectSaveDialog item={planned} onClose={() => setPlanned(null)} onSaved={() => {
+      setPlanned(null);
+      setOpened(null);
+      setRenaming(false);
+      onSaved?.();
+    }} />}
     {renameGuard.confirmation}
   </>;
 }

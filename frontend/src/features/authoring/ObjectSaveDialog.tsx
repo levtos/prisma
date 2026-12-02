@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
+import { ElapsedTime } from '@/components/ElapsedTime';
+import { uuid } from '@/lib/uuid';
 import { Dialog } from '@/components/ui/dialog';
 import { Notice } from '@/components/ui/layout';
 import { describeError } from '@/lib/api';
@@ -18,6 +20,8 @@ export function ObjectSaveDialog({ item, onClose, onSaved }: { item: PlannedObje
   const [preview, setPreview] = useState<ObjectPreview | null>(null);
   const [state, setState] = useState<'previewing' | 'ready' | 'saving'>('previewing');
   const [error, setError] = useState('');
+  const [started, setStarted] = useState(Date.now);
+  const [requestId] = useState(uuid);
 
   useEffect(() => {
     let current = true;
@@ -30,9 +34,10 @@ export function ObjectSaveDialog({ item, onClose, onSaved }: { item: PlannedObje
   const save = async () => {
     if (!preview) return;
     setState('saving');
+    setStarted(Date.now());
     setError('');
     try {
-      const saved = await saveObject(item, preview);
+      const saved = await saveObject(item, preview, requestId);
       await client.invalidateQueries();
       onSaved(saved);
     } catch (failure) {
@@ -65,6 +70,7 @@ export function ObjectSaveDialog({ item, onClose, onSaved }: { item: PlannedObje
           {preview.affected_count > shown.length && <p className="text-muted">{t('b38.objects.more', { count: preview.affected_count - shown.length })}</p>}
         </>}
         {state === 'saving' && <p role="status">{t('b38.objects.savingDetail')}</p>}
+        {state !== 'ready' && <ElapsedTime since={started} />}
         {error && <Notice tone="bad">{error}</Notice>}
       </div>
     </Dialog>

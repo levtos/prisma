@@ -2,6 +2,11 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { ElapsedTime } from '@/components/ElapsedTime';
+import { readObjectRow } from '@/features/authoring/objectSave';
+import { BatchSaveDialog, type BatchEdit } from '@/features/authoring/BatchSaveDialog';
+import { codeLabel } from '@/i18n/codes';
+import { useInfo } from '@/lib/queries';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Input, Select } from '@/components/ui/form';
 import { Notice } from '@/components/ui/layout';
@@ -129,7 +134,18 @@ function CatalogAssignments({ catalog, classes, assignments, sources, outputs, o
   </details>;
 }
 
-export function CatalogClasses({ config, revision, catalogs }: { config?: Registry; revision: number; catalogs: Catalog[] }) {
+type CatalogClassesProps = { config?: Registry; revision: number; catalogs: Catalog[] };
+
+export function CatalogClasses(props: CatalogClassesProps) {
+  const info = useInfo();
+  if (info.data?.object_storage !== true) return <LegacyCatalogClasses {...props} />;
+  return <>
+    <RowCatalogClasses {...props} />
+    <LegacyCatalogClasses {...props} moveOnly />
+  </>;
+}
+
+function LegacyCatalogClasses({ config, revision, catalogs, moveOnly = false }: CatalogClassesProps & { moveOnly?: boolean }) {
   const queryClient = useQueryClient();
   const working = useOptionalWorkingDocument();
   const [open, setOpen] = useState(false);
@@ -138,13 +154,15 @@ export function CatalogClasses({ config, revision, catalogs }: { config?: Regist
   const [outputs, setOutputs] = useState<ClassOutput[]>([]);
   const [dirty, setDirty] = useState(false);
   const [plan, setPlan] = useState<MovePlan | null>(null);
+  const [batch, setBatch] = useState<BatchEdit | null>(null);
+  const [started, setStarted] = useState(Date.now);
   const [undo, setUndo] = useState<UndoPlan | null>(null);
   const [receipt, setReceipt] = useState('');
   const [requestId, setRequestId] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [baseRevision, setBaseRevision] = useState(0);
-  const version5 = config?.config_schema_version === 5;
+  const version5 = !moveOnly && config?.config_schema_version === 5;
   const legacy = catalogs.some(row => ['media.homepods', 'media.ps5', 'media.pc', 'media.appletv', 'media.appletv_titles', 'media.stash', 'media.tv_device', 'media.tv_activity'].includes(row.catalog_id) && !row.class_definitions?.length);
   const typed = catalogs.filter(row => row.class_definitions?.length);
   const sources = useQuery({
@@ -154,7 +172,7 @@ export function CatalogClasses({ config, revision, catalogs }: { config?: Regist
     queryFn: () => api<OutputSource[]>('catalogs/classes/outputs'), retry: false,
   });
   const reverse = useQuery({
-    queryKey: ['catalog-classes-rollback', revision], enabled: open && !!typed.length,
+    queryKey: ['catalog-classes-rollback', revision], enabled: open && !moveOnly && !!typed.length,
     queryFn: () => api<UndoPlan | null>('catalogs/classes/rollback'), retry: false,
   });
   const saved = (config?.catalog_classes ?? []) as unknown as ClassDefinition[];
@@ -168,7 +186,7 @@ export function CatalogClasses({ config, revision, catalogs }: { config?: Regist
   };
   const current = baseRevision === revision;
   const execute = async (action: () => Promise<void>, describe = describeError) => {
-    setBusy(true); setError('');
+    setBusy(true); setStarted(Date.now()); setError('');
     try { await action(); }
     catch (failure) { setError(describe(failure)); }
     finally { setBusy(false); }
@@ -184,6 +202,10 @@ export function CatalogClasses({ config, revision, catalogs }: { config?: Regist
   });
   const stage = () => execute(async () => {
     if (!plan || !current) return;
+    if (moveOnly) {
+      setBatch({ portable: { package: plan.package, resolutions: plan.resolutions, plan_digest: plan.preview.plan_digest } });
+      return;
+    }
     const draft = await api<Draft>('portable/stage', {
       method: 'POST', interactive: true, body: {
         package: plan.package, resolutions: plan.resolutions,
@@ -213,15 +235,17 @@ export function CatalogClasses({ config, revision, catalogs }: { config?: Regist
     setOpen(false);
     await queryClient.invalidateQueries();
   });
+  if (moveOnly && !legacy) return null;
   return <>
-    <Button disabled={!revision} onClick={start}>{t('b31.classes.manage')}</Button>
+    <Button disabled={!revision} onClick={start}>{t(moveOnly ? 'b31.classes.previewMove' : 'b31.classes.manage')}</Button>
     <Dialog open={open} size="lg" title={t('b31.classes.manage')} onOpenChange={shown => !shown && !busy && setOpen(false)}
       footer={<>
         <Button disabled={busy} onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
         {undo ? <Button variant="primary" disabled={busy || !current} onClick={() => void rollback()}>{t('b31.classes.confirmUndo')}</Button> :
-          <Button variant="primary" disabled={busy || !plan || plan.preview.can_stage === false || !!plan.preview.unresolved.length || !current} onClick={() => void stage()}>{t('b31.classes.stage')}</Button>}
+          <Button variant="primary" disabled={busy || !plan || plan.preview.can_stage === false || !!plan.preview.unresolved.length || !current} onClick={() => void stage()}>{t(moveOnly ? 'b38.objects.preview' : 'b31.classes.stage')}</Button>}
       </>}>
       <p>{t('b31.classes.description')}</p>
+      {busy && <ElapsedTime since={started} />}
       {!current && <Notice tone="warn">{t('a2.care.selectionChanged')} <Button onClick={start}>{t('a2.care.reload')}</Button></Notice>}
       {error && <Notice tone="bad">{error}</Notice>}
       {receipt && <Notice tone="ok"><Link to={`/changes/drafts/${receipt}`}>{t('b31.classes.openDraft')}</Link></Notice>}
@@ -284,6 +308,178 @@ export function CatalogClasses({ config, revision, catalogs }: { config?: Regist
       {undo && <Notice tone="warn"><p>{t('b31.classes.undoInfo', { revision: undo.target_revision })}</p><ul>
         {undo.catalogs.map(row => <li key={row.catalog_id}>{t('b31.classes.undoImpact', { catalog: row.catalog_id, revisions: row.care_revisions, sightings: row.changed_sightings })}</li>)}
       </ul></Notice>}
+    </Dialog>
+    {batch && <BatchSaveDialog edit={batch} revision={baseRevision} onClose={() => setBatch(null)} onSaved={() => {
+      setBatch(null); setPlan(null); setOpen(false);
+    }} />}
+  </>;
+}
+
+type RowClassEdit =
+  | { kind: 'class'; version: number | null; value: ClassDefinition; deleting: boolean; originalValues: string[]; renames: Record<string, string> }
+  | { kind: 'assignment'; version: number; catalog: Catalog; definition: ClassDefinition; assigned: boolean; defaultValue?: ClassValue };
+
+type ClassRowPreview = {
+  preview_id?: string;
+  entries: number;
+  contract_count: number;
+  contracts: string[];
+  catalogs: string[];
+  templates: string[];
+  findings: { code: string; object_id?: string; path?: string }[];
+};
+
+function RowCatalogClasses({ config, revision, catalogs }: CatalogClassesProps) {
+  const cache = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [edit, setEdit] = useState<RowClassEdit | null>(null);
+  const [preview, setPreview] = useState<ClassRowPreview | null>(null);
+  const [started, setStarted] = useState<number | null>(null);
+  const [error, setError] = useState('');
+  const [requestId, setRequestId] = useState('');
+  const [selectedValue, setSelectedValue] = useState('');
+  const [renamedValue, setRenamedValue] = useState('');
+  const [selectedClass, setSelectedClass] = useState('');
+  const [selectedCatalog, setSelectedCatalog] = useState('');
+  const classes = (config?.catalog_classes ?? []) as unknown as ClassDefinition[];
+  const busy = started !== null;
+
+  const run = async (action: () => Promise<void>) => {
+    setStarted(Date.now());
+    setError('');
+    try { await action(); }
+    catch (failure) { setError(describeError(failure)); }
+    finally { setStarted(null); }
+  };
+  const change = (form: RowClassEdit | null) => {
+    setEdit(form);
+    setPreview(null);
+    setError('');
+  };
+  const startClass = (definition?: ClassDefinition, deleting = false) => run(async () => {
+    const row = definition ? await readObjectRow<ClassDefinition>('catalog-class', definition.class_key) : null;
+    setSelectedValue('');
+    setRenamedValue('');
+    change({ kind: 'class', version: row?.row_version ?? null, value: row?.payload ?? seed, deleting, originalValues: Object.keys(row?.payload.values ?? {}), renames: {} });
+  });
+  const startAssignment = () => run(async () => {
+    const definition = classes.find(item => item.class_key === selectedClass);
+    const catalog = catalogs.find(item => `${item.catalog_id}@${item.version}` === selectedCatalog);
+    if (!definition || !catalog) return;
+    const row = await readObjectRow<{ class_assignments?: Assignment[] }>('catalog', catalog.catalog_id, catalog.version);
+    const assignment = row.payload.class_assignments?.find(item => item.class_key === definition.class_key);
+    change({ kind: 'assignment', version: row.row_version, catalog, definition, assigned: !!assignment, defaultValue: assignment?.default ?? undefined });
+  });
+  const changeValueKey = (nextKey?: string) => {
+    if (edit?.kind !== 'class') return;
+    const values = { ...edit.value.values };
+    const previous = values[selectedValue];
+    if (!previous) return;
+    const renames = { ...edit.renames };
+    const source = Object.keys(renames).find(key => renames[key] === selectedValue) ?? selectedValue;
+    delete values[selectedValue];
+    delete renames[source];
+    if (nextKey) {
+      values[nextKey] = previous;
+      if (source !== nextKey && edit.originalValues.includes(source)) renames[source] = nextKey;
+    }
+    const fallback = nextKey ?? Object.keys(values)[0] ?? '';
+    change({ ...edit, value: { ...edit.value, values, default: edit.value.default === selectedValue ? fallback : edit.value.default }, renames });
+    setSelectedValue('');
+    setRenamedValue('');
+  };
+  const route = edit?.kind === 'assignment' ? 'catalogs/classes/assignment' : 'catalogs/classes';
+  const inspect = () => run(async () => {
+    if (!edit) return;
+    setPreview(null);
+    const body = edit.kind === 'class' ? {
+      class_key: edit.value.class_key,
+      row_version: edit.version,
+      ...(edit.deleting ? { delete: true } : { payload: edit.value, value_renames: edit.renames }),
+    } : {
+      catalog_id: edit.catalog.catalog_id,
+      definition_version: edit.catalog.version,
+      class_key: edit.definition.class_key,
+      row_version: edit.version,
+      assigned: edit.assigned,
+      default: edit.defaultValue ?? null,
+    };
+    setPreview(await api<ClassRowPreview>(`${route}/preview`, { method: 'POST', body, interactive: true }));
+    setRequestId(uuid());
+  });
+  const save = () => run(async () => {
+    if (!preview?.preview_id) return;
+    await api(`${route}/save`, {
+      method: 'POST', interactive: true, body: { preview_id: preview.preview_id, request_id: requestId },
+    });
+    change(null);
+    await cache.invalidateQueries();
+  });
+  return <>
+    <Button disabled={!revision} onClick={() => { change(null); setOpen(true); }}>{t('b31.classes.manage')}</Button>
+    <Dialog open={open} onOpenChange={shown => !shown && !busy && setOpen(false)} title={t('b31.classes.manage')} size="lg" footer={<>
+      <Button disabled={busy} onClick={() => edit ? change(null) : setOpen(false)}>{t('common.cancel')}</Button>
+      {edit && <>
+        <Button disabled={busy || (edit.kind === 'class' && !edit.value.class_key)} onClick={() => void inspect()}>{t('b38.objects.preview')}</Button>
+        <Button variant="primary" disabled={busy || !preview?.preview_id} onClick={() => void save()}>{t('b38.objects.save')}</Button>
+      </>}
+    </>}>
+      <fieldset disabled={busy} className="space-y-4">
+        {!edit && <>
+          <ul className="space-y-2">{classes.map(definition => <li key={definition.class_key} className="flex flex-wrap items-center gap-2">
+            <span className="grow">{definition.display_name}</span>
+            <Button onClick={() => void startClass(definition)}>{t('b38.classes.edit')}</Button>
+            <Button variant="danger" onClick={() => void startClass(definition, true)}>{t('b38.classes.delete')}</Button>
+          </li>)}</ul>
+          <Button onClick={() => void startClass()}>{t('b31.classes.addClass')}</Button>
+          <section className="space-y-2">
+            <h3>{t('b38.classes.assignment')}</h3>
+            <Field label={t('alpha10.catalog.catalog')}>{props => <Select {...props} value={selectedCatalog} onChange={event => setSelectedCatalog(event.target.value)}>
+              <option value="">{t('b4.choose')}</option>
+              {catalogs.map(catalog => <option key={`${catalog.catalog_id}@${catalog.version}`} value={`${catalog.catalog_id}@${catalog.version}`}>{catalogLabel(catalog)}</option>)}
+            </Select>}</Field>
+            <Field label={t('b31.classes.assign')}>{props => <Select {...props} value={selectedClass} onChange={event => setSelectedClass(event.target.value)}>
+              <option value="">{t('b4.choose')}</option>
+              {classes.map(definition => <option key={definition.class_key} value={definition.class_key}>{definition.display_name}</option>)}
+            </Select>}</Field>
+            <Button disabled={!selectedCatalog || !selectedClass} onClick={() => void startAssignment()}>{t('b38.classes.changeAssignment')}</Button>
+          </section>
+        </>}
+        {edit?.kind === 'class' && (edit.deleting
+          ? <Notice tone="warn" title={t('b38.classes.delete')}>{edit.value.display_name}</Notice>
+          : <>
+            <ClassEditor row={edit.value} existing={edit.version !== null} onChange={value => change({ ...edit, value })} />
+            {edit.version !== null && edit.value.kind === 'enum' && <>
+              <Field label={t('b38.classes.chooseValue')}>{props => <Select {...props} value={selectedValue} onChange={event => { setSelectedValue(event.target.value); setRenamedValue(''); }}>
+                <option value="">{t('b4.choose')}</option>
+                {Object.keys(edit.value.values ?? {}).map(key => <option key={key} value={key}>{key}</option>)}
+              </Select>}</Field>
+              {selectedValue && <>
+                <Field label={t('b31.classes.newValueKey')}>{props => <Input {...props} value={renamedValue} onChange={event => setRenamedValue(event.target.value)} />}</Field>
+                <div className="flex flex-wrap gap-2">
+                  <Button disabled={!/^[a-z][a-z0-9_]{0,63}$/.test(renamedValue) || !!edit.value.values?.[renamedValue]} onClick={() => changeValueKey(renamedValue)}>{t('b38.classes.renameValue')}</Button>
+                  <Button variant="danger" disabled={Object.keys(edit.value.values ?? {}).length < 2} onClick={() => changeValueKey()}>{t('b38.classes.removeValue')}</Button>
+                </div>
+              </>}
+            </>}
+          </>)}
+        {edit?.kind === 'assignment' && <>
+          <p>{catalogLabel(edit.catalog)} · {edit.definition.display_name}</p>
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" checked={edit.assigned} onChange={event => change({ ...edit, assigned: event.target.checked })} />
+            {t('b38.classes.assigned')}
+          </label>
+          {edit.assigned && <ClassField definition={edit.definition} label={t('b31.classes.catalogDefault')} value={edit.defaultValue}
+            onChange={defaultValue => change({ ...edit, defaultValue })} />}
+        </>}
+      </fieldset>
+      {started !== null && <ElapsedTime since={started} />}
+      {preview && <Notice tone={preview.findings.length ? 'warn' : 'info'}>
+        <p>{t('b38.classes.impact', { entries: preview.entries, contracts: preview.contract_count })}</p>
+        <ul>{[...new Set([...preview.catalogs, ...preview.templates, ...preview.contracts])].map(id => <li key={id}><code>{id}</code></li>)}</ul>
+        <ul>{preview.findings.map((finding, index) => <li key={index}>{codeLabel(finding.code)} {finding.object_id ?? finding.path}</li>)}</ul>
+      </Notice>}
+      {error && <Notice tone="bad">{error}</Notice>}
     </Dialog>
   </>;
 }

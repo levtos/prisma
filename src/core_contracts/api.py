@@ -22,6 +22,7 @@ from .model import canonical, checksum
 from .object_storage import ObjectKey, ObjectKind
 from .operations import OperationsFile
 from .registry import RegistryConfig
+from .registry_batch import BatchPreviews, BatchRequest, BatchSave
 from .registry_metadata import MetadataPreviews, MetadataRequest, MetadataSave, SaveMetadata
 from .registry_objects import ObjectPreviews, ObjectRequest, ObjectSave, SaveObject
 from .retention import EvidenceOutsideRetention
@@ -61,6 +62,8 @@ LOGICAL_ROUTES = frozenset(
         "reasons",
         "registry/active",
         "registry/active/export",
+        "registry/batch/preview",
+        "registry/batch/save",
         "registry/drafts",
         "registry/freshness",
         "registry/freshness/proposals",
@@ -154,6 +157,7 @@ class API:
         self._metadata: dict[str, tuple[RegistryConfig | None, str]] = {}
         self._metadata_previews = MetadataPreviews()
         self._object_previews = ObjectPreviews()
+        self._batch_previews = BatchPreviews()
         self.sockets: set[web.WebSocketResponse] = set()
         self.title_reader: Callable[[], Awaitable[dict[str, Any]]] | None = None
 
@@ -526,7 +530,15 @@ class API:
         self.authorize(request, path, request.method)
         rows = getattr(self.runtime.store, "object_storage", False) is True
         local_catalog_page = rows and (
-            path in {"catalogs/entries", "catalogs/classes/rollback"}
+            path
+            in {
+                "catalogs",
+                "catalogs/entries",
+                "catalogs/care",
+                "catalogs/care/detail",
+                "catalogs/care/queue",
+                "catalogs/classes/rollback",
+            }
             and request.method == "GET"
             # Row storage: entry writes and their previews read and write only the
             # edited rows in the writer; the worker would load the whole catalog.
@@ -580,6 +592,20 @@ class API:
             return await self.read_registry_object(request, path)
         if path.startswith("registry/objects/") and method == "POST":
             return await self.write_registry_object(request, path)
+        if path in {"registry/batch/preview", "registry/batch/save"} and method == "POST":
+            if getattr(runtime.store, "object_storage", False) is not True:
+                raise web.HTTPNotFound()
+            body = await self.object_body(request)
+            actor = request["actor"]
+            if path.endswith("/preview"):
+                batch_result = await self._batch_previews.preview(
+                    runtime, BatchRequest.model_validate(body), actor
+                )
+            else:
+                batch_result = await self._batch_previews.save(
+                    runtime, BatchSave.model_validate(body), actor
+                )
+            return self.management_response(batch_result)
         state, config = runtime.state, runtime.config
         if self.work:
             if job_route(method, path):
@@ -1067,10 +1093,12 @@ class API:
             lifecycle = request.query.get("lifecycle", "open")
             if lifecycle not in {"open", "completed"}:
                 raise ValueError("invalid_draft_lifecycle")
+            templates_only = getattr(runtime.store, "object_storage", False) is True
             result = [
                 draft_summary(state, draft)
                 for draft in state.tables["registry_draft"].values()
                 if (draft.get("lifecycle", "open") == "open") == (lifecycle == "open")
+                and (not templates_only or draft.get("purpose") == "templates")
             ]
         elif path == "registry/drafts" and method == "POST":
             document = await request.json()
@@ -1086,6 +1114,8 @@ class API:
             safe_document(payload["config"])
             if type(payload.get("expected_active_revision")) is not int:
                 raise ValueError("invalid_expected_revision")
+            if getattr(runtime.store, "object_storage", False) is True:
+                payload["_purpose"] = "templates"
             result = await runtime.submit("draft_create", {**payload, "_actor": request["actor"]})
         elif path.startswith("registry/drafts/"):
             parts = path.split("/")

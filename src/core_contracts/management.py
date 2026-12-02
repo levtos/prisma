@@ -44,6 +44,8 @@ OPERATIONS = frozenset(
         "draft_create",
         "draft_update",
         "activate",
+        "activate_batch",
+        "batch_preview",
         "rollback",
     }
 )
@@ -242,7 +244,7 @@ async def commit(runtime: Runtime, plan: Preparation) -> Any:
         raise ValueError("active_revision_conflict")
     if plan.staged is None:
         return plan.result
-    activation = plan.operation in {"activate", "rollback"}
+    activation = plan.operation in {"activate", "activate_batch", "rollback"}
     if activation and (
         current.generation != base.generation
         or any(

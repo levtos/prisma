@@ -110,6 +110,106 @@ async def test_import_restores_only_the_changed_catalog_entry(database, config):
         await store.close()
 
 
+async def test_batch_preview_and_save_are_atomic_and_do_not_create_drafts(
+    database, config, aiohttp_client, tmp_path
+):
+    from uuid import uuid4
+
+    from .test_runtime import obs
+    from .test_workbench_api import api_client
+
+    store, runtime = await opened(database, config)
+    try:
+        _, client, headers = await api_client(runtime, aiohttp_client, tmp_path)
+        revision = runtime.state.active_revision
+        original_drafts = set(runtime.state.tables["registry_draft"])
+        current = copy.deepcopy(storage_document(runtime.config))
+        current["contracts"][0]["display_name"] = "Synthetic batch contract"
+        current["sources"][0]["display_name"] = "Synthetic batch source"
+        before = await changes(store)
+        response = await client.post(
+            "/api/v1/registry/batch/preview",
+            json={"config": current, "expected_active_revision": revision},
+            headers=headers,
+        )
+        assert response.status == 200
+        plan = await response.json()
+        assert plan["diff"]["objects"]["contracts"]["changed"] == ["fixture.echo"]
+        assert await changes(store) == before
+        await runtime.submit("observation", obs(runtime))
+        body = {"preview_id": plan["preview_id"], "request_id": str(uuid4())}
+        response = await client.post("/api/v1/registry/batch/save", json=body, headers=headers)
+        assert response.status == 200
+        result = await response.json()
+        assert result["revision"] == revision + 1
+        assert set(runtime.state.tables["registry_draft"]) == original_drafts
+        assert delta(await changes(store), before) == {
+            "catalog_entry": 0,
+            "contract": 1,
+            "source": 1,
+        }
+        assert runtime.config.contracts[0].display_name == "Synthetic batch contract"
+        runtime = await restarted(store, runtime)
+        assert runtime.config.sources[0].display_name == "Synthetic batch source"
+        _, client, headers = await api_client(runtime, aiohttp_client, tmp_path)
+        response = await client.post("/api/v1/registry/batch/save", json=body, headers=headers)
+        assert response.status == 200 and await response.json() == result
+    finally:
+        await runtime.stop()
+        await store.close()
+
+
+async def test_batch_portable_import_keeps_new_observations_and_changes_one_entry(
+    database, config, aiohttp_client, tmp_path
+):
+    from uuid import uuid4
+
+    from .test_runtime import obs
+    from .test_workbench_api import api_client
+
+    store, runtime = await opened(database, config)
+    try:
+        _, client, headers = await api_client(runtime, aiohttp_client, tmp_path)
+        package = await export(runtime)
+        catalog = runtime.config.catalogs[0]
+        revision = head(runtime.state, catalog)["revision"]
+        edited = request(runtime, [change("Synthetic 2", classification="other")], revision)
+        await runtime.submit("catalog_write", {"request": edited})
+        comparison = await plan(runtime, package)
+        resolutions = {item: "file" for item in comparison["unresolved"]}
+        comparison = await plan(runtime, package, resolutions=resolutions)
+        before = await changes(store)
+        drafts = set(runtime.state.tables["registry_draft"])
+        response = await client.post(
+            "/api/v1/registry/batch/preview",
+            json={
+                "expected_active_revision": runtime.state.active_revision,
+                "portable": {
+                    "package": package,
+                    "plan_digest": comparison["plan_digest"],
+                    "resolutions": resolutions,
+                },
+            },
+            headers=headers,
+        )
+        assert response.status == 200
+        batch = await response.json()
+        await runtime.submit("observation", obs(runtime))
+        response = await client.post(
+            "/api/v1/registry/batch/save",
+            json={"preview_id": batch["preview_id"], "request_id": str(uuid4())},
+            headers=headers,
+        )
+        assert response.status == 200
+        assert set(runtime.state.tables["registry_draft"]) == drafts
+        assert delta(await changes(store), before) == {"catalog_entry": 1}
+        entries = head(runtime.state, runtime.config.catalogs[0])["entries"]
+        assert {row["classification"] for row in entries.values()} == {"example"}
+    finally:
+        await runtime.stop()
+        await store.close()
+
+
 async def restarted(store, runtime):
     await runtime.stop()
     runtime = Runtime(store, runtime.clock, type_registry())

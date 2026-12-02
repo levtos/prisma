@@ -5,6 +5,7 @@ import { api, ApiError, describeError } from '@/lib/api';
 import { formatTime } from '@/lib/format';
 import { uuid } from '@/lib/uuid';
 import { Button } from '@/components/ui/button';
+import { ElapsedTime } from '@/components/ElapsedTime';
 import { Field, Input, Select } from '@/components/ui/form';
 import { Dialog } from '@/components/ui/dialog';
 import { EffectStrip } from '@/features/authoring/DraftEditor';
@@ -53,6 +54,7 @@ export function CatalogCare({ catalog, rows, selected, setSelected, revision, ac
   const [body, setBody] = useState<CareBody | null>(null); const [work, setWork] = useState<Queue | null>(null);
   const [members, setMembers] = useState<Entry[]>([]); const [impact, setImpact] = useState<{ value: Impact; body: string } | null>(null);
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
+  const [started, setStarted] = useState(Date.now);
   const [errorCode, setErrorCode] = useState('');
   const [saving, setSaving] = useState(false);
   const [changed, setChanged] = useState(false); const [saved, setSaved] = useState(false);
@@ -89,7 +91,7 @@ export function CatalogCare({ catalog, rows, selected, setSelected, revision, ac
     else { setWork(null); setBody(null); }
   };
   const check = async (interactive = true) => {
-    if (!body || !groupReady || !selectionCurrent) return; const seq = ++sequence.current; setBusy(true); setError(''); const submitted = JSON.stringify(body); const started = performance.now();
+    if (!body || !groupReady || !selectionCurrent) return; const seq = ++sequence.current; setBusy(true); setStarted(Date.now()); setError(''); const submitted = JSON.stringify(body); const started = performance.now();
     try { const value = await api<Impact>('catalogs/care/preview', { method: 'POST', body, interactive }); if (seq === sequence.current && latest.current === submitted) { setImpact({ value, body: submitted }); setTimings(previous => ({ ...previous, ...(value.timings_ms ?? {}), preview: performance.now() - started })); } }
     catch (failure) { if (seq === sequence.current && latest.current === submitted) failed(failure); } finally { if (seq === sequence.current) setBusy(false); }
   };
@@ -97,7 +99,7 @@ export function CatalogCare({ catalog, rows, selected, setSelected, revision, ac
   useEffect(() => { if (!body || !groupReady || !selectionCurrent) { if (!saving) setBusy(false); return; } setImpact(null); const timer = window.setTimeout(() => void check(false), 200); return () => { window.clearTimeout(timer); sequence.current++; }; }, [payloadKey, revision, activeRevision, selectionCurrent]);
   const save = async () => {
     if (!body || !groupReady || !selectionCurrent || !impact || impact.body !== JSON.stringify(body) || busy || error) return;
-    setBusy(true); setSaving(true); setError('');
+    setBusy(true); setStarted(Date.now()); setSaving(true); setError('');
     try {
       const started = performance.now();
       const result = await api<{ content_revision: number }>('catalogs/care/write', { method: 'POST', body, interactive: true });
@@ -114,7 +116,7 @@ export function CatalogCare({ catalog, rows, selected, setSelected, revision, ac
     } catch (failure) { failed(failure); } finally { setBusy(false); setSaving(false); }
   };
   const startQueue = async () => {
-    setBusy(true); setError('');
+    setBusy(true); setStarted(Date.now()); setError('');
     try {
       const result = await api<Queue>(`catalogs/care/queue?${parameters}`);
       if (!result.groups.length) { setError(t('b17.noCandidates')); return; }
@@ -136,6 +138,7 @@ export function CatalogCare({ catalog, rows, selected, setSelected, revision, ac
       {!isGameCatalog(catalog) && <Button disabled={busy} onClick={() => void startQueue()}>{t('b17.variantsCheck')}</Button>}
     </div>
     {Object.keys(selected).length > 100 && <Notice tone="warn">{t('b17.selectionLimit')}</Notice>}
+    {busy && !body && <ElapsedTime since={started} />}
     {error && !body && <Notice tone="bad">{error}</Notice>}
     {saved && !body && <Notice tone="ok">{t('a2.edit.catalogSaved')}</Notice>}
     {!!Object.keys(timings).length && <details><summary>{t('b20.timing.title')}</summary><dl>{Object.entries(timings).map(([name, ms]) => <div key={name}><dt>{t(`b20.timing.${name}`)}</dt><dd>{t('b20.timing.value', { ms: Math.round(ms) })}</dd></div>)}</dl></details>}
@@ -166,7 +169,7 @@ export function CatalogCare({ catalog, rows, selected, setSelected, revision, ac
         {body && !named && ['classify', 'group', 'ungroup'].includes(body.action) && <Field label={t(body.action === 'group' ? 'b22.catalog.masterClass' : 'alpha10.catalog.class')}>{p => <Select {...p} disabled={busy} value={body.classification ?? ''} onChange={event => edit({ classification: event.target.value || undefined })}>
           {body.action === 'group' && body.new_master_name === undefined && <option value="">{t('a2.care.keepMasterClass')}</option>}
           {catalog.classification_schema.values.map(value => <option key={value} value={value}>{classLabel(value)}</option>)}</Select>}</Field>}
-        {busy && <Spinner />}{error && <Notice tone="bad">
+        {busy && <><Spinner /><ElapsedTime since={started} /></>}{error && <Notice tone="bad">
           <p>{error}</p>
           {errorCode === 'catalog_confirm_class_change' ? <Button disabled={busy} onClick={() => edit({ confirm_class_change: true })}>{t('a2.care.confirmClass')}</Button>
             : ['catalog_content_conflict', 'active_revision_conflict', 'catalog_page_invalid'].includes(errorCode) ? <Button disabled={busy} onClick={() => void reloadSelection()}>{t('a2.care.reload')}</Button>

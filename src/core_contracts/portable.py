@@ -408,6 +408,7 @@ def preview(
     *,
     restored: dict[str, Any] | None = None,
     verified_package: dict[str, Any] | None = None,
+    active_target: bool = False,
 ) -> dict[str, Any]:
     package = copy.deepcopy(
         verified_package if verified_package is not None else request_package(request)
@@ -453,7 +454,7 @@ def preview(
     active = runtime._config(state)
     existing = storage_document(active) if active else {}
     target = None
-    if package["scope"] == "contract":
+    if package["scope"] == "contract" and not active_target:
         target = state.tables["registry_draft"].get(request.get("target_draft_id", ""))
         if target is None:
             raise ValueError("import_target_draft_required")
@@ -908,6 +909,7 @@ async def operation_portable_preview(
         payload,
         restored=await runtime._portable_numbers(payload, package),
         verified_package=package,
+        active_target=payload.get("apply_to_active") is True,
     )
 
 

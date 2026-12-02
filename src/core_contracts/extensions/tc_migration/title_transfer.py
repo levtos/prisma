@@ -552,6 +552,32 @@ async def process(
     return result
 
 
+async def prepare_title_batch(
+    runtime: Runtime, state: State, request: dict[str, Any]
+) -> dict[str, Any]:
+    result = preview(runtime, state, request)
+    if result["unresolved"] or request.get("plan_digest") != result.get("plan_digest"):
+        raise ValueError("import_plan_conflict")
+    if result["already_applied"] or await runtime.store.get(
+        "catalog_import", "title:" + result["import_id"]
+    ):
+        raise ValueError("import_plan_consumed")
+    plan = portable_preview(runtime, state, result["_portable_request"])
+    if plan["plan_digest"] != result["_portable_digest"]:
+        raise ValueError("import_plan_conflict")
+    return {
+        **plan,
+        "actor": request["_actor"],
+        "title_import": {
+            "import_id": result["import_id"],
+            "result": {key: value for key, value in result.items() if not key.startswith("_")},
+        },
+    }
+
+
+slots.PORTABLE["title_batch"] = prepare_title_batch
+
+
 async def prepare_work_title_stage(runtime: Runtime, payload: Any) -> Any:
     return await process(
         runtime,
