@@ -123,6 +123,40 @@ async def test_catalog_pages_match_legacy_and_use_one_indexed_query_at_scale(
         umlaut = await client.get(url, params={**query, "q": "äPFEL"}, headers=admin)
         assert umlaut.status == 200
         assert [row["key"] for row in (await umlaut.json())["items"]] == ["Synthetic Äpfel"]
+        care_calls = []
+        original_fetchval = asyncpg.Connection.fetchval
+
+        async def counted_care(connection, sql, *args, **kwargs):
+            if "WITH definitions AS" in sql:
+                care_calls.append(sql)
+            try:
+                return await original_fetchval(connection, sql, *args, **kwargs)
+            except asyncpg.PostgresError as error:
+                raise AssertionError(str(error)) from error
+
+        monkeypatch.setattr(asyncpg.Connection, "fetchval", counted_care)
+        care_url = "/api/v1/catalogs/care"
+        response = await client.get(
+            care_url,
+            params={**query, "q": "Synthetic Variant", "grouped": "true", "limit": "1"},
+            headers=admin,
+        )
+        assert response.status == 200
+        page = await response.json()
+        assert len(care_calls) == 1
+        assert page["total"] == 1
+        [family] = page["items"]
+        assert family["key"] == master
+        assert family["matching_variant_count"] == 1
+        assert family["matches_filter"] is False
+        response = await client.get(
+            care_url + "/detail",
+            params={**query, "identity": family["identity"]},
+            headers=admin,
+        )
+        assert response.status == 200
+        assert [row["key"] for row in (await response.json())["variants"]] == ["Synthetic Variant"]
+        assert len(care_calls) == 2
         queue.assert_not_called()
 
         await store.writer.execute(

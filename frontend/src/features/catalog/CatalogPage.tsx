@@ -5,7 +5,8 @@ import { t } from '@/i18n';
 import { api, ApiError, describeError } from '@/lib/api';
 import { formatTime } from '@/lib/format';
 import { uuid } from '@/lib/uuid';
-import { useActiveRevision } from '@/lib/queries';
+import { useActiveRevision, useObjectStorage } from '@/lib/queries';
+import { ElapsedTime } from '@/components/ElapsedTime';
 import { Button } from '@/components/ui/button';
 import { CatalogTable, entryKey } from './CatalogTable';
 import { CatalogInspection } from './CatalogInspection';
@@ -31,18 +32,23 @@ import { ClassField, ClassFields, uniqueClasses, type ClassDefinition, type Clas
 
 export interface Catalog { class_definitions?: ClassDefinition[]; catalog_id: string; version: number; device_scope?: string | null; display_name?: string; unassigned_value?: string; classification_schema: { values: string[]; legend?: Record<string, { display_name: string; description: string }> } }
 export interface Entry { class_values?: Record<string, ClassValue>; effective_class_values?: Record<string, ClassValue>; class_origins?: Record<string, 'default' | 'explicit' | 'inherited'>; catalog_id?: string; definition_version?: number; content_revision?: number; family_seen_count?: number; family_last_seen?: string | null; catalog_metadata?: CatalogMediaMetadata; display_metadata?: { title?: string; artist?: string }; master_identity?: string | null; matches_filter?: boolean; matching_variant_count?: number; master_order?: number; playback_counts?: boolean; tombstone?: boolean; identity: string; key: string; scope: string; media_type: string; signal_type: string; classification: string | null; master_key: string | null; display_name: string; note: string; effective_classification: string; complete: boolean; first_seen?: string; last_seen?: string; seen_count?: number; semantic_digest: string; review_status?: string; candidate?: boolean; variant_count?: number; local_sightings?: { seen_count: number }; tc_metadata?: { artist?: string | null; title?: string | null; source_class: number; contexts: { context: string; source_app: string; enum_override?: number | null; telemetry?: { seen_count: number; first_seen: string; last_seen: string } | null }[] } }
+interface EntryRead { content_revision: number; active_revision: number; row_version: number | null; entry: Partial<Entry> | null; effective_classification: string; complete: boolean }
+interface Impact { affected_keys: number; affected_contracts: number; changes?: Entry[]; preview_id?: string; request: string }
 interface Page { app_labels?: Record<string, string>; items: Entry[]; content_revision: number; next_cursor: string | null; contexts?: string[]; context_targets?: Record<string, { catalog_id: string; scope: string }>; filter_values?: Record<string, string[]> }
 
 export default function CatalogPage() {
   const cache = useQueryClient();
   const settings = useLocation().pathname === '/settings/catalog-care';
   const active = useActiveRevision();
-  const catalogs = useQuery({ queryKey: ['managed-catalogs', active.data?.revision], staleTime: 30_000, queryFn: () => api<Catalog[]>('catalogs') });
+  const rowsMode = useObjectStorage();
+  const [rowVersion, setRowVersion] = useState<number | null>(null);
+  const [started, setStarted] = useState(Date.now);
+  const catalogs = useQuery({ queryKey: ['managed-catalogs'], staleTime: 30_000, queryFn: () => api<Catalog[]>('catalogs') });
   const route = useRouteFilters();
   const [chosen, setChosen] = route.field('catalog', '');
   const [past, setPast] = useState<number | null>(null); const [pastAfter, setPastAfter] = useState('');
   const [restoringId, setRestoringId] = useState('');
-  const [impact, setImpact] = useState<{ affected_keys: number; affected_contracts: number; changes?: Entry[]; request: string } | null>(null);
+  const [impact, setImpact] = useState<Impact | null>(null);
   const viewCatalog = catalogs.data?.find(c => `${c.catalog_id}@${c.version}` === chosen);
   const [editingCatalog, setEditingCatalog] = useState<Catalog | null>(null); const [detailsCatalog, setDetailsCatalog] = useState<Catalog | null>(null);
   const catalog = editingCatalog ?? viewCatalog;
@@ -89,7 +95,26 @@ export default function CatalogPage() {
     await api('catalogs/entries', { method: 'POST', interactive: true, body: restoreBody() });
     restoreGuard.finish(); setSaved(true); await cache.invalidateQueries({ queryKey: ['catalog-entries'] }); await cache.invalidateQueries({ queryKey: ['catalog-history'] }); await cache.invalidateQueries({ queryKey: ['catalog-details'] }); await cache.invalidateQueries({ queryKey: ['catalog-masters'] });
   } catch (failure) { setError(describeError(failure)); } finally { setBusy(false); } };
-  const open = (entry: Entry, owner: Catalog = catalog!) => { setSaved(false); setEditingCatalog(owner); setEditing(entry); setClassValues(entry.class_values ?? {}); setClassification(entry.classification ?? entry.effective_classification ?? owner?.classification_schema.values[0] ?? ''); setMode(entry.master_key ? 'variant' : 'independent'); setMaster(entry.master_key ?? ''); setNote(entry.note); setDisplayName(entry.display_name); setRemovingEntry(false); setConfirmSave(false); setExpected(entry.content_revision ?? entries.data?.content_revision ?? 0); setExpectedActive(active.data?.revision ?? 0); setComparison(''); setMasterQuery(''); setRequestId(uuid()); setError(''); setErrorCode(''); setClassConfirmed(false); };
+  const openEditor = (entry: Entry, owner: Catalog, version: number | null = null) => { setRowVersion(version); setSaved(false); setEditingCatalog(owner); setEditing(entry); setClassValues(entry.class_values ?? {}); setClassification(entry.classification ?? entry.effective_classification ?? owner?.classification_schema.values[0] ?? ''); setMode(entry.master_key ? 'variant' : 'independent'); setMaster(entry.master_key ?? ''); setNote(entry.note); setDisplayName(entry.display_name); setRemovingEntry(false); setConfirmSave(false); setExpected(entry.content_revision ?? entries.data?.content_revision ?? 0); setExpectedActive(active.data?.revision ?? 0); setComparison(''); setMasterQuery(''); setRequestId(uuid()); setError(''); setErrorCode(''); setClassConfirmed(false); };
+  const readEntry = (owner: Catalog, identity: string) => api<EntryRead>(
+    `catalogs/entry?${new URLSearchParams({ catalog_id: owner.catalog_id, definition_version: String(owner.version), identity })}`,
+  );
+  const open = async (entry: Entry, owner: Catalog = catalog!) => {
+    if (!rowsMode) { openEditor(entry, owner); return; }
+    setBusy(true); setStarted(Date.now()); setError('');
+    try {
+      const current = await readEntry(owner, entry.identity);
+      openEditor({
+        ...entry,
+        ...current.entry,
+        effective_classification: current.effective_classification,
+        complete: current.complete,
+        content_revision: current.content_revision,
+      }, owner, current.row_version);
+      setExpectedActive(current.active_revision);
+    } catch (failure) { setError(describeError(failure)); }
+    finally { setBusy(false); }
+  };
   useEffect(() => { setRequestId(uuid()); setImpact(null); }, [classification, classValues, classConfirmed, master, mode, note, displayName, removingEntry, editing, past, expected, expectedActive]);
   const body = () => mode === 'promote' ? { catalog_id: catalog!.catalog_id, definition_version: catalog!.version, expected_active_revision: expectedActive, expected_content_revision: expected, request_id: requestId, reason: t('b17.careReason'), action: 'promote', identities: [editing!.identity], ...(catalog?.class_definitions?.length ? (Object.keys(classValues).length ? { class_values: classValues } : {}) : { classification }), ...(classConfirmed ? { confirm_class_change: true } : {}) } : ({ catalog_id: catalog!.catalog_id, definition_version: catalog!.version,
         expected_active_revision: expectedActive, expected_content_revision: expected, request_id: requestId,
@@ -97,12 +122,38 @@ export default function CatalogPage() {
           ...(catalog?.class_definitions?.length ? { class_values: mode === 'variant' ? {} : classValues } : { classification: mode === 'variant' ? null : classification }), master_key: mode === 'variant' ? master : null, note, display_name: displayName, tombstone: removingEntry }] });
   const currentPayload = catalog ? past !== null ? restoreBody() : editing ? body() : null : null;
   const impactCurrent = !!impact && impact.request === JSON.stringify(currentPayload);
-  const inspectImpact = async (restoring = false) => { if (!catalog || (!editing && !restoring)) return; const payload = restoring ? restoreBody() : body(); setBusy(true); setError(''); setErrorCode(''); try { const result = await api<{ affected_keys: number; affected_contracts: number; changes?: Entry[] }>(!restoring && mode === 'promote' ? 'catalogs/care/preview' : 'catalogs/preview', { method: 'POST', interactive: true, body: payload }); setImpact({ ...result, request: JSON.stringify(payload) }); } catch (failure) { setError(describeError(failure)); setErrorCode(failure instanceof ApiError ? failure.code : ''); } finally { setBusy(false); } };
+  const inspectImpact = async (restoring = false) => {
+    if (!catalog || (!editing && !restoring)) return;
+    const payload = restoring ? restoreBody() : body();
+    setBusy(true); setStarted(Date.now()); setError(''); setErrorCode('');
+    try {
+      if (rowsMode && editing && !restoring && mode !== 'promote') {
+        const { changes, reason } = body();
+        const result = await api<{ preview_id: string; affected_keys: number; affected_contract_count: number }>('catalogs/rows/preview', {
+          method: 'POST', interactive: true, body: {
+            catalog_id: catalog.catalog_id, definition_version: catalog.version, reason, changes,
+            row_versions: { [editing.identity]: rowVersion },
+          },
+        });
+        setImpact({ ...result, affected_contracts: result.affected_contract_count, request: JSON.stringify(payload) });
+      } else {
+        const result = await api<Omit<Impact, 'request'>>(!restoring && mode === 'promote' ? 'catalogs/care/preview' : 'catalogs/preview', {
+          method: 'POST', interactive: true, body: payload,
+        });
+        setImpact({ ...result, request: JSON.stringify(payload) });
+      }
+    } catch (failure) { setError(describeError(failure)); setErrorCode(failure instanceof ApiError ? failure.code : ''); }
+    finally { setBusy(false); }
+  };
   const save = async () => {
     if (!editing || !catalog || !impactCurrent) return;
-    setBusy(true); setError('');
+    setBusy(true); setStarted(Date.now()); setError('');
     try {
-      await api(mode === 'promote' ? 'catalogs/care/write' : 'catalogs/entries', { method: 'POST', interactive: true, body: body() });
+      if (impact?.preview_id) {
+        await api('catalogs/rows/save', { method: 'POST', interactive: true, body: { preview_id: impact.preview_id, request_id: requestId } });
+      } else {
+        await api(mode === 'promote' ? 'catalogs/care/write' : 'catalogs/entries', { method: 'POST', interactive: true, body: body() });
+      }
       if (removingEntry) setSelected(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => key !== entryKey(editing))));
       await cache.invalidateQueries({ queryKey: ['managed-catalogs'] });
       editGuard.finish(); setSaved(true); await cache.invalidateQueries({ queryKey: ['catalog-entries'] }); await cache.invalidateQueries({ queryKey: ['catalog-history'] }); await cache.invalidateQueries({ queryKey: ['catalog-details'] }); await cache.invalidateQueries({ queryKey: ['catalog-masters'] });
@@ -127,6 +178,8 @@ export default function CatalogPage() {
   return <>
     <PageHeader title={t('alpha10.catalog.title')} description={t('b17.catalogDescription')} actions={<TitleSync catalogs={catalogs.data ?? []} />} />
     {saved && <Notice tone="ok">{t('a2.edit.catalogSaved')}</Notice>}
+    {busy && !editing && <ElapsedTime since={started} />}
+    {error && !editing && past === null && <Notice tone="bad">{error}</Notice>}
     <div id="title-sync-panel" />
       <p className="mb-4 text-sm text-muted">{t('b20.catalog.countHelp')}</p>
     {catalogs.isPending ? <Spinner /> : catalogs.isError ? <Notice tone="bad">{t('alpha10.catalog.loadError')}</Notice> : !catalogs.data?.length ? <Empty title={t('alpha10.catalog.noCatalog')}>{t('alpha10.catalog.defineFirst')}</Empty> : <Panel className="space-y-4 p-5">
@@ -180,6 +233,7 @@ export default function CatalogPage() {
     {viewCatalog?.classification_schema.legend && <Panel className="mt-4 p-5"><h2>{t('b15.legend')}</h2><Link to={`/sources/catalogs?catalog_id=${encodeURIComponent(viewCatalog.catalog_id)}`}>{t('b17.editLegend')}</Link><p>{t('b17.legendVersioned')}</p><dl>{Object.entries(viewCatalog.classification_schema.legend).map(([key, item]) => <div key={key} className="py-2"><dt className="font-medium">{item.display_name}</dt><dd>{item.description}</dd></div>)}</dl></Panel>}
     <Dialog open={!!editing} onOpenChange={open => !open && editGuard.requestClose()} title={t('alpha10.catalog.edit')} footer={<><Button disabled={busy} onClick={() => editGuard.requestClose()}>{t('common.cancel')}</Button><Button disabled={busy || (mode === 'variant' && !master)} onClick={() => void inspectImpact()}>{t('alpha10.catalog.preview')}</Button><Button variant={removingEntry ? "danger" : "primary"} disabled={busy || !impactCurrent || (mode === 'variant' && !master)} onClick={() => setConfirmSave(true)}>{t(removingEntry ? 'b26.catalog.delete' : 'alpha10.catalog.save')}</Button></>}>
       <EffectStrip effect="catalog" />
+      {busy && <ElapsedTime since={started} />}
       <div className="space-y-4"><p className="font-medium">{editing ? titleLabel(editing) : ''}</p>{impactCurrent && impact && <Notice tone="info">{t('alpha10.catalog.impact', { keys: impact.affected_keys, contracts: impact.affected_contracts })}{impact.changes && <ul aria-label={t('a2.care.changedEntries')}>{impact.changes.map(row => <li key={row.key}>{titleLabel(row)}{row.master_key && ' → ' + titleLabel({ key: row.master_key })}</li>)}</ul>}</Notice>}
         <Field label={t('b22.object.name')}>{p => <Input {...p} maxLength={1024} disabled={mode === 'promote'} value={displayName} onChange={event => setDisplayName(event.target.value)} />}</Field>
         <Button variant="danger" disabled={busy} onClick={() => { setRemovingEntry(!removingEntry); setMode(editing?.master_key ? 'variant' : 'independent'); }}><Trash2 size={16} aria-hidden="true" />{t(removingEntry ? 'b26.catalog.cancelDelete' : 'b26.catalog.delete')}</Button>
@@ -193,13 +247,12 @@ export default function CatalogPage() {
         <Field label={t('alpha10.catalog.note')}>{p => <Textarea {...p} disabled={mode === 'promote'} value={note} maxLength={1024} onChange={e => setNote(e.target.value)} />}</Field>
         <details><summary>{t('alpha10.technical')}</summary><p>{t('alpha10.catalog.revision', { n: expected })}</p><code className="break-all text-xs">{editing?.semantic_digest}</code></details>
         {comparison && <Notice tone="info">{comparison}</Notice>}
-        {error && <Notice tone="bad">{error}{errorCode === 'catalog_confirm_class_change' ? <Button onClick={() => { setClassConfirmed(true); setError(''); setErrorCode(''); }}>{t('a2.care.confirmClass')}</Button> : <><p>{t('alpha10.catalog.conflictHelp')}</p><Button onClick={async () => { if (!catalog || !editing) return; try { const current = await api<{ content_revision: number; active_revision: number; effective_classification: string; entry: { master_key?: string } | null }>(`catalogs/entry?${new URLSearchParams({ catalog_id: catalog.catalog_id, definition_version: String(catalog.version), identity: editing.identity })}`); setExpected(current.content_revision); setExpectedActive(current.active_revision); setComparison(t('alpha10.catalog.comparison', { classification: current.effective_classification, master: current.entry?.master_key ? titleLabel({ key: current.entry.master_key }) : t('alpha10.catalog.independent') })); setRequestId(uuid()); setError(''); } catch (failure) { setError(describeError(failure)); } }}>{t('alpha10.catalog.reload')}</Button></>}</Notice>}
+        {error && <Notice tone="bad">{error}{errorCode === 'catalog_confirm_class_change' ? <Button onClick={() => { setClassConfirmed(true); setError(''); setErrorCode(''); }}>{t('a2.care.confirmClass')}</Button> : <><p>{t('alpha10.catalog.conflictHelp')}</p><Button onClick={async () => { if (!catalog || !editing) return; if (rowsMode) { await open(editing, catalog); return; } try { const current = await api<{ content_revision: number; active_revision: number; effective_classification: string; entry: { master_key?: string } | null }>(`catalogs/entry?${new URLSearchParams({ catalog_id: catalog.catalog_id, definition_version: String(catalog.version), identity: editing.identity })}`); setExpected(current.content_revision); setExpectedActive(current.active_revision); setComparison(t('alpha10.catalog.comparison', { classification: current.effective_classification, master: current.entry?.master_key ? titleLabel({ key: current.entry.master_key }) : t('alpha10.catalog.independent') })); setRequestId(uuid()); setError(''); } catch (failure) { setError(describeError(failure)); } }}>{t('alpha10.catalog.reload')}</Button></>}</Notice>}
       </div>
     </Dialog>
     <ConfirmDialog open={!!editing && confirmSave} onOpenChange={open => !open && !busy && setConfirmSave(false)} title={t(removingEntry ? 'b26.catalog.delete' : 'alpha10.catalog.save')} description={<><p>{removingEntry ? t('b26.catalog.deleteConfirm', { name: editing ? titleLabel(editing) : '' }) : mode === 'promote' ? t('b26.catalog.promoteConfirm', { old: editing?.master_key ? titleLabel({ key: editing.master_key }) : '', next: editing ? titleLabel(editing) : '', classification: catalog?.classification_schema.legend?.[classification]?.display_name ?? classification }) : t(displayName !== editing?.display_name ? 'b26.catalog.renameConfirm' : 'b26.catalog.saveConfirm', { old: editing ? titleLabel(editing) : '', next: displayName || (editing ? titleLabel({ ...editing, display_name: '' }) : '') })}</p><p>{t('alpha10.catalog.impact', { keys: impact?.affected_keys ?? 0, contracts: impact?.affected_contracts ?? 0 })}</p><EffectStrip effect="catalog" /></>} tone={removingEntry ? 'danger' : 'primary'} busy={busy} confirmDisabled={!impactCurrent} confirmLabel={t(removingEntry ? 'b26.catalog.delete' : 'alpha10.catalog.save')} onConfirm={() => void save()} />
-    <Dialog open={past !== null} onOpenChange={open => !open && restoreGuard.requestClose()} title={t('alpha10.catalog.revision', { n: past ?? 0 })} footer={<><Button disabled={busy} onClick={() => restoreGuard.requestClose()}>{t('common.cancel')}</Button><Button disabled={busy || pastContent.isPending || pastContent.isError} onClick={() => void inspectImpact(true)}>{t('alpha10.catalog.preview')}</Button><Button variant="primary" disabled={busy || !impactCurrent || pastContent.isPending || pastContent.isError} onClick={() => void restore()}>{t('alpha10.catalog.restore')}</Button></>}>
-      <EffectStrip effect="catalog" />
-      <Notice tone="warn">{t('alpha10.catalog.restoreHelp')}</Notice>{impactCurrent && impact && <Notice tone="info">{t('alpha10.catalog.impact', { keys: impact.affected_keys, contracts: impact.affected_contracts })}</Notice>}
+    <Dialog open={past !== null} onOpenChange={open => !open && restoreGuard.requestClose()} title={t('alpha10.catalog.revision', { n: past ?? 0 })} footer={<><Button disabled={busy} onClick={() => restoreGuard.requestClose()}>{t('common.cancel')}</Button>{!rowsMode && <><Button disabled={busy || pastContent.isPending || pastContent.isError} onClick={() => void inspectImpact(true)}>{t('alpha10.catalog.preview')}</Button><Button variant="primary" disabled={busy || !impactCurrent || pastContent.isPending || pastContent.isError} onClick={() => void restore()}>{t('alpha10.catalog.restore')}</Button></>}</>}>
+      {!rowsMode && <><EffectStrip effect="catalog" /><Notice tone="warn">{t('alpha10.catalog.restoreHelp')}</Notice></>}{impactCurrent && impact && <Notice tone="info">{t('alpha10.catalog.impact', { keys: impact.affected_keys, contracts: impact.affected_contracts })}</Notice>}
       {pastContent.isPending ? <Spinner /> : pastContent.isError ? <Notice tone="bad">{t('alpha10.catalog.loadError')}</Notice> : <ul className="divide-y divide-line">{pastContent.data?.items.map(row => <li key={row.identity} className="py-2">{titleLabel(row)} · {row.tombstone ? t('alpha10.catalog.removed') : row.master_key ? titleLabel({ key: row.master_key }) : row.classification}</li>)}</ul>}
       {pastContent.data?.next_cursor && <Button onClick={() => setPastAfter(pastContent.data!.next_cursor!)}>{t('alpha10.catalog.next')}</Button>}
       {error && <Notice tone="bad">{error}</Notice>}

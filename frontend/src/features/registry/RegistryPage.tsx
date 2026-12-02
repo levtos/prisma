@@ -19,11 +19,12 @@ import { formatTime } from '@/lib/format';
 import { canonicalJson } from '@/lib/json';
 import { asObject } from '@/features/authoring/model';
 import { useLive } from '@/lib/live-context';
-import { fetchDraft, useActiveRevision, useDraftMutations, useDrafts, useHistory, useRevisions } from '@/lib/queries';
+import { fetchDraft, useActiveRevision, useDraftMutations, useDrafts, useHistory, useObjectStorage, useRevisions } from '@/lib/queries';
 import type { Draft, DraftSummary, RevisionRow } from '@/lib/types';
 import { RollbackDialog } from './ActivationDialogs';
 
 function DraftsTab() {
+  const templatesOnly = useObjectStorage();
   const [completed, setCompleted] = useState(false);
   const drafts = useDrafts();
   const completedDrafts = useDrafts('completed', completed);
@@ -81,7 +82,7 @@ function DraftsTab() {
 
   return (
     <>
-    <PageHeader title={uiText('alpha7.nav.drafts')} description={uiText('alpha9.pages.drafts')} actions={<Button variant="primary" disabled={openCount >= 100} disabledReason={uiText('alpha7.import.limit')} onClick={() => setCreating(true)}><FilePlus2 size={15} />{uiText('features.registry.RegistryPage.neuer_draft_610fb2')}</Button>} />
+    <PageHeader title={uiText(templatesOnly ? 'b38.drafts.templates' : 'alpha7.nav.drafts')} description={uiText('alpha9.pages.drafts')} actions={<Button variant="primary" disabled={openCount >= 100} disabledReason={uiText('alpha7.import.limit')} onClick={() => setCreating(true)}><FilePlus2 size={15} />{uiText(templatesOnly ? 'b38.drafts.newTemplateDraft' : 'features.registry.RegistryPage.neuer_draft_610fb2')}</Button>} />
     <div className="flex flex-wrap gap-2"><Button aria-pressed={!completed} onClick={() => setCompleted(false)}>{uiText('beta3.6bdbd1fb5da3')}</Button><Button aria-pressed={completed} onClick={() => setCompleted(true)}>{uiText('beta3.467e01ba533e')}</Button>{!completed && <Button aria-pressed={staleOnly} onClick={() => setStaleOnly(!staleOnly)}>{staleOnly ? uiText('beta3.fe1a5c4bbaa7') : uiText('beta3.d9075b29ee27')}</Button>}</div>
     {!completed && <Button disabled={!obsolete.length || cleaning} onClick={() => setCleanup(obsolete)}><Trash2 size={15} />{uiText('b26.drafts.cleanup')}</Button>}
     <ConfirmDialog open={cleanup !== null} onOpenChange={open => !open && !cleaning && setCleanup(null)} title={uiText('b26.drafts.cleanup')} description={uiText('b26.drafts.preview')} confirmLabel={uiText("features.registry.RegistryPage.endgultig_loschen_6c1fd3")} tone="danger" busy={cleaning} onConfirm={async () => {
@@ -158,6 +159,7 @@ function DraftsTab() {
 }
 
 function RevisionsTab() {
+  const rowsMode = useObjectStorage();
   const revisions = useRevisions();
   const active = useActiveRevision();
   const activations = useHistory('activations', { limit: 200 });
@@ -215,8 +217,8 @@ function RevisionsTab() {
                   <div className="flex flex-wrap gap-1.5">
                     <Button size="sm" onClick={() => setViewing(row)}><History size={13} /> {uiText("features.registry.RegistryPage.ansehen_8e3136")}</Button>
                     <Button size="sm" onClick={() => downloadText(`registry-rev-${row.revision}.json`, exportRegistry(row.config))}><Download size={13} /> {uiText('b20.export.raw')}</Button>
-                    <Button size="sm" onClick={() => setCopyOf(row)}><FolderOpen size={13} /> {uiText("features.registry.RegistryPage.als_draft_051157")}</Button>
-                    {activeKnown && row.revision < activeNumber && <Button size="sm" variant="danger" onClick={() => setRolling(row)}><RotateCcw size={13} /> {uiText("features.registry.RegistryPage.zuruckrollen_1c5e6f")}</Button>}
+                    {!rowsMode && <Button size="sm" onClick={() => setCopyOf(row)}><FolderOpen size={13} /> {uiText("features.registry.RegistryPage.als_draft_051157")}</Button>}
+                    {!rowsMode && activeKnown && row.revision < activeNumber && <Button size="sm" variant="danger" onClick={() => setRolling(row)}><RotateCcw size={13} /> {uiText("features.registry.RegistryPage.zuruckrollen_1c5e6f")}</Button>}
                   </div>
                 </li>
               );

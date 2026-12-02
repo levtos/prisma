@@ -75,12 +75,35 @@ async def dispatch(
         from core_contracts.extensions.catalog.catalog_scope import device_scope
         from core_contracts.rules.catalog_models import ManagedCatalog
 
+        counts = None
+        if config and getattr(runtime.store, "object_storage", False) is True:
+            from .catalog_care_sql import care_page
+
+            counts_page = await care_page(
+                runtime,
+                [c for c in config.catalogs if isinstance(c, ManagedCatalog)],
+                search="",
+                view="all",
+                after="",
+                filters={},
+                sort="identity",
+                grouped=False,
+                variants_first=False,
+                limit=1,
+            )
+            counts = counts_page["catalog_counts"]
+        from .managed_catalog import head_key
+
         result = (
             [
                 {
                     **c.model_dump(mode="json"),
                     "device_scope": device_scope(config, c.catalog_id, c.version),
-                    "active_entry_count": len(await cache.rows(state, c)),
+                    "active_entry_count": (
+                        len(await cache.rows(state, c))
+                        if counts is None
+                        else counts.get(head_key(c), 0)
+                    ),
                     **(
                         {
                             "class_definitions": [
@@ -171,6 +194,36 @@ async def dispatch(
         for key in ("class_key", "class_value"):
             if request.query.get(key):
                 filters[key] = request.query[key]
+        if getattr(runtime.store, "object_storage", False) is True:
+            from .catalog_care_sql import care_page
+            from .catalog_views import catalogs_for
+
+            catalog_id = request.query["catalog_id"]
+            version = int(request.query["definition_version"])
+            if catalog_id == "all" and path == "catalogs/care":
+                class_catalog = request.query.get("classification_catalog", "")
+                catalogs = [
+                    item
+                    for item in catalogs_for(config, "all", 1)
+                    if not class_catalog or class_catalog == f"{item.catalog_id}@{item.version}"
+                ]
+            else:
+                catalogs = [definition(config, catalog_id, version)]
+            master = request.query["identity"] if path.endswith("detail") else ""
+            return await care_page(
+                runtime,
+                catalogs,
+                search=request.query.get("q", ""),
+                view=request.query.get("view", "all"),
+                after=request.query.get("after", ""),
+                filters=filters,
+                sort=request.query.get("sort", "newest"),
+                grouped=catalog_id == "all" or request.query.get("grouped") == "true",
+                variants_first=request.query.get("variants_first") == "true",
+                master=master,
+                queue=path.endswith("queue"),
+                limit=int(request.query.get("limit", "100")),
+            )
         if path == "catalogs/care" and request.query.get("catalog_id") == "all":
             from core_contracts.extensions.catalog.catalog_views import catalogs_for, page_all
             from core_contracts.extensions.catalog.managed_catalog import head_key

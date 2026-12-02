@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { countSentence } from '@/lib/valueText';
 import { draftState } from '@/features/registry/authoring';
-import { useActiveRevision } from '@/lib/queries';
+import { useActiveRevision, useInfo } from '@/lib/queries';
 import { t as uiText } from '@/i18n';
 import { CheckCircle2, CircleAlert, Loader2, MoreHorizontal, Redo2, Save, Undo2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -30,6 +30,7 @@ export const draftLabel = (draft: Pick<Draft, 'draft_id' | 'display_name'>): str
 export function DraftPicker({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const doc = useWorkingDocument();
   const drafts = useDrafts('open', open);
+  const templatesOnly = useInfo().data?.object_storage === true;
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -57,7 +58,7 @@ export function DraftPicker({ open, onOpenChange }: { open: boolean; onOpenChang
   };
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange} title={uiText("features.authoring.DraftBar.arbeits_draft_wahlen_d0f546")} description={uiText("features.authoring.DraftBar.authoring_bereiche_bearbeiten_immer_genau_einen__3bfed3")} footer={<Button variant="primary" disabled={(drafts.data?.length ?? 0) >= 100} disabledReason={uiText('alpha7.import.limit')} onClick={() => setCreating(true)}>{uiText("features.authoring.DraftBar.neuer_draft_1d7ef0")}</Button>}>
+      <Dialog open={open} onOpenChange={onOpenChange} title={uiText(templatesOnly ? 'b38.drafts.templates' : "features.authoring.DraftBar.arbeits_draft_wahlen_d0f546")} description={uiText("features.authoring.DraftBar.authoring_bereiche_bearbeiten_immer_genau_einen__3bfed3")} footer={<Button variant="primary" disabled={(drafts.data?.length ?? 0) >= 100} disabledReason={uiText('alpha7.import.limit')} onClick={() => setCreating(true)}>{uiText(templatesOnly ? 'b38.drafts.newTemplateDraft' : "features.authoring.DraftBar.neuer_draft_1d7ef0")}</Button>}>
         {error && <Notice tone="bad">{error}</Notice>}
         {drafts.isPending ? (
           <Spinner />

@@ -31,7 +31,7 @@ import type { JsonObject } from '@/lib/json';
 
 export default function DefinitionDetailPage() {
   const { typeId = '', version = '' } = useParams();
-  const src = useAuthoringSource();
+  const src = useAuthoringSource(true);
   const doc = useWorkingDocument();
   const caps = useCapabilities();
   const navigate = useNavigate();
@@ -71,7 +71,7 @@ export default function DefinitionDetailPage() {
     </Panel>
     <BuiltInTemplateReading typeId={typeId} />
     {packageType.parameter_schema && Object.keys(asObject(packageType.parameter_schema.properties)).length > 0 && <Panel className="mt-4 space-y-3 p-4"><h2 className="font-medium">{uiText('a2.parameters.templateTitle')}</h2><TemplateParameters root={packageType.parameter_schema} /></Panel>}
-    {packageCopy && <DraftEditor base={packageCopy.base} input={packageCopy.definition} dirty
+    {packageCopy && <DraftEditor templateDraft base={packageCopy.base} input={packageCopy.definition} dirty
       plan={() => ({ config: setAt(packageCopy.base, '/definitions', [...asArray(packageCopy.base.definitions), packageCopy.definition]) })}
       title={uiText('a2.rules.takeCopy')} onClose={() => setPackageCopy(null)}
       onSaved={() => navigate('/templates/details/' + encodeURIComponent(str(packageCopy.definition.type_id)) + '/1')}>
@@ -135,21 +135,21 @@ export default function DefinitionDetailPage() {
       </section>
       </LayoutPanel>{Object.keys(asObject(parameterSchema.properties)).length > 0 && <LayoutPanel id="parameters" title={uiText('a2.parameters.templateTitle')}><TemplateParameters root={parameterSchema} /></LayoutPanel>}</PanelLayout>
 
-      {editing && <DraftEditor base={editing.base} input={editing.config} dirty={!deepEqual(editing.base, editing.config)} plan={() => ({ config: editing.config })} title={uiText('a2.edit.template')} size="xl" onClose={() => setEditing(null)} onSaved={() => {
+      {editing && <DraftEditor templateDraft base={editing.base} input={editing.config} dirty={!deepEqual(editing.base, editing.config)} plan={() => ({ config: editing.config })} title={uiText('a2.edit.template')} size="xl" onClose={() => setEditing(null)} onSaved={() => {
         const row = asArray(editing.config.definitions)[editing.index];
         if (editing.removed) navigate('/templates/own');
         else if (isObject(row) && (str(row.type_id) !== typeId || String(row.type_version) !== version)) navigate(`/templates/details/${encodeURIComponent(str(row.type_id))}/${String(row.type_version)}`);
       }} footer={!editing.removed && <Button size="sm" variant="danger" onClick={() => setRemoving(true)}><Trash2 size={14} />{uiText('features.contracts.DefinitionDetailPage.entfernen_382837')}</Button>}>
         {editing.removed ? <p>{uiText('a2.edit.removalPending')}</p> : <DefinitionEditor value={asArray(editing.config.definitions).filter(isObject)[editing.index]!} pointer={editingPointer} caps={caps.data} registry={editing.config} initialTab={params.get('tab') ?? undefined} locked={editing.lockedSince !== null} onChange={next => setEditing(current => current && { ...current, config: { ...setAt(current.config, editingPointer, next), ...(Number(next.language_version) === 4 ? { config_schema_version: Math.max(3, Number(current.config.config_schema_version ?? 1)), fingerprint_version: Math.max(3, Number(current.config.fingerprint_version ?? 1)) } : Number(next.language_version) >= 3 ? { config_schema_version: Math.max(2, Number(current.config.config_schema_version ?? 1)) } : {}) } })} />}
       </DraftEditor>}
-      {versioning && <DraftEditor base={versioning.base} input={versioning.copy} dirty plan={() => ({ config: setAt(versioning.base, '/definitions', [...asArray(versioning.base.definitions), versioning.copy]) })} onClose={() => setVersioning(null)} onSaved={saved => {
+      {versioning && <DraftEditor templateDraft base={versioning.base} input={versioning.copy} dirty plan={() => ({ config: setAt(versioning.base, '/definitions', [...asArray(versioning.base.definitions), versioning.copy]) })} onClose={() => setVersioning(null)} onSaved={saved => {
         const next = Number(versioning.copy.type_version);
         if (contractsUsingDefinition(saved.config, typeId, Number(version)).length) setMigration({ base: saved.config, version: next });
         else finishMigration(next);
       }} title={uiText('features.contracts.DefinitionDetailPage.neue_version_von_v0_8ee68e', { v0: typeId })}>
         <p>{uiText('a2.edit.copyHelp', { source: version, target: versioning.copy.type_version })}</p>
       </DraftEditor>}
-      {migration && <DraftEditor base={migration.base} input={migrate} dirty={migrate.length > 0} ready={migrate.length > 0} plan={() => ({ config: setAt(migration.base, '/contracts', asArray(migration.base.contracts).map(row => isObject(row) && migrate.includes(str(row.contract_id)) ? { ...row, type_version: migration.version } : row)) })} onClose={() => finishMigration(migration.version)} onNavigateAway={() => { setMigration(null); setMigrate([]); }} title={uiText('a2.edit.migrateTitle', { version: migration.version })}>
+      {migration && <DraftEditor templateDraft base={migration.base} input={migrate} dirty={migrate.length > 0} ready={migrate.length > 0} plan={() => ({ config: setAt(migration.base, '/contracts', asArray(migration.base.contracts).map(row => isObject(row) && migrate.includes(str(row.contract_id)) ? { ...row, type_version: migration.version } : row)) })} onClose={() => finishMigration(migration.version)} onNavigateAway={() => { setMigration(null); setMigrate([]); }} title={uiText('a2.edit.migrateTitle', { version: migration.version })}>
         <Notice tone="warn">{uiText('a2.edit.migrationWarning')}</Notice>
         <div className="mt-3 space-y-2">{asArray(migration.base.contracts).filter(isObject).filter(row => users.includes(str(row.contract_id))).map(row => {
           const id = str(row.contract_id);

@@ -115,9 +115,14 @@ def contains(document: dict[str, Any] | None, ref: ObjectRef, runtime: Runtime) 
 
 
 def put(
-    runtime: Runtime, state: State, request: EditorialWrite, actor: dict[str, Any]
+    runtime: Runtime,
+    state: State,
+    request: EditorialWrite,
+    actor: dict[str, Any],
+    *,
+    candidate: RegistryConfig | None = None,
 ) -> dict[str, Any]:
-    active = runtime._config(state)
+    active = candidate if candidate is not None else runtime._config(state)
     active_doc = active.model_dump(mode="json") if active else None
     existing = contains(active_doc, request.object, runtime)
     pending = request.draft_id is not None
@@ -141,6 +146,30 @@ def put(
     table = "editorial_draft" if pending else "editorial_current"
     target_key = f"{request.draft_id}:{key}" if pending else key
     previous = state.tables[table].get(target_key) or current
+    return _write(runtime, state, request, actor, table, target_key, previous, current)
+
+
+def put_current_contract(
+    runtime: Runtime, state: State, request: EditorialWrite, actor: dict[str, Any]
+) -> dict[str, Any]:
+    """Record metadata for the contract already checked by the single-row plan."""
+    key = request.object.key
+    current = state.peek("editorial_current", key)
+    state.allow_row_mutations("editorial_current")
+    return _write(runtime, state, request, actor, "editorial_current", key, current, current)
+
+
+def _write(
+    runtime: Runtime,
+    state: State,
+    request: EditorialWrite,
+    actor: dict[str, Any],
+    table: str,
+    target_key: str,
+    previous: dict[str, Any] | None,
+    current: dict[str, Any] | None,
+) -> dict[str, Any]:
+    pending = request.draft_id is not None
     version = previous["editorial_version"] if previous else 0
     if request.expected_editorial_version != version:
         raise ValueError("editorial_version_conflict")

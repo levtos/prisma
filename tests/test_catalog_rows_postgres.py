@@ -1,6 +1,7 @@
 """Catalog entry rows over preview and save (ADR 0035, #208)."""
 
 import json
+from time import perf_counter
 from uuid import uuid4
 
 import pytest
@@ -44,9 +45,11 @@ def ident(key):
     return managed_catalog.identity("example", "music", "title", key)
 
 
-async def stocked(database, config, aiohttp_client, tmp_path, count=10_000):
+async def stocked(
+    database, config, aiohttp_client, tmp_path, count=10_000, document_builder=configured
+):
     clock = FakeClock(NOW)
-    await seed_legacy(database, configured(config), clock)
+    await seed_legacy(database, document_builder(config), clock)
     store = PostgresStore(database, MIGRATIONS, tls=False, object_storage=True)
     await store.open()
     runtime = Runtime(store, clock, type_registry())
@@ -54,9 +57,10 @@ async def stocked(database, config, aiohttp_client, tmp_path, count=10_000):
     catalog = runtime.config.catalogs[0]
     key = managed_catalog.head_key(catalog)
     await runtime.stop()
-    rows = [entry(f"Synthetic {index:05}") for index in range(count)]
+    classification = catalog.classification_schema.values[-1]
+    rows = [entry(f"Synthetic {index:05}", classification=classification) for index in range(count)]
     rows += [
-        entry("Synthetic Master"),
+        entry("Synthetic Master", classification=classification),
         entry("Synthetic Variant", classification=None, master_key="Synthetic Master"),
     ]
     await store.writer.executemany(
@@ -121,6 +125,14 @@ async def test_three_changes_in_ten_thousand_entries_write_three_rows(
     )
     try:
         legacy_heads = await store.writer.fetchval("SELECT count(*) FROM catalog_head")
+        started = perf_counter()
+        opened = await client.get(
+            "/api/v1/catalogs/entry",
+            params={**CATALOG, "identity": ident("Synthetic 00010")},
+            headers=admin,
+        )
+        record_property("entry_open_ms", round((perf_counter() - started) * 1000, 2))
+        assert opened.status == 200 and (await opened.json())["row_version"] == 1
         names = ["Synthetic 00010", "Synthetic 04321", "Synthetic 09999"]
         response = await preview(
             client, admin, [change(name, classification="other") for name in names]
@@ -160,7 +172,22 @@ async def test_three_changes_in_ten_thousand_entries_write_three_rows(
             )
         )
         assert stored["revision"] == 2
+        record_property("preview_read_entry_rows", counters["direct_rows"])
         record_property("written_entry_rows", 3)
+        record_property("written_change_log_rows", 3)
+        record_property("written_catalog_state_rows", 1)
+        started = perf_counter()
+        single = await preview(client, admin, [change("Synthetic 00011", classification="other")])
+        assert single.status == 200
+        details = await single.json()
+        assert details["changed_count"] == 1
+        assert details["counters"]["direct_rows"] == 1
+        single_save = await save(client, admin, details)
+        record_property(
+            "one_entry_preview_and_save_ms", round((perf_counter() - started) * 1000, 2)
+        )
+        assert single_save.status == 200
+        assert await store.writer.fetchval("SELECT count(*) FROM cc_object_change") == 4
     finally:
         await runtime.stop()
         await store.close()
@@ -170,8 +197,9 @@ async def test_three_changes_in_ten_thousand_entries_write_three_rows(
     try:
         await restarted.start()
         head = restarted.state.tables["catalog_head"][key]
-        assert head["revision"] == 2
+        assert head["revision"] == 3
         assert head["entries"][ident("Synthetic 00010")]["classification"] == "other"
+        assert head["entries"][ident("Synthetic 00011")]["classification"] == "other"
     finally:
         await restarted.stop()
         await store.close()

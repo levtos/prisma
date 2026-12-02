@@ -10,9 +10,9 @@
 - In der Auftragsübersicht siehst du, wie lange wartende und laufende Aufträge schon offen sind.
 - Beim Export setzt Wuschel die aktive Konfiguration und die Kataloginhalte aus den gespeicherten Zeilen zusammen.
 - Beim Aufräumen bleibt eine neuere Wiedergabe erhalten. Änderungen an anderen Einträgen oder Verträgen lassen die Vorschau gültig.
-- Wuschel übernimmt die aktive Konfiguration und die Katalogeinträge in einzelne Zeilen. Offene Altentwürfe bleiben im Archiv erhalten. [#208](https://github.com/Levtos/wuschel/issues/208)
+- Beim ersten Start von b38 übernimmt Wuschel die aktive Konfiguration und die Katalogeinträge in einzelne Zeilen. Offene Altentwürfe bleiben im Archiv erhalten. Bei einer Neuinstallation speichert Wuschel die erste Konfiguration nach der Vorschau direkt. [#208](https://github.com/Levtos/wuschel/issues/208)
 - Die Register-API liefert je Abfrage lokal eine SQL-Seite mit Suche, Filtern, Sortierung und Trefferzahl. Der Latenztest prüft das 50-ms-Budget.
-- Wuschel lädt ein geöffnetes Objekt zusammen mit seiner Zeilenversion direkt aus dem Speicher.
+- Beim Bearbeiten eines Vertrags, einer Quelle, einer Verknüpfung oder einer Abhängigkeit lädt Wuschel das Objekt mit seiner Zeilenversion und prüft diese Version bei der Vorschau.
 - Beim Neustart lädt Wuschel Register und Kataloge mit gebündelten Datenbankabfragen aus den Zeilen. Vertragsverweise löst Wuschel über einen Index auf.
 - Wuschel prüft beim Speichern die betroffenen Zeilenversionen und protokolliert die Änderungen. Die Einträge im Änderungsprotokoll bleiben standardmäßig 30 Tage erhalten.
 - Der Schreiber kann Änderungen an Objektzeilen zusammen mit dem Laufzeitstand und dem Beleg in einer Transaktion veröffentlichen.
@@ -35,6 +35,9 @@
 - Vorlagen-Entwürfe, Importe und der Klassen-Umzug werden im Zeilenmodus als Mehrfachänderung in einer Transaktion übernommen. Geschrieben werden nur die geänderten Objekte und Katalogeinträge, eine Gesamtrevision entfällt. [#208](https://github.com/Levtos/wuschel/issues/208)
 - Ein Entwurf speichert seinen Basisstand mit, als Abweichungen der betroffenen Objekte. Hat sich die aktive Konfiguration inzwischen geändert, vergleicht Wuschel ihn beim Fortsetzen automatisch, auch im Zeilenmodus und nach Ablauf des Änderungsprotokolls. [#241](https://github.com/Levtos/wuschel/issues/241)
 - Wuschel stellt die Entwurfsbasis auch bei unterschiedlich geschriebenen Zahlen exakt wieder her. Beim Speichern ergänzt Wuschel die Basis älterer Entwürfe, wenn deren Prüfsumme zum aktiven Stand passt.
+- Verträge, Quellen, Verknüpfungen und Abhängigkeiten speicherst du nach einer Vorschau direkt. Bei Konflikten zeigt Wuschel die betroffene Zeile und ihre Version.
+- Katalogpflege und Klassenverwaltung laden und speichern im Zeilenmodus über die Datenbank. Die Katalogpflege zeigt jeweils eine Seite mit passenden Einträgen und lädt Varianten auf Abruf.
+- Quellen- und Klassen-Umzüge sowie Importe kannst du nach der Vorschau gemeinsam speichern. Für Vorlagen gibt es weiterhin Entwürfe.
 - Die Übernahmeprüfung vergleicht bei Katalogen nur noch deren Inhaltsrevision statt aller Einträge.
 - Im Zeilenmodus gibt es keinen Gesamt-Rollback auf eine frühere Revision und keine Rücknahme des Klassen-Umzugs mehr, das Änderungsprotokoll ersetzt beides. Vorlagen- und Katalogversionen bleiben auch im Zeilenmodus unveränderlich.
 

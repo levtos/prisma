@@ -46,7 +46,7 @@ const col = createColumnHelper<Row>();
 
 export default function DefinitionsPage() {
   const builtin = useLocation().pathname === '/templates/built-in';
-  const src = useAuthoringSource();
+  const src = useAuthoringSource(true);
   const doc = useWorkingDocument();
   const active = useActiveRevision();
   const caps = useCapabilities();
@@ -150,7 +150,7 @@ export default function DefinitionsPage() {
         {packageTypes.length === 0 && <p className="p-4 text-sm text-muted">{uiText('alpha9.editorial.noMatches')}</p>}
       </Panel>
       </LayoutPanel>}</PanelLayout>
-      {creating && <DraftEditor base={creating} dirty input={[fullId, name, category]} ready={validId && !exists && !metadata.isPending && !metadata.isError}
+      {creating && <DraftEditor templateDraft base={creating} dirty input={[fullId, name, category]} ready={validId && !exists && !metadata.isPending && !metadata.isError}
         onClose={() => setCreating(null)} onSaved={() => navigate(`/templates/details/${encodeURIComponent(fullId)}/1`)}
         title={uiText("features.contracts.DefinitionsPage.neue_definition_fcff16")}
         description={uiText("features.contracts.DefinitionsPage.beginnt_mit_einem_eingang_und_einem_ausgabefeld__b84536")}

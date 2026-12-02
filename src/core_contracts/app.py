@@ -300,6 +300,7 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
         migrations,
         tls=False,
         operations=operations,
+        object_storage=True,
     )
     runtime = Runtime(
         store, clock, type_registry(), require_history_retention=True, operations=operations

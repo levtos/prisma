@@ -1,6 +1,7 @@
 """Complete contract rows over preview and save (ADR 0035, #208)."""
 
 from collections import Counter
+from time import perf_counter
 from uuid import uuid4
 
 import pytest
@@ -66,8 +67,8 @@ async def open_row(client, admin, key):
     return await response.json()
 
 
-async def preview(client, admin, key, payload=None, *, row_version=None, delete=False):
-    body = {"row_version": row_version, "payload": payload, "delete": delete}
+async def preview(client, admin, key, payload=None, *, row_version=None, delete=False, **extra):
+    body = {"row_version": row_version, "payload": payload, "delete": delete, **extra}
     return await client.post(ROOT + key + "/preview", json=body, headers=admin)
 
 
@@ -97,7 +98,9 @@ async def test_contract_edit_writes_one_row_and_reevaluates_only_its_dependants(
     )
     try:
         await runtime.submit("observation", obs(runtime, True))
+        phase_started = perf_counter()
         row = await open_row(client, admin, "fixture.echo")
+        record_property("open_ms", round((perf_counter() - phase_started) * 1000, 2))
         edited = {**row["payload"], "inputs": [{"name": "a", "ref": "source.b"}]}
 
         counters = Counter()
@@ -133,9 +136,20 @@ async def test_contract_edit_writes_one_row_and_reevaluates_only_its_dependants(
                 "legacy_context_compatibility",
                 count("full_lineage", runtime_module.legacy_context_compatibility),
             )
+            phase_started = perf_counter()
             response = await preview(
-                client, admin, "fixture.echo", edited, row_version=row["row_version"]
+                client,
+                admin,
+                "fixture.echo",
+                edited,
+                row_version=row["row_version"],
+                editorial={
+                    "object": {"kind": "contract", "id": "fixture.echo"},
+                    "category": "system",
+                    "expected_editorial_version": 0,
+                },
             )
+            preview_ms = (perf_counter() - phase_started) * 1000
             assert response.status == 200
             body = await response.json()
             assert body["operation"] == "update"
@@ -150,7 +164,12 @@ async def test_contract_edit_writes_one_row_and_reevaluates_only_its_dependants(
             # Live state moves between preview and save: observations, latches, node_state.
             await runtime.submit("observation", obs(runtime, False))
             await runtime.submit("observation", second_source(runtime))
+            phase_started = perf_counter()
             saved = await save(client, admin, "fixture.echo", body)
+            record_property(
+                "preview_and_save_ms",
+                round(preview_ms + (perf_counter() - phase_started) * 1000, 2),
+            )
             assert saved.status == 200, await saved.text()
             receipt = await saved.json()
         assert not counters, counters
@@ -169,7 +188,12 @@ async def test_contract_edit_writes_one_row_and_reevaluates_only_its_dependants(
         assert set(runtime.state.tables["registry_revision"]) == {str(revision)}
         assert values(runtime)["fixture.echo"] is True
         assert values(runtime)["fixture.d2"] is True
+        editorial = runtime.state.peek("editorial_current", "contract:fixture.echo")
+        assert editorial["category"] == "system" and editorial["editorial_version"] == 1
+        assert await store.writer.fetchval("SELECT count(*) FROM editorial_current") == 1
         record_property("written_contract_rows", 1)
+        record_property("written_change_log_rows", 1)
+        record_property("written_editorial_rows", 1)
         record_property("validated_contracts", validated["contracts"])
         record_property("evaluated_contracts", runtime.evaluation_stats["evaluated"])
         # The incrementally derived maps must equal the full startup computation.

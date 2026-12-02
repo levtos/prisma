@@ -29,6 +29,7 @@ import { codeLabel } from '@/i18n/codes';
 import { useSourceSelection } from './useSourceSelection';
 import { SourceMigrationDialog } from './SourceMigrationDialog';
 import { ObjectActions } from '@/features/authoring/ObjectActions';
+import { OBJECT_COLLECTIONS } from '@/features/authoring/objectSave';
 import { bindingHref, ObjectReadBack, ObjectReadLink, sourceHref } from '@/features/authoring/ObjectReadLinks';
 import { useRouteFilters } from '@/lib/route-filters';
 import { useHaCatalog } from './useHaCatalog';
@@ -128,6 +129,8 @@ function Collection({ name, idKey, singular, make, render, subtitle, usage, onMo
     });
   };
 
+  const kind = OBJECT_COLLECTIONS.find(field => field.collection === name)?.kind;
+  const objectTarget = kind && editor?.original ? { kind, id: str(editor.original[idKey]) } : undefined;
   return (
     <>
       {name !== 'sources' && <PageHeader title={uiText(`alpha7.nav.${name}`)} description={uiText(`alpha9.pages.${name}`)} actions={<Button variant="primary" disabled={doc.starting || doc.saving || src.loading || !active.isSuccess} disabledReason={uiText('alpha7.copy.inProgress')} onClick={add}>{uiText(`alpha9.actions.add${name === 'bindings' ? 'Binding' : name === 'catalogs' ? 'Catalog' : 'Dependency'}`)}</Button>} />}
@@ -166,13 +169,13 @@ function Collection({ name, idKey, singular, make, render, subtitle, usage, onMo
           </div>
         )}
       </MasterDetail>
-      {editor && <DraftEditor title={uiText('a2.edit.object', { name: singular })} size="xl" base={editor.base} input={editor.config} dirty={!deepEqual(editor.config, editor.base)} plan={() => ({ config: editor.config })} onClose={() => setEditor(null)} onSaved={saved => {
+      {editor && <DraftEditor objectTarget={objectTarget} title={uiText('a2.edit.object', { name: singular })} size="xl" base={editor.base} input={editor.config} dirty={!deepEqual(editor.config, editor.base)} plan={() => ({ config: editor.config })} onClose={() => setEditor(null)} onSaved={saved => {
         const id = str(editValue?.[idKey]);
         const index = asArray(saved.config[name]).findIndex(row => isObject(row) && row[idKey] === id);
         const params = new URLSearchParams(filterParams);
-        params.delete(idKey);
-        if (index < 0) params.delete('item');
-        else params.set('item', String(index));
+        params.delete('item');
+        if (index < 0) params.delete(idKey);
+        else params.set(idKey, id);
         setFilterParams(params, { replace: true });
       }} footer={editValue && editor.original && <>
         <ObjectActions collection={name} idKey={idKey} value={editValue} config={editor.config} editing rename={name === 'sources' || name === 'bindings'} onLocalPatch={patch => updateCurrent({ ...editValue, ...patch })} />

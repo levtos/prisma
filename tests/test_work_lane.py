@@ -63,6 +63,8 @@ def test_route_manifest_matches_core_and_extensions(runtime, tmp_path):
         "reasons",
         "registry/active",
         "registry/active/export",
+        "registry/batch/preview",
+        "registry/batch/save",
         "registry/drafts",
         "registry/rollback",
         "registry/schema",
@@ -444,6 +446,8 @@ def test_truth_and_control_routes_are_local(method, path):
 def test_registered_operations_have_a_closed_classification():
     local = {
         "activate",
+        "activate_batch",
+        "batch_preview",
         "rollback",
         "audit",
         "catalog_tick",
@@ -487,6 +491,8 @@ def test_registered_operations_have_a_closed_classification():
     assert set(slots.OPERATIONS) == local | prepared | READ_OPERATIONS
     assert set(slots.SUBMIT) == {
         "activate",
+        "activate_batch",
+        "batch_preview",
         "catalog_cleanup_preview",
         "draft_create",
         "draft_preview",

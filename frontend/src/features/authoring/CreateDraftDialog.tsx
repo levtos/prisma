@@ -7,7 +7,7 @@ import { Notice } from '@/components/ui/layout';
 import { Field } from '@/components/ui/form';
 import { describeError } from '@/lib/api';
 import { clone } from '@/lib/json';
-import { useActiveExport, useDraftMutations, useDrafts } from '@/lib/queries';
+import { useActiveExport, useDraftMutations, useDrafts, useInfo } from '@/lib/queries';
 import type { Draft, Registry } from '@/lib/types';
 import { emptyRegistry } from './model';
 import { parseRegistryJson } from './importExport';
@@ -33,6 +33,7 @@ export function CreateDraftDialog({
 }) {
   const { create } = useDraftMutations();
   const active = useActiveExport();
+  const templatesOnly = useInfo().data?.object_storage === true;
   const drafts = useDrafts('open', open);
   const atLimit = (drafts.data?.length ?? 0) >= 100;
   const doc = useWorkingDocument();
@@ -43,14 +44,15 @@ export function CreateDraftDialog({
 
   useEffect(() => {
     if (!open) return;
-    setOrigin(copyOf ? 'copy' : active.data ? 'active' : 'empty');
+    setOrigin(copyOf ? 'copy' : templatesOnly || active.data ? 'active' : 'empty');
     setName(copyOf ? `${copyOf.name} (Kopie)` : defaultDraftName());
     setText('');
     setError('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, templatesOnly]);
 
   const submit = async () => {
+    if (templatesOnly && origin === 'active' && !active.data) return;
     setError('');
     let config: Registry;
     let display = name.trim() || defaultDraftName();
@@ -80,12 +82,13 @@ export function CreateDraftDialog({
     { value: 'import', label: uiText("features.authoring.CreateDraftDialog.import_json_c4b92a"), hint: uiText("features.authoring.CreateDraftDialog.datei_oder_text_wird_wie_jeder_draft_validiert_u_33784f") },
     ...(copyOf ? [{ value: 'copy' as Origin, label: uiText("features.authoring.CreateDraftDialog.kopie_von_v0_8bb123", { v0: (copyOf.name) }), hint: uiText("features.authoring.CreateDraftDialog.duplikat_dieses_drafts_97f0da") }] : []),
   ];
+  const origins = templatesOnly ? options.filter(option => option.value === 'active' || option.value === 'copy') : options;
 
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title={uiText("features.authoring.CreateDraftDialog.neuer_draft_610fb2")}
+      title={uiText(templatesOnly ? 'b38.drafts.newTemplateDraft' : "features.authoring.CreateDraftDialog.neuer_draft_610fb2")}
       description={uiText("features.authoring.CreateDraftDialog.ein_draft_ist_niemals_live_erst_die_ausdrucklich_e2171f")}
       footer={
         <>
@@ -100,7 +103,7 @@ export function CreateDraftDialog({
         <Field label={uiText("features.authoring.CreateDraftDialog.name_optional_e09b37")}>{(p) => <Input {...p} value={name} maxLength={256} onChange={(e) => setName(e.target.value)} placeholder={uiText("features.authoring.CreateDraftDialog.z_b_licht_umbau_ed3d21")} />}</Field>
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-xs font-medium text-muted">{uiText("features.authoring.CreateDraftDialog.ausgangspunkt_4c2d40")}</legend>
-          {options.map((option) => (
+          {origins.map((option) => (
             <label key={option.value} className={`flex cursor-pointer items-start gap-2.5 rounded-[var(--radius-md)] border p-3 text-sm ${origin === option.value ? 'border-faint bg-raised' : 'border-line'} ${option.disabled ? 'opacity-50' : ''}`}>
               <input type="radio" name="origin" aria-label={option.label} className="mt-1 accent-[var(--color-fg)]" disabled={option.disabled} checked={origin === option.value} onChange={() => setOrigin(option.value)} />
               <span>

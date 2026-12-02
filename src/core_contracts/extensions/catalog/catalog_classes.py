@@ -69,6 +69,8 @@ class ClassPreview:
     owner: str
     request: ClassRequest | AssignmentRequest
     row_version: int | None
+    entries: frozenset[tuple[str, str]]
+    read_versions: dict[ObjectKey, int | None]
 
 
 @dataclass(frozen=True)
@@ -487,8 +489,26 @@ class ClassPreviews:
         if len(self.plans) >= PREVIEW_LIMIT:
             raise AuthoringError("object_preview_limit")
         preview_id = uuid4()
+        from .managed_catalog import head_key
+
+        targets = {
+            ObjectKey(ObjectKind.CATALOG_ENTRY, identity, scope) for scope, identity in entries
+        }
+        targets.update(
+            ObjectKey(ObjectKind.CATALOG, head_key(catalog)) for catalog in plan.catalogs
+        )
+        if isinstance(body, AssignmentRequest):
+            targets.add(ObjectKey(ObjectKind.CATALOG_CLASS, body.class_key))
+        targets.discard(plan.target)
+        rows = await runtime.store.object_rows(list(targets)) if targets else {}
+        versions = {target: rows[target].version if target in rows else None for target in targets}
         self.plans[preview_id] = ClassPreview(
-            now + PREVIEW_SECONDS, checksum(actor), body.model_copy(deep=True), current
+            now + PREVIEW_SECONDS,
+            checksum(actor),
+            body.model_copy(deep=True),
+            current,
+            frozenset(entries),
+            versions,
         )
         return {**result, "preview_id": str(preview_id)}
 
@@ -540,7 +560,16 @@ async def save(
         raise AuthoringError("object_preview_conflict")
     request = preview.request
     key = request.class_key
-    # The current configuration decides; a usage that appeared since the preview blocks.
+    target = (
+        ObjectKey(ObjectKind.CATALOG, checksum([request.catalog_id, request.definition_version]))
+        if isinstance(request, AssignmentRequest)
+        else ObjectKey(ObjectKind.CATALOG_CLASS, key)
+    )
+    row = await runtime.store.get_object(target)
+    current_version = row.version if row is not None else None
+    if current_version != preview.row_version:
+        raise version_conflict(target.key, preview.row_version, current_version)
+    # A usage that appeared in the current revision since the preview can block.
     plan = plan_request(config, request)
     findings = [*plan.findings, *await range_findings(runtime, plan)]
     if not findings:
@@ -563,6 +592,8 @@ async def save(
                 states[head_key(catalog)] = {k: v for k, v in updated.items() if k != "entries"}
         plans = []
         found = await cascade_keys(runtime, plan)
+        if found != preview.entries:
+            raise AuthoringError("catalog_preview_stale", object_id=key)
         for catalog in plan.catalogs:
             ck = head_key(catalog)
             entries = head(state, catalog)["entries"]
@@ -595,7 +626,13 @@ async def save(
             )
             context = await gather(runtime, ck, rows_request)
             computed = compute(state, catalog, rows_request, context, limit=len(rows) + 1000)
-            plans.append((catalog, computed, {k: context.versions.get(k) for k in computed.rows}))
+            expected = {
+                k: preview.read_versions.get(
+                    ObjectKey(ObjectKind.CATALOG_ENTRY, k, ck), context.versions.get(k)
+                )
+                for k in computed.rows
+            }
+            plans.append((catalog, computed, expected))
         entry_changes, entry_states, effects = stage_rows(
             state, plans, request_id=request_id, actor=payload.actor, now=now, reason=REASON
         )
@@ -659,6 +696,7 @@ async def save(
         await runtime._commit(
             state,
             publication=True,
+            object_versions=preview.read_versions,
             object_write=ObjectWrite(
                 tuple(changes), payload.actor, now, catalog_states=tuple(states.items())
             ),

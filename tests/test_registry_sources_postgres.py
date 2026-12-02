@@ -169,7 +169,7 @@ async def test_binding_edit_writes_one_row_and_reevaluates_one_contract(
 
 
 async def test_source_side_conflicts_uniqueness_and_lifecycle(
-    database, config, aiohttp_client, tmp_path
+    database, config, aiohttp_client, tmp_path, record_property
 ):
     store, runtime, client, admin = await started(
         database, wide(config, 5), aiohttp_client, tmp_path
@@ -246,9 +246,20 @@ async def test_source_side_conflicts_uniqueness_and_lifecycle(
         }
         created = await preview(client, admin, "source", "source.extra", fresh)
         assert created.status == 200, await created.text()
+        reads = runtime.test_api._object_previews.last_counters["read_rows"]
+        assert reads <= 6
+        record_property("source_create_preview_read_rows", reads)
+        before = await store.writer.fetchval(
+            "SELECT count(*) FROM cc_object_change WHERE kind='source'"
+        )
         assert (
             await save(client, admin, "source", "source.extra", await created.json())
         ).status == 200
+        after = await store.writer.fetchval(
+            "SELECT count(*) FROM cc_object_change WHERE kind='source'"
+        )
+        assert after - before == 1
+        record_property("source_create_change_log_rows", after - before)
         binding = {
             **row["payload"],
             "binding_id": "binding.extra",

@@ -130,6 +130,28 @@ def draft_payload(draft: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in draft.items() if key != "base_delta"}
 
 
+def template_changes_only(base: dict[str, Any], document: dict[str, Any]) -> bool:
+    """Template drafts can include the version switch of their contract consumers."""
+    editable = {"definitions", "contracts"}
+    if not equivalent(
+        {key: value for key, value in base.items() if key not in editable},
+        {key: value for key, value in document.items() if key not in editable},
+    ):
+        return False
+    old_contracts = base.get("contracts", [])
+    new_contracts = document.get("contracts", [])
+    if not isinstance(old_contracts, list) or not isinstance(new_contracts, list):
+        return False
+    if len(old_contracts) != len(new_contracts):
+        return False
+    for old, new in zip(old_contracts, new_contracts, strict=True):
+        if not isinstance(old, dict) or not isinstance(new, dict):
+            return False
+        if not equivalent(old, {**new, "type_version": old.get("type_version")}):
+            return False
+    return True
+
+
 def view(state: Any, draft: dict[str, Any]) -> dict[str, Any]:
     return {
         **draft_payload(draft),
@@ -1215,6 +1237,11 @@ async def operation_draft_create(
     base = draft_base(old) if old else head.get("config")
     if old and "base_delta" not in old and old.get("base_checksum") == head.get("checksum"):
         base = head.get("config")
+    purpose = old.get("purpose") if old else payload.get("_purpose")
+    if purpose == "templates":
+        if base is None or not template_changes_only(base, document):
+            raise AuthoringError("template_draft_only")
+        result["purpose"] = purpose
     if base is not None:
         result["base_delta"] = base_delta(base, document)
     else:
@@ -1295,6 +1322,21 @@ async def operation_activate(
 ) -> Any:
     from . import authoring
 
+    batch = operation == "activate_batch"
+    if batch:
+        actor, command, plan = payload["_actor"], payload["command"], payload["plan"]
+        owner = checksum(actor)
+        receipt_key = "registry-batch:" + str(command.request_id)
+        digest = checksum([str(command.preview_id), command.confirm_retention, owner])
+        if prior := await runtime.store.get("catalog_request", receipt_key):
+            if prior["digest"] != digest:
+                raise AuthoringError("request_identity_conflict")
+            return prior["result"]
+        if plan is None or plan.actor != owner or plan.expires <= runtime.clock.monotonic():
+            raise AuthoringError("object_preview_expired")
+        if plan.retention_fields and not command.confirm_retention:
+            raise AuthoringError("confirmation_required")
+        payload = {**payload, "expected_active_revision": plan.revision}
     if operation == "activate":
         # Every caller supplies a durable identity. Test/bootstrap helpers use
         # the same preview contract as HTTP clients.
@@ -1316,18 +1358,26 @@ async def operation_activate(
     rows_mode = getattr(runtime.store, "object_storage", False) is True
     if rows_mode and operation == "rollback":
         raise ValueError("registry_rollback_unavailable")
+    if batch and not rows_mode:
+        raise AuthoringError("object_storage_required")
     if operation == "activate":
         draft = state.tables["registry_draft"][payload["draft_id"]]
         if payload["draft_version"] != draft["draft_version"]:
             raise ValueError("draft_version_conflict")
         authoring.prepare_activation(runtime, state, draft, payload)
         document = draft["config"]
+    elif batch:
+        document = storage_document(plan.candidate)
     else:
         historical = await runtime.store.get("registry_revision", str(payload["revision"]))
         if historical is None:
             raise ValueError("revision_not_found")
         document = historical["config"]
-    new_config = await runtime._checked_config(document, restore=operation == "activate")
+    new_config = (
+        plan.candidate
+        if batch
+        else await runtime._checked_config(document, restore=operation == "activate")
+    )
     if rows_mode:
         from .object_activation import ordered
 
@@ -1352,6 +1402,15 @@ async def operation_activate(
         if check_catalog_heads := slots.AUTHORING.get("catalog_validate_heads"):
             check_catalog_heads(state, new_config)
         draft["config"] = storage_document(new_config)
+    elif batch:
+        from .editorial import put
+        from .portable import apply
+
+        for editorial in plan.editorial:
+            put(runtime, state, editorial, actor, candidate=new_config)
+        imported_latches = apply(runtime, state, {"portable": plan.portable}, new_config, now)
+        if check_catalog_heads := slots.AUTHORING.get("catalog_validate_heads"):
+            check_catalog_heads(state, new_config)
     elif catalog_rollback := slots.AUTHORING.get("catalog_rollback_apply"):
         await catalog_rollback(
             runtime, state, payload, config, new_config, now, prepared=prepared_rollback
@@ -1398,7 +1457,9 @@ async def operation_activate(
         ),
     }
     runtime._audit(state, operation, payload, revision=revision, **({"note": note} if note else {}))
-    next_latches = imported_latches if operation == "activate" else runtime.latches
+    next_latches = (
+        imported_latches if operation in {"activate", "activate_batch"} else runtime.latches
+    )
     if config:
         from .reconfiguration import preserve
 
@@ -1420,6 +1481,12 @@ async def operation_activate(
         if operation == "activate"
         else state.tables["registry_revision"][str(revision)]
     )
+    if batch:
+        activation_result = {"revision": revision, "request_id": str(command.request_id)}
+        state.tables["catalog_request"][receipt_key] = {
+            "digest": digest,
+            "result": activation_result,
+        }
     if operation == "rollback" and (
         finish_catalog_rollback := slots.AUTHORING.get("catalog_rollback_complete")
     ):
@@ -1472,6 +1539,7 @@ async def operation_activate(
 
 
 slots.OPERATIONS["activate"] = slots.Operation(operation_activate, state="full", early=False)
+slots.OPERATIONS["activate_batch"] = slots.Operation(operation_activate, state="full", early=False)
 slots.OPERATIONS["rollback"] = slots.Operation(operation_activate, state="full", early=False)
 
 

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { currentDraft } from '@/features/registry/authoring';
-import { useActiveRevision, useActiveExport, useCapabilities, useRevisions } from '@/lib/queries';
+import { useActiveRevision, useActiveExport, useCapabilities, useObjectStorage, useRevisions } from '@/lib/queries';
 import type { Registry } from '@/lib/types';
 import { typeCatalog, type TypeEntry } from './catalog';
 import { definitionKey } from './model';
@@ -22,13 +22,15 @@ export interface AuthoringSource {
   loading: boolean;
 }
 
-export function useAuthoringSource(): AuthoringSource {
+export function useAuthoringSource(forTemplates = false): AuthoringSource {
   const doc = useWorkingDocument();
   const active = useActiveExport();
   const activeHead = useActiveRevision();
   const caps = useCapabilities();
   const revisions = useRevisions();
-  const config = (doc.editing ? doc.config : null) ?? active.data ?? null;
+  const rows = useObjectStorage();
+  const draftOpen = doc.editing && (!rows || forTemplates);
+  const config = (draftOpen ? doc.config : null) ?? active.data ?? null;
   const types = useMemo(() => typeCatalog(caps.data, config), [caps.data, config]);
   const activatedVersions = useMemo(() => {
     const map = new Map<string, number>();
@@ -44,8 +46,8 @@ export function useAuthoringSource(): AuthoringSource {
   }, [revisions.data]);
   return {
     config,
-    editable: doc.editing && doc.config !== null && !!doc.draft && currentDraft(doc.draft, activeHead.data?.revision),
-    source: doc.editing && doc.config ? 'draft' : active.data ? 'active' : 'none',
+    editable: draftOpen && doc.config !== null && !!doc.draft && currentDraft(doc.draft, activeHead.data?.revision),
+    source: draftOpen && doc.config ? 'draft' : active.data ? 'active' : 'none',
     types,
     activatedVersions,
     loading: active.isPending || caps.isPending,

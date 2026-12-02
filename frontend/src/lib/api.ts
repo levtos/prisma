@@ -40,6 +40,7 @@ export class ApiError extends Error {
   measurements?: LoadMeasurement[];
   waitSeconds?: number;
   failureReason?: string;
+  objectVersion?: { id: string; expected?: number | null; current?: number | null };
   beforeExecution = false;
   constructor(status: number, code: string, issues: Issue[], detail: string, changedEntries: ChangedEntry[] = []) {
     super(detail);
@@ -73,7 +74,12 @@ interface ErrorBody {
   measurements?: LoadMeasurement[];
   wait_seconds?: number;
   failure_reason?: string;
-  details?: { location?: (string | number)[]; type?: string }[] | { changed_entries?: ChangedEntry[] };
+  details?: { location?: (string | number)[]; type?: string }[] | {
+    changed_entries?: ChangedEntry[];
+    object_id?: string;
+    expected_version?: number | null;
+    current_version?: number | null;
+  };
 }
 
 export function issuesFromBody(body: ErrorBody | null | undefined): Issue[] {
@@ -143,6 +149,10 @@ async function request(path: string, options: RequestOptions, reserved = false):
     error.measurements = body?.measurements;
     error.waitSeconds = body?.wait_seconds;
     error.failureReason = body?.failure_reason;
+    const details = body?.details;
+    if (code === 'object_version_conflict' && details && !Array.isArray(details) && details.object_id) {
+      error.objectVersion = { id: details.object_id, expected: details.expected_version, current: details.current_version };
+    }
     throw error;
   }
   return response;
@@ -235,6 +245,10 @@ export function describeError(error: unknown, fallback = uiText('alpha9.form.una
     if (error.code === 'ingress_session_expired') return uiText('b22.connection.reload');
     if (error.kind === 'auth') return uiText("lib.api.keine_berechtigung_fur_diese_aktion_a1a527");
     if (error.kind === 'rate_limited') return MESSAGES.rate_limited!;
+    if (error.objectVersion) {
+      const { id, expected, current } = error.objectVersion;
+      return uiText('b38.objects.versionConflict', { id, expected: expected ?? '–', current: current ?? '–' });
+    }
     return MESSAGES[error.code] ?? (hasTranslation(`codes.${error.code}`) ? uiText(`codes.${error.code}`) : fallback);
   }
   return fallback;
