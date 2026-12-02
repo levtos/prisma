@@ -35,6 +35,7 @@
 - Vorlagen-Entwürfe, Importe und der Klassen-Umzug werden im Zeilenmodus als Mehrfachänderung in einer Transaktion übernommen. Geschrieben werden nur die geänderten Objekte und Katalogeinträge, eine Gesamtrevision entfällt. [#208](https://github.com/Levtos/wuschel/issues/208)
 - Ein Entwurf speichert seinen Basisstand mit, als Abweichungen der betroffenen Objekte. Hat sich die aktive Konfiguration inzwischen geändert, vergleicht Wuschel ihn beim Fortsetzen automatisch, auch im Zeilenmodus und nach Ablauf des Änderungsprotokolls. [#241](https://github.com/Levtos/wuschel/issues/241)
 - Wuschel stellt die Entwurfsbasis auch bei unterschiedlich geschriebenen Zahlen exakt wieder her. Beim Speichern ergänzt Wuschel die Basis älterer Entwürfe, wenn deren Prüfsumme zum aktiven Stand passt.
+- Für einzelne Änderungen an Verträgen, Quellen, Verknüpfungen und Abhängigkeiten zeigen die Editoren im Zeilenmodus vor dem Speichern die betroffenen Verträge.
 - Die Übernahmeprüfung vergleicht bei Katalogen nur noch deren Inhaltsrevision statt aller Einträge.
 - Im Zeilenmodus gibt es keinen Gesamt-Rollback auf eine frühere Revision und keine Rücknahme des Klassen-Umzugs mehr, das Änderungsprotokoll ersetzt beides. Vorlagen- und Katalogversionen bleiben auch im Zeilenmodus unveränderlich.
 
