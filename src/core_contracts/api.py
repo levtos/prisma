@@ -548,6 +548,14 @@ class API:
         ):
             return queued
         result = await handler(self, request)
+        return self.management_response(result)
+
+    @staticmethod
+    def management_response(result: Any) -> web.Response:
+        if isinstance(result, dict) and "base_delta" in result:
+            from .authoring import draft_payload
+
+            result = draft_payload(result)
         return web.Response(text=canonical(result), content_type="application/json")
 
     async def configuration_metadata(
@@ -1194,7 +1202,7 @@ class API:
                 )
         else:
             raise web.HTTPNotFound()
-        return web.Response(text=canonical(result), content_type="application/json")
+        return self.management_response(result)
 
     async def read_registry_object(self, request: web.Request, path: str) -> web.Response:
         store = self.runtime.store
