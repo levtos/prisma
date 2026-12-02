@@ -739,7 +739,9 @@ async def test_classes_move_stages_live_size_inventory(
             },
         )
         persisted = await store.get("registry_draft", draft["draft_id"])
-        assert persisted == draft
+        assert persisted is not None
+        assert "base_delta" in persisted
+        assert draft == {key: value for key, value in persisted.items() if key != "base_delta"}
         assert persisted["portable"]["status"] == "prepared"
         assert persistent.state.active_revision == revision
         homepods = next(c for c in persistent.config.catalogs if c.catalog_id == "media.homepods")

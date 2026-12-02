@@ -51,9 +51,88 @@ def base_fields(state: Any) -> dict[str, Any]:
     }
 
 
+def _keyed(items: Any, fields: tuple[str, ...]) -> dict[str, Any] | None:
+    """Items by object key, or None when a draft item has no complete identity."""
+    from .object_activation import object_key
+
+    if not isinstance(items, list):
+        return None
+    try:
+        keyed = {object_key(item, fields): item for item in items}
+    except KeyError, TypeError:
+        return None
+    return keyed if len(keyed) == len(items) else None
+
+
+def base_delta(base: dict[str, Any], document: dict[str, Any]) -> dict[str, Any]:
+    """What the draft's base differs in from the draft: only the affected objects.
+
+    Row storage keeps no whole revisions and the change log expires (ADR 0035,
+    #241), so a draft carries its base. Unchanged objects come from the draft.
+    """
+    from .object_storage import COLLECTIONS
+
+    fields = {name: key for name, _, key in COLLECTIONS}
+    collections: dict[str, Any] = {}
+    for name, key in fields.items():
+        old, new = base.get(name), document.get(name)
+        if name not in base or (name in document and canonical(old) == canonical(new)):
+            continue
+        old_items, new_items = _keyed(old, key), _keyed(new, key)
+        if old_items is None or new_items is None:
+            collections[name] = {"whole": old}
+            continue
+        collections[name] = {
+            "order": list(old_items),
+            "items": {
+                k: v
+                for k, v in old_items.items()
+                if k not in new_items or canonical(new_items[k]) != canonical(v)
+            },
+        }
+    values = {
+        k: v
+        for k, v in base.items()
+        if k not in fields and (k not in document or canonical(document[k]) != canonical(v))
+    }
+    missing = sorted(k for k in document if k not in fields and k not in base)
+    absent = sorted(k for k in fields if k not in base and k in document)
+    return {"collections": collections, "values": values, "missing": missing + absent}
+
+
+def rebuild_base(document: dict[str, Any], delta: dict[str, Any]) -> dict[str, Any]:
+    """The exact base document from the draft and its stored differences."""
+    from .object_storage import COLLECTIONS
+
+    fields = {name: key for name, _, key in COLLECTIONS}
+    result = {k: deepcopy(v) for k, v in document.items() if k not in delta["missing"]}
+    result.update(deepcopy(delta["values"]))
+    for name, change in delta["collections"].items():
+        if "whole" in change:
+            if name not in delta["missing"]:
+                result[name] = deepcopy(change["whole"])
+            continue
+        current = _keyed(document.get(name, []), fields[name]) or {}
+        result[name] = [deepcopy(change["items"].get(k, current.get(k))) for k in change["order"]]
+    return result
+
+
+def draft_base(draft: dict[str, Any]) -> dict[str, Any] | None:
+    """The draft's base document, when it carries one that matches its checksum."""
+    delta = draft.get("base_delta")
+    if not isinstance(delta, dict) or not isinstance(draft.get("config"), dict):
+        return None
+    base = rebuild_base(draft["config"], delta)
+    return base if checksum(base) == draft.get("base_checksum") else None
+
+
+def draft_payload(draft: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in draft.items() if key != "base_delta"}
+
+
 def view(state: Any, draft: dict[str, Any]) -> dict[str, Any]:
     return {
-        **draft,
+        **draft_payload(draft),
         "base_current": draft.get("base_status", "needs_review") == "known"
         and draft.get("base_revision") == state.active_revision
         and draft.get("base_checksum") == base_fields(state)["base_checksum"],
@@ -640,7 +719,13 @@ async def continuation(
             or draft["draft_version"] != payload["draft_version"]
         ):
             raise AuthoringError("draft_version_conflict")
-        base = await runtime.store.get("registry_revision", str(draft.get("base_revision")))
+        # The draft carries its base (#241); older drafts fall back to stored revisions.
+        carried = draft_base(draft)
+        base = (
+            {"config": carried, "checksum": draft.get("base_checksum")}
+            if carried is not None
+            else await runtime.store.get("registry_revision", str(draft.get("base_revision")))
+        )
         known = draft.get("base_status") == "known" and (
             (base and base["checksum"] == draft.get("base_checksum"))
             or draft.get("base_revision") == 0
@@ -688,7 +773,7 @@ async def continuation(
             if operation == "continuation_finish" and session["status"] == "completed":
                 if session.get("finish_digest") != finish_digest:
                     raise AuthoringError("request_identity_conflict")
-                return dict(session["result"])
+                return draft_payload(session["result"])
             raise AuthoringError("continuation_closed")
         if (
             type(payload.get("session_version")) is not int
@@ -773,6 +858,7 @@ async def continuation(
         "created_at": now.isoformat(),
         "updated_at": now.isoformat(),
         "continued_from_draft_id": draft["draft_id"],
+        "base_delta": base_delta((state.registry_head() or {}).get("config", {}), candidate),
     }
     for field in (
         "completed_revision",
@@ -807,13 +893,14 @@ async def continuation(
                 f"{target_id}:{row['object']['kind']}:{row['object']['id']}"
             ] = item
     carry_draft(state, target, runtime)
+    result = draft_payload(target)
     session.update(
         status="completed",
         result_draft_id=target_id,
         finish_digest=finish_digest,
-        result=deepcopy(target),
+        result=deepcopy(result),
     )
-    return target
+    return result
 
 
 async def rebuild_plan(
@@ -1123,6 +1210,15 @@ async def operation_draft_create(
     }
     if not isinstance(result["display_name"], str) or len(result["display_name"]) > 256:
         raise ValueError("invalid_draft_display_name")
+    # The base stays the one the draft started from, also after preservation saves.
+    head = state.registry_head() or {}
+    base = draft_base(old) if old else head.get("config")
+    if old and "base_delta" not in old and old.get("base_checksum") == head.get("checksum"):
+        base = head.get("config")
+    if base is not None:
+        result["base_delta"] = base_delta(base, document)
+    else:
+        result.pop("base_delta", None)
     state.tables["registry_draft"][key] = result
     if result.get("portable"):
         from .authoring import bind_plan
