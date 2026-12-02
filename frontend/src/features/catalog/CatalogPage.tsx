@@ -6,6 +6,7 @@ import { api, ApiError, describeError } from '@/lib/api';
 import { formatTime } from '@/lib/format';
 import { uuid } from '@/lib/uuid';
 import { refreshRevisionViews, useActiveRevision, useObjectStorage } from '@/lib/queries';
+import { PreviewSections } from '@/components/PreviewSections';
 import { ElapsedTime } from '@/components/ElapsedTime';
 import { Button } from '@/components/ui/button';
 import { CatalogTable, entryKey } from './CatalogTable';
@@ -18,7 +19,6 @@ import { TitleSync } from './TitleSync';
 import { CatalogCare, CatalogDetail } from './CatalogCare';
 import { titleLabel } from './titleLabel';
 import { CatalogCleanup } from './CatalogCleanup';
-import { CatalogClasses } from './CatalogClasses';
 import { CatalogScopeRepair } from './CatalogScopeRepair';
 import { CatalogVersions } from './CatalogVersions';
 import { catalogLabel, catalogValue, contextLabel } from './catalogLabels';
@@ -59,7 +59,20 @@ export default function CatalogPage() {
   const dimension = dimensions.find(item => item.class_key === dimensionKey);
   const dimensionFilter = (() => { try { return JSON.parse(dimensionValue) as ClassValue; } catch { return undefined; } })();
   const classChoice: string[] = (() => { try { const value: unknown = JSON.parse(classFilter || '[]'); return Array.isArray(value) && value.every(item => typeof item === 'string') ? value : []; } catch { return []; } })();
-  const [view, setView] = route.field('view', 'all'); const [query, setQuery] = route.field('q', ''); const [after, setAfter] = route.field('after', '');
+  const [showSelection, setShowSelection] = useState(false);
+  const [lastView, rememberView] = useState(() => {
+    try { return sessionStorage.getItem('wuschel.catalogCareView') ?? 'all'; }
+    catch { return 'all'; }
+  });
+  const explicitView = route.params.get('view');
+  const view = explicitView ?? (rowsMode ? lastView : 'all');
+  const setView = (value: string) => {
+    route.update({ view: value });
+    if (['all', 'open', 'reviewed', 'hidden', 'unassigned', 'masters'].includes(value)) {
+      rememberView(value);
+      try { sessionStorage.setItem('wuschel.catalogCareView', value); } catch { /* Session storage may be unavailable in Ingress. */ }
+    }
+  }; const [query, setQuery] = route.field('q', ''); const [after, setAfter] = route.field('after', '');
   const [sort, setSort] = route.field('sort', 'newest'); const [variantsFlag, setVariantsFlag] = route.field('variants_first', 'false'); const variantsFirst = variantsFlag === 'true'; const setVariantsFirst = (value: boolean) => setVariantsFlag(value ? 'true' : 'false'); const [contextFilter, setContextFilter] = route.field('context', ''); const [structure, setStructure] = route.field('structure', '');
   const [appFilter, setAppFilter] = route.field('app', ''); const [liveFilter, setLiveFilter] = route.field('live_tv', ''); const [senderFilter, setSenderFilter] = route.field('sender', '');
   const [selection, setSelection] = useState<{ scope: string; entries: Record<string, Entry> }>({ scope: '', entries: {} });
@@ -161,6 +174,7 @@ export default function CatalogPage() {
     finally { setBusy(false); }
   };
   const label = catalogValue;
+  const selectedCount = Object.keys(selected).length;
   const tableRows = useMemo(() => (entries.data?.items ?? []).map(entry => ({ ...entry, catalog_id: entry.catalog_id ?? viewCatalog?.catalog_id, definition_version: entry.definition_version ?? viewCatalog?.version, content_revision: entry.content_revision ?? entries.data?.content_revision })), [entries.data, viewCatalog?.catalog_id, viewCatalog?.version]);
   useEffect(() => {
     const visible = new Map(tableRows.map(row => [entryKey(row), row]));
@@ -176,19 +190,29 @@ export default function CatalogPage() {
   }, [tableRows, setSelected]);
   const masterMatches = (masters.data?.items ?? []).filter(row => row.identity !== editing?.identity && row.scope === editing?.scope && row.media_type === editing?.media_type && row.signal_type === editing?.signal_type);
   return <>
-    <PageHeader title={t('alpha10.catalog.title')} description={t('b17.catalogDescription')} actions={<TitleSync catalogs={catalogs.data ?? []} />} />
+    <PageHeader pinAction={rowsMode} title={t('alpha10.catalog.title')} description={t(rowsMode ? 'b39.catalog.intro' : 'b17.catalogDescription')}
+      actions={rowsMode ? <Button variant="primary" aria-expanded={showSelection && selectedCount > 0} aria-controls="catalog-care-selection" disabled={!selectedCount}
+        onClick={() => setShowSelection(!showSelection)}>{t('b39.catalog.editSelection', { count: selectedCount })}</Button> : <TitleSync catalogs={catalogs.data ?? []} />} />
     {saved && <Notice tone="ok">{t('a2.edit.catalogSaved')}</Notice>}
     {busy && !editing && <ElapsedTime since={started} />}
     {error && !editing && past === null && <Notice tone="bad">{error}</Notice>}
-    <div id="title-sync-panel" />
       <p className="mb-4 text-sm text-muted">{t('b20.catalog.countHelp')}</p>
     {catalogs.isPending ? <Spinner /> : catalogs.isError ? <Notice tone="bad">{t('alpha10.catalog.loadError')}</Notice> : !catalogs.data?.length ? <Empty title={t('alpha10.catalog.noCatalog')}>{t('alpha10.catalog.defineFirst')}</Empty> : <Panel className="space-y-4 p-5">
+      {rowsMode && <div className="flex flex-wrap gap-2" role="group" aria-label={t('alpha10.catalog.view')}>
+        {['open', 'reviewed', 'hidden'].map(option => <Button key={option} aria-pressed={view === option}
+          variant={view === option ? 'secondary' : 'ghost'} className={view === option ? 'font-semibold underline underline-offset-4' : undefined}
+          onClick={() => { setView(option); setAfter(''); }}>{t(option === 'reviewed' ? 'b39.catalog.reviewed' : `b17.status.${option}`)}</Button>)}
+      </div>}
       <div className="grid gap-4 md:grid-cols-3">
-        <Field label={t('alpha10.catalog.catalog')}>{p => <Select {...p} value={chosen} onChange={e => { setChosen(e.target.value); setEditingCatalog(null); setClassFilter(''); setView('all'); setAfter(''); setAppFilter(''); setLiveFilter(''); setSenderFilter(''); setSelected({}); setDetails(null); }}><option value="">{t('b26.catalog.allCatalogs')}</option>{catalogs.data?.map(c => <option key={`${c.catalog_id}@${c.version}`} value={`${c.catalog_id}@${c.version}`}>{catalogLabel(c)}</option>)}</Select>}</Field>
-        <Field label={t('alpha10.catalog.view')}>{p => <Select {...p} value={view} onChange={e => { setView(e.target.value); setAfter(''); }}>{['open', 'reviewed', 'hidden'].map(v => <option key={v} value={v}>{t(`b17.status.${v}`)}</option>)}{['unassigned', 'all', 'masters', ...(viewCatalog ? ['history'] : [])].map(v => <option key={v} value={v}>{t(`alpha10.catalog.${v}`)}</option>)}</Select>}</Field>
+        <Field label={t('alpha10.catalog.catalog')}>{p => <Select {...p} value={chosen} onChange={e => { setChosen(e.target.value); setEditingCatalog(null); setClassFilter(''); if (view === 'history') setView(lastView); setAfter(''); setAppFilter(''); setLiveFilter(''); setSenderFilter(''); setSelected({}); setDetails(null); }}><option value="">{t('b26.catalog.allCatalogs')}</option>{catalogs.data?.map(c => <option key={`${c.catalog_id}@${c.version}`} value={`${c.catalog_id}@${c.version}`}>{catalogLabel(c)}</option>)}</Select>}</Field>
+        {!rowsMode && <Field label={t('alpha10.catalog.view')}>{p => <Select {...p} value={view} onChange={e => { setView(e.target.value); setAfter(''); }}>{['open', 'reviewed', 'hidden'].map(v => <option key={v} value={v}>{t(`b17.status.${v}`)}</option>)}{['unassigned', 'all', 'masters', ...(viewCatalog ? ['history'] : [])].map(v => <option key={v} value={v}>{t(`alpha10.catalog.${v}`)}</option>)}</Select>}</Field>}
         <Field label={t('alpha10.catalog.search')}>{p => <Input {...p} value={query} onChange={e => { setQuery(e.target.value); setAfter(''); }} />}</Field>
       </div>
       <details className="space-y-3"><summary>{t('a2.care.advancedFilters')}</summary>
+      {rowsMode && <Field label={t('alpha10.catalog.view')}>{p => <Select {...p} value={view} onChange={event => { setView(event.target.value); setAfter(''); }}>
+        {['open', 'reviewed', 'hidden'].map(option => <option key={option} value={option}>{t(option === 'reviewed' ? 'b39.catalog.reviewed' : `b17.status.${option}`)}</option>)}
+        {['all', 'unassigned', 'masters', ...(viewCatalog ? ['history'] : [])].map(option => <option key={option} value={option}>{t(`alpha10.catalog.${option}`)}</option>)}
+      </Select>}</Field>}
       {viewCatalog?.catalog_id === 'media.appletv_titles' && <div className="grid gap-4 md:grid-cols-3">
         <Field label={t('b22.apple.app')}>{p => <Select {...p} value={appFilter} onChange={event => { setAppFilter(event.target.value); setAfter(''); }}><option value="">{t('alpha10.catalog.all')}</option>{(entries.data?.filter_values?.app ?? []).map(id => <option key={id} value={id}>{entries.data?.app_labels?.[id] || t('b22.apple.unknownApp')}</option>)}</Select>}</Field>
         <Field label={t('b22.apple.kind')}>{p => <Select {...p} value={liveFilter} onChange={event => { setLiveFilter(event.target.value); setAfter(''); }}><option value="">{t('alpha10.catalog.all')}</option><option value="true">{t('b22.apple.live')}</option><option value="false">{t('b22.apple.onDemand')}</option></Select>}</Field>
@@ -206,7 +230,9 @@ export default function CatalogPage() {
       </details>
       {viewCatalog?.catalog_id === 'media.stash' && <p className="text-sm text-muted">{t('a2.care.stashFamily')}</p>}
       <Field label={t('alpha10.catalog.class')}>{p => <Select {...p} value={classFilter} onChange={event => { setClassFilter(event.target.value); setAfter(''); }}><option value="">{t('alpha10.catalog.all')}</option>{(viewCatalog ? [viewCatalog] : catalogs.data ?? []).map(item => <optgroup key={item.catalog_id + "@" + item.version} label={catalogLabel(item)}>{[...item.classification_schema.values, '__unassigned__'].map(value => <option key={value} value={JSON.stringify([`${item.catalog_id}@${item.version}`, value])}>{value === '__unassigned__' ? t('alpha10.catalog.unassigned') : item.classification_schema.legend?.[value]?.display_name ?? value}</option>)}</optgroup>)}</Select>}</Field>
-      {view !== 'history' && (viewCatalog ? [viewCatalog] : (catalogs.data ?? []).filter(item => Object.values(selected).some(row => row.catalog_id === item.catalog_id && row.definition_version === item.version))).map(item => <CatalogCare key={selectionScope + "/" + item.catalog_id + "@" + item.version} catalog={item} rows={tableRows.filter(row => row.catalog_id === item.catalog_id && row.definition_version === item.version)} selected={Object.fromEntries(Object.entries(selected).filter(([, row]) => row.catalog_id === item.catalog_id && row.definition_version === item.version))} setSelected={next => setSelected(previous => ({ ...Object.fromEntries(Object.entries(previous).filter(([, row]) => row.catalog_id !== item.catalog_id || row.definition_version !== item.version)), ...next }))} revision={tableRows.find(row => row.catalog_id === item.catalog_id && row.definition_version === item.version)?.content_revision ?? entries.data?.content_revision ?? 0} activeRevision={active.data?.revision ?? 0} parameters={new URLSearchParams({ ...Object.fromEntries(parameters), catalog_id: item.catalog_id, definition_version: String(item.version) }).toString()} />)}
+      <div id="catalog-care-selection" className="space-y-4">
+      {view !== 'history' && (viewCatalog ? [viewCatalog] : (catalogs.data ?? []).filter(item => Object.values(selected).some(row => row.catalog_id === item.catalog_id && row.definition_version === item.version))).map(item => <CatalogCare key={selectionScope + "/" + item.catalog_id + "@" + item.version} catalog={item} rows={tableRows.filter(row => row.catalog_id === item.catalog_id && row.definition_version === item.version)} selected={Object.fromEntries(Object.entries(selected).filter(([, row]) => row.catalog_id === item.catalog_id && row.definition_version === item.version))} setSelected={next => setSelected(previous => ({ ...Object.fromEntries(Object.entries(previous).filter(([, row]) => row.catalog_id !== item.catalog_id || row.definition_version !== item.version)), ...next }))} revision={tableRows.find(row => row.catalog_id === item.catalog_id && row.definition_version === item.version)?.content_revision ?? entries.data?.content_revision ?? 0} activeRevision={active.data?.revision ?? 0} showSelection={showSelection && selectedCount > 0} parameters={new URLSearchParams({ ...Object.fromEntries(parameters), catalog_id: item.catalog_id, definition_version: String(item.version) }).toString()} />)}
+      </div>
       {!!dimensions.length && <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t('b31.classes.filter')}>{props => <Select {...props} value={dimensionKey} onChange={event => {
           setDimensionKey(event.target.value); setDimensionValue(''); setAfter('');
@@ -216,7 +242,7 @@ export default function CatalogPage() {
         }} />}
       </div>}
       <details open={settings || undefined} className="space-y-3"><summary>{t('a2.care.maintenance')}</summary>
-        <CatalogClasses config={active.data?.config} revision={active.data?.revision ?? 0} catalogs={catalogs.data ?? []} />
+        {rowsMode && <Link className="mr-3 underline" to="/catalog-care/classes">{t('b39.nav.classes')}</Link>}
         <CatalogInspection catalog={viewCatalog} />
       <CatalogScopeRepair activeRevision={active.data?.revision ?? 0} />
       {viewCatalog && <details><summary>{t('alpha10.technical')}</summary><p>{viewCatalog.catalog_id} · {viewCatalog.version}</p></details>}
@@ -231,7 +257,7 @@ export default function CatalogPage() {
     {viewCatalog && asArray(active.data?.config?.catalogs).map(asObject).some(row => row.catalog_id === viewCatalog.catalog_id && row.version === viewCatalog.version && row.kind === 'managed') &&
       <CatalogVersions key={viewCatalog.catalog_id + '@' + viewCatalog.version} id={viewCatalog.catalog_id} version={viewCatalog.version} />}
     {viewCatalog?.classification_schema.legend && <Panel className="mt-4 p-5"><h2>{t('b15.legend')}</h2><Link to={`/sources/catalogs?catalog_id=${encodeURIComponent(viewCatalog.catalog_id)}`}>{t('b17.editLegend')}</Link><p>{t('b17.legendVersioned')}</p><dl>{Object.entries(viewCatalog.classification_schema.legend).map(([key, item]) => <div key={key} className="py-2"><dt className="font-medium">{item.display_name}</dt><dd>{item.description}</dd></div>)}</dl></Panel>}
-    <Dialog open={!!editing} onOpenChange={open => !open && editGuard.requestClose()} title={t('alpha10.catalog.edit')} footer={<><Button disabled={busy} onClick={() => editGuard.requestClose()}>{t('common.cancel')}</Button><Button disabled={busy || (mode === 'variant' && !master)} onClick={() => void inspectImpact()}>{t('alpha10.catalog.preview')}</Button><Button variant={removingEntry ? "danger" : "primary"} disabled={busy || !impactCurrent || (mode === 'variant' && !master)} onClick={() => setConfirmSave(true)}>{t(removingEntry ? 'b26.catalog.delete' : 'alpha10.catalog.save')}</Button></>}>
+    <Dialog open={!!editing} onOpenChange={open => !open && editGuard.requestClose()} title={t('alpha10.catalog.edit')} footer={<><Button disabled={busy} onClick={() => editGuard.requestClose()}>{t('common.cancel')}</Button>{rowsMode ? <Button variant="primary" disabled={busy || (mode === 'variant' && !master)} onClick={() => impactCurrent ? setConfirmSave(true) : void inspectImpact()}>{t(impactCurrent ? 'b39.preview.save' : 'b39.preview.check')}</Button> : <><Button disabled={busy || (mode === 'variant' && !master)} onClick={() => void inspectImpact()}>{t('alpha10.catalog.preview')}</Button><Button variant={removingEntry ? 'danger' : 'primary'} disabled={busy || !impactCurrent || (mode === 'variant' && !master)} onClick={() => setConfirmSave(true)}>{t(removingEntry ? 'b26.catalog.delete' : 'alpha10.catalog.save')}</Button></>}</>}>
       <EffectStrip effect="catalog" />
       {busy && <ElapsedTime since={started} />}
       <div className="space-y-4"><p className="font-medium">{editing ? titleLabel(editing) : ''}</p>{impactCurrent && impact && <Notice tone="info">{t('alpha10.catalog.impact', { keys: impact.affected_keys, contracts: impact.affected_contracts })}{impact.changes && <ul aria-label={t('a2.care.changedEntries')}>{impact.changes.map(row => <li key={row.key}>{titleLabel(row)}{row.master_key && ' → ' + titleLabel({ key: row.master_key })}</li>)}</ul>}</Notice>}
@@ -250,7 +276,7 @@ export default function CatalogPage() {
         {error && <Notice tone="bad">{error}{errorCode === 'catalog_confirm_class_change' ? <Button onClick={() => { setClassConfirmed(true); setError(''); setErrorCode(''); }}>{t('a2.care.confirmClass')}</Button> : <><p>{t('alpha10.catalog.conflictHelp')}</p><Button onClick={async () => { if (!catalog || !editing) return; if (rowsMode) { await open(editing, catalog); return; } try { const current = await api<{ content_revision: number; active_revision: number; effective_classification: string; entry: { master_key?: string } | null }>(`catalogs/entry?${new URLSearchParams({ catalog_id: catalog.catalog_id, definition_version: String(catalog.version), identity: editing.identity })}`); setExpected(current.content_revision); setExpectedActive(current.active_revision); setComparison(t('alpha10.catalog.comparison', { classification: current.effective_classification, master: current.entry?.master_key ? titleLabel({ key: current.entry.master_key }) : t('alpha10.catalog.independent') })); setRequestId(uuid()); setError(''); } catch (failure) { setError(describeError(failure)); } }}>{t('alpha10.catalog.reload')}</Button></>}</Notice>}
       </div>
     </Dialog>
-    <ConfirmDialog open={!!editing && confirmSave} onOpenChange={open => !open && !busy && setConfirmSave(false)} title={t(removingEntry ? 'b26.catalog.delete' : 'alpha10.catalog.save')} description={<><p>{removingEntry ? t('b26.catalog.deleteConfirm', { name: editing ? titleLabel(editing) : '' }) : mode === 'promote' ? t('b26.catalog.promoteConfirm', { old: editing?.master_key ? titleLabel({ key: editing.master_key }) : '', next: editing ? titleLabel(editing) : '', classification: catalog?.classification_schema.legend?.[classification]?.display_name ?? classification }) : t(displayName !== editing?.display_name ? 'b26.catalog.renameConfirm' : 'b26.catalog.saveConfirm', { old: editing ? titleLabel(editing) : '', next: displayName || (editing ? titleLabel({ ...editing, display_name: '' }) : '') })}</p><p>{t('alpha10.catalog.impact', { keys: impact?.affected_keys ?? 0, contracts: impact?.affected_contracts ?? 0 })}</p><EffectStrip effect="catalog" /></>} tone={removingEntry ? 'danger' : 'primary'} busy={busy} confirmDisabled={!impactCurrent} confirmLabel={t(removingEntry ? 'b26.catalog.delete' : 'alpha10.catalog.save')} onConfirm={() => void save()} />
+    <ConfirmDialog open={!!editing && confirmSave} onOpenChange={open => !open && !busy && setConfirmSave(false)} title={t(rowsMode ? 'b38.objects.preview' : removingEntry ? 'b26.catalog.delete' : 'alpha10.catalog.save')} description={<PreviewSections changes={<p>{removingEntry ? t('b26.catalog.deleteConfirm', { name: editing ? titleLabel(editing) : '' }) : mode === 'promote' ? t('b26.catalog.promoteConfirm', { old: editing?.master_key ? titleLabel({ key: editing.master_key }) : '', next: editing ? titleLabel(editing) : '', classification: catalog?.classification_schema.legend?.[classification]?.display_name ?? classification }) : t(displayName !== editing?.display_name ? 'b26.catalog.renameConfirm' : 'b26.catalog.saveConfirm', { old: editing ? titleLabel(editing) : '', next: displayName || (editing ? titleLabel({ ...editing, display_name: '' }) : '') })}</p>} contracts={<p>{t('b39.catalog.contractCount', { count: impact?.affected_contracts ?? 0 })}</p>} warnings={removingEntry ? <p>{t('b26.catalog.deleteHelp')}</p> : null} />} tone={removingEntry ? 'danger' : 'primary'} busy={busy} confirmDisabled={!impactCurrent} confirmLabel={t(rowsMode ? 'b39.preview.save' : removingEntry ? 'b26.catalog.delete' : 'alpha10.catalog.save')} onConfirm={() => void save()} />
     <Dialog open={past !== null} onOpenChange={open => !open && restoreGuard.requestClose()} title={t('alpha10.catalog.revision', { n: past ?? 0 })} footer={<><Button disabled={busy} onClick={() => restoreGuard.requestClose()}>{t('common.cancel')}</Button>{!rowsMode && <><Button disabled={busy || pastContent.isPending || pastContent.isError} onClick={() => void inspectImpact(true)}>{t('alpha10.catalog.preview')}</Button><Button variant="primary" disabled={busy || !impactCurrent || pastContent.isPending || pastContent.isError} onClick={() => void restore()}>{t('alpha10.catalog.restore')}</Button></>}</>}>
       {!rowsMode && <><EffectStrip effect="catalog" /><Notice tone="warn">{t('alpha10.catalog.restoreHelp')}</Notice></>}{impactCurrent && impact && <Notice tone="info">{t('alpha10.catalog.impact', { keys: impact.affected_keys, contracts: impact.affected_contracts })}</Notice>}
       {pastContent.isPending ? <Spinner /> : pastContent.isError ? <Notice tone="bad">{t('alpha10.catalog.loadError')}</Notice> : <ul className="divide-y divide-line">{pastContent.data?.items.map(row => <li key={row.identity} className="py-2">{titleLabel(row)} · {row.tombstone ? t('alpha10.catalog.removed') : row.master_key ? titleLabel({ key: row.master_key }) : row.classification}</li>)}</ul>}

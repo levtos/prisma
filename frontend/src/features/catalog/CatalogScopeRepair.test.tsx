@@ -32,7 +32,7 @@ it('summarizes resolutions, expands readable per-entry reasons and applies the e
   expect(screen.getByText(/Der Master fehlt/)).toBeVisible();
   expect(screen.getByText('Master nach der Korrektur: Synthetic Master B')).toBeVisible();
   expect(screen.getByRole('dialog').textContent).not.toContain('["');
-  await user.click(screen.getByRole('button', { name: 'Bestätigen und ausführen' }));
+  await user.click(screen.getByRole('button', { name: 'Speichern' }));
   await screen.findByText(/Die einmalige Korrektur ist abgeschlossen/);
   expect(fake.calls.find(call => call.path.endsWith('/apply'))?.body).toMatchObject({ plan_digest: 'resolved-plan', confirmed: true });
 });
@@ -45,15 +45,15 @@ it('previews totals with PC enabled, invalidates an option change and needs one 
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Katalogbereiche korrigieren' }));
   const dialog = within(await screen.findByRole('dialog'));
-  const confirm = dialog.getByRole('button', { name: 'Bestätigen und ausführen' });
   await dialog.findByText('HomePods: 3 verschieben, 2 zusammenführen, 0 entfernen');
   expect(dialog.getByRole('checkbox', { name: 'PC-Katalog vollständig leeren' })).toBeChecked();
   expect(fake.calls.some(call => call.path.endsWith('/apply'))).toBe(false);
   await user.click(dialog.getByRole('checkbox'));
+  const confirm = await dialog.findByRole('button', { name: 'Speichern' });
   await waitFor(() => expect(confirm).toBeEnabled());
   await user.click(confirm);
   await dialog.findByText(/Die einmalige Korrektur ist abgeschlossen/);
-  expect(confirm).toBeDisabled();
+  expect(dialog.queryByRole('button', { name: 'Speichern' })).not.toBeInTheDocument();
   expect(fake.calls.filter(call => call.path.endsWith('/apply'))).toHaveLength(1);
   expect(fake.calls.find(call => call.path.endsWith('/apply'))?.body).toMatchObject({ expected_active_revision: 4, clear_pc: false, confirmed: true, plan_digest: 'synthetic' });
 });

@@ -12,11 +12,14 @@ export function RouteScrollRestoration() {
     const desired = navigation === 'POP' ? positions.current.get(location.key) ?? 0 : navigation === 'REPLACE' && previous.current === location.pathname ? target.scrollTop : 0;
     previous.current = location.pathname;
     let pending = true;
+    let lastScroll = desired;
     let observer: ResizeObserver | undefined;
     const apply = () => {
       if (!pending || target.scrollHeight - target.clientHeight < desired) return;
       target.scrollTop = desired; pending = false; observer?.disconnect();
     };
+    const trackScroll = () => { if (!pending) lastScroll = target.scrollTop; };
+    target.addEventListener('scroll', trackScroll, { passive: true });
     const cancel = () => { pending = false; observer?.disconnect(); };
     if (typeof ResizeObserver !== 'undefined') { observer = new ResizeObserver(apply); observer.observe(content); }
     const frame = requestAnimationFrame(apply);
@@ -26,7 +29,8 @@ export function RouteScrollRestoration() {
     target.addEventListener('keydown', key);
     const native = history.scrollRestoration; history.scrollRestoration = 'manual';
     return () => {
-      positions.current.set(location.key, pending ? desired : target.scrollTop);
+      positions.current.set(location.key, lastScroll);
+      target.removeEventListener('scroll', trackScroll);
       if (positions.current.size > 100) positions.current.delete(positions.current.keys().next().value!);
       cancelAnimationFrame(frame); observer?.disconnect();
       target.removeEventListener('wheel', cancel); target.removeEventListener('touchstart', cancel); target.removeEventListener('keydown', key);

@@ -19,8 +19,9 @@ const row = (id: string, code?: string, contract = 'room', onset = at): HistoryI
 beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
 
 it('counts only enabled server health and keeps missing snapshot counts unknown', () => {
-  expect(contractCounts(config, { room: envelope('room', 'degraded'), off: envelope('off', 'healthy') })).toEqual({ active: 1, healthy: 0, degraded: 1, off: 1 });
-  expect(contractCounts(config, null)).toEqual({ active: 1, healthy: null, degraded: null, off: 1 });
+  expect(contractCounts(config, { room: envelope('room', 'degraded'), off: envelope('off', 'healthy') })).toEqual({ active: 1, healthy: 0, degraded: 1, unknown: 0, off: 1 });
+  expect(contractCounts(config, {})).toMatchObject({ healthy: 0, degraded: 0, unknown: 1 });
+  expect(contractCounts(config, null)).toEqual({ active: 1, healthy: null, degraded: null, unknown: null, off: 1 });
 });
 
 it('shows activation and rollback facts but leaves draft bookkeeping out', () => {

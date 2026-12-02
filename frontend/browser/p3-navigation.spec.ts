@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-test('Back restores filters and the main scroll position in Firefox', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+async function syntheticContracts(page: Page, rowStorage: boolean) {
   const longName = 'Synthetic entry 000 with a long display name that stays readable in the Home Assistant panel';
   const capabilities = JSON.parse(readFileSync('test/fixtures/capabilities.json', 'utf8'));
   const boolean = { type: 'bool', required: true, physical_state: false };
@@ -13,12 +12,13 @@ test('Back restores filters and the main scroll position in Firefox', async ({ p
     const name = new URL(route.request().url()).pathname.split('/api/v1/')[1];
     let data: unknown = {};
     if (name === 'setup/status') data = { phase: 'completed', onboarding_complete: true, database_configured: true, installation_id: 'synthetic-installation' };
-    else if (name === 'info') data = { version: 'synthetic', installation_id: 'synthetic-installation', epoch_id: 'synthetic-epoch', server_time: '2032-04-05T12:00:00Z' };
+    else if (name === 'info') data = { version: 'synthetic', object_storage: rowStorage, installation_id: 'synthetic-installation', epoch_id: 'synthetic-epoch', server_time: '2032-04-05T12:00:00Z' };
     else if (name === 'capabilities') data = capabilities;
     else if (name === 'registry/active') data = active;
     else if (name === 'registry/active/export') data = config;
     else if (name === 'registry/revisions') data = [active];
     else if (name === 'registry/drafts' || name === 'catalogs') data = [];
+    else if (name?.startsWith('registry/objects/contract/')) data = { row_version: 1, payload: contracts.find(contract => contract.contract_id === decodeURIComponent(name.split('/').at(-1)!)) };
     else if (name === 'editorial') data = { items: contracts.map(contract => ({ object: { kind: 'contract', id: contract.contract_id }, editorial_version: 1, category: 'media', room: { mode: 'none', area_id: null, name: '', icon: 'mdi:home', missing: false } })), draft_items: [] };
     else if (name?.startsWith('history/query/')) data = { items: [], next_cursor: null };
     else if (name === 'diagnostics/problems') data = { problems: [] };
@@ -31,6 +31,12 @@ test('Back restores filters and the main scroll position in Firefox', async ({ p
       if (value.type === 'subscribe') socket.send(JSON.stringify({ type: 'snapshot', epoch_id: 'synthetic-epoch', publication_seq: 1, registry_revision: 1, contracts: {} }));
     });
   });
+  return longName;
+}
+
+test('Back restores filters and the main scroll position in Firefox', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const longName = await syntheticContracts(page, false);
   await page.goto('/#/contracts/list/all');
   const main = page.locator('#main');
   const name = page.getByRole('link', { name: longName, exact: true });
@@ -64,3 +70,49 @@ test('Back restores filters and the main scroll position in Firefox', async ({ p
   await expect(page.getByLabel('Kategorie', { exact: true })).toHaveValue('media');
   await expect.poll(async () => Math.abs(await main.evaluate(element => element.scrollTop) - position)).toBeLessThan(2);
 });
+
+for (const width of [915, 1440]) {
+  test(`row contracts fit and support keyboard actions at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const longName = await syntheticContracts(page, true);
+    await page.goto('/#/contracts/list/all');
+    const main = page.locator('#main');
+    const name = page.getByRole('link', { name: longName, exact: true });
+    const row = main.getByRole('row').filter({ has: name });
+    await expect(row.getByText('Unbekannt', { exact: true })).toBeVisible();
+    await expect(row.getByText('Eingangsquellen: 0')).toBeVisible();
+
+    const available = await page.locator('#route-content').evaluate(element => element.clientWidth);
+    if (width === 915) {
+      expect(available).toBeGreaterThan(550);
+      expect(available).toBeLessThan(620);
+      await expect(row).toHaveCSS('display', 'grid');
+    } else await expect(row).toHaveCSS('display', 'table-row');
+    expect(await main.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+
+    const cells = await Promise.all((await row.locator('td').all()).map(cell => cell.boundingBox()));
+    for (const [i, left] of cells.entries()) {
+      if (!left) throw new Error('Missing contract cell');
+      for (const right of cells.slice(i + 1)) {
+        if (!right) throw new Error('Missing contract cell');
+        const overlap = Math.min(left.x + left.width, right.x + right.width) - Math.max(left.x, right.x);
+        const overlapY = Math.min(left.y + left.height, right.y + right.height) - Math.max(left.y, right.y);
+        expect(Math.min(overlap, overlapY)).toBeLessThanOrEqual(1);
+      }
+    }
+
+    const search = page.getByRole('textbox', { name: 'Verträge suchen' });
+    await search.fill('synthetic.000');
+    await expect(row.getByText('Treffer in Kennung')).toBeVisible();
+    const menu = row.getByRole('button', { name: `Aktionen für ${longName}` });
+    await menu.focus();
+    await menu.press('Enter');
+    const edit = page.getByRole('menuitem', { name: 'Bearbeiten' });
+    await expect(edit).toBeVisible();
+    await edit.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/contracts\/view\/synthetic\.000/);
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByText('Nur im Entwurf', { exact: true })).toHaveCount(0);
+  });
+}

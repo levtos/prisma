@@ -54,7 +54,7 @@ it('reconciles again without reentering a saved mapping and applies only the app
   const user = userEvent.setup();
   const button = screen.getByRole('button', { name: 'Mit Title Classifier abgleichen' });
   await waitFor(() => expect(button).toBeEnabled()); await user.click(button);
-  const apply = await screen.findByRole('button', { name: 'Diese Seite übernehmen' });
+  const apply = await screen.findByRole('button', { name: 'Seite speichern' });
   await waitFor(() => expect(apply).toBeEnabled());
   const firstBody = fake.calls.find(call => call.path === 'title-sync/preview')?.body;
   expect(firstBody).toEqual({ expected_active_revision: 4, run_id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/) });
@@ -74,7 +74,7 @@ it('blocks apply after deliberate mapping edits until a new preview binds the ma
   wrap(<TitleSync catalogs={[{ catalog_id: 'synthetic.music', version: 1 }]} />);
   const user = userEvent.setup(); const button = screen.getByRole('button', { name: 'Mit Title Classifier abgleichen' });
   await waitFor(() => expect(button).toBeEnabled()); await user.click(button);
-  const apply = await screen.findByRole('button', { name: 'Diese Seite übernehmen' });
+  const apply = await screen.findByRole('button', { name: 'Seite speichern' });
   await waitFor(() => expect(apply).toBeEnabled());
   await user.click(screen.getByText('Kontextabbildung pflegen'));
   const scope = screen.getByLabelText('Geltungsbereich');
@@ -91,12 +91,13 @@ it('shows a wide ordered page table with German dates and counts, filters only i
   fake.routes.push({ match: /^title-sync\/preview$/, respond: () => reply(200, preview) });
   const second = { ...item, catalog_id: 'synthetic.second', change: 'changed', after: { ...item.after, display_name: 'Synthetic Second', tc_metadata: { ...item.after.tc_metadata, title: 'Synthetic Second' } } };
   pages(fake, { ...preview, items: [item, second] });
-  wrap(<><div id="title-sync-panel" /><TitleSync catalogs={[{ catalog_id: 'synthetic.music', version: 1 }, { catalog_id: 'synthetic.second', version: 1 }]} /></>);
+  wrap(<TitleSync catalogs={[{ catalog_id: 'synthetic.music', version: 1 }, { catalog_id: 'synthetic.second', version: 1 }]} />);
   const user = userEvent.setup(); const start = screen.getByRole('button', { name: 'Mit Title Classifier abgleichen' });
   await waitFor(() => expect(start).toBeEnabled()); await user.click(start);
   const table = await screen.findByRole('table');
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  expect(document.getElementById('title-sync-panel')).toContainElement(table);
+  const dialog = screen.getByRole('dialog', { name: 'Mit Title Classifier abgleichen' });
+  expect(dialog).toContainElement(table);
+  expect(dialog.querySelector('footer')).toContainElement(within(dialog).getByRole('button', { name: 'Seite speichern' }));
   expect(within(table).getAllByRole('columnheader').map(cell => cell.textContent)).toEqual(['Gerät', 'Interpret', 'Titel', 'Klasse (alt → neu)', 'Master', 'Status', 'Sichtungen', 'Erstmals gesehen', 'Zuletzt gesehen', 'Art der Änderung']);
   expect(within(table).getAllByText('40 Sichtungen')).toHaveLength(2);
   expect(within(table).getAllByText('26.10.2026, 16:10')).toHaveLength(2);
@@ -125,7 +126,7 @@ it('puts grouped context errors below the mapping and only expands individual de
   expect(screen.queryByText('Synthetic Detail')).not.toBeInTheDocument();
   await user.click(within(findings).getByText(/3209 Einträge/));
   expect(await screen.findByText('Synthetic Detail')).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Diese Seite übernehmen' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Seite speichern' })).toBeDisabled();
 });
 
 it('shows errors and loading beside the actions and cancels a busy run without silently applying another page', async () => {
@@ -136,10 +137,11 @@ it('shows errors and loading beside the actions and cancels a busy run without s
   wrap(<TitleSync catalogs={[{ catalog_id: 'synthetic.music', version: 1 }]} />);
   const user = userEvent.setup(); const start = screen.getByRole('button', { name: 'Mit Title Classifier abgleichen' });
   await waitFor(() => expect(start).toBeEnabled()); await user.click(start);
-  const apply = await screen.findByRole('button', { name: 'Diese Seite übernehmen' });
+  const apply = await screen.findByRole('button', { name: 'Seite speichern' });
   await waitFor(() => expect(apply).toBeEnabled()); await user.click(apply);
-  const loading = await within(apply.closest('.sticky') as HTMLElement).findByRole('status');
-  expect(apply.closest('.sticky')).toContainElement(loading);
+  const dialog = screen.getByRole('dialog');
+  expect(await within(dialog).findByText(t('b18.busy'))).toBeVisible();
+  expect(dialog.querySelector('footer')).toContainElement(apply);
   const abort = screen.getByRole('button', { name: 'Abbrechen' }); expect(abort).toBeEnabled();
   await user.click(abort);
   expect(fake.calls.some(call => call.path === 'title-sync/cancel')).toBe(false);
@@ -156,14 +158,14 @@ it('keeps a failed page and its request ID until manual retry, then shows the ne
   const current = { ...preview, page_count: 2 };
   fake.routes.push({ match: /^title-sync\/preview$/, respond: () => reply(200, current) });
   fake.routes.push({ match: /^title-sync\/page/, respond: () => reply(200, { ...current, page: attempts > 1 ? 2 : 1, plan_digest: attempts > 1 ? 'second-page' : preview.plan_digest, items: [item] }) });
-  fake.routes.push({ match: /^title-sync\/apply$/, respond: () => ++attempts === 1 ? reply(409, { error: 'catalog_content_conflict' }) : reply(200, { changed: 1, complete: false, page: 1 }) });
+  fake.routes.push({ match: /^title-sync\/apply$/, respond: () => ++attempts === 1 ? reply(503, { error: 'persistence_unavailable' }) : reply(200, { changed: 1, complete: false, page: 1 }) });
   wrap(<TitleSync catalogs={[{ catalog_id: 'synthetic.music', version: 1 }]} />);
   const user = userEvent.setup(); const start = screen.getByRole('button', { name: 'Mit Title Classifier abgleichen' });
   await waitFor(() => expect(start).toBeEnabled()); await user.click(start);
-  const apply = await screen.findByRole('button', { name: 'Diese Seite übernehmen' });
+  const apply = await screen.findByRole('button', { name: 'Seite speichern' });
   await waitFor(() => expect(apply).toBeEnabled()); await user.click(apply);
-  const error = await screen.findByText(t('b3.error.catalog_content_conflict'));
-  expect(apply.closest('.sticky')).toContainElement(error);
+  const error = await screen.findByText(t('lib.api.persistenz_derzeit_nicht_erreichbar_es_wurde_nic_1c4a47'));
+  expect(screen.getByRole('dialog')).toContainElement(error);
   expect(screen.getByText('Seite 1 von 2')).toBeVisible();
   expect(attempts).toBe(1);
   await user.click(apply);
@@ -209,6 +211,34 @@ it('continues on close and navigation, restores progress and shows the finished 
   } finally {
     now.mockRestore();
   }
+});
+
+it('loads the new registry head before checking a conflicted row-backed sync again', async () => {
+  const fake = installFakeApi({ revisions: [{ revision: 13, config: emptyRegistry(), checksum: 'a', created_at: preview.at }] });
+  fake.routes.push({ match: /^info$/, respond: () => reply(200, { object_storage: true }) });
+  fake.routes.push({ match: /^title-sync\/preview$/, respond: (_path, body) => {
+    if (body.expected_active_revision === 13) {
+      fake.revisions.push({ revision: 15, config: emptyRegistry(), checksum: 'b', created_at: preview.at });
+      return reply(409, { error: 'active_revision_conflict' });
+    }
+    return reply(200, preview);
+  } });
+  pages(fake);
+  wrap(<TitleSync catalogs={[{ catalog_id: 'synthetic.music', version: 1 }]} />);
+  const user = userEvent.setup();
+  const start = screen.getByRole('button', { name: 'Mit Title Classifier abgleichen' });
+  await waitFor(() => expect(start).toBeEnabled());
+  await user.click(start);
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(await dialog.findByText(/von 13 auf 15/)).toBeVisible();
+  expect(dialog.queryByRole('button', { name: 'Seite speichern' })).not.toBeInTheDocument();
+  await user.click(dialog.getByRole('button', { name: 'Erneut prüfen' }));
+  expect(await dialog.findByText('Seite 1 von 1')).toBeVisible();
+  expect(fake.calls.filter(call => call.path === 'title-sync/preview').map(call => call.body)).toEqual([
+    expect.objectContaining({ expected_active_revision: 13 }),
+    expect.objectContaining({ expected_active_revision: 15 }),
+  ]);
+  expect(fake.calls.some(call => call.path === 'title-sync/apply')).toBe(false);
 });
 
 it('opens the complete catalog page and bulk editor on an insecure context using getRandomValues', async () => {
