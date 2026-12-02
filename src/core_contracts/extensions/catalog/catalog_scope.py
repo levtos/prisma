@@ -390,17 +390,19 @@ async def process(
         if record.get("digest") != request_digest:
             raise ValueError("catalog_request_conflict")
         return copy.deepcopy(record["result"])
-    previous = await runtime.store.get("catalog_request", RECEIPT)
-    if previous:
-        return copy.deepcopy(previous["result"])
     if type(body.get("clear_pc", True)) is not bool:
         raise ValueError("catalog_page_invalid")
     clear_pc = body.get("clear_pc", True)
-    if (
-        type(body.get("expected_active_revision")) is not int
-        or body["expected_active_revision"] != state.active_revision
-    ):
-        raise ValueError("active_revision_conflict")
+    expected = body.get("expected_active_revision")
+    if type(expected) is not int or expected != state.active_revision:
+        raise AuthoringError(
+            "active_revision_conflict",
+            expected_revision=expected if type(expected) is int else None,
+            current_revision=state.active_revision,
+        )
+    previous = await runtime.store.get("catalog_request", RECEIPT)
+    if previous:
+        return copy.deepcopy(previous["result"])
     config = runtime._config(state)
     if config is None:
         raise ValueError("catalog_definition_missing")
@@ -752,9 +754,6 @@ async def publish_scope(
             raise ValueError("catalog_request_conflict")
         result: dict[str, Any] = copy.deepcopy(previous["result"])
         return result
-    if previous := await runtime.store.get("catalog_request", RECEIPT):
-        prior: dict[str, Any] = copy.deepcopy(previous["result"])
-        return prior
     if "object_rows" in payload.result:
         applied: dict[str, Any] = await process(
             runtime, runtime.state, "catalog_scope_apply", payload.result["object_rows"], now
@@ -763,7 +762,14 @@ async def publish_scope(
     # Registered without a writer fork so the row path above reads in place.
     state = runtime.state.clone()
     if config is None or state.active_revision != payload.expected_active_revision:
-        raise ValueError("active_revision_conflict")
+        raise AuthoringError(
+            "active_revision_conflict",
+            expected_revision=payload.expected_active_revision,
+            current_revision=state.active_revision,
+        )
+    if previous := await runtime.store.get("catalog_request", RECEIPT):
+        prior: dict[str, Any] = copy.deepcopy(previous["result"])
+        return prior
     if (
         head_revisions(state) != payload.expected_heads
         or sighting_checksum(state) != payload.expected_sightings

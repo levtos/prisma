@@ -10,6 +10,7 @@ import { DiffView } from '@/features/registry/DiffView';
 import { IssueList } from '@/features/registry/IssueList';
 import { t } from '@/i18n';
 import { api, ApiError, describeError, type Issue } from '@/lib/api';
+import { refreshRevisionViews } from '@/lib/queries';
 import type { Registry, ValidationResult } from '@/lib/types';
 import { uuid } from '@/lib/uuid';
 
@@ -73,7 +74,7 @@ export function BatchSaveDialog({ edit, revision, onClose, onSaved }: {
     setError('');
     try {
       await saveBatch(preview, requestId, confirmed);
-      await cache.invalidateQueries();
+      await refreshRevisionViews(cache, 'both');
       onSaved();
     } catch (failure) { handleError(failure); }
     finally { setSaving(false); }

@@ -6,6 +6,7 @@ import { uuid } from '@/lib/uuid';
 import { Dialog } from '@/components/ui/dialog';
 import { Notice } from '@/components/ui/layout';
 import { describeError } from '@/lib/api';
+import { refreshRevisionViews } from '@/lib/queries';
 import { t } from '@/i18n';
 import { previewObject, saveObject, type ObjectPreview, type ObjectSaved, type PlannedObject } from './objectSave';
 
@@ -38,7 +39,7 @@ export function ObjectSaveDialog({ item, onClose, onSaved }: { item: PlannedObje
     setError('');
     try {
       const saved = await saveObject(item, preview, requestId);
-      await client.invalidateQueries();
+      await refreshRevisionViews(client, 'registry');
       onSaved(saved);
     } catch (failure) {
       setError(describeError(failure));

@@ -4,6 +4,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
 } from '@tanstack/react-query';
 import { api, ApiError } from './api';
 import type { Capabilities } from './capabilities';
@@ -47,6 +48,28 @@ export const keys = {
   history: (kind: string, filters: object) => ['history', kind, filters] as const,
   ha: (search: string) => ['ha-entities', search] as const,
 };
+
+const registryViews = [
+  keys.export, keys.revisions, keys.capabilities, keys.sources, keys.bindings,
+  keys.definitions, ['types'], keys.drafts, keys.diagnostics, ['editorial'],
+];
+
+const catalogViews = [
+  ['managed-catalogs'], ['catalog-entries'], ['catalog-masters'],
+  ['catalog-details'], ['catalog-detail'], ['catalog-history'],
+];
+
+export function refreshCatalogViews(client: QueryClient) {
+  return Promise.all(catalogViews.map(queryKey => client.invalidateQueries({ queryKey })));
+}
+
+export function refreshRevisionViews(client: QueryClient, change: 'registry' | 'catalog' | 'both') {
+  return Promise.all([
+    client.invalidateQueries({ queryKey: keys.active }),
+    ...(change !== 'catalog' ? registryViews.map(queryKey => client.invalidateQueries({ queryKey })) : []),
+    ...(change !== 'registry' ? [refreshCatalogViews(client)] : []),
+  ]);
+}
 
 export const useInfo = () => useQuery({ queryKey: keys.info, queryFn: () => api<Info>('info') });
 

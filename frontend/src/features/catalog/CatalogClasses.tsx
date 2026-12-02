@@ -6,7 +6,7 @@ import { ElapsedTime } from '@/components/ElapsedTime';
 import { readObjectRow } from '@/features/authoring/objectSave';
 import { BatchSaveDialog, type BatchEdit } from '@/features/authoring/BatchSaveDialog';
 import { codeLabel } from '@/i18n/codes';
-import { useInfo } from '@/lib/queries';
+import { refreshRevisionViews, useInfo } from '@/lib/queries';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Input, Select } from '@/components/ui/form';
 import { Notice } from '@/components/ui/layout';
@@ -233,7 +233,7 @@ function LegacyCatalogClasses({ config, revision, catalogs, moveOnly = false }: 
       request_id: requestId,
     } });
     setOpen(false);
-    await queryClient.invalidateQueries();
+    await refreshRevisionViews(queryClient, 'both');
   });
   if (moveOnly && !legacy) return null;
   return <>
@@ -413,7 +413,7 @@ function RowCatalogClasses({ config, revision, catalogs }: CatalogClassesProps) 
       method: 'POST', interactive: true, body: { preview_id: preview.preview_id, request_id: requestId },
     });
     change(null);
-    await cache.invalidateQueries();
+    await refreshRevisionViews(cache, 'both');
   });
   return <>
     <Button disabled={!revision} onClick={() => { change(null); setOpen(true); }}>{t('b31.classes.manage')}</Button>

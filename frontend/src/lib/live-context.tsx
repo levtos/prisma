@@ -1,7 +1,8 @@
 import { t as uiText } from '@/i18n';
 import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { createBrowserLive, LiveStore, type LiveSnapshot } from './live';
-import { useInfo } from './queries';
+import { keys, refreshCatalogViews, refreshRevisionViews, useInfo } from './queries';
+import type { RevisionRow } from './types';
 import { useQueryClient } from '@tanstack/react-query';
 import { browserSession } from './browser-session';
 
@@ -16,16 +17,26 @@ export function LiveProvider({ children, store }: { children: ReactNode; store?:
   const live = useMemo(() => store ?? createBrowserLive(() => installationId.current), [store]);
   const session = useSyncExternalStore(browserSession.subscribe, browserSession.getSnapshot);
   useEffect(() => {
-    let version = live.getSnapshot().catalogVersion;
+    let { catalogVersion, registryRevision } = live.getSnapshot();
+    let catalogChanged = false;
+    let revisionChanged = false;
     let pending: ReturnType<typeof setTimeout> | undefined;
     const unsubscribe = live.subscribe(() => {
-      const current = live.getSnapshot().catalogVersion;
-      if (current === version) return;
-      version = current;
-      if (pending) return;
+      const current = live.getSnapshot();
+      catalogChanged ||= current.catalogVersion !== catalogVersion;
+      revisionChanged ||= current.registryRevision !== null && current.registryRevision !== registryRevision;
+      ({ catalogVersion, registryRevision } = current);
+      if (pending || (!catalogChanged && !revisionChanged)) return;
       pending = setTimeout(() => {
         pending = undefined;
-        for (const name of ['catalog-entries', 'catalog-masters', 'catalog-details', 'catalog-detail', 'catalog-history']) void cache.invalidateQueries({ queryKey: [name] });
+        const displayed = cache.getQueryData<RevisionRow>(keys.active)?.revision;
+        if (revisionChanged && registryRevision !== displayed) {
+          void refreshRevisionViews(cache, 'both');
+        } else if (catalogChanged) {
+          void refreshCatalogViews(cache);
+        }
+        catalogChanged = false;
+        revisionChanged = false;
       }, 0);
     });
     return () => { unsubscribe(); if (pending) clearTimeout(pending); };
