@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0b39 - Stand und Bedienung (in Vorbereitung)
+## 1.0.0b39 - Stand und Bedienung
 
 - Nach dem Speichern zeigt Wuschel den aktuellen Konfigurationsstand. Die Bereichs-Reparatur nennt bei einem veralteten Stand die Abweichung. [#208](https://github.com/Levtos/wuschel/issues/208)
 
