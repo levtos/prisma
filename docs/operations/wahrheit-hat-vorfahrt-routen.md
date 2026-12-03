@@ -25,10 +25,10 @@ CI prüft das Budget für jeden verbleibenden Pfad.
 | Methode und Route | Verarbeitung und Ergebnis |
 | --- | --- |
 | POST `portable/export`, `portable/preview` | Paket lesen und serialisieren bzw. gegen einen unveränderlichen Stand prüfen. Originale Prüfsummen und Auflösungen beibehalten. |
-| POST `portable/stage` | Importpaket streng parsen, Plan und Entwurf vorbereiten. Übernehmen schreibt Entwurf und Importbeleg zusammen. Der anschließende Import in den aktiven Stand verwendet den vorhandenen Entwurfsabschluss und die Aktivierung unten. |
+| POST `portable/stage` | Entwurf aus dem geprüften Paket vorbereiten. Schreibt Entwurf und Importbeleg zusammen. Direktimporte in den aktiven Stand gehen über den Batch. |
 | GET `catalogs`, `catalogs/entries` | Katalogübersicht mit Eintragszahlen und Katalogliste aus einer festen Sicht im Verarbeiter aufbereiten. |
 | GET `catalogs/care`, `catalogs/care/queue`, `catalogs/care/detail`, `catalogs/care/inspect`, `catalogs/care/export` | Pflegeübersichten einschließlich „Alle Kataloge“, Suche, Facetten, Varianten und Strukturexport im Verarbeiter aufbereiten. |
-| POST `catalogs/classes/migration` · GET `catalogs/classes/rollback`, `catalogs/classes/outputs` | Paket, Hindernisse, Vorschau, Rücknahmebestand und auswählbare Vertragsausgaben aus einer Sicht bilden. Übernahme und Rücknahme laufen über portable Stage/Entwurfsaktivierung. |
+| POST `catalogs/classes/migration` · GET `catalogs/classes/rollback`, `catalogs/classes/outputs` | Paket, Hindernisse, Vorschau, Rücknahmebestand und auswählbare Vertragsausgaben aus einer Sicht bilden. Die Vorschau im Zeilenspeicher wird per Batch übernommen. |
 | POST `catalogs/preview`, `catalogs/care/preview`, `catalogs/scope/preview`, `catalogs/cleanup/preview` | Einzelpflege, Pflege im Zusammenhang, Geltungsbereich und Bereinigung vorbereiten. |
 | POST `catalogs/entries`, `catalogs/care/write`, `catalogs/scope/apply`, `catalogs/cleanup/apply` | Änderung mit Revisionsbezug vorbereiten. Übernehmen prüft die betroffenen Katalogköpfe, Planbindung und Belege. |
 | GET `title-sync/mapping`, `title-sync/page`, `title-sync/diff`, `title-sync/requests` | Zuordnung, Planseiten, Unterschiede und Belege ausarbeiten bzw. lesen. |
@@ -40,6 +40,7 @@ CI prüft das Budget für jeden verbleibenden Pfad.
 | GET `registry/revisions`, `registry/revisions/{id}`, `catalogs/revision` | Historische Registerdokumente ausliefern und Katalogstände im Verarbeiter aus den gespeicherten Änderungen rekonstruieren. |
 | POST `registry/freshness`, `registry/freshness/proposals` | Aktualität und Vorschläge auf einer festen Sicht auswerten. Erforderliche Entitätsmetadaten liefert der bestehende HA-Adapter. |
 | POST `registry/validate`, `registry/drafts/{id}/validate`, `registry/drafts/{id}/activation-preview` | Explizite Entwurfsvalidierung und Aktivierungsvorschau vorbereiten. |
+| POST `registry/batch/preview`, `registry/batch/save`, `registry/drafts/{id}/activate` (Zeilenspeicher) | Der Worker hält die Batch-Vorschau als Artefakt fest und bereitet die zu schreibenden Zeilen vor. Die Request-ID identifiziert den Auftrag und sein Ergebnis unter `work/jobs/{id}/result`. |
 | POST `registry/drafts/{id}/complete`, `registry/drafts/{id}/reconcile`, `registry/drafts/{id}/continuations` | Längere Entwurfsprüfung und Vorbereitung. Lesen, Anlegen und direktes Bearbeiten bleiben beim Hauptprozess. Schreibschritte prüfen Sitzung, Entwurf und Basis seriell. |
 | PUT `registry/continuations/{id}/decisions`, POST `registry/continuations/{id}/finish` | Entwurfsvorbereitung für geänderte Entscheidungen und Abschluss. Übernehmen prüft Sitzungsrolle, -version und Basis. |
 
@@ -58,7 +59,8 @@ bis du sie ausblendest.
 | `validate`, `draft_preview`, `draft_complete`, `draft_reconcile`, `continuation_start`, `continuation_decisions`, `continuation_finish` | Vorbereitung und Validierung im Arbeitsweg. Schreibschritte bleiben seriell. `continuation_` ist keine pauschale Freigabe für neue Operationen. |
 | `catalog_revision` | Historischen Katalogstand im Verarbeiter rekonstruieren. |
 | `editorial_put`, `editorial_area_refresh`, `draft_create`, `draft_update`, `draft_delete`, `continuation_cancel`, `manual_restart_preview` | Hauptprozess, mit dem Routenbudget. Direkte Entwurfs- und Redaktionsänderungen bleiben auch ohne Koordinator verfügbar. |
-| `activate`, `rollback` | Bestehende b32-Semantik im seriellen Wahrheitsschreiber. Die eigentliche Schreiberarbeit wird gesondert auf Schleifenverzug gemessen. |
+| `activation_prepared` | Der Zeilenspeicher prüft die vorbereitete Konfigurationsrevision, relevante Katalogköpfe, Redaktions- und Zeilenversionen. Der Schreiber leitet den Laufzeitübergang aus dem aktuellen Zustand ab und speichert atomar mit dem Fachbeleg. |
+| `activate`, `rollback` | Bestehender Aktivierungs- und Rückrollpfad für den Dokumentspeicher. |
 | `retention_preview`, `retention_run`, planmäßige Historienpflege aus `tick` | Zählen, Auswahl und Trockenlauf in den Arbeitsweg. Der Schreiber überprüft und übernimmt jeweils einen begrenzten Abschnitt. Alarmplanung gibt die Wartung frei und wartet nicht darauf. |
 | `management_snapshot`, `management_commit`, `slots.SUBMIT`, `slots.SUBMIT_PREFIXES` | Schlanke Übergabe und serielle Übernahme. Schwere Fälle erhalten eine feste Sicht und typisierte Aufträge, leichte Fälle bleiben lokal. Der Autorisierungspfad darf nicht von der HTTP-Route abhängen. |
 | Periodische Katalogpflege ohne Einfluss auf Auswertung, Auftragsartefakte und Bereinigungsplanung | Auswahl und Zusammenfassung im Arbeitsweg. Hintergrundwartung weicht interaktiven Aufträgen. |
@@ -72,7 +74,7 @@ bis du sie ausblendest.
 | GET `definitions`, `types`, `capabilities`, `registry/schema`, `sources`, `bindings` | Listen, Schema und Merkmale lokal ausliefern. Bestandsabhängige Vorarbeit vermeiden und das Routenbudget prüfen. |
 | GET `editorial`; PUT `editorial` | Redaktionelle Liste und Änderung lokal. Die redaktionelle Versionsprüfung gilt weiter. |
 | GET `registry/active`, `registry/active/export`, `registry/activation-requests/{id}` | Das aktuelle Registerdokument und gezielte Aktivierungsbelege lokal ausliefern. |
-| POST `registry/drafts/{id}/activate`, `registry/rollback` | Die bestehende b32-Aktivierung und das Register-Rollback laufen unverändert im seriellen Wahrheitsschreiber. Die Vorbereitung erfolgt über die expliziten Entwurfsrouten oben. |
+| POST `registry/drafts/{id}/activate` (Dokumentspeicher), `registry/rollback` | Aktivierung und Rückrollpfad im Dokumentspeicher. |
 | GET `manual-restarts/preview/{id}` | Bestehende lokale Einzelvorschau. Die Auslösung bleibt ein zeitkritischer Eingang. |
 | PUT `operations/settings`; POST `operations/settings/reset` | Bestehende Eingabeprüfung, atomare Dateioperationen und Vorbelegung im Hauptprozess. Wirksamkeit nach bisheriger Neustartregel. |
 | POST `setup/reachability`, `setup/provision`, `setup/import`, `setup/connect`, `setup/bridge_configure`, `setup/finish`; GET `setup/bridge` | Bestehender privilegierter Einrichtungsweg im Hauptprozess. Initiale Wahrheit nur über denselben Schreiber. Freigaben und Schutzregeln gelten weiter. |

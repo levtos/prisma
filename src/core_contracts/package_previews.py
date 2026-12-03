@@ -95,25 +95,46 @@ async def load(
 
 
 async def check_basis(
-    runtime: Runtime, state: State, plan: dict[str, Any], versions: list[list[Any]]
+    runtime: Runtime,
+    state: State,
+    plan: dict[str, Any],
+    versions: list[list[Any]],
+    *,
+    precise: bool = False,
 ) -> None:
-    if (
-        state.active_revision != plan["expected_active_revision"]
-        or any(
-            state.tables["catalog_head"].get(key, {}).get("revision", 0) != revision
-            for key, revision in plan["catalog_heads"].items()
+    if state.active_revision != plan["expected_active_revision"]:
+        raise AuthoringError(
+            "active_revision_conflict" if precise else "import_plan_conflict",
+            expected_revision=plan["expected_active_revision"],
+            current_revision=state.active_revision,
         )
-        or any(
-            state.tables["editorial_current"].get(key, {}).get("editorial_version", 0) != version
-            for key, version in plan["editorial_versions"].items()
-        )
+    for versions_key, table, field, code in (
+        ("catalog_heads", "catalog_head", "revision", "catalog_content_conflict"),
+        (
+            "editorial_versions",
+            "editorial_current",
+            "editorial_version",
+            "editorial_version_conflict",
+        ),
     ):
-        raise AuthoringError("import_plan_conflict")
+        for key, expected_version in plan[versions_key].items():
+            actual = (state.peek(table, key) or {}).get(field, 0)
+            if actual != expected_version:
+                raise AuthoringError(
+                    code if precise else "import_plan_conflict",
+                    object_id=key,
+                    expected_version=expected_version,
+                    current_version=actual,
+                )
     if versions:
         expected = {ObjectKey(ObjectKind(kind), key): version for kind, key, version in versions}
         rows = await runtime.store.object_rows(list(expected))
-        if any(
-            (rows[key].version if key in rows else None) != version
-            for key, version in expected.items()
-        ):
-            raise AuthoringError("import_plan_conflict")
+        for target, wanted in expected.items():
+            version = rows[target].version if target in rows else None
+            if version != wanted:
+                raise AuthoringError(
+                    "object_version_conflict" if precise else "import_plan_conflict",
+                    object_id=target.key,
+                    expected_version=wanted,
+                    current_version=version,
+                )

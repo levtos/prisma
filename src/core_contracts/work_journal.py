@@ -210,6 +210,8 @@ class WorkJournal:
         async with self.lock, self.connection.transaction():
             await self.connection.execute(
                 "UPDATE cc_work_job SET phase='prepared', prepared_operation=$2, "
+                "metadata=metadata || jsonb_build_object('preparation_ms', "
+                "round(extract(epoch FROM clock_timestamp()-updated_at)*1000)), "
                 "updated_at=clock_timestamp() WHERE id=$1 AND phase='running'",
                 job_id,
                 operation,
@@ -218,12 +220,14 @@ class WorkJournal:
                 "DELETE FROM cc_work_artifact WHERE job_id=$1 AND kind='request'", job_id
             )
 
-    async def claim_commit(self) -> asyncpg.Record | None:
+    async def claim_commit(self, *, activation_only: bool = False) -> asyncpg.Record | None:
         async with self.lock:
             return await self.connection.fetchrow(
                 "UPDATE cc_work_job SET phase='committing', updated_at=clock_timestamp() "
                 "WHERE id=(SELECT id FROM cc_work_job WHERE phase IN ('prepared','committing') "
-                "ORDER BY phase!='committing',created_at,id LIMIT 1) RETURNING id,prepared_operation"
+                "AND (NOT $1::bool OR prepared_operation='activation_prepared') "
+                "ORDER BY phase!='committing',created_at,id LIMIT 1) RETURNING id,prepared_operation",
+                activation_only,
             )
 
     async def seal_receipt(
@@ -325,6 +329,9 @@ class WorkJournal:
             await self.connection.execute(
                 "DELETE FROM cc_work_job WHERE id IN (SELECT id FROM cc_work_job "
                 "WHERE phase IN ('finished','failed','cancelled') "
+                "AND prepared_operation IS DISTINCT FROM 'activation_prepared' "
+                "AND operation <> 'registry/batch/save' "
+                "AND operation !~ '^registry/drafts/[^/]+/activate$' "
                 f"AND NOT (phase='failed' AND ({_VISIBLE}) "
                 "AND metadata->>'dismissed' IS DISTINCT FROM 'true') "
                 "AND updated_at < clock_timestamp() - interval '24 hours' LIMIT 100)"
@@ -339,11 +346,13 @@ def public_job(row: asyncpg.Record) -> dict[str, Any]:
         "id": str(row["id"]),
         "operation": row["operation"],
         "phase": {"prepared": "waiting", "committing": "running"}.get(row["phase"], row["phase"]),
+        "save_phase": row["phase"],
         "cancellable": row["phase"] in {"waiting", "running", "prepared"},
         "created_at": created_at.isoformat(),
         "updated_at": updated_at.isoformat(),
         "error": row["error_code"],
         **({"failure_reason": metadata["failure_reason"]} if "failure_reason" in metadata else {}),
         "status": row["result_status"],
+        **({"preparation_ms": metadata["preparation_ms"]} if "preparation_ms" in metadata else {}),
         "path": metadata["path"],
     }

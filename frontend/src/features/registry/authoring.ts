@@ -1,5 +1,6 @@
 import { t as uiText } from '@/i18n';
 import { ApiError, api } from '@/lib/api';
+import { saveJob } from '@/lib/save-job';
 import type { Draft, DraftSummary, RevisionRow } from '@/lib/types';
 
 export const CONTINUE = uiText('beta3.95163eb65ff9');
@@ -22,10 +23,11 @@ export function draftState(draft: DraftSummary, active: number | undefined): str
 }
 
 /** Keep the exact envelope after an uncertain response; never mint a second command. */
-export async function activateWithReceipt(draft: Draft, preview: ActivationPreview, requestId: string, note: string, complete: boolean, onUncertain: () => void): Promise<RevisionRow> {
+export async function activateWithReceipt(draft: Draft, preview: ActivationPreview, requestId: string, note: string, complete: boolean, onUncertain: () => void, onWork?: (phase: string) => void): Promise<RevisionRow> {
   const key = `wuschel.activation.${draft.draft_id}`;
   const body = { request_id: requestId, draft_version: draft.draft_version, expected_active_revision: preview.expected_active_revision, comparison_digest: preview.comparison_digest, confirmations: preview.required_confirmations, note };
   const pending = { path: `registry/drafts/${encodeURIComponent(draft.draft_id)}/${complete ? 'complete' : 'activate'}`, body };
+  if (!complete && onWork) return saveJob(pending.path, requestId, body, onWork);
   sessionStorage.setItem(key, JSON.stringify(pending));
   try {
     const result = await api<RevisionRow>(pending.path, { method: 'POST', body, interactive: true });

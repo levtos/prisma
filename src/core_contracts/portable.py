@@ -826,6 +826,8 @@ def apply(
     config: RegistryConfig,
     now: Any,
     context_effects: list[dict[str, str]] | None = None,
+    *,
+    deferred: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     plan = draft.get("portable")
     if not plan:
@@ -846,7 +848,9 @@ def apply(
         if import_key in state.tables["catalog_import"]:
             raise ValueError("import_plan_conflict")
         state.tables["catalog_import"][import_key] = title_import
-    latches = slots.PORTABLE["catalog_apply"](runtime, state, plan, config, now, context_effects)
+    latches = slots.PORTABLE["catalog_apply"](
+        runtime, state, plan, config, now, context_effects, deferred
+    )
     for row in plan["package"]["editorial"]:
         ref = ObjectRef.model_validate(row["object"])
         old = state.tables["editorial_current"].get(ref.key)

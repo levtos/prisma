@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0rc2
+
+- Große Änderungen lassen sich bei laufender Auswertung speichern. Nach einem Verbindungsabbruch zeigt Prisma das gespeicherte Ergebnis wieder an.
+
 ## 1.0.0rc1
 
 - Die App heißt jetzt Prisma. Einstellungen, Ingress und Datenbankverbindung bleiben erhalten.

@@ -10,8 +10,15 @@ from uuid import uuid4
 
 from . import slots
 from .errors import AuthoringError as AuthoringError
-from .model import checksum
+from .model import Model, checksum
 from .numeric_equivalence import preserve_config, preserve_numbers
+from .object_storage import (
+    ConfigurationConflict,
+    ObjectConflict,
+    ObjectKey,
+    ObjectKind,
+    ObjectWrite,
+)
 from .persistence import State
 from .registry import (
     RegistryConfig,
@@ -230,25 +237,35 @@ def effects_match(runtime: Any, state: Any, plan: dict[str, Any]) -> bool:
     return bool(slots.AUTHORING["catalog_effects"](state, config, package))
 
 
-def comparison(runtime: Any, state: Any, draft: dict[str, Any]) -> dict[str, Any]:
+def comparison(
+    runtime: Any,
+    state: Any,
+    draft: dict[str, Any],
+    *,
+    prepared_state: State | None = None,
+    candidate: RegistryConfig | None = None,
+) -> dict[str, Any]:
     guard(state, draft)
     active = runtime._config(state)
     # Validate submitted types before restoring their stored numeric spelling.
-    config = validate(draft["config"], runtime.types)
-    if active:
-        config = validate(
-            preserve_config(storage_document(config), storage_document(active)), runtime.types
-        )
-    from .editorial import apply_draft
+    config = candidate
+    if config is None:
+        config = validate(draft["config"], runtime.types)
+        if active:
+            config = validate(
+                preserve_config(storage_document(config), storage_document(active)), runtime.types
+            )
+    from .editorial import ObjectRef, apply_draft
     from .portable import apply
     from .reconfiguration import context_effects
 
-    probe = state.clone()
-    apply_draft(probe, draft, runtime)
+    probe = prepared_state if prepared_state is not None else state.clone()
     catalog_effects: list[dict[str, str]] = []
     latches = runtime.latches
-    if draft.get("portable"):
-        latches = apply(runtime, probe, draft, config, runtime.clock.now_utc(), catalog_effects)
+    if prepared_state is None:
+        apply_draft(probe, draft, runtime)
+        if draft.get("portable"):
+            latches = apply(runtime, probe, draft, config, runtime.clock.now_utc(), catalog_effects)
     # RetentionPolicy supplies the effective defaults on both sides.
     before = (
         active.history_retention.model_dump(mode="json")
@@ -291,16 +308,35 @@ def comparison(runtime: Any, state: Any, draft: dict[str, Any]) -> dict[str, Any
         },
         "no_effect": no_effect,
         "context_effects": catalog_effects
-        + (context_effects(probe, active, config, runtime.types, latches) if active else []),
+        + (
+            context_effects(probe, active, config, runtime.types, latches)
+            if active and prepared_state is None
+            else []
+        ),
         "required_confirmations": ["impact", *(["retention"] if shortening else [])],
     }
+    heads = state.tables["catalog_head"]
+    editorial = state.tables["editorial_current"]
+    if getattr(runtime.store, "object_storage", False) is True:
+        portable = draft.get("portable") or {}
+        scopes = set(portable.get("catalog_heads", {}))
+        for content in portable.get("package", {}).get("catalog_contents", ()):
+            if migration := content.get("class_migration"):
+                scopes.add(checksum([content["catalog_id"], migration["source_version"]]))
+        revisions = {key: heads.get(key, {}).get("revision", 0) for key in scopes}
+        refs = set(portable.get("editorial_versions", {}))
+        refs.update(ObjectRef.model_validate(row["object"]).key for row in pending_editorial)
+        editorial = {key: editorial[key] for key in refs if key in editorial}
+        pending_editorial.sort(key=canonical)
+    else:
+        revisions = {key: row["revision"] for key, row in heads.items()}
     result["comparison_digest"] = checksum(
         {
             "result": {key: value for key, value in result.items() if key != "context_effects"},
             "draft": draft,
             # Preconditions only: every content change advances a head revision (ADR 0035).
-            "heads": {key: row["revision"] for key, row in state.tables["catalog_head"].items()},
-            "editorial": state.tables["editorial_current"],
+            "heads": revisions,
+            "editorial": editorial,
             "pending": pending_editorial,
         }
     )
@@ -347,7 +383,13 @@ async def prior_receipt(runtime: Any, state: Any, payload: dict[str, Any]) -> di
 
 
 def prepare_activation(
-    runtime: Any, state: Any, draft: dict[str, Any], payload: dict[str, Any]
+    runtime: Any,
+    state: Any,
+    draft: dict[str, Any],
+    payload: dict[str, Any],
+    *,
+    prepared_state: State | None = None,
+    candidate: RegistryConfig | None = None,
 ) -> None:
     guard(state, draft)
     if (
@@ -358,7 +400,7 @@ def prepare_activation(
     previous = draft.get("activation_request_id")
     if previous:
         raise AuthoringError("draft_closed", request_id=previous)
-    check = comparison(runtime, state, draft)
+    check = comparison(runtime, state, draft, prepared_state=prepared_state, candidate=candidate)
     if payload.get("comparison_digest") != check["comparison_digest"]:
         raise AuthoringError("comparison_expired")
     confirmations = payload.get("confirmations")
@@ -1310,6 +1352,233 @@ slots.OPERATIONS["draft_delete"] = slots.Operation(
 )
 
 
+ACTIVATION_TABLES = frozenset(
+    {
+        "catalog_head",
+        "catalog_content_revision",
+        "catalog_entry_revision",
+        "editorial_current",
+        "editorial_draft",
+        "catalog_import",
+    }
+)
+
+
+class PreparedActivation(Model):
+    operation: str
+    revision: int
+    payload: dict[str, Any]
+    config: RegistryConfig
+    write: ObjectWrite
+    tables: dict[str, dict[str, Any]]
+    catalog_heads: dict[str, int]
+    editorial_versions: dict[str, int]
+    draft_editorial: str | None = None
+    effects: list[dict[str, Any]]
+    migrations: list[dict[str, Any]]
+    expires: datetime | None = None
+    row_versions: list[tuple[ObjectKind, str, int | None]] = []
+
+    @classmethod
+    def decode(cls, raw: dict[str, Any]) -> PreparedActivation:
+        from .state_tracking import Changes, Owner, detached
+
+        plan = cls.model_validate(raw)
+        tracking = Changes()
+        for table in ("catalog_head", "catalog_entry_revision"):
+            for key, row in plan.tables.get(table, {}).items():
+                if row is not None:
+                    plan.tables[table][key] = detached(
+                        row, Owner(tracking, table, key, shared=True)
+                    )
+        return plan
+
+
+def draft_editorial_digest(state: State, draft_id: str) -> str:
+    return checksum(
+        {
+            key: row
+            for key, row in state.tables["editorial_draft"].items()
+            if row["draft_id"] == draft_id
+        }
+    )
+
+
+def batch_identity(payload: dict[str, Any]) -> tuple[str, str]:
+    command = payload["command"]
+    return (
+        "registry-batch:" + str(command["request_id"]),
+        checksum(
+            [str(command["preview_id"]), command["confirm_retention"], checksum(payload["_actor"])]
+        ),
+    )
+
+
+async def seal_activation(
+    runtime: Runtime,
+    state: State,
+    operation: str,
+    payload: dict[str, Any],
+    now: datetime,
+    config: RegistryConfig | None,
+    candidate: RegistryConfig,
+    portable_plan: dict[str, Any] | None,
+    effects: list[dict[str, Any]],
+) -> PreparedActivation:
+    from .object_activation import activation_write
+
+    before = runtime.state
+    write = await activation_write(runtime, state, config, candidate, payload["_actor"], now)
+    tables = {
+        table: {key: state.peek(table, key) for key in state.dirty_keys(table)}
+        for table in sorted(ACTIVATION_TABLES)
+    }
+    portable_plan = portable_plan or {}
+    heads = dict(portable_plan.get("catalog_heads", {}))
+    for key in tables["catalog_head"]:
+        heads[key] = (before.peek("catalog_head", key) or {}).get("revision", 0)
+    editorial = dict(portable_plan.get("editorial_versions", {}))
+    for key in tables["editorial_current"]:
+        editorial[key] = (before.peek("editorial_current", key) or {}).get("editorial_version", 0)
+    migrations = [
+        {key: row[key] for key in ("catalog_id", "definition_version", "class_migration")}
+        for row in portable_plan.get("package", {}).get("catalog_contents", ())
+        if row.get("class_migration")
+    ]
+    for row in migrations:
+        key = checksum([row["catalog_id"], row["class_migration"]["source_version"]])
+        heads[key] = (before.peek("catalog_head", key) or {}).get("revision", 0)
+    draft_id = payload.get("draft_id")
+    expires = None
+    row_versions = []
+    if operation == "activate_batch":
+        batch = payload["plan"]
+        row_versions = batch.row_versions
+        expires = min(batch.expires, batch.package_expires or batch.expires)
+        payload = {
+            "_actor": payload["_actor"],
+            "command": payload["command"].model_dump(mode="json"),
+        }
+    return PreparedActivation(
+        operation=operation,
+        revision=before.active_revision,
+        payload=payload,
+        config=candidate,
+        write=write,
+        tables=tables,
+        catalog_heads=heads,
+        editorial_versions=editorial,
+        draft_editorial=draft_editorial_digest(before, draft_id) if draft_id else None,
+        effects=effects,
+        migrations=migrations,
+        expires=expires,
+        row_versions=row_versions,
+    )
+
+
+async def publish_activation(
+    runtime: Runtime,
+    state: State,
+    operation: str,
+    plan: PreparedActivation,
+    now: datetime,
+    config: RegistryConfig | None,
+) -> dict[str, Any]:
+    payload = plan.payload
+    draft = None
+    if plan.operation == "activate_batch":
+        key, digest = batch_identity(payload)
+        if prior := await runtime.store.get("catalog_request", key):
+            if prior["digest"] != digest:
+                raise AuthoringError("request_identity_conflict")
+            return dict(prior["result"])
+    elif plan.operation == "activate":
+        if prior := await prior_receipt(runtime, state, payload):
+            return prior
+        draft = state.peek("registry_draft", payload["draft_id"])
+        if (
+            draft is None
+            or draft["draft_version"] != payload["draft_version"]
+            or draft.get("activation_request_id")
+        ):
+            raise AuthoringError("draft_version_conflict")
+        if draft_editorial_digest(state, payload["draft_id"]) != plan.draft_editorial:
+            raise AuthoringError("editorial_version_conflict")
+    else:
+        raise ValueError("work_commit_invalid")
+    if state.active_revision != plan.revision:
+        raise AuthoringError(
+            "active_revision_conflict",
+            expected_revision=plan.revision,
+            current_revision=state.active_revision,
+        )
+    if plan.expires is not None and plan.expires <= now:
+        raise AuthoringError("object_preview_expired")
+    for key, expected in plan.catalog_heads.items():
+        actual = (state.peek("catalog_head", key) or {}).get("revision", 0)
+        if expected != actual:
+            raise AuthoringError(
+                "catalog_content_conflict",
+                object_id=key,
+                expected_version=expected,
+                current_version=actual,
+            )
+    for key, expected in plan.editorial_versions.items():
+        actual = (state.peek("editorial_current", key) or {}).get("editorial_version", 0)
+        if expected != actual:
+            raise AuthoringError(
+                "editorial_version_conflict",
+                object_id=key,
+                expected_version=expected,
+                current_version=actual,
+            )
+    for table, rows in plan.tables.items():
+        if table not in ACTIVATION_TABLES:
+            raise ValueError("work_commit_invalid")
+        for key, row in rows.items():
+            if row is None:
+                state.tables[table].pop(key, None)
+            else:
+                if table == "catalog_import" and state.peek(table, key):
+                    raise AuthoringError("import_plan_conflict")
+                state.tables[table][key] = row
+    latches = slots.PORTABLE["catalog_apply_runtime"](
+        state, dict(runtime.latches), plan.effects, plan.migrations, now
+    )
+    if draft is not None:
+        draft = state.tables["registry_draft"][payload["draft_id"]]
+        draft["config"] = storage_document(plan.config)
+    try:
+        return await finish_activation(
+            runtime,
+            state,
+            plan.operation,
+            payload,
+            now,
+            config,
+            plan.config,
+            latches,
+            draft=draft,
+            write=plan.write,
+            object_versions={
+                ObjectKey(kind, key): version for kind, key, version in plan.row_versions
+            },
+        )
+    except ConfigurationConflict as error:
+        raise AuthoringError(
+            "active_revision_conflict",
+            expected_revision=error.expected_version,
+            current_revision=error.actual_version,
+        ) from None
+    except ObjectConflict as error:
+        raise AuthoringError(
+            "object_version_conflict",
+            object_id=error.target.key,
+            expected_version=error.expected_version,
+            current_version=error.actual_version,
+        ) from None
+
+
 async def operation_activate(
     runtime: Runtime,
     state: State,
@@ -1319,20 +1588,25 @@ async def operation_activate(
     config: RegistryConfig | None,
     *,
     prepared_rollback: Any = None,
+    prepare_only: bool = False,
 ) -> Any:
     from . import authoring
 
     batch = operation == "activate_batch"
+    draft = None
+    portable_plan = None
+    deferred: list[dict[str, Any]] | None = [] if prepare_only else None
     if batch:
         actor, command, plan = payload["_actor"], payload["command"], payload["plan"]
         owner = checksum(actor)
-        receipt_key = "registry-batch:" + str(command.request_id)
-        digest = checksum([str(command.preview_id), command.confirm_retention, owner])
+        receipt_key, digest = batch_identity(
+            {**payload, "command": command.model_dump(mode="json")}
+        )
         if prior := await runtime.store.get("catalog_request", receipt_key):
             if prior["digest"] != digest:
                 raise AuthoringError("request_identity_conflict")
             return prior["result"]
-        if plan is None or plan.actor != owner or plan.expires <= runtime.clock.monotonic():
+        if plan is None or plan.actor != owner or plan.expires <= runtime.clock.now_utc():
             raise AuthoringError("object_preview_expired")
         if plan.package_expires and plan.package_expires <= runtime.clock.now_utc():
             raise AuthoringError("import_plan_conflict")
@@ -1366,7 +1640,8 @@ async def operation_activate(
         draft = state.tables["registry_draft"][payload["draft_id"]]
         if payload["draft_version"] != draft["draft_version"]:
             raise ValueError("draft_version_conflict")
-        authoring.prepare_activation(runtime, state, draft, payload)
+        if not prepare_only:
+            authoring.prepare_activation(runtime, state, draft, payload)
         document = draft["config"]
     elif batch:
         document = storage_document(plan.candidate)
@@ -1386,6 +1661,7 @@ async def operation_activate(
         # Kept rows keep their positions; added rows follow, as storage reloads them.
         new_config = ordered(config, new_config)
     if operation == "activate":
+        assert draft is not None
         if config and config.config_schema_version == 5 and new_config.config_schema_version < 5:
             raise ValueError("legacy_draft_upgrade_required")
         if check_legacy_catalogs := slots.AUTHORING.get("catalog_legacy_transition"):
@@ -1400,9 +1676,14 @@ async def operation_activate(
             "catalog_import", "title:" + title_import["import_id"]
         ):
             raise ValueError("import_plan_conflict")
-        imported_latches = apply(runtime, state, draft, new_config, now)
+        portable_plan = draft.get("portable")
+        imported_latches = apply(runtime, state, draft, new_config, now, deferred=deferred)
         if check_catalog_heads := slots.AUTHORING.get("catalog_validate_heads"):
             check_catalog_heads(state, new_config)
+        if prepare_only:
+            authoring.prepare_activation(
+                runtime, runtime.state, draft, payload, prepared_state=state, candidate=new_config
+            )
         draft["config"] = storage_document(new_config)
     elif batch:
         from .editorial import put
@@ -1411,16 +1692,56 @@ async def operation_activate(
         if plan.portable is not None:
             from .package_previews import check_basis
 
-            await check_basis(runtime, state, plan.portable, plan.row_versions)
+            await check_basis(
+                runtime, state, plan.portable, plan.row_versions, precise=prepare_only
+            )
         for editorial in plan.editorial:
             put(runtime, state, editorial, actor, candidate=new_config)
-        imported_latches = apply(runtime, state, {"portable": plan.portable}, new_config, now)
+        portable_plan = plan.portable
+        imported_latches = apply(
+            runtime, state, {"portable": portable_plan}, new_config, now, deferred=deferred
+        )
         if check_catalog_heads := slots.AUTHORING.get("catalog_validate_heads"):
             check_catalog_heads(state, new_config)
     elif catalog_rollback := slots.AUTHORING.get("catalog_rollback_apply"):
         await catalog_rollback(
             runtime, state, payload, config, new_config, now, prepared=prepared_rollback
         )
+    if deferred is not None:
+        return await seal_activation(
+            runtime, state, operation, payload, now, config, new_config, portable_plan, deferred
+        )
+    return await finish_activation(
+        runtime,
+        state,
+        operation,
+        payload,
+        now,
+        config,
+        new_config,
+        imported_latches if operation in {"activate", "activate_batch"} else runtime.latches,
+        draft=draft,
+    )
+
+
+async def finish_activation(
+    runtime: Runtime,
+    state: State,
+    operation: str,
+    payload: dict[str, Any],
+    now: datetime,
+    config: RegistryConfig | None,
+    new_config: RegistryConfig,
+    next_latches: dict[str, Any],
+    *,
+    draft: dict[str, Any] | None,
+    write: ObjectWrite | None = None,
+    object_versions: dict[ObjectKey, int | None] | None = None,
+) -> dict[str, Any]:
+    rows_mode = getattr(runtime.store, "object_storage", False) is True
+    if operation == "activate":
+        assert draft is not None
+    note = payload.get("note", "").strip()
     revision = (
         state.active_revision + 1
         if rows_mode
@@ -1439,7 +1760,7 @@ async def operation_activate(
                 "draft_version": draft["draft_version"],
                 "activation_request_id": payload["request_id"],
             }
-            if operation == "activate"
+            if draft is not None
             else {}
         ),
     }
@@ -1458,14 +1779,11 @@ async def operation_activate(
                 "draft_version": draft["draft_version"],
                 "activation_request_id": payload["request_id"],
             }
-            if operation == "activate"
+            if draft is not None
             else {}
         ),
     }
     runtime._audit(state, operation, payload, revision=revision, **({"note": note} if note else {}))
-    next_latches = (
-        imported_latches if operation in {"activate", "activate_batch"} else runtime.latches
-    )
     if config:
         from .reconfiguration import preserve
 
@@ -1481,14 +1799,16 @@ async def operation_activate(
                 if observation["adapter"] in {"ha_state", "ha_attribute"}:
                     observation["observation_kind"] = "restore"
     activation_result = (
-        authoring.complete(
-            state, draft, payload, state.tables["registry_revision"][str(revision)], now
-        )
-        if operation == "activate"
+        complete(state, draft, payload, state.tables["registry_revision"][str(revision)], now)
+        if draft is not None
         else state.tables["registry_revision"][str(revision)]
     )
-    if batch:
-        activation_result = {"revision": revision, "request_id": str(command.request_id)}
+    if operation == "activate_batch":
+        command = payload["command"]
+        if not isinstance(command, dict):
+            command = command.model_dump(mode="json")
+        receipt_key, digest = batch_identity({**payload, "command": command})
+        activation_result = {"revision": revision, "request_id": str(command["request_id"])}
         state.tables["catalog_request"][receipt_key] = {
             "digest": digest,
             "result": activation_result,
@@ -1508,7 +1828,7 @@ async def operation_activate(
         from .object_activation import activation_write
 
         # The management planner hands write and projection to the writer.
-        write = await activation_write(
+        write = write or await activation_write(
             runtime,
             state,
             config,
@@ -1526,7 +1846,11 @@ async def operation_activate(
             reuse_deadlines=False,
         )
         await runtime._commit(
-            state, publication=True, object_write=write, registry_projection=projection
+            state,
+            publication=True,
+            object_write=write,
+            registry_projection=projection,
+            object_versions=object_versions,
         )
     else:
         await runtime._commit(state, publication=True)
@@ -1546,6 +1870,9 @@ async def operation_activate(
 
 slots.OPERATIONS["activate"] = slots.Operation(operation_activate, state="full", early=False)
 slots.OPERATIONS["activate_batch"] = slots.Operation(operation_activate, state="full", early=False)
+slots.OPERATIONS["activation_prepared"] = slots.Operation(
+    publish_activation, state="full", early=False
+)
 slots.OPERATIONS["rollback"] = slots.Operation(operation_activate, state="full", early=False)
 
 

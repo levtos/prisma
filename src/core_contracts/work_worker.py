@@ -54,7 +54,7 @@ from .work_process import (
     read_frame,
     write_frame,
 )
-from .work_routes import WRITE_PLANS, work_route
+from .work_routes import work_route, write_operation
 
 READ_OPERATIONS = frozenset(
     {
@@ -128,6 +128,28 @@ class WorkerRuntime(Runtime):
         return restored
 
     async def submit(self, operation: str, payload: Any = None) -> Any:
+        if operation in {"activate", "activate_batch"}:
+            from .authoring import PreparedActivation, operation_activate
+
+            if not getattr(self.store, "object_storage", False):
+                raise RuntimeError("work_read_only")
+            result = await operation_activate(
+                self,
+                self.state.clone(),
+                operation,
+                payload,
+                self.clock.now_utc(),
+                self.config,
+                prepare_only=True,
+            )
+            if isinstance(result, PreparedActivation):
+                self.prepared_work = result
+                return {}
+            return result
+        if operation == "batch_preview":
+            if not getattr(self.store, "object_storage", False):
+                raise RuntimeError("work_read_only")
+            return await self.process(operation, payload)
         if operation == "portable_stage":
             result, self.prepared_work = await prepare_stage(self, payload)
             return result
@@ -201,6 +223,7 @@ async def run(
         "portable/preview": "package_save",
         "title-import/preview": "package_save",
         "catalogs/classes/migration": "package_save",
+        "registry/batch/preview": "package_save",
         "catalogs/scope/preview": "package_save",
     }.get(path)
     key = None
@@ -349,10 +372,14 @@ async def run(
                         ):
                             (_, key), artifact = next(iter(runtime.package_previews.items()))
                             plan_info = (plan_kind, key)
+                        if response.status < 400 and path == "registry/batch/preview":
+                            batch_id, batch = next(iter(api._batch_previews.plans.items()))
+                            plan_info = ("package_save", str(batch_id))
+                            artifact = {"batch": batch.model_dump(mode="json")}
                         commit = None
                         if response.status < 400 and runtime.prepared_work is not None:
                             artifact = runtime.prepared_work.model_dump(mode="json")
-                            commit = WRITE_PLANS[method, path]
+                            commit = write_operation(method, path)
                         write_frame(
                             sys.stdout.buffer,
                             canonical(

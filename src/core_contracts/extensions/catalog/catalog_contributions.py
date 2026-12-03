@@ -169,7 +169,13 @@ def preview_contents(
 
 
 def apply_contents(
-    runtime: Any, state: Any, plan: Any, config: Any, now: Any, context_effects: Any
+    runtime: Any,
+    state: Any,
+    plan: Any,
+    config: Any,
+    now: Any,
+    context_effects: Any,
+    deferred: list[dict[str, Any]] | None = None,
 ) -> Any:
     latches = runtime.latches
     for content in plan["package"]["catalog_contents"]:
@@ -227,9 +233,27 @@ def apply_contents(
                 expanded_limit=100_000,
                 force_revision=named_migration,
             )
-            latches = invalidate(state, result, latches, context_effects)
-    migrate_runtime(state, plan["package"]["catalog_contents"], now)
-    register_migration(state, plan["package"]["catalog_contents"])
+            if deferred is None:
+                latches = invalidate(state, result, latches, context_effects)
+            else:
+                deferred.append(result)
+    if deferred is None:
+        migrate_runtime(state, plan["package"]["catalog_contents"], now)
+        register_migration(state, plan["package"]["catalog_contents"])
+    return latches
+
+
+def apply_runtime_effects(
+    state: Any,
+    latches: dict[str, Any],
+    effects: list[dict[str, Any]],
+    migrations: list[dict[str, Any]],
+    now: Any,
+) -> dict[str, Any]:
+    for result in effects:
+        latches = invalidate(state, result, latches)
+    migrate_runtime(state, migrations, now)
+    register_migration(state, migrations)
     return latches
 
 
@@ -391,6 +415,7 @@ slots.PORTABLE.update(
     catalog_remap=remap_contents,
     catalog_preview=preview_contents,
     catalog_apply=apply_contents,
+    catalog_apply_runtime=apply_runtime_effects,
     catalog_migrations=migration_preview,
 )
 slots.AUTHORING.update(

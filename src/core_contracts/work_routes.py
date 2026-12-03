@@ -27,6 +27,7 @@ READ_ROUTES = {
         {
             "portable/export",
             "portable/preview",
+            "registry/batch/preview",
             "title-import/preview",
             "title-sync/preview",
             "catalogs/classes/migration",
@@ -61,6 +62,7 @@ PLAN_ROUTES = frozenset(
 HISTORY_KIND = "contracts|observations|transitions|episodes|deadlines|commands|gaps|diagnostics|revisions|activations"
 _HISTORY_QUERY = re.compile(r"history/query/(?:" + HISTORY_KIND + r")")
 _DRAFT_PREVIEW = re.compile(r"registry/drafts/[^/]+/(?P<action>validate|activation-preview)")
+_DRAFT_ACTIVATE = re.compile(r"registry/drafts/[^/]+/activate")
 _JOB_PATH = re.compile(r"work/jobs/[0-9A-Fa-f-]{36}(?P<result>/result)?")
 
 
@@ -72,6 +74,7 @@ def job_route(method: str, path: str) -> bool:
 
 
 WRITE_PLANS = {
+    ("POST", "registry/batch/save"): "activation_prepared",
     ("POST", "portable/stage"): "portable_stage_prepared",
     ("POST", "title-import/stage"): "portable_stage_prepared",
     ("POST", "history/retention/run"): "retention_run_prepared",
@@ -84,8 +87,14 @@ WRITE_PLANS = {
 }
 
 
+def write_operation(method: str, path: str) -> str | None:
+    if method == "POST" and _DRAFT_ACTIVATE.fullmatch(path):
+        return "activation_prepared"
+    return WRITE_PLANS.get((method, path))
+
+
 def work_route(method: str, path: str) -> bool:
-    return read_route(method, path) or (method, path) in WRITE_PLANS
+    return read_route(method, path) or write_operation(method, path) is not None
 
 
 def read_route(method: str, path: str) -> bool:

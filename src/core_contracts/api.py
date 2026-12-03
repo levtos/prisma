@@ -32,7 +32,7 @@ from .security import RateLimiter, Tokens
 from .setup import Setup
 from .validation import RegistryValidationError
 from .work_client import WorkClient
-from .work_routes import job_route
+from .work_routes import job_route, write_operation
 
 # The core dispatcher has a catch-all router resource. Only known names and
 # placeholder patterns may become diagnostic labels.
@@ -611,6 +611,11 @@ class API:
             if getattr(runtime.store, "object_storage", False) is not True:
                 raise web.HTTPNotFound()
             body = await self.object_body(request)
+            if self.work:
+                if path.endswith("/save"):
+                    body = BatchSave.model_validate(body).model_dump(mode="json")
+                if (queued := await self.work.queue(request, path, body=body)) is not None:
+                    return queued
             actor = request["actor"]
             if path.endswith("/preview"):
                 batch_result = await self._batch_previews.preview(
@@ -626,7 +631,12 @@ class API:
             if job_route(method, path):
                 return await self.work.jobs(request, path)
             service = runtime.service_state() if path == "diagnostics/problems" else None
-            if (queued := await self.work.queue(request, path, service=service)) is not None:
+            if write_operation(method, path) == "activation_prepared":
+                if getattr(runtime.store, "object_storage", False) is True:
+                    body = await self.object_body(request)
+                    if (queued := await self.work.queue(request, path, body=body)) is not None:
+                        return queued
+            elif (queued := await self.work.queue(request, path, service=service)) is not None:
                 return queued
         result: Any
         if path == "info" and method == "GET":

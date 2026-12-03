@@ -469,6 +469,7 @@ def test_registered_operations_have_a_closed_classification():
         "service_complete",
     }
     prepared = {
+        "activation_prepared",
         "catalog_care_write",
         "catalog_cleanup_apply",
         "catalog_cleanup_prepared",

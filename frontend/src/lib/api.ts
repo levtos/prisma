@@ -107,6 +107,7 @@ export interface RequestOptions {
   interactive?: boolean;
   concurrentDraftRead?: boolean;
   workIntent?: 'action' | 'background';
+  onWork?: (phase: string) => void;
 }
 
 /** Same-origin call below the (relative) Ingress prefix. No credentials are kept in the browser. */
@@ -166,7 +167,7 @@ async function request(path: string, options: RequestOptions, reserved = false):
   return response;
 }
 
-async function awaitWork(response: Response, signal?: AbortSignal): Promise<Response> {
+async function awaitWork(response: Response, signal?: AbortSignal, onWork?: (phase: string) => void): Promise<Response> {
   if (response.status !== 202 || response.headers.get('Preference-Applied') !== 'respond-async') return response;
   const path = response.headers.get('Location') ?? '';
   if (!/^work\/jobs\/[a-f0-9-]{36}$/i.test(path)) throw new ApiError(202, 'invalid_response', [], '');
@@ -175,6 +176,10 @@ async function awaitWork(response: Response, signal?: AbortSignal): Promise<Resp
     try {
       const result = await request(`${path}/result`, { signal });
       if (result.status !== 202) return result;
+      if (onWork) {
+        const job = await result.json() as { phase: string; save_phase?: string };
+        onWork(job.save_phase ?? job.phase);
+      }
     } catch (error) {
       if (error instanceof ApiError && error.code === 'work_cancelled') throw new ActionCancelled();
       if (!(error instanceof ApiError) || ![0, 503].includes(error.status) || error.code === 'ingress_session_expired') throw error;
@@ -184,7 +189,7 @@ async function awaitWork(response: Response, signal?: AbortSignal): Promise<Resp
 }
 
 export async function api<T = Json>(path: string, options: RequestOptions = {}): Promise<T> {
-  const response = await awaitWork(await request(path, options), options.signal);
+  const response = await awaitWork(await request(path, options), options.signal, options.onWork);
   if (response.status === 204) return null as T;
   return (await response.json()) as T;
 }

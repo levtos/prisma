@@ -235,6 +235,12 @@ def mqtt_status(options: Options) -> tuple[str, bool]:
 
 
 async def apply_work(runtime: Runtime, operation: str, raw: dict[str, Any]) -> dict[str, Any]:
+    if operation == "activation_prepared":
+        from .authoring import PreparedActivation
+
+        activation = await asyncio.to_thread(PreparedActivation.decode, raw)
+        activated: dict[str, Any] = await runtime.submit(operation, activation)
+        return activated
     if operation == "portable_stage_prepared":
         plan: (
             PreparedPortableStage

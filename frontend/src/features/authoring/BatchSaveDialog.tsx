@@ -13,6 +13,7 @@ import { IssueList } from '@/features/registry/IssueList';
 import { t } from '@/i18n';
 import { api, ApiError, describeError, type Issue } from '@/lib/api';
 import { refreshRevisionViews } from '@/lib/queries';
+import { saveJob } from '@/lib/save-job';
 import type { Registry, ValidationResult } from '@/lib/types';
 import { uuid } from '@/lib/uuid';
 
@@ -32,11 +33,10 @@ export function previewBatch(edit: BatchEdit, revision: number, signal?: AbortSi
   });
 }
 
-export function saveBatch(preview: BatchPreview, requestId: string, confirmRetention = false): Promise<{ revision: number }> {
-  return api('registry/batch/save', {
-    method: 'POST', interactive: true,
-    body: { preview_id: preview.preview_id, request_id: requestId, confirm_retention: confirmRetention },
-  });
+export function saveBatch(preview: BatchPreview, requestId: string, confirmRetention = false, onWork?: (phase: string) => void): Promise<{ revision: number }> {
+  return saveJob('registry/batch/save', requestId, {
+    preview_id: preview.preview_id, request_id: requestId, confirm_retention: confirmRetention,
+  }, onWork);
 }
 
 export function BatchSaveDialog({ edit, revision, onClose, onSaved, onRecheck }: {
@@ -52,6 +52,7 @@ export function BatchSaveDialog({ edit, revision, onClose, onSaved, onRecheck }:
   const [issues, setIssues] = useState<Issue[]>([]);
   const [conflict, setConflict] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [phase, setPhase] = useState('waiting');
   const [checking, setChecking] = useState(true);
   const [confirmed, setConfirmed] = useState(false);
   const [started, setStarted] = useState(Date.now);
@@ -82,7 +83,7 @@ export function BatchSaveDialog({ edit, revision, onClose, onSaved, onRecheck }:
     setStarted(Date.now());
     setError('');
     try {
-      await saveBatch(preview, requestId, confirmed);
+      await saveBatch(preview, requestId, confirmed, setPhase);
       await refreshRevisionViews(cache, 'both');
       onSaved();
     } catch (failure) { handleError(failure); }
@@ -96,7 +97,7 @@ export function BatchSaveDialog({ edit, revision, onClose, onSaved, onRecheck }:
         <Button variant="primary" disabled={!preview || saving || conflict || !!preview.retention_shortening.length && !confirmed}
           onClick={() => void save()}>{t('b38.objects.save')}</Button>}
     </>}>
-    {(checking || saving) && <p role="status">{t(checking ? 'b38.objects.previewing' : 'b38.objects.saving')} <ElapsedTime since={started} /></p>}
+    {(checking || saving) && <p role="status">{t(checking ? 'b38.objects.previewing' : `work.savePhase.${phase}`)} <ElapsedTime since={started} /></p>}
     {preview && <PreviewSections changes={<>
       {preview.field_changes?.map(({ object_id, fields }, index) => <section key={index} className="space-y-2">
         <h4 className="font-medium">{object_id}</h4>

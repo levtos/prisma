@@ -33,7 +33,7 @@ from .work_process import (
     read_frame,
     write_frame,
 )
-from .work_routes import WRITE_PLANS, is_long, read_operation, work_route
+from .work_routes import is_long, read_operation, work_route, write_operation
 
 LOGGER = logging.getLogger(__name__)
 WORKER_READY_TIMEOUT = 15
@@ -129,8 +129,8 @@ class Coordinator:
                 plan = None
                 commit = envelope.get("commit")
                 if commit is not None:
-                    if status >= 400 or commit != WRITE_PLANS.get(
-                        (metadata["method"], metadata["path"])
+                    if status >= 400 or commit != write_operation(
+                        metadata["method"], metadata["path"]
                     ):
                         raise ValueError("work_commit_invalid")
                     part = 0
@@ -179,7 +179,7 @@ class Coordinator:
                 ):
                     reason = reported
             method, path = metadata["method"], metadata["path"]
-            operation = path if (method, path) in WRITE_PLANS else read_operation(method, path)
+            operation = path if write_operation(method, path) else read_operation(method, path)
             LOGGER.warning(
                 "work_worker_failed",
                 extra={
@@ -360,7 +360,9 @@ class Coordinator:
         return web.Response(status=204)
 
     async def claim_commit(self, request: web.Request) -> web.StreamResponse:
-        row = await self.journal.claim_commit()
+        row = await self.journal.claim_commit(
+            activation_only=request.query.get("activation") == "1"
+        )
         if row is None:
             return web.Response(status=204)
         response = web.StreamResponse(
