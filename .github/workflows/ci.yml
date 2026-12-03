@@ -133,11 +133,13 @@ jobs:
       - name: Durable activation under live PostgreSQL traffic
         run: uv run pytest -q -s tests/test_rc2_activation_postgres.py
         timeout-minutes: 8
-      - run: uv run pytest -q --ignore=tests/test_rc2_activation_postgres.py
+      - run: uv run pytest -q
         timeout-minutes: 18
         if: needs.scope.outputs.area_only != 'true'
         env:
           PYTEST_TIMEOUT: '120'
+          # The preceding measured step already ran these PostgreSQL tests.
+          PYTEST_ADDOPTS: '--ignore=tests/test_rc2_activation_postgres.py'
           PG_TEST_CONTAINER_ID: ${{ job.services.postgres.id }}
           TEST_MQTT_DOCKER: '1'
       - run: uv run python dev/resource_probe.py
