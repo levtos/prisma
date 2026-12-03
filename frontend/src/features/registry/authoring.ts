@@ -27,7 +27,7 @@ export async function activateWithReceipt(draft: Draft, preview: ActivationPrevi
   const key = `wuschel.activation.${draft.draft_id}`;
   const body = { request_id: requestId, draft_version: draft.draft_version, expected_active_revision: preview.expected_active_revision, comparison_digest: preview.comparison_digest, confirmations: preview.required_confirmations, note };
   const pending = { path: `registry/drafts/${encodeURIComponent(draft.draft_id)}/${complete ? 'complete' : 'activate'}`, body };
-  if (!complete) return saveJob(pending.path, requestId, body, onWork);
+  if (!complete && onWork) return saveJob(pending.path, requestId, body, onWork);
   sessionStorage.setItem(key, JSON.stringify(pending));
   try {
     const result = await api<RevisionRow>(pending.path, { method: 'POST', body, interactive: true });
