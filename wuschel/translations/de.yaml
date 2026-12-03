@@ -1,7 +1,7 @@
 configuration:
   title_classifier:
     name: "Title Classifier: Nur-Lese-Zugang"
-    description: "Trage nur database (Datenbankname), user (Leserolle) und password (Passwort) selbst ein. Host, Port und die geprüfte TLS-/CA-Konfiguration stammen von der Wuschel-Datenbankverbindung. Leer lassen, solange die Leserolle nicht eingerichtet ist."
+    description: "Trage nur database (Datenbankname), user (Leserolle) und password (Passwort) selbst ein. Host, Port und die geprüfte TLS-/CA-Konfiguration stammen von der Prisma-Datenbankverbindung. Leer lassen, solange die Leserolle nicht eingerichtet ist."
   postgres_host:
     name: "Datenbank-Host"
     description: "Zertifizierter Hostname deiner PostgreSQL-Datenbank. Er muss zum Zertifikat passen."
@@ -10,19 +10,19 @@ configuration:
     description: "Port deiner PostgreSQL-Datenbank, normalerweise 5432."
   postgres_database:
     name: "Datenbankname"
-    description: "Name der eigenen Wuschel-Datenbank."
+    description: "Name der eigenen Prisma-Datenbank."
   postgres_user:
     name: "Datenbank-Benutzer"
-    description: "Eigene Rolle für Wuschel, ohne Administratorrechte."
+    description: "Eigene Rolle für Prisma, ohne Administratorrechte."
   postgres_password:
     name: "Datenbank-Passwort"
-    description: "Passwort der Wuschel-Rolle. Gib es hier selbst ein und teile es nicht in Nachweisen."
+    description: "Passwort der Prisma-Rolle. Gib es hier selbst ein und teile es nicht in Nachweisen."
   postgres_sslmode:
     name: "Datenbank-Verschlüsselung"
     description: "verify-full prüft Verschlüsselung, Zertifikat und Hostnamen. require prüft den Hostnamen nicht; disable schaltet TLS aus. Für deinen Betrieb gilt verify-full."
   postgres_ca:
     name: "Datenbank-Zertifikat"
-    description: "Pfad zur öffentlichen CA-Datei unter /ssl, mit der Wuschel den Datenbankserver prüft. Kein privater Schlüssel."
+    description: "Pfad zur öffentlichen CA-Datei unter /ssl, mit der Prisma den Datenbankserver prüft. Kein privater Schlüssel."
   installation_label:
     name: "Name dieser Installation"
     description: "Freier Anzeigename, damit du deine Installation erkennst. Keine technische Kennung."
@@ -31,10 +31,10 @@ configuration:
     description: "Nur für den ersten Start mit neuer leerer Datenbank einschalten. Danach wieder ausschalten."
   adopt_installation_id:
     name: "Vorhandene Installationskennung übernehmen"
-    description: "Nur für einen ausdrücklich geplanten Wiederherstellungsfall. Bei der neuen Wuschel-Installation leer lassen."
+    description: "Nur für einen ausdrücklich geplanten Wiederherstellungsfall. Bei der neuen Prisma-Installation leer lassen."
   rollback_to_b37:
     name: "Datenbankstand für b37 wiederherstellen"
-    description: "Stellt beim nächsten Start die automatische Sicherung vor b38 wieder her und beendet Wuschel danach. Installiere anschließend b37."
+    description: "Stellt beim nächsten Start die automatische Sicherung vor b38 wieder her und beendet Prisma danach. Installiere anschließend b37."
   mqtt_mode:
     name: "MQTT-Modus"
     description: "disabled = ausgeschaltet; supervisor = Mosquitto-App in Home Assistant, Zugangsdaten automatisch; external = eigener Broker mit den folgenden Daten. Die Auswahl zeigt diese Werte unverändert."

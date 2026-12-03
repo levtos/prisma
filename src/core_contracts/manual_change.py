@@ -21,7 +21,7 @@ class ManualChangeParameters(Model):
         ge=1,
         le=60,
         title="Zuordnungsfrist",
-        description="So viele Sekunden wartet Wuschel auf einen Automatikbeleg.",
+        description="So viele Sekunden wartet Prisma auf einen Automatikbeleg.",
         json_schema_extra={"unit": "s", "display": "plain"},
     )
 

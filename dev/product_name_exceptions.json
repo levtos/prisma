@@ -1,0 +1,21 @@
+[
+  {"path": "frontend/src/i18n/de.json", "literal": "Levtos/wuschel", "reason": "The existing repository is still the source for HACS."},
+  {"path": "custom_components/traber/__init__.py", "literal": "\"wuschel_\"", "reason": "The registry migration recognizes existing Beta entity IDs."},
+  {"path": "custom_components/traber/__init__.py", "literal": "'wuschel_'", "reason": "The registry migration removes the Beta prefix."},
+  {"path": "custom_components/traber/projection.py", "literal": "\"wuschel\"", "reason": "The bridge keeps the Beta prefix until the App signals the capability."},
+  {"path": "custom_components/traber/service_channel.py", "literal": "wuschel_", "reason": "Persistent notification identifiers are shared with the App."},
+  {"path": "src/core_contracts/__init__.py", "literal": "\"wuschel\"", "reason": "Installed Python distribution name."},
+  {"path": "src/core_contracts/app.py", "literal": "_wuschel", "reason": "Supervisor Ingress hostname suffix."},
+  {"path": "src/core_contracts/extensions/catalog/named_class_migration.py", "literal": "wuschel.configuration", "reason": "Portable configuration format identifier."},
+  {"path": "src/core_contracts/extensions/tc_migration/title_import.py", "literal": "wuschel.title-import-plan", "reason": "Title-import plan format identifier."},
+  {"path": "src/core_contracts/fact_package.py", "literal": "wuschel.", "reason": "Reserved package namespace."},
+  {"path": "src/core_contracts/notifications.py", "literal": "wuschel_", "reason": "Persistent notification identifiers are shared with Traber."},
+  {"path": "src/core_contracts/operation_timing.py", "literal": "wuschel-stall-sampler", "reason": "Internal thread name used in process diagnostics."},
+  {"path": "src/core_contracts/portable.py", "literal": "wuschel.configuration", "reason": "Portable configuration format identifier."},
+  {"path": "src/core_contracts/setup.py", "literal": "\"wuschel\"", "reason": "Default PostgreSQL database name."},
+  {"path": "src/core_contracts/setup.py", "literal": "wuschel_app", "reason": "Default PostgreSQL role name."},
+  {"path": "src/core_contracts/work_client.py", "literal": "wuschel-work-", "reason": "Temporary path prefix."},
+  {"path": "src/core_contracts/work_client.py", "literal": "X-Wuschel-Work-Intent", "reason": "Existing browser-to-backend request header."},
+  {"path": "src/core_contracts/work_coordinator.py", "literal": "wuschel_work_coordinator", "reason": "PostgreSQL application name."},
+  {"path": "src/core_contracts/work_worker.py", "literal": "wuschel_work_reader", "reason": "PostgreSQL application name."}
+]

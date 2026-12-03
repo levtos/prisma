@@ -255,11 +255,11 @@ async def _restore_from_environment() -> int:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Restore the automatic Wuschel b37 checkpoint.")
+    parser = argparse.ArgumentParser(description="Restore the automatic Prisma b37 checkpoint.")
     parser.add_argument("--confirm", action="store_true", required=True)
     parser.parse_args()
     if not all(os.environ.get(name) for name in ("PGHOST", "PGDATABASE", "PGUSER")):
-        parser.error("set PGHOST, PGDATABASE and PGUSER for the Wuschel database")
+        parser.error("set PGHOST, PGDATABASE and PGUSER for the Prisma database")
     try:
         archive_id = asyncio.run(_restore_from_environment())
     except ValueError as error:

@@ -1,7 +1,7 @@
 configuration:
   title_classifier:
     name: "Title Classifier read-only access"
-    description: "Enter only database, user and password for the dedicated reader role. Host, port and verified TLS/CA settings come from the Wuschel database connection. Leave empty until the reader role exists."
+    description: "Enter only database, user and password for the dedicated reader role. Host, port and verified TLS/CA settings come from the Prisma database connection. Leave empty until the reader role exists."
   postgres_host:
     name: "Database host"
     description: "Certified PostgreSQL hostname; must match the certificate."
@@ -10,13 +10,13 @@ configuration:
     description: "PostgreSQL port, usually 5432."
   postgres_database:
     name: "Database name"
-    description: "Name of the dedicated Wuschel database."
+    description: "Name of the dedicated Prisma database."
   postgres_user:
     name: "Database user"
-    description: "Dedicated Wuschel role without administrator privileges."
+    description: "Dedicated Prisma role without administrator privileges."
   postgres_password:
     name: "Database password"
-    description: "Enter the Wuschel role password here; never include it in evidence."
+    description: "Enter the Prisma role password here; never include it in evidence."
   postgres_sslmode:
     name: "Database TLS mode"
     description: "verify-full verifies TLS, certificate and hostname; require skips hostname verification; disable turns TLS off. Use verify-full for this installation."
@@ -31,10 +31,10 @@ configuration:
     description: "Enable only for the first start with a new empty database, then disable."
   adopt_installation_id:
     name: "Adopt installation ID"
-    description: "Only for an explicitly planned recovery. Leave empty for a new Wuschel installation."
+    description: "Only for an explicitly planned recovery. Leave empty for a new Prisma installation."
   rollback_to_b37:
     name: "Restore the b37 database checkpoint"
-    description: "Restores the automatic pre-b38 checkpoint on the next start and then exits Wuschel. Install b37 afterward."
+    description: "Restores the automatic pre-b38 checkpoint on the next start and then exits Prisma. Install b37 afterward."
   mqtt_mode:
     name: "MQTT mode"
     description: "disabled = off; supervisor = Home Assistant Mosquitto app with automatic credentials; external = your own broker using the fields below. The selector displays these values unchanged."

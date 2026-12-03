@@ -129,5 +129,5 @@ it('pauses and resumes projection with a visible warning and reports failed chan
 });
 
 it('explains protection when an expensive request is rejected', () => {
-  expect(describeError(new ApiError(503, 'load_protected', [], ''))).toBe('Wuschel ist gerade stark ausgelastet. Versuche es gleich noch einmal.');
+  expect(describeError(new ApiError(503, 'load_protected', [], ''))).toBe('Prisma ist gerade stark ausgelastet. Versuche es gleich noch einmal.');
 });

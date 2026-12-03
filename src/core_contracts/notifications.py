@@ -142,7 +142,7 @@ def plan_notices(
                 + "\n\n"
                 + "\n".join(lines)
                 + (
-                    f"\n\n[Wuschel](/hassio/ingress/{ingress_slug}/#/?axis={axis})"
+                    f"\n\n[Prisma](/hassio/ingress/{ingress_slug}/#/?axis={axis})"
                     if ingress_slug
                     else ""
                 ),

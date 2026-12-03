@@ -1,1 +1,9 @@
-{"config":{"step":{"user":{"title":"Traber","description":"Enable the I/O transport for the Core Contracts app."}},"abort":{"single_instance_allowed":"Only one bridge instance is allowed."}}}
+{
+  "config": {"step": {"user": {"title": "Traber", "description": "Enable the I/O transport for the Prisma app."}}, "abort": {"single_instance_allowed": "Only one bridge instance is allowed."}},
+  "issues": {
+    "prisma_entity_id_conflict": {
+      "title": "Prisma entity ID is already in use",
+      "description": "Traber could not rename `{old_entity_id}` to `{new_entity_id}`. Free the target ID and reload the Traber entry."
+    }
+  }
+}

@@ -910,7 +910,7 @@ wheels = [
 
 [[package]]
 name = "wuschel"
-version = "1.0.0b40"
+version = "1.0.0rc1"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },

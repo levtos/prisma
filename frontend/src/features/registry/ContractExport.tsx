@@ -20,7 +20,7 @@ export function ContractExport({ contractId, source }: { contractId: string; sou
   } catch (failure) { setError(describeError(failure)); } };
   return <>
     <Button size="sm" disabled={source === 'draft' && doc.dirty} disabledReason={t('alpha10.transfer.savedOnly')} onClick={() => void load()}>{t('alpha10.transfer.contractExport')}</Button>
-    <Dialog open={open} onOpenChange={setOpen} title={t('alpha10.transfer.contractExport')} footer={<Button variant="primary" disabled={!data} onClick={() => { if (data) downloadText(`wuschel-${contractId}.json`, fileText); setOpen(false); }}>{t('alpha9.export.saveFile')}</Button>}>
+    <Dialog open={open} onOpenChange={setOpen} title={t('alpha10.transfer.contractExport')} footer={<Button variant="primary" disabled={!data} onClick={() => { if (data) downloadText(`prisma-${contractId}.json`, fileText); setOpen(false); }}>{t('alpha9.export.saveFile')}</Button>}>
       <p>{contractId} · {t(source === 'draft' ? 'alpha7.export.draft' : 'alpha7.export.active')}</p>
       {error && <Notice tone="bad">{error}</Notice>}
       {data && <ul className="my-4 space-y-1">{Object.entries(data.config).filter(([, value]) => Array.isArray(value)).map(([key, value]) => <li key={key}>{t(`alpha10.transfer.group.${key}`)}: {(value as unknown[]).length}</li>)}</ul>}

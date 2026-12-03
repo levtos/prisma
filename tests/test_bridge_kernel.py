@@ -8,7 +8,7 @@ import json
 import logging
 from datetime import datetime, timedelta
 from pathlib import Path
-from types import SimpleNamespace
+from types import MappingProxyType, SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -18,12 +18,14 @@ pytest.importorskip("homeassistant")
 from homeassistant import loader
 from homeassistant.components import websocket_api
 from homeassistant.components.sensor import DATA_COMPONENT
-from homeassistant.config_entries import ConfigEntries
+from homeassistant.config_entries import ConfigEntries, ConfigEntry
 from homeassistant.core import Context, HomeAssistant, SupportsResponse, callback
 from homeassistant.exceptions import Unauthorized
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 
-from custom_components.traber import async_setup_entry
+from custom_components.traber import async_migrate_prisma_entity_ids, async_setup_entry
 from custom_components.traber.service_channel import Rejected
 from custom_components.traber.source_metadata import refresh_action, source_metadata
 
@@ -224,6 +226,24 @@ def kernel(tmp_path):
     hass = HomeAssistant(str(tmp_path))
     hass.config_entries = ConfigEntries(hass, {})
     return hass
+
+
+async def add_traber_entry(hass, monkeypatch):
+    entry = ConfigEntry(
+        domain="traber",
+        title="Traber",
+        source="user",
+        version=1,
+        minor_version=1,
+        data={},
+        options={},
+        unique_id=None,
+        discovery_keys=MappingProxyType({}),
+        subentries_data=None,
+    )
+    monkeypatch.setattr(hass.config_entries, "async_setup", AsyncMock())
+    await hass.config_entries.async_add(entry)
+    return entry
 
 
 @pytest.mark.ha
@@ -530,6 +550,159 @@ async def test_projected_sensor_uses_real_ha_state_engine(tmp_path, monkeypatch,
 
 
 @pytest.mark.ha
+async def test_new_traber_keeps_b40_ids_until_prisma_app_subscribes(tmp_path, monkeypatch):
+    from homeassistant import bootstrap
+
+    from custom_components.traber.sensor import ContractSensor
+
+    hass = kernel(tmp_path)
+    loader.async_setup(hass)
+    assert await bootstrap.async_load_base_functionality(hass)
+    entry = await add_traber_entry(hass, monkeypatch)
+    registry = er.async_get(hass)
+    installation = str(uuid4())
+    existing = registry.async_get_or_create(
+        "sensor",
+        "traber",
+        f"{installation}:fixture.existing",
+        config_entry=entry,
+        suggested_object_id="wuschel_fixture_existing_2",
+    )
+    disabled = registry.async_get_or_create(
+        "binary_sensor",
+        "traber",
+        f"{installation}:fixture.disabled",
+        config_entry=entry,
+        suggested_object_id="wuschel_fixture_disabled",
+        disabled_by=er.RegistryEntryDisabler.USER,
+    )
+    blocked = registry.async_get_or_create(
+        "sensor",
+        "traber",
+        f"{installation}:fixture.blocked",
+        config_entry=entry,
+        suggested_object_id="wuschel_fixture_blocked",
+    )
+    unrelated = registry.async_get_or_create(
+        "sensor",
+        "fixture",
+        "occupied",
+        suggested_object_id="prisma_fixture_blocked",
+    )
+    # Even a state without a registry entry reserves its ID.
+    state_conflict = registry.async_get_or_create(
+        "sensor",
+        "traber",
+        f"{installation}:fixture.state",
+        config_entry=entry,
+        suggested_object_id="wuschel_fixture_state",
+    )
+    hass.states.async_set("sensor.prisma_fixture_state", "on")
+
+    commands, results, errors = {}, {}, []
+    monkeypatch.setattr(
+        websocket_api,
+        "async_register_command",
+        lambda hass, handler: commands.update({handler.__name__: handler}),
+    )
+    assert await async_setup_entry(hass, entry)
+    connection = SimpleNamespace(
+        user=SimpleNamespace(is_admin=True),
+        subscriptions={},
+        send_result=lambda identifier, result=None: results.update({identifier: result}),
+        send_error=lambda *args: errors.append(args),
+        send_event=lambda *_: None,
+    )
+    commands["negotiate"](
+        hass, connection, {"id": 1, "supported_versions": [2], "installation_id": installation}
+    )
+    assert "prisma_entity_ids" in results[1]["features"]
+    subscribe = {"id": 2, "protocol_version": 2, "entity_ids": []}
+    commands["subscribe"](hass, connection, subscribe)
+    projection = hass.data["traber_projection"]
+    assert (
+        ContractSensor(projection, installation, "fixture.new").entity_id
+        == "sensor.wuschel_fixture_new"
+    )
+    assert registry.async_get(existing.entity_id) == existing
+
+    commands["subscribe"](hass, connection, {**subscribe, "id": 3, "prisma_entity_ids": True})
+    assert not errors
+    migrated = registry.async_get("sensor.prisma_fixture_existing_2")
+    assert migrated.id == existing.id and migrated.unique_id == existing.unique_id
+    assert migrated.config_entry_id == entry.entry_id
+    assert registry.async_get(existing.entity_id) is None
+    assert (
+        registry.async_get("binary_sensor.prisma_fixture_disabled").disabled_by
+        == disabled.disabled_by
+    )
+    assert registry.async_get(blocked.entity_id) == blocked
+    assert registry.async_get(state_conflict.entity_id) == state_conflict
+    assert registry.async_get(unrelated.entity_id) == unrelated
+    issues = ir.async_get(hass)
+    issue = issues.async_get_issue("traber", f"prisma_entity_id_conflict_{blocked.id}")
+    assert issue.translation_placeholders == {
+        "old_entity_id": blocked.entity_id,
+        "new_entity_id": unrelated.entity_id,
+    }
+    assert (
+        ContractSensor(projection, installation, "fixture.new").entity_id
+        == "sensor.prisma_fixture_new"
+    )
+    commands["subscribe"](hass, connection, {**subscribe, "id": 4, "prisma_entity_ids": True})
+    assert registry.async_get(migrated.entity_id) == migrated
+    assert len(issues.issues) == 2
+    registry.async_remove(unrelated.entity_id)
+    commands["subscribe"](hass, connection, {**subscribe, "id": 5, "prisma_entity_ids": True})
+    assert registry.async_get(unrelated.entity_id).unique_id == blocked.unique_id
+    assert issues.async_get_issue("traber", f"prisma_entity_id_conflict_{blocked.id}") is None
+
+
+@pytest.mark.ha
+async def test_recorder_history_survives_prisma_entity_rename(tmp_path, monkeypatch):
+    from homeassistant import bootstrap
+    from homeassistant.components.recorder import get_instance, history
+    from homeassistant.helpers.recorder import async_initialize_recorder
+    from homeassistant.util import dt as dt_util
+
+    hass = kernel(tmp_path)
+    loader.async_setup(hass)
+    assert await bootstrap.async_load_base_functionality(hass)
+    async_initialize_recorder(hass)
+    assert await async_setup_component(hass, "recorder", {"recorder": {}})
+    await hass.async_start()
+    try:
+        entry = await add_traber_entry(hass, monkeypatch)
+        old = er.async_get(hass).async_get_or_create(
+            "sensor",
+            "traber",
+            f"{uuid4()}:fixture.history",
+            config_entry=entry,
+            suggested_object_id="wuschel_fixture_history",
+        )
+        recorder = get_instance(hass)
+        start = dt_util.utcnow()
+        hass.states.async_set(old.entity_id, "fixture-before-rename")
+        await recorder.async_block_till_done()
+
+        async_migrate_prisma_entity_ids(hass, entry)
+        await hass.async_block_till_done()
+        await recorder.async_block_till_done()
+
+        new_id = "sensor.prisma_fixture_history"
+        result = await recorder.async_add_executor_job(
+            history.state_changes_during_period,
+            hass,
+            start,
+            dt_util.utcnow(),
+            new_id,
+        )
+        assert any(state.state == "fixture-before-rename" for state in result[new_id])
+    finally:
+        await hass.async_stop()
+
+
+@pytest.mark.ha
 async def test_paused_projection_expires_on_open_socket_and_same_snapshot_recovers(tmp_path):
     from homeassistant import bootstrap
 
@@ -647,12 +820,19 @@ async def test_b23_live_size_reload_restart_reprojects_all_entities_under_ten_se
                 await hass.data[DATA_COMPONENT].async_add_entities(sensors)
                 await hass.async_block_till_done()
                 ids = sorted(sensor.entity_id for sensor in sensors)
+                assert all(identity.startswith("sensor.wuschel_") for identity in ids)
                 if expected_ids is None:
                     expected_ids = ids
                 assert ids == expected_ids
                 assert all(hass.states.get(identity).state in {"on", "off"} for identity in ids)
                 assert perf_counter() - started < 10
                 assert not runtime.overflow and not runtime.resubscribe.is_set()
+            subscriptions = [
+                request for request in fake.requests if request["type"] == "traber/subscribe"
+            ]
+            assert subscriptions and all(
+                "prisma_entity_ids" not in request for request in subscriptions
+            )
     finally:
         for task in tasks:
             task.cancel()
@@ -1245,6 +1425,7 @@ async def test_frozen_ha_interface_v1(tmp_path):
     runtime = interface_runtime()
     now, owner = [0.0], object()
     projection = Projection(now=lambda: now[0])
+    projection.entity_prefix = "prisma"
     message = snapshot(runtime)
     assert projection.accept(owner, runtime.installation_id, message)
     sensors = [

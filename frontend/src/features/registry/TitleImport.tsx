@@ -109,7 +109,7 @@ export function TitleImport() {
             <Button disabled={rowPage === 0} onClick={() => setRowPage(page => page - 1)}>{t('b15.previousRows')}</Button>
             <Button disabled={(rowPage + 1) * 100 >= filteredRows.length} onClick={() => setRowPage(page => page + 1)}>{t('b15.nextRows')}</Button>
           </details>
-          <Button onClick={() => downloadText('wuschel-titel-pruefbericht.json', JSON.stringify(preview, null, 2))}>{t('b15.report')}</Button>
+          <Button onClick={() => downloadText('prisma-titel-pruefbericht.json', JSON.stringify(preview, null, 2))}>{t('b15.report')}</Button>
           {preview.report.error_count > 0 && <Notice tone="warn">{t('b15.errors')}</Notice>}
           {preview.report.errors.map((finding, index) => <fieldset key={`${finding.row}:${index}`} className="space-y-2 rounded-lg border border-line p-3"><legend>{t('b15.row', { row: finding.row })}</legend>
             {finding.key && <p>{finding.key}</p>}

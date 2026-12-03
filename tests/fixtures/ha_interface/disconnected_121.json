@@ -4,7 +4,7 @@
       "friendly_name": "Synthetic interface.multi.held.degraded.enum"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_held_degraded_enum",
+    "entity_id": "sensor.prisma_interface_multi_held_degraded_enum",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.held.degraded.enum"
@@ -14,7 +14,7 @@
       "friendly_name": "Synthetic interface.multi.held.degraded.false"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_held_degraded_false",
+    "entity_id": "sensor.prisma_interface_multi_held_degraded_false",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.held.degraded.false"
@@ -25,7 +25,7 @@
       "unit_of_measurement": "W"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_held_degraded_number",
+    "entity_id": "sensor.prisma_interface_multi_held_degraded_number",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.held.degraded.number"
@@ -35,7 +35,7 @@
       "friendly_name": "Synthetic interface.multi.held.degraded.text"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_held_degraded_text",
+    "entity_id": "sensor.prisma_interface_multi_held_degraded_text",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.held.degraded.text"
@@ -45,7 +45,7 @@
       "friendly_name": "Synthetic interface.multi.held.degraded.timestamp"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_held_degraded_timestamp",
+    "entity_id": "sensor.prisma_interface_multi_held_degraded_timestamp",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.held.degraded.timestamp"
@@ -55,7 +55,7 @@
       "friendly_name": "Synthetic interface.multi.held.degraded.true"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_held_degraded_true",
+    "entity_id": "sensor.prisma_interface_multi_held_degraded_true",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.held.degraded.true"
@@ -65,7 +65,7 @@
       "friendly_name": "Synthetic interface.multi.held.healthy.enum"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_held_healthy_enum",
+    "entity_id": "sensor.prisma_interface_multi_held_healthy_enum",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.held.healthy.enum"
@@ -75,7 +75,7 @@
       "friendly_name": "Synthetic interface.multi.held.healthy.false"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_held_healthy_false",
+    "entity_id": "sensor.prisma_interface_multi_held_healthy_false",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.held.healthy.false"
@@ -86,7 +86,7 @@
       "unit_of_measurement": "W"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_held_healthy_number",
+    "entity_id": "sensor.prisma_interface_multi_held_healthy_number",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.held.healthy.number"
@@ -96,7 +96,7 @@
       "friendly_name": "Synthetic interface.multi.held.healthy.text"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_held_healthy_text",
+    "entity_id": "sensor.prisma_interface_multi_held_healthy_text",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.held.healthy.text"
@@ -106,7 +106,7 @@
       "friendly_name": "Synthetic interface.multi.held.healthy.timestamp"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_held_healthy_timestamp",
+    "entity_id": "sensor.prisma_interface_multi_held_healthy_timestamp",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.held.healthy.timestamp"
@@ -116,7 +116,7 @@
       "friendly_name": "Synthetic interface.multi.held.healthy.true"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_held_healthy_true",
+    "entity_id": "sensor.prisma_interface_multi_held_healthy_true",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.held.healthy.true"
@@ -126,7 +126,7 @@
       "friendly_name": "Synthetic interface.multi.not_applicable.degraded.enum"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_not_applicable_degraded_enum",
+    "entity_id": "sensor.prisma_interface_multi_not_applicable_degraded_enum",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.not_applicable.degraded.enum"
@@ -136,7 +136,7 @@
       "friendly_name": "Synthetic interface.multi.not_applicable.degraded.false"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_not_applicable_degraded_false",
+    "entity_id": "sensor.prisma_interface_multi_not_applicable_degraded_false",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.not_applicable.degraded.false"
@@ -146,7 +146,7 @@
       "friendly_name": "Synthetic interface.multi.not_applicable.degraded.number"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_not_applicable_degraded_number",
+    "entity_id": "sensor.prisma_interface_multi_not_applicable_degraded_number",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.not_applicable.degraded.number"
@@ -156,7 +156,7 @@
       "friendly_name": "Synthetic interface.multi.not_applicable.degraded.text"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_not_applicable_degraded_text",
+    "entity_id": "sensor.prisma_interface_multi_not_applicable_degraded_text",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.not_applicable.degraded.text"
@@ -166,7 +166,7 @@
       "friendly_name": "Synthetic interface.multi.not_applicable.degraded.timestamp"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_not_applicable_degraded_timestamp",
+    "entity_id": "sensor.prisma_interface_multi_not_applicable_degraded_timestamp",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.not_applicable.degraded.timestamp"
@@ -176,7 +176,7 @@
       "friendly_name": "Synthetic interface.multi.not_applicable.degraded.true"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_not_applicable_degraded_true",
+    "entity_id": "sensor.prisma_interface_multi_not_applicable_degraded_true",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.not_applicable.degraded.true"
@@ -186,7 +186,7 @@
       "friendly_name": "Synthetic interface.multi.not_applicable.healthy.enum"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_not_applicable_healthy_enum",
+    "entity_id": "sensor.prisma_interface_multi_not_applicable_healthy_enum",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.not_applicable.healthy.enum"
@@ -196,7 +196,7 @@
       "friendly_name": "Synthetic interface.multi.not_applicable.healthy.false"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_not_applicable_healthy_false",
+    "entity_id": "sensor.prisma_interface_multi_not_applicable_healthy_false",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.not_applicable.healthy.false"
@@ -206,7 +206,7 @@
       "friendly_name": "Synthetic interface.multi.not_applicable.healthy.number"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_not_applicable_healthy_number",
+    "entity_id": "sensor.prisma_interface_multi_not_applicable_healthy_number",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.not_applicable.healthy.number"
@@ -216,7 +216,7 @@
       "friendly_name": "Synthetic interface.multi.not_applicable.healthy.text"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_not_applicable_healthy_text",
+    "entity_id": "sensor.prisma_interface_multi_not_applicable_healthy_text",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.not_applicable.healthy.text"
@@ -226,7 +226,7 @@
       "friendly_name": "Synthetic interface.multi.not_applicable.healthy.timestamp"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_not_applicable_healthy_timestamp",
+    "entity_id": "sensor.prisma_interface_multi_not_applicable_healthy_timestamp",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.not_applicable.healthy.timestamp"
@@ -236,7 +236,7 @@
       "friendly_name": "Synthetic interface.multi.not_applicable.healthy.true"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_not_applicable_healthy_true",
+    "entity_id": "sensor.prisma_interface_multi_not_applicable_healthy_true",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.not_applicable.healthy.true"
@@ -246,7 +246,7 @@
       "friendly_name": "Synthetic interface.multi.unknown.degraded.enum"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unknown_degraded_enum",
+    "entity_id": "sensor.prisma_interface_multi_unknown_degraded_enum",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unknown.degraded.enum"
@@ -256,7 +256,7 @@
       "friendly_name": "Synthetic interface.multi.unknown.degraded.false"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unknown_degraded_false",
+    "entity_id": "sensor.prisma_interface_multi_unknown_degraded_false",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unknown.degraded.false"
@@ -267,7 +267,7 @@
       "unit_of_measurement": "W"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unknown_degraded_number",
+    "entity_id": "sensor.prisma_interface_multi_unknown_degraded_number",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unknown.degraded.number"
@@ -277,7 +277,7 @@
       "friendly_name": "Synthetic interface.multi.unknown.degraded.text"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unknown_degraded_text",
+    "entity_id": "sensor.prisma_interface_multi_unknown_degraded_text",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unknown.degraded.text"
@@ -287,7 +287,7 @@
       "friendly_name": "Synthetic interface.multi.unknown.degraded.timestamp"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unknown_degraded_timestamp",
+    "entity_id": "sensor.prisma_interface_multi_unknown_degraded_timestamp",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unknown.degraded.timestamp"
@@ -297,7 +297,7 @@
       "friendly_name": "Synthetic interface.multi.unknown.degraded.true"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unknown_degraded_true",
+    "entity_id": "sensor.prisma_interface_multi_unknown_degraded_true",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unknown.degraded.true"
@@ -307,7 +307,7 @@
       "friendly_name": "Synthetic interface.multi.unknown.healthy.enum"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unknown_healthy_enum",
+    "entity_id": "sensor.prisma_interface_multi_unknown_healthy_enum",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unknown.healthy.enum"
@@ -317,7 +317,7 @@
       "friendly_name": "Synthetic interface.multi.unknown.healthy.false"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unknown_healthy_false",
+    "entity_id": "sensor.prisma_interface_multi_unknown_healthy_false",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unknown.healthy.false"
@@ -328,7 +328,7 @@
       "unit_of_measurement": "W"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unknown_healthy_number",
+    "entity_id": "sensor.prisma_interface_multi_unknown_healthy_number",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unknown.healthy.number"
@@ -338,7 +338,7 @@
       "friendly_name": "Synthetic interface.multi.unknown.healthy.text"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unknown_healthy_text",
+    "entity_id": "sensor.prisma_interface_multi_unknown_healthy_text",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unknown.healthy.text"
@@ -348,7 +348,7 @@
       "friendly_name": "Synthetic interface.multi.unknown.healthy.timestamp"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unknown_healthy_timestamp",
+    "entity_id": "sensor.prisma_interface_multi_unknown_healthy_timestamp",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unknown.healthy.timestamp"
@@ -358,7 +358,7 @@
       "friendly_name": "Synthetic interface.multi.unknown.healthy.true"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unknown_healthy_true",
+    "entity_id": "sensor.prisma_interface_multi_unknown_healthy_true",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unknown.healthy.true"
@@ -368,7 +368,7 @@
       "friendly_name": "Synthetic interface.multi.unresolved.degraded.enum"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unresolved_degraded_enum",
+    "entity_id": "sensor.prisma_interface_multi_unresolved_degraded_enum",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unresolved.degraded.enum"
@@ -378,7 +378,7 @@
       "friendly_name": "Synthetic interface.multi.unresolved.degraded.false"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unresolved_degraded_false",
+    "entity_id": "sensor.prisma_interface_multi_unresolved_degraded_false",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unresolved.degraded.false"
@@ -389,7 +389,7 @@
       "unit_of_measurement": "W"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unresolved_degraded_number",
+    "entity_id": "sensor.prisma_interface_multi_unresolved_degraded_number",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unresolved.degraded.number"
@@ -399,7 +399,7 @@
       "friendly_name": "Synthetic interface.multi.unresolved.degraded.text"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unresolved_degraded_text",
+    "entity_id": "sensor.prisma_interface_multi_unresolved_degraded_text",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unresolved.degraded.text"
@@ -409,7 +409,7 @@
       "friendly_name": "Synthetic interface.multi.unresolved.degraded.timestamp"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unresolved_degraded_timestamp",
+    "entity_id": "sensor.prisma_interface_multi_unresolved_degraded_timestamp",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unresolved.degraded.timestamp"
@@ -419,7 +419,7 @@
       "friendly_name": "Synthetic interface.multi.unresolved.degraded.true"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unresolved_degraded_true",
+    "entity_id": "sensor.prisma_interface_multi_unresolved_degraded_true",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unresolved.degraded.true"
@@ -429,7 +429,7 @@
       "friendly_name": "Synthetic interface.multi.unresolved.healthy.enum"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unresolved_healthy_enum",
+    "entity_id": "sensor.prisma_interface_multi_unresolved_healthy_enum",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unresolved.healthy.enum"
@@ -439,7 +439,7 @@
       "friendly_name": "Synthetic interface.multi.unresolved.healthy.false"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unresolved_healthy_false",
+    "entity_id": "sensor.prisma_interface_multi_unresolved_healthy_false",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unresolved.healthy.false"
@@ -450,7 +450,7 @@
       "unit_of_measurement": "W"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unresolved_healthy_number",
+    "entity_id": "sensor.prisma_interface_multi_unresolved_healthy_number",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unresolved.healthy.number"
@@ -460,7 +460,7 @@
       "friendly_name": "Synthetic interface.multi.unresolved.healthy.text"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unresolved_healthy_text",
+    "entity_id": "sensor.prisma_interface_multi_unresolved_healthy_text",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unresolved.healthy.text"
@@ -470,7 +470,7 @@
       "friendly_name": "Synthetic interface.multi.unresolved.healthy.timestamp"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unresolved_healthy_timestamp",
+    "entity_id": "sensor.prisma_interface_multi_unresolved_healthy_timestamp",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unresolved.healthy.timestamp"
@@ -480,7 +480,7 @@
       "friendly_name": "Synthetic interface.multi.unresolved.healthy.true"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_unresolved_healthy_true",
+    "entity_id": "sensor.prisma_interface_multi_unresolved_healthy_true",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.unresolved.healthy.true"
@@ -490,7 +490,7 @@
       "friendly_name": "Synthetic interface.multi.valid.degraded.enum"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_valid_degraded_enum",
+    "entity_id": "sensor.prisma_interface_multi_valid_degraded_enum",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.valid.degraded.enum"
@@ -500,7 +500,7 @@
       "friendly_name": "Synthetic interface.multi.valid.degraded.false"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_valid_degraded_false",
+    "entity_id": "sensor.prisma_interface_multi_valid_degraded_false",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.valid.degraded.false"
@@ -511,7 +511,7 @@
       "unit_of_measurement": "W"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_valid_degraded_number",
+    "entity_id": "sensor.prisma_interface_multi_valid_degraded_number",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.valid.degraded.number"
@@ -521,7 +521,7 @@
       "friendly_name": "Synthetic interface.multi.valid.degraded.text"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_valid_degraded_text",
+    "entity_id": "sensor.prisma_interface_multi_valid_degraded_text",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.valid.degraded.text"
@@ -531,7 +531,7 @@
       "friendly_name": "Synthetic interface.multi.valid.degraded.timestamp"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_valid_degraded_timestamp",
+    "entity_id": "sensor.prisma_interface_multi_valid_degraded_timestamp",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.valid.degraded.timestamp"
@@ -541,7 +541,7 @@
       "friendly_name": "Synthetic interface.multi.valid.degraded.true"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_valid_degraded_true",
+    "entity_id": "sensor.prisma_interface_multi_valid_degraded_true",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.valid.degraded.true"
@@ -551,7 +551,7 @@
       "friendly_name": "Synthetic interface.multi.valid.healthy.enum"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_valid_healthy_enum",
+    "entity_id": "sensor.prisma_interface_multi_valid_healthy_enum",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.valid.healthy.enum"
@@ -561,7 +561,7 @@
       "friendly_name": "Synthetic interface.multi.valid.healthy.false"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_valid_healthy_false",
+    "entity_id": "sensor.prisma_interface_multi_valid_healthy_false",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.valid.healthy.false"
@@ -572,7 +572,7 @@
       "unit_of_measurement": "W"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_valid_healthy_number",
+    "entity_id": "sensor.prisma_interface_multi_valid_healthy_number",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.valid.healthy.number"
@@ -582,7 +582,7 @@
       "friendly_name": "Synthetic interface.multi.valid.healthy.text"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_valid_healthy_text",
+    "entity_id": "sensor.prisma_interface_multi_valid_healthy_text",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.valid.healthy.text"
@@ -592,7 +592,7 @@
       "friendly_name": "Synthetic interface.multi.valid.healthy.timestamp"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_valid_healthy_timestamp",
+    "entity_id": "sensor.prisma_interface_multi_valid_healthy_timestamp",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.valid.healthy.timestamp"
@@ -602,7 +602,7 @@
       "friendly_name": "Synthetic interface.multi.valid.healthy.true"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_multi_valid_healthy_true",
+    "entity_id": "sensor.prisma_interface_multi_valid_healthy_true",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.multi.valid.healthy.true"
@@ -612,7 +612,7 @@
       "friendly_name": "Synthetic interface.primary.climate.thermostat"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_primary_climate_thermostat",
+    "entity_id": "sensor.prisma_interface_primary_climate_thermostat",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.primary.climate.thermostat"
@@ -622,7 +622,7 @@
       "friendly_name": "Synthetic interface.primary.device.console_state"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_primary_device_console_state",
+    "entity_id": "sensor.prisma_interface_primary_device_console_state",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.primary.device.console_state"
@@ -632,7 +632,7 @@
       "friendly_name": "Synthetic interface.primary.device.pc_power"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_primary_device_pc_power",
+    "entity_id": "sensor.prisma_interface_primary_device_pc_power",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.primary.device.pc_power"
@@ -642,7 +642,7 @@
       "friendly_name": "Synthetic interface.primary.first_fallback"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_primary_first_fallback",
+    "entity_id": "sensor.prisma_interface_primary_first_fallback",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.primary.first_fallback"
@@ -652,7 +652,7 @@
       "friendly_name": "Synthetic interface.primary.media.activity_flow"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_primary_media_activity_flow",
+    "entity_id": "sensor.prisma_interface_primary_media_activity_flow",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.primary.media.activity_flow"
@@ -662,7 +662,7 @@
       "friendly_name": "Synthetic interface.primary.media.device_power_facts"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_primary_media_device_power_facts",
+    "entity_id": "sensor.prisma_interface_primary_media_device_power_facts",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.primary.media.device_power_facts"
@@ -672,7 +672,7 @@
       "friendly_name": "Synthetic interface.primary.media.device_state"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_primary_media_device_state",
+    "entity_id": "sensor.prisma_interface_primary_media_device_state",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.primary.media.device_state"
@@ -682,7 +682,7 @@
       "friendly_name": "Synthetic interface.primary.media.playback_facts"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_primary_media_playback_facts",
+    "entity_id": "sensor.prisma_interface_primary_media_playback_facts",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.primary.media.playback_facts"
@@ -692,7 +692,7 @@
       "friendly_name": "Synthetic interface.primary.media.privacy_facts"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_primary_media_privacy_facts",
+    "entity_id": "sensor.prisma_interface_primary_media_privacy_facts",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.primary.media.privacy_facts"
@@ -702,7 +702,7 @@
       "friendly_name": "Synthetic interface.primary.media.quiet_facts"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_primary_media_quiet_facts",
+    "entity_id": "sensor.prisma_interface_primary_media_quiet_facts",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.primary.media.quiet_facts"
@@ -712,7 +712,7 @@
       "friendly_name": "Synthetic interface.primary.media.stash_slot"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_primary_media_stash_slot",
+    "entity_id": "sensor.prisma_interface_primary_media_stash_slot",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.primary.media.stash_slot"
@@ -722,7 +722,7 @@
       "friendly_name": "Synthetic interface.primary.opening_zone.facts"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_primary_opening_zone_facts",
+    "entity_id": "sensor.prisma_interface_primary_opening_zone_facts",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.primary.opening_zone.facts"
@@ -732,7 +732,7 @@
       "friendly_name": "Synthetic interface.primary.sleep.flow"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_primary_sleep_flow",
+    "entity_id": "sensor.prisma_interface_primary_sleep_flow",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.primary.sleep.flow"
@@ -742,7 +742,7 @@
       "friendly_name": "Synthetic interface.primary.sleep.state_view"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_primary_sleep_state_view",
+    "entity_id": "sensor.prisma_interface_primary_sleep_state_view",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.primary.sleep.state_view"
@@ -752,7 +752,7 @@
       "friendly_name": "Synthetic interface.primary.value_fallback"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_primary_value_fallback",
+    "entity_id": "sensor.prisma_interface_primary_value_fallback",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.primary.value_fallback"
@@ -762,7 +762,7 @@
       "friendly_name": "Synthetic interface.primary.wake.plan_view"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_primary_wake_plan_view",
+    "entity_id": "sensor.prisma_interface_primary_wake_plan_view",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.primary.wake.plan_view"
@@ -772,7 +772,7 @@
       "friendly_name": "Synthetic interface.scalar.held.degraded.enum"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_held_degraded_enum",
+    "entity_id": "sensor.prisma_interface_scalar_held_degraded_enum",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.held.degraded.enum"
@@ -782,7 +782,7 @@
       "friendly_name": "Synthetic interface.scalar.held.degraded.false"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_held_degraded_false",
+    "entity_id": "sensor.prisma_interface_scalar_held_degraded_false",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.held.degraded.false"
@@ -793,7 +793,7 @@
       "unit_of_measurement": "W"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_held_degraded_number",
+    "entity_id": "sensor.prisma_interface_scalar_held_degraded_number",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.held.degraded.number"
@@ -803,7 +803,7 @@
       "friendly_name": "Synthetic interface.scalar.held.degraded.text"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_held_degraded_text",
+    "entity_id": "sensor.prisma_interface_scalar_held_degraded_text",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.held.degraded.text"
@@ -813,7 +813,7 @@
       "friendly_name": "Synthetic interface.scalar.held.degraded.timestamp"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_held_degraded_timestamp",
+    "entity_id": "sensor.prisma_interface_scalar_held_degraded_timestamp",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.held.degraded.timestamp"
@@ -823,7 +823,7 @@
       "friendly_name": "Synthetic interface.scalar.held.degraded.true"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_held_degraded_true",
+    "entity_id": "sensor.prisma_interface_scalar_held_degraded_true",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.held.degraded.true"
@@ -833,7 +833,7 @@
       "friendly_name": "Synthetic interface.scalar.held.healthy.enum"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_held_healthy_enum",
+    "entity_id": "sensor.prisma_interface_scalar_held_healthy_enum",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.held.healthy.enum"
@@ -843,7 +843,7 @@
       "friendly_name": "Synthetic interface.scalar.held.healthy.false"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_held_healthy_false",
+    "entity_id": "sensor.prisma_interface_scalar_held_healthy_false",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.held.healthy.false"
@@ -854,7 +854,7 @@
       "unit_of_measurement": "W"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_held_healthy_number",
+    "entity_id": "sensor.prisma_interface_scalar_held_healthy_number",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.held.healthy.number"
@@ -864,7 +864,7 @@
       "friendly_name": "Synthetic interface.scalar.held.healthy.text"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_held_healthy_text",
+    "entity_id": "sensor.prisma_interface_scalar_held_healthy_text",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.held.healthy.text"
@@ -874,7 +874,7 @@
       "friendly_name": "Synthetic interface.scalar.held.healthy.timestamp"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_held_healthy_timestamp",
+    "entity_id": "sensor.prisma_interface_scalar_held_healthy_timestamp",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.held.healthy.timestamp"
@@ -884,7 +884,7 @@
       "friendly_name": "Synthetic interface.scalar.held.healthy.true"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_held_healthy_true",
+    "entity_id": "sensor.prisma_interface_scalar_held_healthy_true",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.held.healthy.true"
@@ -894,7 +894,7 @@
       "friendly_name": "Synthetic interface.scalar.not_applicable.degraded.enum"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_not_applicable_degraded_enum",
+    "entity_id": "sensor.prisma_interface_scalar_not_applicable_degraded_enum",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.not_applicable.degraded.enum"
@@ -904,7 +904,7 @@
       "friendly_name": "Synthetic interface.scalar.not_applicable.degraded.false"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_not_applicable_degraded_false",
+    "entity_id": "sensor.prisma_interface_scalar_not_applicable_degraded_false",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.not_applicable.degraded.false"
@@ -914,7 +914,7 @@
       "friendly_name": "Synthetic interface.scalar.not_applicable.degraded.number"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_not_applicable_degraded_number",
+    "entity_id": "sensor.prisma_interface_scalar_not_applicable_degraded_number",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.not_applicable.degraded.number"
@@ -924,7 +924,7 @@
       "friendly_name": "Synthetic interface.scalar.not_applicable.degraded.text"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_not_applicable_degraded_text",
+    "entity_id": "sensor.prisma_interface_scalar_not_applicable_degraded_text",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.not_applicable.degraded.text"
@@ -934,7 +934,7 @@
       "friendly_name": "Synthetic interface.scalar.not_applicable.degraded.timestamp"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_not_applicable_degraded_timestamp",
+    "entity_id": "sensor.prisma_interface_scalar_not_applicable_degraded_timestamp",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.not_applicable.degraded.timestamp"
@@ -944,7 +944,7 @@
       "friendly_name": "Synthetic interface.scalar.not_applicable.degraded.true"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_not_applicable_degraded_true",
+    "entity_id": "sensor.prisma_interface_scalar_not_applicable_degraded_true",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.not_applicable.degraded.true"
@@ -954,7 +954,7 @@
       "friendly_name": "Synthetic interface.scalar.not_applicable.healthy.enum"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_not_applicable_healthy_enum",
+    "entity_id": "sensor.prisma_interface_scalar_not_applicable_healthy_enum",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.not_applicable.healthy.enum"
@@ -964,7 +964,7 @@
       "friendly_name": "Synthetic interface.scalar.not_applicable.healthy.false"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_not_applicable_healthy_false",
+    "entity_id": "sensor.prisma_interface_scalar_not_applicable_healthy_false",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.not_applicable.healthy.false"
@@ -974,7 +974,7 @@
       "friendly_name": "Synthetic interface.scalar.not_applicable.healthy.number"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_not_applicable_healthy_number",
+    "entity_id": "sensor.prisma_interface_scalar_not_applicable_healthy_number",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.not_applicable.healthy.number"
@@ -984,7 +984,7 @@
       "friendly_name": "Synthetic interface.scalar.not_applicable.healthy.text"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_not_applicable_healthy_text",
+    "entity_id": "sensor.prisma_interface_scalar_not_applicable_healthy_text",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.not_applicable.healthy.text"
@@ -994,7 +994,7 @@
       "friendly_name": "Synthetic interface.scalar.not_applicable.healthy.timestamp"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_not_applicable_healthy_timestamp",
+    "entity_id": "sensor.prisma_interface_scalar_not_applicable_healthy_timestamp",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.not_applicable.healthy.timestamp"
@@ -1004,7 +1004,7 @@
       "friendly_name": "Synthetic interface.scalar.not_applicable.healthy.true"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_not_applicable_healthy_true",
+    "entity_id": "sensor.prisma_interface_scalar_not_applicable_healthy_true",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.not_applicable.healthy.true"
@@ -1014,7 +1014,7 @@
       "friendly_name": "Synthetic interface.scalar.unknown.degraded.enum"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unknown_degraded_enum",
+    "entity_id": "sensor.prisma_interface_scalar_unknown_degraded_enum",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unknown.degraded.enum"
@@ -1024,7 +1024,7 @@
       "friendly_name": "Synthetic interface.scalar.unknown.degraded.false"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unknown_degraded_false",
+    "entity_id": "sensor.prisma_interface_scalar_unknown_degraded_false",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unknown.degraded.false"
@@ -1035,7 +1035,7 @@
       "unit_of_measurement": "W"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unknown_degraded_number",
+    "entity_id": "sensor.prisma_interface_scalar_unknown_degraded_number",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unknown.degraded.number"
@@ -1045,7 +1045,7 @@
       "friendly_name": "Synthetic interface.scalar.unknown.degraded.text"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unknown_degraded_text",
+    "entity_id": "sensor.prisma_interface_scalar_unknown_degraded_text",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unknown.degraded.text"
@@ -1055,7 +1055,7 @@
       "friendly_name": "Synthetic interface.scalar.unknown.degraded.timestamp"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unknown_degraded_timestamp",
+    "entity_id": "sensor.prisma_interface_scalar_unknown_degraded_timestamp",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unknown.degraded.timestamp"
@@ -1065,7 +1065,7 @@
       "friendly_name": "Synthetic interface.scalar.unknown.degraded.true"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unknown_degraded_true",
+    "entity_id": "sensor.prisma_interface_scalar_unknown_degraded_true",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unknown.degraded.true"
@@ -1075,7 +1075,7 @@
       "friendly_name": "Synthetic interface.scalar.unknown.healthy.enum"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unknown_healthy_enum",
+    "entity_id": "sensor.prisma_interface_scalar_unknown_healthy_enum",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unknown.healthy.enum"
@@ -1085,7 +1085,7 @@
       "friendly_name": "Synthetic interface.scalar.unknown.healthy.false"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unknown_healthy_false",
+    "entity_id": "sensor.prisma_interface_scalar_unknown_healthy_false",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unknown.healthy.false"
@@ -1096,7 +1096,7 @@
       "unit_of_measurement": "W"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unknown_healthy_number",
+    "entity_id": "sensor.prisma_interface_scalar_unknown_healthy_number",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unknown.healthy.number"
@@ -1106,7 +1106,7 @@
       "friendly_name": "Synthetic interface.scalar.unknown.healthy.text"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unknown_healthy_text",
+    "entity_id": "sensor.prisma_interface_scalar_unknown_healthy_text",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unknown.healthy.text"
@@ -1116,7 +1116,7 @@
       "friendly_name": "Synthetic interface.scalar.unknown.healthy.timestamp"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unknown_healthy_timestamp",
+    "entity_id": "sensor.prisma_interface_scalar_unknown_healthy_timestamp",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unknown.healthy.timestamp"
@@ -1126,7 +1126,7 @@
       "friendly_name": "Synthetic interface.scalar.unknown.healthy.true"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unknown_healthy_true",
+    "entity_id": "sensor.prisma_interface_scalar_unknown_healthy_true",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unknown.healthy.true"
@@ -1136,7 +1136,7 @@
       "friendly_name": "Synthetic interface.scalar.unresolved.degraded.enum"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unresolved_degraded_enum",
+    "entity_id": "sensor.prisma_interface_scalar_unresolved_degraded_enum",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unresolved.degraded.enum"
@@ -1146,7 +1146,7 @@
       "friendly_name": "Synthetic interface.scalar.unresolved.degraded.false"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unresolved_degraded_false",
+    "entity_id": "sensor.prisma_interface_scalar_unresolved_degraded_false",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unresolved.degraded.false"
@@ -1157,7 +1157,7 @@
       "unit_of_measurement": "W"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unresolved_degraded_number",
+    "entity_id": "sensor.prisma_interface_scalar_unresolved_degraded_number",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unresolved.degraded.number"
@@ -1167,7 +1167,7 @@
       "friendly_name": "Synthetic interface.scalar.unresolved.degraded.text"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unresolved_degraded_text",
+    "entity_id": "sensor.prisma_interface_scalar_unresolved_degraded_text",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unresolved.degraded.text"
@@ -1177,7 +1177,7 @@
       "friendly_name": "Synthetic interface.scalar.unresolved.degraded.timestamp"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unresolved_degraded_timestamp",
+    "entity_id": "sensor.prisma_interface_scalar_unresolved_degraded_timestamp",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unresolved.degraded.timestamp"
@@ -1187,7 +1187,7 @@
       "friendly_name": "Synthetic interface.scalar.unresolved.degraded.true"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unresolved_degraded_true",
+    "entity_id": "sensor.prisma_interface_scalar_unresolved_degraded_true",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unresolved.degraded.true"
@@ -1197,7 +1197,7 @@
       "friendly_name": "Synthetic interface.scalar.unresolved.healthy.enum"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unresolved_healthy_enum",
+    "entity_id": "sensor.prisma_interface_scalar_unresolved_healthy_enum",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unresolved.healthy.enum"
@@ -1207,7 +1207,7 @@
       "friendly_name": "Synthetic interface.scalar.unresolved.healthy.false"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unresolved_healthy_false",
+    "entity_id": "sensor.prisma_interface_scalar_unresolved_healthy_false",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unresolved.healthy.false"
@@ -1218,7 +1218,7 @@
       "unit_of_measurement": "W"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unresolved_healthy_number",
+    "entity_id": "sensor.prisma_interface_scalar_unresolved_healthy_number",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unresolved.healthy.number"
@@ -1228,7 +1228,7 @@
       "friendly_name": "Synthetic interface.scalar.unresolved.healthy.text"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unresolved_healthy_text",
+    "entity_id": "sensor.prisma_interface_scalar_unresolved_healthy_text",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unresolved.healthy.text"
@@ -1238,7 +1238,7 @@
       "friendly_name": "Synthetic interface.scalar.unresolved.healthy.timestamp"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unresolved_healthy_timestamp",
+    "entity_id": "sensor.prisma_interface_scalar_unresolved_healthy_timestamp",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unresolved.healthy.timestamp"
@@ -1248,7 +1248,7 @@
       "friendly_name": "Synthetic interface.scalar.unresolved.healthy.true"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_unresolved_healthy_true",
+    "entity_id": "sensor.prisma_interface_scalar_unresolved_healthy_true",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.unresolved.healthy.true"
@@ -1258,7 +1258,7 @@
       "friendly_name": "Synthetic interface.scalar.valid.degraded.enum"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_valid_degraded_enum",
+    "entity_id": "sensor.prisma_interface_scalar_valid_degraded_enum",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.valid.degraded.enum"
@@ -1268,7 +1268,7 @@
       "friendly_name": "Synthetic interface.scalar.valid.degraded.false"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_valid_degraded_false",
+    "entity_id": "sensor.prisma_interface_scalar_valid_degraded_false",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.valid.degraded.false"
@@ -1279,7 +1279,7 @@
       "unit_of_measurement": "W"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_valid_degraded_number",
+    "entity_id": "sensor.prisma_interface_scalar_valid_degraded_number",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.valid.degraded.number"
@@ -1289,7 +1289,7 @@
       "friendly_name": "Synthetic interface.scalar.valid.degraded.text"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_valid_degraded_text",
+    "entity_id": "sensor.prisma_interface_scalar_valid_degraded_text",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.valid.degraded.text"
@@ -1299,7 +1299,7 @@
       "friendly_name": "Synthetic interface.scalar.valid.degraded.timestamp"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_valid_degraded_timestamp",
+    "entity_id": "sensor.prisma_interface_scalar_valid_degraded_timestamp",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.valid.degraded.timestamp"
@@ -1309,7 +1309,7 @@
       "friendly_name": "Synthetic interface.scalar.valid.degraded.true"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_valid_degraded_true",
+    "entity_id": "sensor.prisma_interface_scalar_valid_degraded_true",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.valid.degraded.true"
@@ -1319,7 +1319,7 @@
       "friendly_name": "Synthetic interface.scalar.valid.healthy.enum"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_valid_healthy_enum",
+    "entity_id": "sensor.prisma_interface_scalar_valid_healthy_enum",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.valid.healthy.enum"
@@ -1329,7 +1329,7 @@
       "friendly_name": "Synthetic interface.scalar.valid.healthy.false"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_valid_healthy_false",
+    "entity_id": "sensor.prisma_interface_scalar_valid_healthy_false",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.valid.healthy.false"
@@ -1340,7 +1340,7 @@
       "unit_of_measurement": "W"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_valid_healthy_number",
+    "entity_id": "sensor.prisma_interface_scalar_valid_healthy_number",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.valid.healthy.number"
@@ -1350,7 +1350,7 @@
       "friendly_name": "Synthetic interface.scalar.valid.healthy.text"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_valid_healthy_text",
+    "entity_id": "sensor.prisma_interface_scalar_valid_healthy_text",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.valid.healthy.text"
@@ -1360,7 +1360,7 @@
       "friendly_name": "Synthetic interface.scalar.valid.healthy.timestamp"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_valid_healthy_timestamp",
+    "entity_id": "sensor.prisma_interface_scalar_valid_healthy_timestamp",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.valid.healthy.timestamp"
@@ -1370,7 +1370,7 @@
       "friendly_name": "Synthetic interface.scalar.valid.healthy.true"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_scalar_valid_healthy_true",
+    "entity_id": "sensor.prisma_interface_scalar_valid_healthy_true",
     "state": "unavailable",
     "suggested_display_precision": null,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.scalar.valid.healthy.true"
@@ -1381,7 +1381,7 @@
       "unit_of_measurement": "°C"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u0",
+    "entity_id": "sensor.prisma_interface_unit_u0",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u0"
@@ -1392,7 +1392,7 @@
       "unit_of_measurement": "°F"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u1",
+    "entity_id": "sensor.prisma_interface_unit_u1",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u1"
@@ -1403,7 +1403,7 @@
       "unit_of_measurement": "min"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u10",
+    "entity_id": "sensor.prisma_interface_unit_u10",
     "state": "unavailable",
     "suggested_display_precision": 0,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u10"
@@ -1414,7 +1414,7 @@
       "unit_of_measurement": "W"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u11",
+    "entity_id": "sensor.prisma_interface_unit_u11",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u11"
@@ -1425,7 +1425,7 @@
       "unit_of_measurement": "Wh"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u12",
+    "entity_id": "sensor.prisma_interface_unit_u12",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u12"
@@ -1436,7 +1436,7 @@
       "unit_of_measurement": "h"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u13",
+    "entity_id": "sensor.prisma_interface_unit_u13",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u13"
@@ -1447,7 +1447,7 @@
       "unit_of_measurement": "m/s"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u14",
+    "entity_id": "sensor.prisma_interface_unit_u14",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u14"
@@ -1458,7 +1458,7 @@
       "unit_of_measurement": "km/h"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u15",
+    "entity_id": "sensor.prisma_interface_unit_u15",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u15"
@@ -1469,7 +1469,7 @@
       "unit_of_measurement": "mm"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u16",
+    "entity_id": "sensor.prisma_interface_unit_u16",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u16"
@@ -1480,7 +1480,7 @@
       "unit_of_measurement": "hPa"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u17",
+    "entity_id": "sensor.prisma_interface_unit_u17",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u17"
@@ -1491,7 +1491,7 @@
       "unit_of_measurement": "dB"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u18",
+    "entity_id": "sensor.prisma_interface_unit_u18",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u18"
@@ -1502,7 +1502,7 @@
       "unit_of_measurement": "kW"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u19",
+    "entity_id": "sensor.prisma_interface_unit_u19",
     "state": "unavailable",
     "suggested_display_precision": 2,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u19"
@@ -1513,7 +1513,7 @@
       "unit_of_measurement": "K"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u2",
+    "entity_id": "sensor.prisma_interface_unit_u2",
     "state": "unavailable",
     "suggested_display_precision": 1,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u2"
@@ -1524,7 +1524,7 @@
       "unit_of_measurement": "km"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u20",
+    "entity_id": "sensor.prisma_interface_unit_u20",
     "state": "unavailable",
     "suggested_display_precision": 2,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u20"
@@ -1535,7 +1535,7 @@
       "unit_of_measurement": "kWh"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u21",
+    "entity_id": "sensor.prisma_interface_unit_u21",
     "state": "unavailable",
     "suggested_display_precision": 3,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u21"
@@ -1546,7 +1546,7 @@
       "unit_of_measurement": "%"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u3",
+    "entity_id": "sensor.prisma_interface_unit_u3",
     "state": "unavailable",
     "suggested_display_precision": 0,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u3"
@@ -1557,7 +1557,7 @@
       "unit_of_measurement": "lx"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u4",
+    "entity_id": "sensor.prisma_interface_unit_u4",
     "state": "unavailable",
     "suggested_display_precision": 0,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u4"
@@ -1568,7 +1568,7 @@
       "unit_of_measurement": "lm"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u5",
+    "entity_id": "sensor.prisma_interface_unit_u5",
     "state": "unavailable",
     "suggested_display_precision": 0,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u5"
@@ -1579,7 +1579,7 @@
       "unit_of_measurement": "m"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u6",
+    "entity_id": "sensor.prisma_interface_unit_u6",
     "state": "unavailable",
     "suggested_display_precision": 0,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u6"
@@ -1590,7 +1590,7 @@
       "unit_of_measurement": "Pa"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u7",
+    "entity_id": "sensor.prisma_interface_unit_u7",
     "state": "unavailable",
     "suggested_display_precision": 0,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u7"
@@ -1601,7 +1601,7 @@
       "unit_of_measurement": "°"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u8",
+    "entity_id": "sensor.prisma_interface_unit_u8",
     "state": "unavailable",
     "suggested_display_precision": 0,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u8"
@@ -1612,7 +1612,7 @@
       "unit_of_measurement": "s"
     },
     "available": false,
-    "entity_id": "sensor.wuschel_interface_unit_u9",
+    "entity_id": "sensor.prisma_interface_unit_u9",
     "state": "unavailable",
     "suggested_display_precision": 0,
     "unique_id": "00000000-0000-4000-8000-000000000001:interface.unit.u9"

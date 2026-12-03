@@ -19,16 +19,15 @@ Sie werden mit der späteren Versionsänderung eingecheckt.
 
 ## Inventar
 
-Basis ist [`main` bei `c3d59206`](https://github.com/Levtos/wuschel/tree/c3d59206ee5f88cfe20cfdf7422caa5ffdee7ed8).
+Basis ist [`main` nach b40 bei `4440b16`](https://github.com/Levtos/wuschel/tree/4440b16e677e4abc9b160c4637be17ceea91d84b).
 Die Zählung erfasst jede Übereinstimmung von `wuschel` ohne Beachtung der
-Großschreibung in versionierten Texten (1.800) und separat in versionierten
+Großschreibung in versionierten Texten (1.822) und separat in versionierten
 Dateipfaden (16). Mehrere Treffer auf derselben Zeile zählen einzeln. Generierte
 Build-Ausgaben, Binärinhalte, Tags und Installationsdaten liegen außerhalb der
 Zählung. Die Zuordnung ist eine Arbeitsaufnahme nach Fundkontext. Die
-Ausnahmeliste für CI wird später je Literal und Fundstelle geprüft. Nach dem
-b40-Merge ist die Zählung auf dem Bau-Stand zu wiederholen, einschließlich neuer,
-verschobener und gelöschter Texte. Auch wenn ein Bereich null Treffer hat, bleiben
-seine technischen Schnittstellen Teil des Übernahmetests.
+Ausnahmeliste für CI wird je Pfad und Literal geprüft. Gegenüber dem
+Design-Stand kamen 22 Fundstellen im Design und in der Releasehistorie hinzu.
+Sie bleiben als historische und technische Belege erhalten.
 
 | Bereich | Umbenennen | Bewusst behalten | Alias / Übergang | Beispiel und Behandlung |
 |---|---:|---:|---:|---|
@@ -40,10 +39,10 @@ seine technischen Schnittstellen Teil des Übernahmetests.
 | PostgreSQL und Client-Kennungen | 0 | 7 | 0 | `wuschel/config.yaml`, `src/core_contracts/setup.py`, `work_worker.py`. Datenbank- und Rollen-Defaults, tatsächliche Verbindungsparameter einschließlich TLS und technische `application_name`-Werte bleiben. |
 | Umgebungsvariablen | 0 | 29 | 0 | `frontend/src/e2e.test.tsx`, `docs/ha-interface.md`. Bestehende `WUSCHEL_*`-Schalter, etwa für E2E und Vertragsaufzeichnung, bleiben als Werkzeug-Schnittstelle. |
 | Dateipfade und Host-Erkennung | 0 | 33 | 0 | `wuschel/rootfs/entrypoint.sh`, `frontend/public/herde/`, `src/core_contracts/app.py`. App-Ordner, interne Asset-Dateinamen, Pfade im Container und Ingress-Host-Erkennung bleiben. |
-| Doku und Releasehistorie | 111 | 634 | 7 | `README.md`, `docs/naming.md`, `docs/ha-interface.md`, beide CHANGELOG-Dateien. Laufende Anleitungen und neue Betreffzeilen verwenden Prisma. Historische ADRs, Alpha-/Beta-Belege, technische Namen und Links behalten ihren Kontext. Die Schnittstellenspezifikation erhält Prisma-Beispiele und den Übergangshinweis. |
+| Doku und Releasehistorie | 111 | 656 | 7 | `README.md`, `docs/naming.md`, `docs/ha-interface.md`, beide CHANGELOG-Dateien. Laufende Anleitungen und neue Betreffzeilen verwenden Prisma. Historische ADRs, Alpha-/Beta-Belege, technische Namen und Links behalten ihren Kontext. Die Schnittstellenspezifikation erhält Prisma-Beispiele und den Übergangshinweis. |
 | CI und Werkzeuge | 2 | 40 | 0 | `.github/workflows/ci.yml`, `dev/release_ci.py`, `dev/workbench_demo.py`. Demo-Anzeige ändern. App-Staging und Paket-/Image-Pfade bleiben. Die neue Textprüfung ist statisch. |
 | Tests und Fixtures | 7 | 51 | 635 | `tests/test_bridge_kernel.py`, `tests/fixtures/ha_interface/connected.json`. Neue Oberflächenerwartungen verwenden Prisma. Registry-Übergang und stabile Formate haben getrennte Erwartungen. Die alten Sensor-IDs bleiben als Eingabe für den Migrationsnachweis. |
-| **Summe** | **313** | **858** | **645** | **1.816** Treffer. |
+| **Summe** | **313** | **880** | **645** | **1.838** Treffer. |
 
 ## Technische Identitäten
 

@@ -1,7 +1,7 @@
-name: Wuschel
+name: Prisma
 version: 1.0.0b40
 slug: wuschel
-description: Wuschel – Verträge verständlich anlegen und verwalten
+description: Prisma – Verträge verständlich anlegen und verwalten
 url: https://github.com/Levtos/wuschel
 arch: [amd64]
 startup: services

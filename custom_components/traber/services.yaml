@@ -1,10 +1,10 @@
 send_command:
-  name: Befehl an Wuschel senden
-  description: Sendet einen einzelnen Befehl an die verbundene Wuschel-Installation. Ohne Verbindung wird nichts vorgemerkt. Jeder neue Tastendruck braucht eine neue oder keine Anfrage-ID.
+  name: Befehl an Prisma senden
+  description: Sendet einen einzelnen Befehl an die verbundene Prisma-Installation. Ohne Verbindung wird nichts vorgemerkt. Jeder neue Tastendruck braucht eine neue oder keine Anfrage-ID.
   fields:
     contract_id:
       name: Vertrag
-      description: Technische Kennung des Vertrags in Wuschel.
+      description: Technische Kennung des Vertrags in Prisma.
       required: true
       selector:
         text:
@@ -27,7 +27,7 @@ send_command:
 
 register_context:
   name: Schaltung anmelden
-  description: Meldet eine ausgeführte HA-Aktion bei Wuschel an. Die Kennung gehört zur beauftragenden Steuerung.
+  description: Meldet eine ausgeführte HA-Aktion bei Prisma an. Die Kennung gehört zur beauftragenden Steuerung.
   fields:
     context_id:
       name: HA-Kontext-ID
@@ -37,7 +37,7 @@ register_context:
         text:
     producer_id:
       name: Erzeugerkennung
-      description: Kennung der in Wuschel übernommenen Steuerung.
+      description: Kennung der in Prisma übernommenen Steuerung.
       required: true
       selector:
         text:

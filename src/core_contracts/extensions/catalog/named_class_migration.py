@@ -411,7 +411,7 @@ def projection_changes(runtime: Any, before: Any, after: Any) -> list[dict[str, 
     return [
         {
             "contract_id": key,
-            "entity_id": "sensor.wuschel_" + re.sub(r"[^a-z0-9_]+", "_", key.casefold()),
+            "entity_id": "sensor.prisma_" + re.sub(r"[^a-z0-9_]+", "_", key.casefold()),
             "unique_id": f"{runtime.installation_id}:{key}",
             "primary_field": primary,
             "old_fields": old.get(key, (None, []))[1],
@@ -870,7 +870,7 @@ def package_from_snapshot(
         "format": "wuschel.configuration",
         "format_version": package_format(config.config_schema_version),
         "scope": "configuration",
-        "producer": {"name": "Wuschel", "version": __version__},
+        "producer": {"name": "Prisma", "version": __version__},
         "config": document,
         "editorial": editorial,
         "catalog_contents": [],

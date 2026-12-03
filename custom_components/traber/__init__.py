@@ -8,6 +8,8 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.core import SupportsResponse, callback
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import (
     async_track_state_change_event,
     async_track_state_report_event,
@@ -22,10 +24,38 @@ from .service_channel import OPERATIONS, ServiceChannel
 from .source_metadata import refresh_action, source_metadata
 
 DOMAIN = "traber"
+PRISMA_ENTITY_IDS = "prisma_entity_ids"
 HA_EPOCH_ID = str(uuid4())
 VERSION = json.loads(Path(__file__).with_name("manifest.json").read_text(encoding="utf-8"))[
     "version"
 ]
+
+
+@callback
+def async_migrate_prisma_entity_ids(hass, config_entry):
+    registry = er.async_get(hass)
+    for entry in er.async_entries_for_config_entry(registry, config_entry.entry_id):
+        domain, _, object_id = entry.entity_id.partition(".")
+        if entry.platform != DOMAIN or not object_id.startswith("wuschel_"):
+            continue
+        target = f"{domain}.prisma_{object_id.removeprefix('wuschel_')}"
+        issue_id = f"prisma_entity_id_conflict_{entry.id}"
+        if registry.async_get(target) is not None or not hass.states.async_available(target):
+            ir.async_create_issue(
+                hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="prisma_entity_id_conflict",
+                translation_placeholders={
+                    "old_entity_id": entry.entity_id,
+                    "new_entity_id": target,
+                },
+            )
+            continue
+        registry.async_update_entity(entry.entity_id, new_entity_id=target)
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
 
 
 async def async_setup_entry(hass, entry):
@@ -150,6 +180,7 @@ async def async_setup_entry(hass, entry):
                     "area_metadata",
                     "contract_projection",
                     "contract_projection_fields",
+                    PRISMA_ENTITY_IDS,
                     "command_ingress_v1",
                     FEATURE,
                 ]
@@ -276,6 +307,7 @@ async def async_setup_entry(hass, entry):
             vol.Required("protocol_version"): int,
             vol.Required("entity_ids"): [str],
             vol.Optional("report_entity_ids"): [str],
+            vol.Optional(PRISMA_ENTITY_IDS): bool,
         }
     )
     @websocket_api.require_admin
@@ -288,6 +320,13 @@ async def async_setup_entry(hass, entry):
         ):
             connection.send_error(msg["id"], "unsupported_protocol", "Bridge protocol 1 required")
             return
+        if msg.get(PRISMA_ENTITY_IDS):
+            channel = channels.get(id(connection))
+            if msg["protocol_version"] != 2 or channel is None or not channel.installation_id:
+                connection.send_error(msg["id"], "invalid_arguments", "Installation ID required")
+                return
+            async_migrate_prisma_entity_ids(hass, entry)
+            projection.entity_prefix = "prisma"
         entities = tuple(dict.fromkeys(msg["entity_ids"]))
         reports = tuple(
             entity for entity in msg.get("report_entity_ids", entities) if entity in entities

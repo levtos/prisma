@@ -89,7 +89,7 @@ export default function ImportExportPage() {
   const backup = async () => { setBusy(true); setError(''); try {
     const data = await apiText('portable/export', { method: 'POST', body: { expected_active_revision: active.data?.revision ?? 0,
       ...(scope === 'draft' && doc.draft ? { draft_id: doc.draft.draft_id, draft_version: doc.draft.draft_version } : {}) } });
-    downloadText(`wuschel-${new Date().toISOString().slice(0, 10)}.json`, data); setBackingUp(false);
+    downloadText(`prisma-${new Date().toISOString().slice(0, 10)}.json`, data); setBackingUp(false);
   } catch (failure) { setError(describeError(failure)); } finally { setBusy(false); } };
   return <>
     <PageHeader title={t('alpha10.transfer.title')} description={t('alpha10.transfer.description')} actions={<Button variant="primary" disabled={!active.data && !doc.draft} onClick={() => { setScope(active.data ? 'active' : 'draft'); setBackingUp(true); }}>{t('alpha9.actions.backup')}</Button>} />

@@ -417,7 +417,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     const start = await screen.findByRole('button', { name: 'Ablauf neu starten' }, { timeout: 65_000 });
     await waitFor(() => expect(start).toBeEnabled(), { timeout: 65_000 }); await user.click(start);
     const confirmation = await screen.findByRole('dialog', { name: 'Ablauf neu starten' });
-    expect(within(confirmation).getByText(/Externe Automationen sind Wuschel nicht vollständig bekannt/)).toBeVisible();
+    expect(within(confirmation).getByText(/Externe Automationen sind Prisma nicht vollständig bekannt/)).toBeVisible();
     await user.type(within(confirmation).getByLabelText('Warum startest du den Ablauf neu?'), 'Isolierter Engine-Test');
     await user.click(within(confirmation).getByRole('checkbox', { name: /Ich habe die Auswirkungen geprüft/ }));
     await user.click(within(confirmation).getByRole('button', { name: 'Jetzt manuell neu starten' }));
