@@ -1,9 +1,4 @@
 [
-  {"path": "frontend/src/i18n/de.json", "literal": "Levtos/wuschel", "reason": "The existing repository is still the source for HACS."},
-  {"path": "custom_components/traber/__init__.py", "literal": "\"wuschel_\"", "reason": "The registry migration recognizes existing Beta entity IDs."},
-  {"path": "custom_components/traber/__init__.py", "literal": "'wuschel_'", "reason": "The registry migration removes the Beta prefix."},
-  {"path": "custom_components/traber/projection.py", "literal": "\"wuschel\"", "reason": "The bridge keeps the Beta prefix until the App signals the capability."},
-  {"path": "custom_components/traber/service_channel.py", "literal": "wuschel_", "reason": "Persistent notification identifiers are shared with the App."},
   {"path": "src/core_contracts/__init__.py", "literal": "\"wuschel\"", "reason": "Installed Python distribution name."},
   {"path": "src/core_contracts/app.py", "literal": "_wuschel", "reason": "Supervisor Ingress hostname suffix."},
   {"path": "src/core_contracts/extensions/catalog/named_class_migration.py", "literal": "wuschel.configuration", "reason": "Portable configuration format identifier."},

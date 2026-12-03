@@ -18,8 +18,8 @@ def api(path):
 
 
 def verify(run, jobs, proof, tree, tested_tree):
-    assert run["repository"]["full_name"].lower() == "levtos/wuschel", "Wrong CI repository"
-    assert run["head_repository"]["full_name"].lower() == "levtos/wuschel", (
+    assert run["repository"]["full_name"].lower() == "levtos/prisma", "Wrong CI repository"
+    assert run["head_repository"]["full_name"].lower() == "levtos/prisma", (
         "Fork CI is not publishable"
     )
     assert run["path"] == ".github/workflows/ci.yml", "Wrong CI workflow"
@@ -74,9 +74,9 @@ def main():
     parser.add_argument("--run-id", required=True, type=int)
     parser.add_argument("--proof", required=True, type=Path)
     args = parser.parse_args()
-    run = api(f"repos/levtos/wuschel/actions/runs/{args.run_id}")
+    run = api(f"repos/levtos/prisma/actions/runs/{args.run_id}")
     proof = json.loads(args.proof.read_text())
-    jobs = api(f"repos/levtos/wuschel/actions/runs/{args.run_id}/jobs?filter=latest&per_page=100")[
+    jobs = api(f"repos/levtos/prisma/actions/runs/{args.run_id}/jobs?filter=latest&per_page=100")[
         "jobs"
     ]
     # A PR run's head_sha can differ from GITHUB_SHA (the tested synthetic merge).

@@ -91,12 +91,12 @@ Sekunde. Der maximale Schleifenverzug betrug 498 ms. Die Ende-zu-Ende-p95 lag be
 2.377 ms, die p95 für `observation_block` bei 268 ms und die p95 für `tick` bei 5,3 ms.
 Der Hauptprozess benötigte im Mittel 0,162 CPU-Kerne über den gesamten Probelauf.
 Klassen-Umzug, TC-Abgleich, Verlaufsabfrage, Verarbeiter-Ausfall und Abbruch waren
-Teil des Probelaufs. [Linux-Probelauf](https://github.com/levtos/wuschel/actions/runs/46071647804)
+Teil des Probelaufs. [Linux-Probelauf](https://github.com/levtos/prisma/actions/runs/46071647804)
 
 Der 60-Minuten-Versuch stoppte während der Aktivierung mit
 `409 active_revision_conflict`. Die Beobachtungen hatten den Stand für die
 Aktivierung fortgeschrieben. Die aktive Registerrevision war gleich geblieben.
-[Dauertestversuch](https://github.com/levtos/wuschel/actions/runs/46071981207)
+[Dauertestversuch](https://github.com/levtos/prisma/actions/runs/46071981207)
 
 In einem längeren Probelauf mit doppeltem Bestand wurde die bestehende Aktivierung
 nach diesem Konflikt direkt im seriellen Schreiber ausgeführt. Dabei lag der
@@ -105,8 +105,8 @@ Das zugehörige Aktivierungsfenster dauerte rund 15,5 s. Traber hielt die Verbin
 Der Test konnte **20 von 21** erwarteten geschützten Ereignissen in Reihenfolge
 nachweisen und lief beim Warten auf das fehlende Ereignis in einen Zeitablauf.
 Der Ausweichpfad ist aus A2c entfernt. Die Aktivierung unter laufender Wahrheit
-ist in [#186](https://github.com/levtos/wuschel/issues/186) erfasst.
-[Probelauf mit Aktivierung im Schreiber](https://github.com/levtos/wuschel/actions/runs/46072658958)
+ist in [#186](https://github.com/levtos/prisma/issues/186) erfasst.
+[Probelauf mit Aktivierung im Schreiber](https://github.com/levtos/prisma/actions/runs/46072658958)
 
 Der gezielte Regressionstest stellt das 21. geschützte Ereignis während der
 Aktivierung in die Warteschlange. Die alte Revisionsprüfung verwarf es beim
@@ -118,4 +118,4 @@ Traber-Verbindung.
 Die freigegebene Doppel-Abnahme misst Registeraktivierung und Rollback separat.
 Die 1-s-Grenze gilt außerhalb dieser Fenster. Reihenfolge, Ereigniserhalt und
 eine durchgehende Traber-Verbindung gelten über die gesamte Abnahme.
-[Messbericht und Freigabe im Issue](https://github.com/levtos/wuschel/issues/180)
+[Messbericht und Freigabe im Issue](https://github.com/levtos/prisma/issues/180)

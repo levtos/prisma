@@ -3,7 +3,7 @@
 # Alpha 10 — Design zur Review (Teil A1)
 
 20.10.2026 · Agent: `agent:codex`. **A1 dokumentiert; A2 und B gesperrt.**
-Verbindlicher Auftrag: Benni, Alpha 10; [wuschel#24](https://github.com/Levtos/wuschel/issues/24)
+Verbindlicher Auftrag: Benni, Alpha 10; [wuschel#24](https://github.com/Levtos/prisma/issues/24)
 und [control#60](https://github.com/Levtos/control/issues/60).
 Ein Branch `agent/codex-alpha10-wuschel`, ein gemeinsamer Draft-PR in Wuschel,
 Block-Commits; ergänzender Draft-PR in Control. Beide bleiben zur Review offen.

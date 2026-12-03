@@ -1,11 +1,11 @@
 # Objektweises Speichern in Wuschel b38
 
-Technischer Entwurf zur Durchsicht für [Wuschel #208](https://github.com/Levtos/wuschel/issues/208)
-und die [Ergänzung vom 29.11.2026](https://github.com/Levtos/wuschel/issues/208#issuecomment-7262925188).
+Technischer Entwurf zur Durchsicht für [Wuschel #208](https://github.com/Levtos/prisma/issues/208)
+und die [Ergänzung vom 29.11.2026](https://github.com/Levtos/prisma/issues/208#issuecomment-7262925188).
 Maßgeblich sind [ADR 0035](../adr/0035-objektweises-speichern.md) und der
 serielle Wahrheitsschreiber aus [ADR 0034](../adr/0034-wahrheit-hat-vorfahrt.md).
 Die PRs bauen aufeinander auf und münden in eine gemeinsame Wuschel-Beta.
-Die [Präzisierung zur Skalierung](https://github.com/Levtos/wuschel/issues/208#issuecomment-7262973100)
+Die [Präzisierung zur Skalierung](https://github.com/Levtos/prisma/issues/208#issuecomment-7262973100)
 legt die Lese- und Schreibnachweise für alle Schritte fest.
 
 ## 1. Zeilen und Startmigration
@@ -203,5 +203,5 @@ auf ausdrücklichen Klick im dafür vorgesehenen Auftragszustand ab.
 - **Veröffentlichung.** Volle CI und Claude-Durchsicht des Endstands vor
   Image-Publikation und Store-Promotion. Der Versions-PR enthält den
   vollständigen b38-Changelog. Nach der veröffentlichten Beta prüft Benni
-  die Umstellung und den laufenden Betrieb. [Prisma RC1](https://github.com/Levtos/wuschel/issues/181)
+  die Umstellung und den laufenden Betrieb. [Prisma RC1](https://github.com/Levtos/prisma/issues/181)
   folgt auf dem live geprüften Wuschel-Stand.

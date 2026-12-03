@@ -235,3 +235,23 @@ Die Engine entscheidet, wie sie auf eine solche Korrektur reagiert.
 Integrationen, die ihre Schaltungen nicht anmelden. Die originale HA-`user_id`
 bleibt im geschützten Prisma-Beleg. Der HA-Kontext enthält keine Angabe zum
 bedienenden Gerät.
+
+## Gemeinsame Tests mit Traber
+
+Der Integrationscode und die HA-Kerneltests liegen in [Levtos/traber](https://github.com/Levtos/traber).
+Die Prisma-CI testet die App mit dem in `.github/workflows/ci.yml` gepinnten
+Traber-Tag. Die gemischten Projektionstests lesen den Integrationscode aus
+`.traber`. Für den HA-Kerneljob kopiert die CI die Komponente, die Kerneltests
+und ihre Fixtures aus demselben Checkout in die Testumgebung. Die Traber-CI
+testet ihren aktuellen Stand mit einer fest gepinnten Prisma-Revision.
+
+Für lokale Projektionstests den in der CI eingetragenen Tag als `.traber` im
+Prisma-Arbeitsverzeichnis auschecken. Für den HA-Kernel zusätzlich die Schritte
+im CI-Job `ha-bridge` ausführen.
+
+Bei einer kompatiblen Schnittstellenänderung zuerst die empfangende Seite so
+erweitern, dass beide Stände zusammenarbeiten. Beide PRs verlinken, beide
+Update-Reihenfolgen mit den Vertrags- und Aushandlungstests abdecken und nach
+Merge bzw. Release die Gegenseite auf die neue Prisma-Revision oder den neuen
+Traber-Tag pinnen. Eine inkompatible Änderung braucht eine neue
+Schnittstellenversion und eine eigene Entscheidung.

@@ -20,6 +20,7 @@ from core_contracts.persistence import MemoryStore, PostgresStore
 from core_contracts.rules.catalog_models import CatalogWrite
 from core_contracts.runtime import Runtime
 from dev.fake_ha import FakeHA
+from tests.traber_checkout import TRABER_COMPONENT
 
 from .conftest import activate
 
@@ -172,10 +173,9 @@ async def wait_for(predicate, seconds=10):
 
 def projection_cache():
     import importlib.util
-    from pathlib import Path
 
     spec = importlib.util.spec_from_file_location(
-        "synthetic_projection", Path(__file__).parents[1] / "custom_components/traber/projection.py"
+        "synthetic_projection", TRABER_COMPONENT / "projection.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

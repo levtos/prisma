@@ -20,7 +20,7 @@ except ImportError:
     from release_version import candidate
 
 ROOT = Path(__file__).resolve().parents[1]
-REPOSITORY = "levtos/wuschel"
+REPOSITORY = "levtos/prisma"
 SOURCE = "https://github.com/" + REPOSITORY
 ARCHITECTURES = {"amd64": "amd64"}
 

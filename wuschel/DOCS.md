@@ -3,13 +3,13 @@
 Entwicklungsstand: App mit Standardoptionen starten und Weboberfläche über
 Home Assistant öffnen. Der First-Run-Wizard bleibt ohne Datenbank erreichbar.
 Anleitung, sichere Konfigurationsautorität und offener HACS-Bridge-Release-Blocker:
-[First Run](https://github.com/Levtos/wuschel/blob/main/docs/first-run.md).
+[First Run](https://github.com/Levtos/prisma/blob/main/docs/first-run.md).
 Vorhandene Alpha-Installationen behalten ihre Supervisor-DB-Konfiguration,
 bis eine neue Verbindung ausdrücklich im Wizard übernommen wird.
 
 Nur generische Plattform und synthetische TEST-Fixtures. Keine produktiven
 Domain-Contracts oder Consumer-Migration. Betrieb, Identität, Tokens und
-Backup/Restore: [Operations](https://github.com/Levtos/wuschel/blob/main/docs/operations.md).
+Backup/Restore: [Operations](https://github.com/Levtos/prisma/blob/main/docs/operations.md).
 
 Eine eigene Datenbank auf **PostgreSQL 14 oder neuer** und die Thin HA I/O Bridge
 sind erforderlich. Der Writer setzt `idle_session_timeout` (erst ab PostgreSQL 14).
@@ -29,7 +29,7 @@ Details zu Ingress, Health und WebSocket stehen in Operations.
 Die Installation aus diesem Repository setzt öffentlich lesbare Images unter
 `ghcr.io/levtos/{arch}-wuschel:1.0.0a7` voraus. Ein erfolgreicher Build
 beweist noch keine Veröffentlichung. Ablauf, mögliche GHCR-Freigabe und
-anonyme Pull-Prüfung: [Veröffentlichung](https://github.com/Levtos/wuschel/blob/main/docs/publishing.md).
+anonyme Pull-Prüfung: [Veröffentlichung](https://github.com/Levtos/prisma/blob/main/docs/publishing.md).
 
 Supervisor-/Live-Abnahme erfolgt separat durch Benni.
 

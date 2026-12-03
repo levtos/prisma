@@ -4,8 +4,8 @@ Core Contracts als **Supervisor-verwaltete Home-Assistant-App**: kanonische fach
 Status, Quality, Freshness, Evidence und Reasons. Dazu kommen Registry mit stabilen IDs, PostgreSQL-Persistenz,
 HA-Bridge Traber und `CoreContractsClient`.
 
-**Stand:** Release-Kandidat. Aktuelle Veröffentlichungen und Prüfnachweise stehen in den [Releases](https://github.com/levtos/wuschel/releases) und den zugehörigen Issues.
-Prisma nutzt den eigenen Supervisor-Slug `wuschel`; Traber ist die Integration
+**Stand:** Release-Kandidat. Aktuelle Veröffentlichungen und Prüfnachweise stehen in den [Releases](https://github.com/levtos/prisma/releases) und den zugehörigen Issues.
+Prisma nutzt den eigenen Supervisor-Slug `wuschel`. [Traber](https://github.com/Levtos/traber) ist die Integration
 für die HA-Anbindung mit Protokoll 2. G4-Katalogpflege und portable Konfigurations-
 pakete ergänzen die bestehenden Verträge. Alle mitgelieferten Beispiele sind synthetisch.
 Veröffentlichung und Installation folgen der jeweiligen Freigabe; die fachliche Live-Abnahme bleibt bei Benni.
@@ -23,6 +23,7 @@ Veröffentlichung und Installation folgen der jeweiligen Freigabe; die fachliche
 - [First-Run-Wizard, DB-Provisionierung und offene Bridge-Grenze](docs/first-run.md)
 - [Betrieb, Installation und Backup/Restore](docs/operations.md)
 - [API und Python-Client](docs/api.md)
+- [HA-Schnittstelle v1 und gemeinsame Tests](docs/ha-interface.md)
 - [Wiederverwendungsanalyse](docs/platform-alpha1/reuse-analysis.md)
 - [Technische Auslegungen](docs/platform-alpha1/deviations.md)
 - [Build-Time Verification](docs/platform-alpha1/build-time-verification.md)

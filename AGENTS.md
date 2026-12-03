@@ -1,4 +1,4 @@
-# Wuschel
+# Prisma
 
 Follow the binding [working rules for agents](https://github.com/Levtos/control/blob/main/docs/workflow/working-rules.md),
 the [Codex bootstrap](https://github.com/Levtos/control/blob/main/docs/workflow/codex-bootstrap.md)
@@ -7,7 +7,7 @@ and ADR 0002. The assignment is the GitHub Issue named by Benni; it states size 
 At the beginning of each new agent session, load the current canonical working
 rules and the active Issue contract. For resumed work, verify and use the last
 checkpoint instead of rereading entire historical threads. Apply the central
-context, focused-test, CI-waiting and scope rules; this file adds only Wuschel-
+context, focused-test, CI-waiting and scope rules; this file adds only Prisma-
 specific safeguards. If the central rules cannot be accessed, do not assume an
 outdated cached copy is current; report the limitation before implementing.
 
@@ -24,7 +24,6 @@ Repository-specific:
 - Never commit real media titles, private data, MQTT addresses of the live system, or secrets.
 - Never call tools that return the Wuschel app options (they contain secrets).
 - The legacy integration `benni_core_contracts` is not touched.
-- Before pushing any change to `custom_components/traber/` or `tests/test_bridge_kernel.py`, run the HA-kernel test locally with the exact Python/package versions from the `ha-bridge` CI job. It must pass before push; on Windows use the venv's `Scripts/python.exe` equivalent.
 
 ## Wo liegt was
 
@@ -40,7 +39,7 @@ Repository-specific:
 - `slots.py`: Steckplätze; `wiring.py` meldet die Kartuschen ausdrücklich an.
 - Steckplätze: Vorgänge/Haken, RULES, PARAMETER_MODELS, SOURCE_PROFILES, ROUTES,
   PORTABLE, VALIDATION, AUTHORING; Kern importiert keine Kartusche.
-- `client/`, `custom_components/traber/`: Clientvertrag und HA-Integration.
+- `client/`: Clientvertrag. Die HA-Integration liegt in [Levtos/traber](https://github.com/Levtos/traber).
 - `frontend/`: deutsche Oberfläche; `wuschel/`: HA-App-Verpackung.
 - `tests/areas.json`: Testzuordnung; `dev/area_map.py`: manuelle CI-Neumessung.
 - Lokal: `uv run python dev/area_tests.py --changed origin/b26` für b26-Arbeit;

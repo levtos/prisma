@@ -3,16 +3,16 @@
 import asyncio
 import importlib.util
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from uuid import uuid4
 
 import pytest
 
 from core_contracts.clock import SystemClock
+from tests.traber_checkout import TRABER_COMPONENT
 
 spec = importlib.util.spec_from_file_location(
     "traber_command_ingress",
-    Path(__file__).parents[1] / "custom_components/traber/command_ingress.py",
+    TRABER_COMPONENT / "command_ingress.py",
 )
 assert spec and spec.loader
 module = importlib.util.module_from_spec(spec)

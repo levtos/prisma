@@ -16,8 +16,8 @@ def ci():
     run = {
         "id": 9,
         "run_attempt": 1,
-        "repository": {"full_name": "levtos/wuschel"},
-        "head_repository": {"full_name": "levtos/wuschel"},
+        "repository": {"full_name": "levtos/prisma"},
+        "head_repository": {"full_name": "levtos/prisma"},
         "path": ".github/workflows/ci.yml",
         "event": "pull_request",
         "status": "completed",
@@ -120,7 +120,7 @@ def test_store_stays_old_until_verified_promotion(tmp_path):
 
 def test_promotion_requires_exactly_the_amd64_anonymous_gate():
     run = {
-        "repository": {"full_name": "levtos/wuschel"},
+        "repository": {"full_name": "levtos/prisma"},
         "path": ".github/workflows/publish-images.yml",
         "event": "workflow_dispatch",
         "head_sha": "a" * 40,

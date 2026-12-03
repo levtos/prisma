@@ -2,7 +2,7 @@
 
 20.10.2026 · Bennis Funktionsumfang beschlossen; Format/Verfahren **A1 freigegeben für A2**.
 Bezug: [ADR 0020](0020-category-room-metadata.md),
-[0025](0025-managed-catalog.md), [#24](https://github.com/Levtos/wuschel/issues/24).
+[0025](0025-managed-catalog.md), [#24](https://github.com/Levtos/prisma/issues/24).
 
 ## Bedienung und Grenze
 

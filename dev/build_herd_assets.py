@@ -214,15 +214,6 @@ def main():
         shutil.copyfile(
             output / f"wuschel-icon-{size}.png", repo / f"frontend/public/favicon-{size}.png"
         )
-    brand = repo / "custom_components/traber/brand"
-    brand.mkdir(exist_ok=True)
-    for filename, original in {
-        "icon.png": "traber-icon-256.png",
-        "icon@2x.png": "traber-icon-512.png",
-        "logo.png": "traber-logo-1.png",
-        "logo@2x.png": "traber-logo-2.png",
-    }.items():
-        shutil.copyfile(output / original, brand / filename)
     contact = Image.new("RGB", (900, 460), "#f3f4f6")
     draw = ImageDraw.Draw(contact)
     for row, background in enumerate(("#f3f4f6", "#101820")):

@@ -99,12 +99,11 @@ entdeckter Config-Flow und noch nicht entdeckte Integration werden unterschieden
 Nicht gescannte Dateien sind über diese API nicht sichtbar: daher ausdrücklich
 „fehlt oder Neustart ausstehend“, keine erfundene Dateisystemdiagnose.
 
-Bereitstellung über HACS: nach der Repository-Umbenennung `Levtos/wuschel` als benutzerdefinierte
-Integration hinzufügen, Bridge herunterladen, nach informiertem Wartungsfenster
-HA Core neu starten. Sobald der Config-Flow erkannt wird, kann der Wizard nach
+Traber steht in [Levtos/traber](https://github.com/Levtos/traber) bereit. Die
+Installations- und Wechselanleitung steht dort im README. Sobald der Config-Flow erkannt wird, kann der Wizard nach
 ausdrücklicher Bestätigung den einzelnen leeren Bridge-Eintrag über die offizielle
 HA-Config-Flow-API anlegen. Vorhandene Einträge werden nicht geändert oder erneut
-angelegt. Alternativ „Core Contracts Bridge“ in HA hinzufügen.
+angelegt. Alternativ Traber in HA hinzufügen.
 Der Wizard verlinkt den normalen HA-Config-Flow und führt keinen Neustart aus.
 Neustart unterbricht auch die produktive Legacy vorübergehend. Nur die Domain
 `core_contracts_bridge`; niemals `benni_core_contracts` ersetzen/entladen.

@@ -1,7 +1,7 @@
 # ADR 0031 – Belegbare Wartegründe im Kern
 
 - Status: **Entwurf für Bennis A1-Review; nicht beschlossen, nicht implementiert.**
-- Datum: 22.10.2026; [Wuschel #35](https://github.com/Levtos/wuschel/issues/35).
+- Datum: 22.10.2026; [Wuschel #35](https://github.com/Levtos/prisma/issues/35).
 - Basis: `c8d4dff35048f0c69290ea500b0609e89d531a60`.
 - Ausarbeitung: [UX-A1 §9 und Testliste](../beta/ux/A1.md),
   [Konzept §7](../beta/ux/konzept-2026-10-22.md).

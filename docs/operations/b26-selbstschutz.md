@@ -1,7 +1,7 @@
 # Lastschutz und Projektionspause (b26, Schritt 3)
 
-Entschiedener Umfang: [#132](https://github.com/Levtos/wuschel/issues/132),
-auf den Betriebseinstellungen aus [#131](https://github.com/Levtos/wuschel/issues/131).
+Entschiedener Umfang: [#132](https://github.com/Levtos/prisma/issues/132),
+auf den Betriebseinstellungen aus [#131](https://github.com/Levtos/prisma/issues/131).
 Kein Release und keine Installation in diesem Schritt; Sammeldurchsicht in #135.
 
 ## Lastzustand

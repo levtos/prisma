@@ -4,7 +4,7 @@
 > in #100 ersetzt. Aktuelle Umsetzung: [P6](P6.md). Die alten Zahlen bleiben als
 > Nachweis erhalten und sind keine aktuellen Freigabekriterien.
 
-Auftrag: [#100](https://github.com/Levtos/wuschel/issues/100), `agent:codex`.
+Auftrag: [#100](https://github.com/Levtos/prisma/issues/100), `agent:codex`.
 Die Beta ist **nicht freigegeben und nicht veröffentlicht**. Kein Live-Zugriff.
 Die Umsetzung wurde nach drei erfolglosen Korrekturversuchen am Lastkriterium
 gemäß Bennis Arbeitsgrenze angehalten. Es gibt keinen weiteren automatischen

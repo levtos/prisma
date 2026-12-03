@@ -1,7 +1,7 @@
 # b14: Beobachtungen, Schlafanzeige und gezielte CI
 
-Gemeinsamer Auftrag [#68](https://github.com/levtos/wuschel/issues/68) und
-[#71](https://github.com/levtos/wuschel/issues/71), zuerst CI/Regeln, danach Produkt.
+Gemeinsamer Auftrag [#68](https://github.com/levtos/prisma/issues/68) und
+[#71](https://github.com/levtos/prisma/issues/71), zuerst CI/Regeln, danach Produkt.
 Ein Wuschel-PR und ein Release; zentrale Regeln separat in
 [control#63](https://github.com/levtos/control/pull/63).
 
@@ -79,8 +79,8 @@ gezielte Regression belegt diese bisher zufällige Reihenfolge ausdrücklich.
 | erster amd64-Bauschritt | 0:26 | 0:28 |
 | zweiter identischer Bau | entfällt | 0:06, 18 Cache-Treffer, identische Image-ID |
 
-Belege: [b13](https://github.com/levtos/wuschel/actions/runs/40480505829),
-[#68](https://github.com/levtos/wuschel/actions/runs/40488834447).
+Belege: [b13](https://github.com/levtos/prisma/actions/runs/40480505829),
+[#68](https://github.com/levtos/prisma/actions/runs/40488834447).
 Einzelne Runner-Zeiten sind keine kontrollierte Leistungsstatistik. Der neue
 Image-Job enthält zusätzlich den zweiten Bau und Identitätsvergleich; er ist
 in diesem Vergleich nicht kürzer. Der Cache-Nachweis und der entfallene ARM-Bau

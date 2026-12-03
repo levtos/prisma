@@ -32,7 +32,7 @@ Zum Vergleich: Über Importe erreicht heute fast jedes Modul 114 von 127 Testdat
 
 ## Regel für die Auswahl
 
-Ergänzung b26 ([#133](https://github.com/levtos/wuschel/issues/133)):
+Ergänzung b26 ([#133](https://github.com/levtos/prisma/issues/133)):
 Die kanonischen HA-Schnittstellenaufzeichnungen unter
 `tests/fixtures/ha_interface/` gehören zum Bereich `traber`. Ihre Änderung
 löst gemäß `dev/ci_scope.py` immer die volle CI aus.
@@ -267,7 +267,6 @@ löst gemäß `dev/ci_scope.py` immer die volle CI aus.
    "tests/test_alpha9_notifications.py",
    "tests/test_alpha9_refresh.py",
    "tests/test_alpha9_sensor_origin.py",
-   "tests/test_alpha9_service_channel.py",
    "tests/test_b20_a1_repro.py",
    "tests/test_b22_p1.py",
    "tests/test_b22_p11.py",
@@ -413,15 +412,11 @@ löst gemäß `dev/ci_scope.py` immer die volle CI aus.
  },
  "traber": {
   "paths": [
-   "custom_components/traber/",
-   "tests/ha_kernel/",
-   "tests/fixtures/ha_interface/",
    "src/core_contracts/ha_projection.py"
   ],
   "tests": [
    "tests/test_b23_projection.py",
    "tests/test_beta5_projection.py",
-   "tests/test_bridge_kernel.py",
    "tests/test_ha_projection_reconnect.py"
   ]
  },
@@ -430,8 +425,7 @@ löst gemäß `dev/ci_scope.py` immer die volle CI aus.
    "dev/",
    ".github/",
    "wuschel/",
-   "repository.yaml",
-   "hacs.json"
+   "repository.yaml"
   ],
   "tests": [
    "tests/test_beta14_ci.py",
@@ -528,7 +522,7 @@ Release-Nachweis.
 
 ### Messnachweis nach dem Umbau
 
-[Manueller Lauf 43398658896](https://github.com/levtos/wuschel/actions/runs/43398658896)
+[Manueller Lauf 43398658896](https://github.com/levtos/prisma/actions/runs/43398658896)
 auf `835937675527872b9d4a8b43dd7f6757a6bf754b`: 1.800 Tests bestanden,
 ein bestehender HA-Umgebungs-Skip, 9:06 Minuten. 979 Testfälle mit gestarteter
 Zentrale, 132 Testdateien mit gemessenen Funktionszeilen, 1.474 Grundrauschzeilen.

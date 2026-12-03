@@ -1,6 +1,6 @@
 # A1 – Benannte Katalogklassen und pflegbare Sensortypen
 
-Design zur Prüfung für [#169](https://github.com/levtos/wuschel/issues/169).
+Design zur Prüfung für [#169](https://github.com/levtos/prisma/issues/169).
 Grundlage ist Wuschel **1.0.0b30**. Erst Claude-Review und Bennis Go geben die
 Umsetzung frei. Beide Pakete bilden einen Auftrag und eine gemeinsame Beta.
 

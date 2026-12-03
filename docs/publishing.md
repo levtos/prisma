@@ -3,7 +3,7 @@
 Ab b14 wird ausschließlich **amd64 / linux/amd64** gebaut und angeboten:
 `ghcr.io/levtos/amd64-wuschel:VERSION`. Maßgeblich ist `wuschel/config.yaml`.
 Bereits veröffentlichte ARM-Images bleiben als historische Artefakte erhalten;
-sie werden nicht gelöscht. Auftrag: [#68](https://github.com/levtos/wuschel/issues/68).
+sie werden nicht gelöscht. Auftrag: [#68](https://github.com/levtos/prisma/issues/68).
 
 ## Betroffene Prüfungen und vollständiges Release-Gate
 
@@ -20,7 +20,7 @@ Der Auswahlplan steht im Job `scope` und im Quellbeleg.
 | Nur zugeordnete Backend-Bereiche (PR nach `b25`) | deren Testdateien plus Replay, Ruff/Format, Mypy strict, Importgrenzen und Abhängigkeits-/Metadatenchecks |
 | Gemeinsamer Backend-Kern oder unbekannter Backendpfad | vollständiger Satz |
 | Frontend | Frontend, Workbench-E2E, Image; bei öffentlichen Assets auch Herdenprüfung |
-| Traber-Bereich | Bereichstests/Prüfwerkzeuge plus getrennte HA-Kernel-Prüfung |
+| HA-Schnittstelle | App-Bereichstests plus HA-Kernel-Prüfung mit dem gepinnten Traber-Release |
 | Python-Client | Backend, HA-Kernel, Workbench-E2E |
 | Backendtests | Backend |
 | Release-/Build-Regeln, unbekannte Pfade | vollständiger Satz |

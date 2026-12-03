@@ -1,6 +1,6 @@
 # b26 – Oberfläche, Schritt 5
 
-Auftrag [#134](https://github.com/Levtos/wuschel/issues/134), Reihenfolge
+Auftrag [#134](https://github.com/Levtos/prisma/issues/134), Reihenfolge
 #105 → #104 → #103 → #102. Ein Umsetzungsagent, vier Commit-Blöcke,
 PR nach `b26`. Kein Release und keine Installation.
 

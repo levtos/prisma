@@ -5,9 +5,6 @@
   "noise_lines": 1550,
   "minimum_function_lines": 5,
   "retained_unmeasured_or_environment_tests": {
-    "traber": [
-      "tests/test_bridge_kernel.py"
-    ],
     "store": [
       "tests/test_b23_postgres.py",
       "tests/test_backup.py",

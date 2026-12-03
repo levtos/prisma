@@ -1,7 +1,7 @@
 # ADR 0034 – Wahrheit hat Vorfahrt
 
-- Status **Freigegeben für A2** mit den [fünf Auflagen aus dem Claude-Review](https://github.com/Levtos/wuschel/pull/182#issuecomment-7226676193)
-- Auftrag [Wuschel #180](https://github.com/Levtos/wuschel/issues/180)
+- Status **Freigegeben für A2** mit den [fünf Auflagen aus dem Claude-Review](https://github.com/Levtos/prisma/pull/182#issuecomment-7226676193)
+- Auftrag [Wuschel #180](https://github.com/Levtos/prisma/issues/180)
 - Ausgangspunkt Wuschel 1.0.0b32, Commit `baee49c`
 - Details [Betriebsentwurf und Abnahme](../operations/wahrheit-hat-vorfahrt-a1.md) und [Routen und Operationen](../operations/wahrheit-hat-vorfahrt-routen.md)
 
@@ -14,8 +14,8 @@ Stand in einem Thread und bezieht einzelne Daten über die Hauptschleife. Einige
 Pflege- und Diagnoseabfragen filtern, sortieren oder serialisieren dort sogar
 direkt. Bei Schutzbetrieb kann `operations/wait` mit einem Fehler abbrechen.
 Der HA-Adapter verlängert in diesem Zustand das Sendeintervall der Projektion.
-Die Auswirkungen sind in [#180](https://github.com/Levtos/wuschel/issues/180)
-mit Bezug auf [#167](https://github.com/Levtos/wuschel/issues/167) belegt.
+Die Auswirkungen sind in [#180](https://github.com/Levtos/prisma/issues/180)
+mit Bezug auf [#167](https://github.com/Levtos/prisma/issues/167) belegt.
 
 ## Entscheidung
 
@@ -60,7 +60,7 @@ Haltezeit und die Aufträge.
 
 Verträge und Fachlogik gelten weiter. HA-Schnittstelle v1 bleibt eingefroren.
 Betriebsangaben können additiv hinzukommen. Traber bleibt rückwärtskompatibel.
-Die App heißt in dieser Beta Wuschel. [Prisma #181](https://github.com/Levtos/wuschel/issues/181)
+Die App heißt in dieser Beta Wuschel. [Prisma #181](https://github.com/Levtos/prisma/issues/181)
 ist ein eigener Auftrag.
 
 ## Folgen für die Umsetzung

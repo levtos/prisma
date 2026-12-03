@@ -65,7 +65,6 @@ def test_traber_area_keeps_its_separate_ha_kernel_job():
     plan = select(["src/core_contracts/ha_projection.py"])
     assert {name for name in JOBS if plan[name]} == {"platform", "ha-bridge"}
     assert set(plan["areas"]) == {"adapters", "traber"}
-    assert "tests/test_bridge_kernel.py" in plan["pytest_files"]
     assert "tests/test_replay.py" in plan["pytest_files"]
 
 
@@ -79,8 +78,6 @@ def test_traber_area_keeps_its_separate_ha_kernel_job():
         "uv.lock",
         "tests/test_replay.py",
         "tests/fixtures/replay/catalog.json",
-        "tests/fixtures/ha_interface/connected.json",
-        "tests/fixtures/ha_interface/future.json",
         "tests/conftest.py",
         "tests/test_new_unmapped_core.py",
     ],

@@ -2516,7 +2516,7 @@
   "setup.SetupWizard.bridge_zustand_unbekannt_5482dd": "HA-Anbindung-Zustand unbekannt",
   "setup.SetupWizard.offener_release_blocker_self_install_01_app_kann_ac9f1d": "Installiere Traber über HACS in Home Assistant. Prisma kann diese Installation nicht selbst übernehmen.",
   "setup.SetupWizard.in_hacs_d237bf": "In HACS ",
-  "setup.SetupWizard.levtos_core_contract_app_991b3f": "Levtos/wuschel",
+  "setup.SetupWizard.levtos_core_contract_app_991b3f": "Levtos/traber",
   "setup.SetupWizard.als_benutzerdefinierte_integration_hinzufugen_un_a896fe": "als benutzerdefiniertes Repository hinzufügen und Traber installieren.",
   "setup.SetupWizard.ha_core_neustart_selbst_nach_prufung_des_wartung_195f96": "Starte Home Assistant nach der Installation neu. Dabei sind deine Automationen und Integrationen kurz unterbrochen.",
   "setup.SetupWizard.in_ha_traber_hinzufugen_domain_34a2b1": "Füge in Home Assistant „Traber“ hinzu. Die technische Kennung lautet ",

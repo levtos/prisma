@@ -1,13 +1,13 @@
 # ADR 0035 – Objektweises Speichern statt Gesamtstand-Entwurf
 
 - Status: **Entschieden** – Benni im Chat am 29.11.2026.
-- Auftrag: [Wuschel #208](https://github.com/Levtos/wuschel/issues/208).
+- Auftrag: [Wuschel #208](https://github.com/Levtos/prisma/issues/208).
 - Ersetzt für Verträge, Quellen, Verknüpfungen, Abhängigkeiten, Kataloge, Klassen
   und Katalogeinträge: [Platform Alpha 1 §10.3](../platform-alpha1/build-specification.md)
   (Draft → Validierung → Aktivierung → Rollback), [ADR 0029](0029-draft-lifecycle-continuation.md)
   und §9/§22 des Core-Contracts-Lastenhefts (`Levtos/core-contracts`,
   `docs/lastenheft-registry-exchange-layer-v1.md`). Für Vorlagen gelten sie weiter.
-- Grundregel aus [#189](https://github.com/Levtos/wuschel/issues/189): Arbeit
+- Grundregel aus [#189](https://github.com/Levtos/prisma/issues/189): Arbeit
   proportional zur Änderung, nicht zum Bestand.
 
 ## Ausgangslage (Stand b37, `a012846`)

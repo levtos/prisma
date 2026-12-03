@@ -4,7 +4,7 @@
 Ersetzt [ADR 0008](0008-mimir-naming-installation.md) für neue Installationen ab
 Alpha 10, einschließlich der damaligen Aussage „kein weiterer Slugwechsel“ und
 der alten Modulnamenliste. Historische Installationen/Tags bleiben unverändert.
-Bezug: [#24](https://github.com/Levtos/wuschel/issues/24),
+Bezug: [#24](https://github.com/Levtos/prisma/issues/24),
 [control#60](https://github.com/Levtos/control/issues/60), [ADR 0009](0009-prerelease-version-gate.md).
 
 ## Umbenennungsmatrix

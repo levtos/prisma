@@ -20,6 +20,7 @@ client/dist/
 dev/secrets/
 dev/staged/
 work/
+/.traber/
 *.tsbuildinfo
 frontend/test-results/
 frontend/playwright-report/
