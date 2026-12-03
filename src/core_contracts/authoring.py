@@ -255,7 +255,7 @@ def comparison(
             config = validate(
                 preserve_config(storage_document(config), storage_document(active)), runtime.types
             )
-    from .editorial import apply_draft
+    from .editorial import ObjectRef, apply_draft
     from .portable import apply
     from .reconfiguration import context_effects
 
@@ -315,13 +315,28 @@ def comparison(
         ),
         "required_confirmations": ["impact", *(["retention"] if shortening else [])],
     }
+    heads = state.tables["catalog_head"]
+    editorial = state.tables["editorial_current"]
+    if getattr(runtime.store, "object_storage", False) is True:
+        portable = draft.get("portable") or {}
+        scopes = set(portable.get("catalog_heads", {}))
+        for content in portable.get("package", {}).get("catalog_contents", ()):
+            if migration := content.get("class_migration"):
+                scopes.add(checksum([content["catalog_id"], migration["source_version"]]))
+        revisions = {key: heads.get(key, {}).get("revision", 0) for key in scopes}
+        refs = set(portable.get("editorial_versions", {}))
+        refs.update(ObjectRef.model_validate(row["object"]).key for row in pending_editorial)
+        editorial = {key: editorial[key] for key in refs if key in editorial}
+        pending_editorial.sort(key=canonical)
+    else:
+        revisions = {key: row["revision"] for key, row in heads.items()}
     result["comparison_digest"] = checksum(
         {
             "result": {key: value for key, value in result.items() if key != "context_effects"},
             "draft": draft,
             # Preconditions only: every content change advances a head revision (ADR 0035).
-            "heads": {key: row["revision"] for key, row in state.tables["catalog_head"].items()},
-            "editorial": state.tables["editorial_current"],
+            "heads": revisions,
+            "editorial": editorial,
             "pending": pending_editorial,
         }
     )

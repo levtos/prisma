@@ -8,7 +8,7 @@ import pytest
 
 from core_contracts.authoring import AuthoringError, comparison, merge, migrate
 from core_contracts.model import checksum
-from core_contracts.persistence import PersistenceUnavailable
+from core_contracts.persistence import MemoryStore, PersistenceUnavailable
 from core_contracts.registry import storage_document
 from core_contracts.validation import validate_document as validate
 from tests.conftest import activate, activate_draft
@@ -194,6 +194,28 @@ async def test_UX_5_11_comparison_and_confirmation_expire(runtime, config):
     await runtime.submit("draft_update", {**draft, "display_name": "Synthetic change"})
     with pytest.raises(AuthoringError, match="comparison_expired"):
         await runtime.submit("activate", {**request, "draft_version": 2})
+
+
+async def test_row_activation_comparison_only_binds_affected_content(runtime, config, monkeypatch):
+    await activate(runtime, config)
+    draft = await runtime.submit("draft_create", {"config": config})
+    monkeypatch.setattr(MemoryStore, "object_storage", True, raising=False)
+    state = runtime.state.clone()
+    initial = comparison(runtime, state, draft)["comparison_digest"]
+
+    state.tables["catalog_head"]["synthetic.unrelated"] = {"revision": 1, "entries": {}}
+    state.tables["editorial_current"]["contract:synthetic.unrelated"] = {"editorial_version": 1}
+    assert comparison(runtime, state, draft)["comparison_digest"] == initial
+
+    state.tables["editorial_draft"]["synthetic.pending"] = {
+        "draft_id": draft["draft_id"],
+        "draft_version": draft["draft_version"],
+        "base_editorial_version": 0,
+        "editorial_version": 1,
+        "object": {"kind": "contract", "id": "fixture.echo"},
+        "room": {"name": "Synthetic room"},
+    }
+    assert comparison(runtime, state, draft)["comparison_digest"] != initial
 
 
 async def legacy_import(runtime, config):
