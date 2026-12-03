@@ -8,7 +8,7 @@ import { CatalogClasses } from './CatalogClasses';
 
 afterEach(() => vi.unstubAllGlobals());
 
-it('moves legacy classes through one row batch and safely retries a lost save response', async () => {
+it('moves legacy classes through one row batch and recovers a lost save response by ID', async () => {
   const fake = installFakeApi();
   fake.routes.push({ match: /^info$/, respond: () => reply(200, { object_storage: true }) });
   fake.routes.push({ match: /^catalogs\/classes\/migration$/, respond: () => reply(200, {
@@ -18,9 +18,8 @@ it('moves legacy classes through one row batch and safely retries a lost save re
   fake.routes.push({ match: /^registry\/batch\/preview$/, respond: () => reply(200, {
     preview_id: 'synthetic-preview', diff: valid.diff, catalog_entries: 2, retention_shortening: [],
   }) });
-  let attempts = 0;
-  fake.routes.push({ match: /^registry\/batch\/save$/, respond: () => ++attempts === 1
-    ? reply(503, { error: 'persistence_unavailable' }) : reply(200, { revision: 5 }) });
+  fake.routes.push({ match: /^registry\/batch\/save$/, respond: () => reply(503, { error: 'persistence_unavailable' }) });
+  fake.routes.push({ match: /^work\/jobs\/[a-f0-9-]+\/result$/, respond: () => reply(200, { revision: 5 }) });
   wrap(<CatalogClasses revision={4} catalogs={[{
     catalog_id: 'media.homepods', version: 1, classification_schema: { values: ['normal'] },
   }]} />);
@@ -32,8 +31,6 @@ it('moves legacy classes through one row batch and safely retries a lost save re
   expect(await batch.findByRole('heading', { name: 'Was ändert sich?' })).toBeVisible();
   const save = batch.getByRole('button', { name: 'Speichern' });
   await user.click(save);
-  expect(await batch.findByRole('alert')).toBeVisible();
-  await user.click(save);
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
   expect(fake.calls.filter(call => call.path === 'catalogs/classes/migration').map(call => call.body))
@@ -41,8 +38,9 @@ it('moves legacy classes through one row batch and safely retries a lost save re
   expect(fake.calls.filter(call => call.path === 'registry/batch/preview').map(call => call.body))
     .toEqual([{ expected_active_revision: 4, portable: { preview_id: 'synthetic-plan' } }]);
   const saves = fake.calls.filter(call => call.path === 'registry/batch/save').map(call => call.body);
-  expect(saves).toHaveLength(2);
+  expect(saves).toHaveLength(1);
   expect(saves[0]).toMatchObject({ preview_id: 'synthetic-preview', request_id: expect.any(String) });
-  expect(saves[1]).toEqual(saves[0]);
+  const { request_id } = saves[0] as { request_id: string };
+  expect(fake.calls.some(call => call.method === 'GET' && call.path === `work/jobs/${request_id}/result`)).toBe(true);
   expect(fake.calls.some(call => call.path === 'portable/stage')).toBe(false);
 });

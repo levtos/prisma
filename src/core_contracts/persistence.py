@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from decimal import Decimal
-from itertools import groupby
+from itertools import batched, groupby
 from pathlib import Path
 from time import perf_counter
 from typing import Any, Literal, Protocol, Self
@@ -1152,6 +1152,14 @@ class PostgresStore:
                     arguments = [item[1] for item in rows]
                     if len(arguments) == 1:
                         await connection.execute(statement, *arguments[0])
+                    elif len(arguments) >= 512 and " VALUES ($1,$2::jsonb)" in statement:
+                        bulk = statement.replace(
+                            " VALUES ($1,$2::jsonb)",
+                            " SELECT k,p::jsonb FROM unnest($1::text[],$2::text[]) AS input(k,p)",
+                        )
+                        for batch in batched(arguments, 2048):
+                            keys, payloads = zip(*batch, strict=True)
+                            await connection.execute(bulk, keys, payloads)
                     else:
                         await connection.executemany(statement, arguments)
                 metadata = state.model_dump(exclude={"tables", "publications"})

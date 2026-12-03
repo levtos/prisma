@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
@@ -37,11 +36,10 @@ class BatchSave(Model):
     confirm_retention: bool = False
 
 
-@dataclass(frozen=True)
-class BatchPlan:
+class BatchPlan(Model):
     actor: str
     revision: int
-    expires: float
+    expires: datetime
     candidate: RegistryConfig
     editorial: tuple[EditorialWrite, ...]
     retention_fields: tuple[str, ...]
@@ -100,7 +98,7 @@ async def prepare(
         if import_plan.get("can_stage") is False or import_plan["unresolved"]:
             raise AuthoringError("import_unresolved_conflicts")
         versions = record["row_versions"]
-        await check_basis(runtime, state, import_plan, versions)
+        await check_basis(runtime, state, import_plan, versions, precise=True)
         document = import_plan["config"]
     assert document is not None
     safe_document(document)
@@ -130,15 +128,15 @@ async def prepare(
         if field in after and (field not in before or after[field] < before[field])
     )
     plan = BatchPlan(
-        checksum(actor),
-        body.expected_active_revision,
-        runtime.clock.monotonic() + 900,
-        candidate,
-        body.editorial,
-        retention,
-        import_plan,
-        versions,
-        package_expires,
+        actor=checksum(actor),
+        revision=body.expected_active_revision,
+        expires=runtime.clock.now_utc() + timedelta(minutes=15),
+        candidate=candidate,
+        editorial=body.editorial,
+        retention_fields=retention,
+        portable=import_plan,
+        row_versions=versions,
+        package_expires=package_expires,
     )
     return plan, {
         "field_changes": field_changes(
@@ -158,7 +156,7 @@ class BatchPreviews:
         self, runtime: Runtime, body: BatchRequest, actor: dict[str, Any]
     ) -> dict[str, Any]:
         plan, result = await runtime.submit("batch_preview", (body, actor))
-        now = runtime.clock.monotonic()
+        now = runtime.clock.now_utc()
         self.plans = {key: value for key, value in self.plans.items() if value.expires > now}
         if len(self.plans) >= 64:
             raise AuthoringError("object_preview_limit")
@@ -170,6 +168,12 @@ class BatchPreviews:
         self, runtime: Runtime, command: BatchSave, actor: dict[str, Any]
     ) -> dict[str, Any]:
         plan = self.plans.get(command.preview_id)
+        if plan is None:
+            record = await runtime.store.work_plan(
+                "package_save", str(command.preview_id), checksum(actor)
+            )
+            if record and "batch" in record:
+                plan = BatchPlan.model_validate(record["batch"])
         result: dict[str, Any] = await runtime.submit(
             "activate_batch", {"_actor": actor, "command": command, "plan": plan}
         )

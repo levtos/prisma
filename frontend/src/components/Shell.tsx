@@ -34,6 +34,7 @@ import { api } from '@/lib/api';
 import { useQuery } from '@tanstack/react-query';
 import { isObject } from '@/lib/json';
 import { catalogLabel, type NamedCatalog } from '@/features/catalog/catalogLabels';
+import { SaveJobRecovery } from '@/features/jobs/SaveJobRecovery';
 
 const MODULE_ICONS = { contracts: FileCode2, 'catalog-care': FileCode2, sources: Cable, changes: FlaskConical, settings: Settings2 };
 const CONNECTION_GRACE_MS = 10_000;
@@ -129,6 +130,7 @@ export function Shell(_props: { onSetup: () => void }) {
         </header>
         <main id="main" className="min-h-0 flex-1 overflow-y-auto px-5 py-5 md:px-8">
           <ConnectionNotice />
+          <SaveJobRecovery />
           <ProjectionNotice />
           <RouteScrollRestoration />
           <div id="route-content"><LayoutPreferencesProvider value={info.data?.installation_id ?? null}><Outlet /></LayoutPreferencesProvider></div>

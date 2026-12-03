@@ -124,6 +124,7 @@ export function ActivateDialog({ draft, open, onOpenChange }: { draft: Draft; op
   const [retentionConfirmed, setRetentionConfirmed] = useState(false);
   const requestId = useRef(uuid());
   const [uncertain, setUncertain] = useState(false);
+  const [savePhase, setSavePhase] = useState('waiting');
   const subject = `draft:${draft.draft_id}@${draft.draft_version}`;
   const { check, expected, currentRevision, restart, key } = useCheck(open, subject, async signal => {
     // The saved draft on the server must still be the very version the user is about to activate.
@@ -174,7 +175,7 @@ export function ActivateDialog({ draft, open, onOpenChange }: { draft: Draft; op
             <Button
               variant="primary"
               disabled={!ready || !confirmed || !!preview?.retention.shortening.length && !retentionConfirmed || activate.isPending || uncertain}
-              onClick={() => { if (preview) activate.mutate({ draft, expectedActiveRevision: expected, note, run: () => activateWithReceipt(draft, preview, requestId.current, note, preview.no_effect, () => setUncertain(true)) }, { onSuccess: revision => { setUncertain(false); setDone({ subject, revision }); if (doc?.draft?.draft_id === draft.draft_id) doc.close(); } }); }}
+              onClick={() => { if (preview) activate.mutate({ draft, expectedActiveRevision: expected, note, run: () => activateWithReceipt(draft, preview, requestId.current, note, preview.no_effect, () => setUncertain(true), setSavePhase) }, { onSuccess: revision => { setUncertain(false); setDone({ subject, revision }); if (doc?.draft?.draft_id === draft.draft_id) doc.close(); } }); }}
             >
               {uncertain ? uiText('beta3.3f9ccef22d20') : preview?.no_effect ? uiText('beta3.6ca558c11114') : uiText("features.registry.ActivationDialogs.jetzt_aktivieren_957b0a")}</Button>
           </>
@@ -212,6 +213,7 @@ export function ActivateDialog({ draft, open, onOpenChange }: { draft: Draft; op
           <Field label={uiText('alpha7.versions.note')} hint={uiText('alpha7.versions.noteHelp')}>{(props) => <Input {...props} maxLength={256} value={note} disabled={activate.isPending} onChange={(e) => { setNote(e.target.value); setConfirmedFor(null); }} />}</Field>
           {check.state === 'ok' && check.result.warnings?.map((warning) => <Notice key={warning.path} tone="warn" title={validationLabel(warning)}>{warning.object_id}</Notice>)}
           {!uncertain && <Outcome error={activate.error} draftId={draft.draft_id} close={() => onOpenChange(false)} onRecheck={() => { activate.reset(); setConfirmedFor(null); void restart(); }} />}
+          {activate.isPending && !preview?.no_effect && <p role="status">{uiText(`work.savePhase.${savePhase}`)}</p>}
         </div>
       )}
     </Dialog>

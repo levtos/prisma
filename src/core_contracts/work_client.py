@@ -21,7 +21,7 @@ from .clock import Clock
 from .errors import AuthoringError
 from .model import canonical
 from .work_process import FRAME_LIMIT, WorkProcess
-from .work_routes import work_route
+from .work_routes import work_route, write_operation
 
 LOGGER = logging.getLogger(__name__)
 
@@ -190,6 +190,8 @@ class WorkClient:
             try:
                 if self.writer_idle is None or self.writer_idle():
                     await self.publish_next_commit(self.session, self.apply)
+                elif self.pressure != "geschützt":
+                    await self.publish_next_commit(self.session, self.apply, activation_only=True)
             except (
                 aiohttp.ClientError,
                 TimeoutError,
@@ -207,8 +209,13 @@ class WorkClient:
         self,
         session: aiohttp.ClientSession,
         apply: Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]],
+        *,
+        activation_only: bool = False,
     ) -> None:
-        async with session.post("http://localhost/commits/claim") as response:
+        async with session.post(
+            "http://localhost/commits/claim",
+            params={"activation": "1"} if activation_only else None,
+        ) as response:
             if response.status == 204:
                 return
             response.raise_for_status()
@@ -220,7 +227,9 @@ class WorkClient:
         try:
             plan = await asyncio.to_thread(json.loads, encoded)
             result = await apply(operation, plan)
-            if (
+            if operation == "activation_prepared":
+                replacement = await asyncio.to_thread(lambda: canonical(result).encode())
+            elif (
                 operation != "portable_stage_prepared"
                 or result.get("draft_id") != plan["draft"]["draft_id"]
             ):
@@ -289,10 +298,14 @@ class WorkClient:
     ) -> web.StreamResponse | None:
         if not work_route(request.method, path):
             return None
-        value = request.headers.get("Idempotency-Key")
+        value = (
+            body.get("request_id")
+            if body is not None and write_operation(request.method, path) == "activation_prepared"
+            else request.headers.get("Idempotency-Key")
+        )
         try:
             key = UUID(value) if value else uuid4()
-        except ValueError:
+        except ValueError, AttributeError, TypeError:
             raise web.HTTPBadRequest() from None
         headers = self.owner(request)
         metadata = {
@@ -378,6 +391,15 @@ class WorkClient:
                 "http://localhost/" + path.removeprefix("work/"),
                 headers=self.owner(request),
             ) as response:
+                if response.status == 202 and path.endswith("/result"):
+                    return web.json_response(
+                        await response.json(),
+                        status=202,
+                        headers={
+                            "Location": path.removesuffix("/result"),
+                            "Preference-Applied": "respond-async",
+                        },
+                    )
                 return await self.forward(request, response)
         except aiohttp.ClientError:
             raise web.HTTPServiceUnavailable() from None

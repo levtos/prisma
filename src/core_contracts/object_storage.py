@@ -10,6 +10,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
+from itertools import batched
 from typing import Any, Literal
 
 import asyncpg
@@ -385,6 +386,20 @@ async def _write_objects(
         await connection.executemany(f"DELETE FROM {kind.table} WHERE {predicate}", rows)
     for kind, rows in insertions.items():
         if kind == ObjectKind.CATALOG_ENTRY:
+            if len(rows) >= 512:
+                for batch in batched(rows, 2048):
+                    catalogs, keys, versions, payloads = zip(*batch, strict=True)
+                    await connection.execute(
+                        "INSERT INTO cc_object_catalog_entry (catalog_key,key,row_version,payload) "
+                        "SELECT c,k,v,p::jsonb FROM unnest($1::text[],$2::text[],$3::bigint[],$4::text[]) "
+                        "AS input(c,k,v,p) ON CONFLICT (catalog_key,key) DO UPDATE "
+                        "SET row_version=EXCLUDED.row_version,payload=EXCLUDED.payload",
+                        catalogs,
+                        keys,
+                        versions,
+                        payloads,
+                    )
+                continue
             statement = (
                 f"INSERT INTO {kind.table} (catalog_key,key,row_version,payload)"
                 " VALUES ($1,$2,$3,$4) ON CONFLICT (catalog_key,key) DO UPDATE"
@@ -470,12 +485,31 @@ async def apply_object_changes(
                 " ON CONFLICT (key) DO UPDATE SET payload=EXCLUDED.payload",
                 [(key, canonical(payload)) for key, payload in catalog_states],
             )
-        await connection.executemany(
-            "INSERT INTO cc_object_change"
-            " (registry_version,kind,scope,key,changed_at,actor,before,after)"
-            " VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
-            log,
-        )
+        if len(log) >= 512:
+            for batch in batched(log, 2048):
+                versions, kinds, scopes, keys, dates, actors, old, new = zip(*batch, strict=True)
+                await connection.execute(
+                    "INSERT INTO cc_object_change "
+                    "(registry_version,kind,scope,key,changed_at,actor,before,after) "
+                    "SELECT v,k,s,i,t,a::jsonb,b::jsonb,n::jsonb "
+                    "FROM unnest($1::bigint[],$2::text[],$3::text[],$4::text[],"
+                    "$5::timestamptz[],$6::text[],$7::text[],$8::text[]) AS input(v,k,s,i,t,a,b,n)",
+                    versions,
+                    kinds,
+                    scopes,
+                    keys,
+                    dates,
+                    actors,
+                    old,
+                    new,
+                )
+        else:
+            await connection.executemany(
+                "INSERT INTO cc_object_change"
+                " (registry_version,kind,scope,key,changed_at,actor,before,after)"
+                " VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+                log,
+            )
         await connection.execute(
             "UPDATE cc_object_state SET registry_version=$1 WHERE singleton", version
         )

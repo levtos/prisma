@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0rc2
+
+- Klassen-Umzug, Dateiimport, Titelübernahme und Vorlagenaktivierung lassen sich bei laufender Auswertung speichern.
+- Prisma zeigt den Speicherfortschritt und ruft das Ergebnis nach einer unterbrochenen Verbindung wieder ab.
+
 ## 1.0.0rc1
 
 - Die App heißt jetzt Prisma. Einstellungen, Ingress und Datenbankverbindung bleiben erhalten.
