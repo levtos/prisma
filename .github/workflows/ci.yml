@@ -130,7 +130,10 @@ jobs:
         if: needs.scope.outputs.area_only != 'true'
         run: uv run pytest -q tests/test_work_lane.py
         timeout-minutes: 3
-      - run: uv run pytest -q
+      - name: Durable activation under live PostgreSQL traffic
+        run: uv run pytest -q -s tests/test_rc2_activation_postgres.py
+        timeout-minutes: 8
+      - run: uv run pytest -q --ignore=tests/test_rc2_activation_postgres.py
         timeout-minutes: 18
         if: needs.scope.outputs.area_only != 'true'
         env:
@@ -182,10 +185,6 @@ jobs:
       - name: Exercise PostgreSQL, work processes and synthetic Traber
         if: inputs.work_acceptance != 'shadow'
         run: uv run pytest -q -s tests/test_truth_lane_acceptance.py
-      - name: Durable activation under live PostgreSQL traffic
-        env:
-          TEST_DATABASE_DSN: postgresql://synthetic_acceptance@localhost:5432/synthetic_acceptance_test
-        run: uv run pytest -q -s tests/test_rc2_activation_postgres.py
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: inputs.work_acceptance == 'shadow'
         with:
