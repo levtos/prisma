@@ -819,7 +819,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
       await user.click(within(dialog).getByRole('button', { name: 'Datei sichern' }));
       await waitFor(() => expect(blobs).toHaveLength(1));
       const text = await blobs[0]!; const fileData = JSON.parse(text);
-      expect(filenames[0]).toMatch(/^wuschel-\d{4}-\d{2}-\d{2}\.json$/);
+      expect(filenames[0]).toMatch(/^prisma-\d{4}-\d{2}-\d{2}\.json$/);
       expect(fileData.format).toBe('wuschel.configuration');
       expect(fileData.catalog_contents[0].entries[0].key).toBe('Synthetic kept title');
       expect(fileData.editorial.some((row: { room: { name: string } }) => row.room.name === 'Synthetic Room')).toBe(true);
