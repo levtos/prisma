@@ -1,4 +1,4 @@
-"""Opening facts; actuation and consumer safety choices remain outside Wuschel."""
+"""Opening facts; actuation and consumer safety choices remain outside Prisma."""
 
 from collections.abc import Callable
 from dataclasses import replace

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0rc1
+
+- Die App heißt jetzt Prisma. Einstellungen, Ingress und Datenbankverbindung bleiben erhalten.
+- Nach dem Update von App und Traber heißen bestehende Traber-Entitäten mit dem bisherigen Produktpräfix `prisma_*`. Passe betroffene Dashboards und Automationen an.
+
 ## 1.0.0b40 - Prüfen und speichern
 
 - Klassen-Umzug, Dateiimport, Übernahme in eine Vorlage und Titelübernahme speichern den geprüften Stand. Hat sich das Ziel inzwischen geändert, kannst du erneut prüfen.

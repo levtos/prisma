@@ -1,12 +1,15 @@
 {
   "domain": "traber",
   "name": "Traber",
-  "version": "1.0.0b32",
+  "version": "1.0.0rc1",
   "config_flow": true,
   "documentation": "https://github.com/Levtos/wuschel",
   "issue_tracker": "https://github.com/Levtos/wuschel/issues",
   "codeowners": [
     "@levtos-codex"
+  ],
+  "after_dependencies": [
+    "recorder"
   ],
   "dependencies": [
     "websocket_api"

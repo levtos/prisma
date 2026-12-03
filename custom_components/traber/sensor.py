@@ -1,4 +1,4 @@
-"""Optional Wuschel values; unknown contract values never reuse the last state."""
+"""Optional contract values; unknown values never reuse the last state."""
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.core import callback
@@ -62,7 +62,7 @@ class ContractSensor(SensorEntity):
         self.contract_id = contract_id
         self._attr_unique_id = f"{installation_id}:{contract_id}"
         # HA 2026.10: an entity suggests its ID by presetting entity_id (unique_id keeps it stable).
-        self.entity_id = f"sensor.wuschel_{slugify(contract_id)}"
+        self.entity_id = f"sensor.{projection.entity_prefix}_{slugify(contract_id)}"
 
     @property
     def row(self):

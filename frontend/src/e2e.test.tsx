@@ -417,7 +417,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     const start = await screen.findByRole('button', { name: 'Ablauf neu starten' }, { timeout: 65_000 });
     await waitFor(() => expect(start).toBeEnabled(), { timeout: 65_000 }); await user.click(start);
     const confirmation = await screen.findByRole('dialog', { name: 'Ablauf neu starten' });
-    expect(within(confirmation).getByText(/Externe Automationen sind Wuschel nicht vollständig bekannt/)).toBeVisible();
+    expect(within(confirmation).getByText(/Externe Automationen sind Prisma nicht vollständig bekannt/)).toBeVisible();
     await user.type(within(confirmation).getByLabelText('Warum startest du den Ablauf neu?'), 'Isolierter Engine-Test');
     await user.click(within(confirmation).getByRole('checkbox', { name: /Ich habe die Auswirkungen geprüft/ }));
     await user.click(within(confirmation).getByRole('button', { name: 'Jetzt manuell neu starten' }));
@@ -819,7 +819,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
       await user.click(within(dialog).getByRole('button', { name: 'Datei sichern' }));
       await waitFor(() => expect(blobs).toHaveLength(1));
       const text = await blobs[0]!; const fileData = JSON.parse(text);
-      expect(filenames[0]).toMatch(/^wuschel-\d{4}-\d{2}-\d{2}\.json$/);
+      expect(filenames[0]).toMatch(/^prisma-\d{4}-\d{2}-\d{2}\.json$/);
       expect(fileData.format).toBe('wuschel.configuration');
       expect(fileData.catalog_contents[0].entries[0].key).toBe('Synthetic kept title');
       expect(fileData.editorial.some((row: { room: { name: string } }) => row.room.name === 'Synthetic Room')).toBe(true);

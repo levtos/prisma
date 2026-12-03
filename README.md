@@ -1,11 +1,11 @@
-# Wuschel — Core Contracts
+# Prisma — Core Contracts
 
 Core Contracts als **Supervisor-verwaltete Home-Assistant-App**: kanonische fachliche Wahrheiten mit
 Status, Quality, Freshness, Evidence und Reasons. Dazu kommen Registry mit stabilen IDs, PostgreSQL-Persistenz,
 HA-Bridge Traber und `CoreContractsClient`.
 
-**Stand:** Beta. Aktuelle Veröffentlichungen und Prüfnachweise stehen in den [Releases](https://github.com/levtos/wuschel/releases) und den zugehörigen Issues.
-Wuschel nutzt den eigenen Supervisor-Slug `wuschel`; Traber ist die Integration
+**Stand:** Release-Kandidat. Aktuelle Veröffentlichungen und Prüfnachweise stehen in den [Releases](https://github.com/levtos/wuschel/releases) und den zugehörigen Issues.
+Prisma nutzt den eigenen Supervisor-Slug `wuschel`; Traber ist die Integration
 für die HA-Anbindung mit Protokoll 2. G4-Katalogpflege und portable Konfigurations-
 pakete ergänzen die bestehenden Verträge. Alle mitgelieferten Beispiele sind synthetisch.
 Veröffentlichung und Installation folgen der jeweiligen Freigabe; die fachliche Live-Abnahme bleibt bei Benni.
@@ -18,7 +18,7 @@ Veröffentlichung und Installation folgen der jeweiligen Freigabe; die fachliche
 
 - [Alpha-10-Entscheidungen](docs/alpha10/README.md), [A2-Abnahme](docs/alpha10/ABNAHME.md)
 - [Alpha-8-Auftrag und Entscheidungen](docs/alpha8/README.md), [Abnahme](docs/alpha8/ABNAHME.md)
-- [Namenskonzept](docs/naming.md), [neue Wuschel-Datenbank: vorbereitetes Runbook](docs/operations/wuschel-new-database.md)
+- [Namenskonzept](docs/naming.md), [historischer Datenbank-Umzug: vorbereitetes Runbook](docs/operations/wuschel-new-database.md)
 
 - [First-Run-Wizard, DB-Provisionierung und offene Bridge-Grenze](docs/first-run.md)
 - [Betrieb, Installation und Backup/Restore](docs/operations.md)

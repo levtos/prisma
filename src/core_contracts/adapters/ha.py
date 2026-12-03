@@ -734,6 +734,13 @@ class BridgeAdapter:
                     "protocol_version": self.protocol_selected,
                     "entity_ids": list(entities),
                     "report_entity_ids": list(report_entities),
+                    **(
+                        {"prisma_entity_ids": True}
+                        if self.protocol_selected == 2
+                        and self.runtime.installation_id
+                        and "prisma_entity_ids" in features
+                        else {}
+                    ),
                 },
             )
             subscription_id = subscribed["id"]

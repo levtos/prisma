@@ -1,16 +1,24 @@
-# HA-Schnittstelle für Engines (ab 1.0.0b23)
+# HA-Schnittstelle für Engines
 
-**Schnittstellenversion 1, eingefroren mit 1.0.0**
+**Schnittstellenversion 1, Prisma-Entitäts-IDs ab 1.0.0rc1**
 
 Bis zu einer Schnittstellenversion 2 sind nur Ergänzungen erlaubt: neue Attribute
 und neue Verträge. Bestehende Entitäts-IDs, `unique_id`, Zustandsabbildungen und
-Attributnamen bleiben erhalten. Umbenennen und Entfernen brauchen eine
-Entscheidung von Benni und eine Übergangszeit. Die Festschreibung wird in b26
-vorbereitet; sie ist keine Freigabe oder Veröffentlichung von 1.0.0.
+Attributnamen bleiben nach der Umstellung erhalten. Umbenennen und Entfernen
+brauchen eine Entscheidung von Benni und eine Übergangszeit.
 
-Engines lesen öffentliche Wuschel-Verträge über Traber. Quellen, Verknüpfungen
+Engines lesen öffentliche Prisma-Verträge über Traber. Quellen, Verknüpfungen
 und deren Rohentitäten sind keine Engine-Schnittstelle. Die Entitäts-ID und
 `unique_id` bleiben bei Verbindungswechsel, Neuladen und HA-Neustart stabil.
+
+Mit 1.0.0rc1 migriert Traber eigene Registry-Einträge von
+`*.wuschel_<suffix>` zu `*.prisma_<suffix>`, sobald sich beide aktualisierten
+Seiten auf die Fähigkeit `prisma_entity_ids` verständigt haben. Die
+`unique_id` bleibt `<installation_id>:<contract_id>`. Ein belegtes Ziel
+lässt den bestehenden Eintrag stehen und erzeugt einen HA-Reparaturhinweis.
+Bis beide Komponenten aktualisiert sind, läuft der bisherige
+Projektionsweg weiter. Prüfe nach der Umstellung betroffene Dashboards,
+Automationen und Templates auf alte Entitäts-IDs. [Design #181](prisma-rc1-design.md)
 
 Der Sensorzustand ist die Kernaussage des Vertrags. `primary_field` benennt
 das ausgewählte Feld; `fields` enthält weiterhin sämtliche Felder mit ihrem
@@ -47,13 +55,13 @@ Die `unique_id` lautet jeweils `<installation_id>:<contract_id>`.
 
 | Vertrag | Vorgeschlagene HA-Entitäts-ID | Primärfeld | Felder nach dem Umzug |
 | --- | --- | --- | --- |
-| `media.homepods.track_class` | `sensor.wuschel_media_homepods_track_class` | `value` | `value` |
-| `media.homepods.track_adjustment` | `sensor.wuschel_media_homepods_track_adjustment` | `volume_offset` | `volume_offset`, `damped` |
-| `media.ps5.title_class` | `sensor.wuschel_media_ps5_title_class` | `value` | `value`, `sound_mode`, `light_look`, `volume_offset` |
-| `media.pc.title_class` | `sensor.wuschel_media_pc_title_class` | `value` | `value`, `sound_mode`, `light_look`, `volume_offset` |
-| `media.appletv.app_class` | `sensor.wuschel_media_appletv_app_class` | `value` | `value`, `content`, `volume_offset` |
-| `media.appletv.title_class` | `sensor.wuschel_media_appletv_title_class` | `value` | `value`, `content`, `volume_offset` |
-| `media.stash.class` | `sensor.wuschel_media_stash_class` | `value` | `value`, `content`, `volume_offset` |
+| `media.homepods.track_class` | `sensor.prisma_media_homepods_track_class` | `value` | `value` |
+| `media.homepods.track_adjustment` | `sensor.prisma_media_homepods_track_adjustment` | `volume_offset` | `volume_offset`, `damped` |
+| `media.ps5.title_class` | `sensor.prisma_media_ps5_title_class` | `value` | `value`, `sound_mode`, `light_look`, `volume_offset` |
+| `media.pc.title_class` | `sensor.prisma_media_pc_title_class` | `value` | `value`, `sound_mode`, `light_look`, `volume_offset` |
+| `media.appletv.app_class` | `sensor.prisma_media_appletv_app_class` | `value` | `value`, `content`, `volume_offset` |
+| `media.appletv.title_class` | `sensor.prisma_media_appletv_title_class` | `value` | `value`, `content`, `volume_offset` |
+| `media.stash.class` | `sensor.prisma_media_stash_class` | `value` | `value`, `content`, `volume_offset` |
 
 TV-Gerät und TV-Aktivität behalten ihre bisherigen Feldnamen und Codes.
 `volume_offset` wird in ganzen Punkten geliefert. Ein Punkt entspricht
@@ -69,7 +77,7 @@ unbekannt. Die Engine verwendet die veröffentlichte Summe direkt.
 
 ## Was eine Engine bei welchem Zustand tun muss
 
-Wuschel liefert die Wahrheit. Die Engine entscheidet, was sie damit tut, und
+Prisma liefert die Wahrheit. Die Engine entscheidet, was sie damit tut, und
 begründet ihre Entscheidung sichtbar mit Vertrags-ID, Wert und Zustand. Sie
 berechnet die Wahrheit nicht erneut und liest keine Rohentitäten als Ersatz.
 
@@ -90,7 +98,7 @@ Die Tabelle legt keine neuen fachlichen Aktionen oder Schwellen für Engines fes
 ## Vergleichstest der Schnittstellenversion 1
 
 `tests/test_bridge_kernel.py::test_frozen_ha_interface_v1` führt synthetische
-Verträge durch Wuschels echte Projektion und Traber bis in den echten HA-Kern.
+Verträge durch Prismas echte Projektion und Traber bis in den echten HA-Kern.
 Der CI-Job `ha-bridge` vergleicht die sichtbare Ausgabe mit kanonischem JSON in
 `tests/fixtures/ha_interface/`: Entitäts-ID, `unique_id`, HA-Zustand, sämtliche
 HA-Attribute und Verfügbarkeit, zusätzlich die vorgeschlagene Anzeigegenauigkeit.
@@ -160,16 +168,16 @@ den Herkunftsnachweis im Detail.
 `traber.register_context` meldet die Herkunft einer ausgeführten HA-Aktion an.
 Die Engine, in deren Auftrag geschaltet wurde, ist der Erzeuger. Ein gemeinsamer
 Ausführer verwendet bei getrennten Aktionen die jeweils beauftragende Engine.
-Die Anmeldung läuft über die bestehende Traber-Verbindung zur Wuschel-App
+Die Anmeldung läuft über die bestehende Traber-Verbindung zur Prisma-App
 derselben HA-Installation. Für den Aufruf gelten HA-Adminrechte.
 
 | Eingabe | Bedeutung |
 | --- | --- |
 | `context_id` | Originale HA-Kontext-ID der ausgeführten Aktion. Nicht leer, höchstens 128 Zeichen. |
-| `producer_id` | Kennung einer in Wuschel übernommenen Steuerung. Es gilt die Kennung aus der Erzeugerpflege. |
+| `producer_id` | Kennung einer in Prisma übernommenen Steuerung. Es gilt die Kennung aus der Erzeugerpflege. |
 | `lifetime_s` | Optional. Ganze Sekunden von 1 bis 600, Standard 600. |
 
-Bei `status: accepted` liefert Wuschel `expires_at` als ISO-8601-Zeitpunkt in
+Bei `status: accepted` liefert Prisma `expires_at` als ISO-8601-Zeitpunkt in
 UTC. Die Quittung bestätigt die Anmeldung. Der Zustand des Geräts folgt aus
 der tatsächlichen Beobachtung. Eine Wiederholung in derselben Epoche für
 denselben Erzeuger innerhalb der Gültigkeit behält die ursprüngliche Frist.
@@ -225,5 +233,5 @@ Die Engine entscheidet, wie sie auf eine solche Korrektur reagiert.
 
 `unattributed` umfasst Wandschalter, Fernbedienungen, Siri/HomeKit und
 Integrationen, die ihre Schaltungen nicht anmelden. Die originale HA-`user_id`
-bleibt im geschützten Wuschel-Beleg. Der HA-Kontext enthält keine Angabe zum
+bleibt im geschützten Prisma-Beleg. Der HA-Kontext enthält keine Angabe zum
 bedienenden Gerät.

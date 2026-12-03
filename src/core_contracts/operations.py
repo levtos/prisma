@@ -41,7 +41,7 @@ class OperationsSettings(Model):
         64,
         "Verarbeiter",
         "Höchstens gleichzeitig verfügbare Verarbeiter",
-        "Wuschel richtet die Zahl nach den verfügbaren Rechenkernen. Einer steht bereit. "
+        "Prisma richtet die Zahl nach den verfügbaren Rechenkernen. Einer steht bereit. "
         "Weitere kommen hinzu, wenn Aufträge warten. Mit 0 stellst du die Obergrenze automatisch ein.",
     )
     load_lag_ms_strained: float = setting(
@@ -58,7 +58,7 @@ class OperationsSettings(Model):
         30000,
         "ms",
         "Lastschutz: Verzögerung geschützt",
-        "Ab dieser Verzögerung der Ereignisschleife schützt sich Wuschel.",
+        "Ab dieser Verzögerung der Ereignisschleife schützt sich Prisma.",
     )
     load_queue_percent_strained: float = setting(
         50,
@@ -74,7 +74,7 @@ class OperationsSettings(Model):
         100,
         "%",
         "Lastschutz: Warteschlange geschützt",
-        "Ab diesem Füllstand der Eingangs-Warteschlange schützt sich Wuschel.",
+        "Ab diesem Füllstand der Eingangs-Warteschlange schützt sich Prisma.",
     )
     load_overflows_per_minute_strained: int = setting(
         1,
@@ -90,7 +90,7 @@ class OperationsSettings(Model):
         100000,
         "Überläufe",
         "Lastschutz: Überläufe geschützt",
-        "Ab so vielen Eingangsüberläufen in einer Minute schützt sich Wuschel.",
+        "Ab so vielen Eingangsüberläufen in einer Minute schützt sich Prisma.",
     )
     load_commit_p95_ms_strained: float = setting(
         100,
@@ -106,7 +106,7 @@ class OperationsSettings(Model):
         30000,
         "ms",
         "Lastschutz: Speicherung geschützt",
-        "Ab dieser p95-Speicherzeit schützt sich Wuschel.",
+        "Ab dieser p95-Speicherzeit schützt sich Prisma.",
     )
     load_commit_window_s: int = setting(
         60,
@@ -130,7 +130,7 @@ class OperationsSettings(Model):
         600,
         "s",
         "Lastschutz: Haltezeit bei sinkender Last",
-        "So lange muss die Last niedriger bleiben, bevor Wuschel den Schutz zurücknimmt.",
+        "So lange muss die Last niedriger bleiben, bevor Prisma den Schutz zurücknimmt.",
     )
     load_interactive_wait_s: int = setting(
         30,
@@ -146,7 +146,7 @@ class OperationsSettings(Model):
         60,
         "s",
         "Lastschutz: HA-Ausgabetakt",
-        "Im Schutz sendet Wuschel höchstens in diesem Abstand den neuesten Stand nach HA.",
+        "Im Schutz sendet Prisma höchstens in diesem Abstand den neuesten Stand nach HA.",
     )
     retry_warning_after: int = setting(
         3,
@@ -170,7 +170,7 @@ class OperationsSettings(Model):
         120,
         "s",
         "HA-Anbindung: Lebenszeichen",
-        "Nach dieser Ruhezeit prüft Wuschel die Verbindung mit einem Lebenszeichen.",
+        "Nach dieser Ruhezeit prüft Prisma die Verbindung mit einem Lebenszeichen.",
     )
     setup_bridge_timeout_s: float = setting(
         15,
@@ -242,7 +242,7 @@ class OperationsSettings(Model):
         0.5,
         "s",
         "Eingänge: Sammelzeit",
-        "So lange bündelt Wuschel höchstens bereits wartende Eingänge für eine gemeinsame Speicherung.",
+        "So lange bündelt Prisma höchstens bereits wartende Eingänge für eine gemeinsame Speicherung.",
     )
     observation_block_size: int = setting(
         100,
@@ -266,7 +266,7 @@ class OperationsSettings(Model):
         15,
         "s",
         "Datenbank: Abschlussfrist",
-        "So lange wartet Wuschel beim Schließen auf die Schreibverbindung.",
+        "So lange wartet Prisma beim Schließen auf die Schreibverbindung.",
     )
     websocket_close_timeout_s: float = setting(
         2,
@@ -274,7 +274,7 @@ class OperationsSettings(Model):
         10,
         "s",
         "Empfänger: Abschlussfrist",
-        "So lange wartet Wuschel beim Beenden auf einen verbundenen Empfänger.",
+        "So lange wartet Prisma beim Beenden auf einen verbundenen Empfänger.",
     )
     database_command_timeout_s: float = setting(
         10, 1, 120, "s", "Datenbank: Befehlsfrist", "So lange darf ein Datenbankbefehl dauern."
@@ -285,7 +285,7 @@ class OperationsSettings(Model):
         120,
         "s",
         "Datenbank: Verbindungsfrist",
-        "So lange wartet Wuschel auf eine neue Datenbankverbindung.",
+        "So lange wartet Prisma auf eine neue Datenbankverbindung.",
     )
     database_idle_session_timeout_s: int = setting(
         600,
@@ -301,7 +301,7 @@ class OperationsSettings(Model):
         16,
         "Verbindungen",
         "Datenbank: Leseverbindungen",
-        "So viele Leseverbindungen darf Wuschel gleichzeitig öffnen.",
+        "So viele Leseverbindungen darf Prisma gleichzeitig öffnen.",
     )
     database_idle_transaction_timeout_s: int = setting(
         15,
@@ -381,7 +381,7 @@ class OperationsSettings(Model):
         300,
         "s",
         "HA-Anbindung: Größter Wiederholabstand",
-        "Nach einem Fehler wartet Wuschel höchstens so lange auf den nächsten Verbindungsversuch.",
+        "Nach einem Fehler wartet Prisma höchstens so lange auf den nächsten Verbindungsversuch.",
     )
     mqtt_retry_max_s: float = setting(
         30,
@@ -389,7 +389,7 @@ class OperationsSettings(Model):
         300,
         "s",
         "MQTT: Größter Wiederholabstand",
-        "Nach einem Fehler wartet Wuschel höchstens so lange auf den nächsten MQTT-Versuch.",
+        "Nach einem Fehler wartet Prisma höchstens so lange auf den nächsten MQTT-Versuch.",
     )
     projection_retry_max_s: float = setting(
         5,
@@ -397,7 +397,7 @@ class OperationsSettings(Model):
         300,
         "s",
         "HA-Ausgabe: Größter Wiederholabstand",
-        "Nach einer fehlenden Bestätigung wartet Wuschel höchstens so lange auf die nächste Ausgabe.",
+        "Nach einer fehlenden Bestätigung wartet Prisma höchstens so lange auf die nächste Ausgabe.",
     )
     startup_retry_max_s: float = setting(
         30,
@@ -405,10 +405,10 @@ class OperationsSettings(Model):
         300,
         "s",
         "Start: Größter Wiederholabstand",
-        "Beim Start und bei der Datenbank-Erholung wartet Wuschel höchstens so lange auf den nächsten Versuch.",
+        "Beim Start und bei der Datenbank-Erholung wartet Prisma höchstens so lange auf den nächsten Versuch.",
     )
     scheduler_interval_s: float = setting(
-        0.5, 0.1, 5, "s", "Verarbeitungstakt", "In diesem Abstand prüft Wuschel fällige Aufgaben."
+        0.5, 0.1, 5, "s", "Verarbeitungstakt", "In diesem Abstand prüft Prisma fällige Aufgaben."
     )
     health_interval_s: float = setting(
         2,
@@ -416,7 +416,7 @@ class OperationsSettings(Model):
         30,
         "s",
         "Datenbank-Prüftakt",
-        "In diesem Abstand prüft Wuschel, ob die Speicherung wieder verfügbar ist.",
+        "In diesem Abstand prüft Prisma, ob die Speicherung wieder verfügbar ist.",
     )
     adapter_poll_interval_s: float = setting(
         1,
@@ -440,7 +440,7 @@ class OperationsSettings(Model):
         300,
         "s",
         "Geräteliste: Zwischenspeicher",
-        "So lange darf Wuschel die zuletzt gelesene Geräteliste wiederverwenden.",
+        "So lange darf Prisma die zuletzt gelesene Geräteliste wiederverwenden.",
     )
     ha_discovery_timeout_s: float = setting(
         10,
@@ -448,7 +448,7 @@ class OperationsSettings(Model):
         60,
         "s",
         "Geräteliste: Anfragefrist",
-        "So lange wartet Wuschel auf die Geräteliste aus Home Assistant.",
+        "So lange wartet Prisma auf die Geräteliste aus Home Assistant.",
     )
     ha_service_timeout_s: float = setting(
         12,
@@ -456,7 +456,7 @@ class OperationsSettings(Model):
         60,
         "s",
         "HA-Dienst: Antwortfrist",
-        "So lange wartet Wuschel auf eine Antwort auf einen Dienstaufruf.",
+        "So lange wartet Prisma auf eine Antwort auf einen Dienstaufruf.",
     )
     projection_timeout_s: float = setting(
         20,
@@ -464,7 +464,7 @@ class OperationsSettings(Model):
         120,
         "s",
         "HA-Ausgabe: Antwortfrist",
-        "So lange wartet Wuschel auf die Bestätigung von Traber.",
+        "So lange wartet Prisma auf die Bestätigung von Traber.",
     )
     projection_heartbeat_s: float = setting(
         5,
@@ -472,7 +472,7 @@ class OperationsSettings(Model):
         60,
         "s",
         "HA-Ausgabe: Prüftakt",
-        "In diesem Abstand bestätigt Wuschel seinen sichtbaren Zustand erneut.",
+        "In diesem Abstand bestätigt Prisma seinen sichtbaren Zustand erneut.",
     )
     http_shutdown_timeout_s: float = setting(
         3,
@@ -488,7 +488,7 @@ class OperationsSettings(Model):
         120,
         "s",
         "Programm: Abschlussfrist",
-        "So lange darf Wuschel beim Beenden seine Arbeit abschließen.",
+        "So lange darf Prisma beim Beenden seine Arbeit abschließen.",
     )
 
 

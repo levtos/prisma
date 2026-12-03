@@ -110,6 +110,7 @@ jobs:
           python-version: '3.14.5'
       - run: uv sync --frozen
       - run: uv run python dev/verify_postrelease.py --mode ci
+      - run: uv run python dev/check_product_name.py
       - name: Require public images for the offered store version
         run: uv run python dev/store_offer.py
       - run: uv run ruff check .

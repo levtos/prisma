@@ -1,4 +1,4 @@
-"""Bounded TC reads only; connection topology is owned by Wuschel's setup."""
+"""Bounded TC reads only; connection topology is owned by Prisma's setup."""
 
 import asyncio
 import ssl

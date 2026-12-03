@@ -257,7 +257,7 @@ def export(runtime: Any, state: Any, request: dict[str, Any]) -> dict[str, Any]:
         "format": "wuschel.configuration",
         "format_version": format_version,
         "scope": "contract" if roots else "configuration",
-        "producer": {"name": "Wuschel", "version": __version__},
+        "producer": {"name": "Prisma", "version": __version__},
         "config": document,
         "editorial": editorial,
         "catalog_contents": contents,

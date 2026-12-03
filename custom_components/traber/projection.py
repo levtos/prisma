@@ -11,6 +11,7 @@ from uuid import UUID
 class Projection:
     def __init__(self, now=perf_counter, schedule=None):
         self.rows = {}
+        self.entity_prefix = "wuschel"
         self.installation_id = None
         self.epoch_id = None
         self.sequence = -1

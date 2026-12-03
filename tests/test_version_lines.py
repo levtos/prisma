@@ -78,7 +78,7 @@ def test_terra_app_store_entry_is_unchanged():
     )
     assert (root / "core_contracts/config.yaml").read_bytes() == original
     mimir = yaml.safe_load((root / "wuschel/config.yaml").read_text(encoding="utf-8"))
-    assert mimir["slug"] == "wuschel" and mimir["name"] == "Wuschel"
+    assert mimir["slug"] == "wuschel" and mimir["name"] == "Prisma"
     assert mimir["image"] == "ghcr.io/levtos/{arch}-wuschel"
 
 

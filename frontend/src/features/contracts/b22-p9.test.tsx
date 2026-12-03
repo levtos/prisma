@@ -60,7 +60,7 @@ it.each(['process_restart', 'ha_disconnect', 'db_outage', 'mqtt_disconnect'])('s
   const tooltip = screen.getByRole('tooltip');
   expect(tooltip).toHaveTextContent('seit 11:05:00 bis 11:15:00');
   expect(tooltip).toHaveTextContent('10 min');
-  expect(tooltip).toHaveTextContent({ process_restart: 'Wuschel-Neustart', ha_disconnect: 'Verbindung zu Home Assistant getrennt', db_outage: 'Datenbank nicht erreichbar', mqtt_disconnect: 'MQTT-Verbindung getrennt' }[reason]!);
+  expect(tooltip).toHaveTextContent({ process_restart: 'Prisma-Neustart', ha_disconnect: 'Verbindung zu Home Assistant getrennt', db_outage: 'Datenbank nicht erreichbar', mqtt_disconnect: 'MQTT-Verbindung getrennt' }[reason]!);
 });
 
 it('retains an unknown field reason after a gap marker and keeps an unrecorded prefix empty', () => {
@@ -71,7 +71,7 @@ it('retains an unknown field reason after a gap marker and keeps an unrecorded p
   const svg = plot();
   expect(svg.querySelectorAll('[data-gap]').length).toBeGreaterThanOrEqual(2);
   fireEvent.pointerMove(svg, { clientX: 545, clientY: 166 });
-  expect(screen.getByRole('tooltip')).toHaveTextContent('Wuschel-Neustart');
+  expect(screen.getByRole('tooltip')).toHaveTextContent('Prisma-Neustart');
   expect(screen.getByRole('tooltip').textContent).toMatch(/alt|aktuell|veraltet/i);
   const clipped = windowPoints(points, base, base + 20 * 60_000);
   expect(clipped[0]).toMatchObject({ at: at(0), field: null, reason: 'no_recording' });

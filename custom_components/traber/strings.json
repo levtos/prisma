@@ -1,1 +1,9 @@
-{"config":{"step":{"user":{"title":"Traber","description":"Aktiviert den reinen I/O-Transport für die Core Contracts App."}},"abort":{"single_instance_allowed":"Es ist nur eine Bridge-Instanz erlaubt."}}}
+{
+  "config": {"step": {"user": {"title": "Traber", "description": "Aktiviert den reinen I/O-Transport für die Prisma-App."}}, "abort": {"single_instance_allowed": "Es ist nur eine Bridge-Instanz erlaubt."}},
+  "issues": {
+    "prisma_entity_id_conflict": {
+      "title": "Entitäts-ID für Prisma ist belegt",
+      "description": "Traber konnte `{old_entity_id}` nicht in `{new_entity_id}` umbenennen. Gib die Ziel-ID frei und lade den Traber-Eintrag neu."
+    }
+  }
+}
