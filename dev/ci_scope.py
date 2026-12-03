@@ -25,7 +25,7 @@ def area_plan(paths: list[str], areas: dict) -> dict | None:
     """Only a wholly mapped backend diff may narrow the backend test gate."""
     names = set()
     for path in paths:
-        if not path.startswith(("src/core_contracts/", "tests/", "custom_components/traber/")):
+        if not path.startswith(("src/core_contracts/", "tests/")):
             return None
         matched = {
             name
@@ -58,7 +58,6 @@ def select(paths: list[str], *, full: bool = False, cache_probe: bool = False) -
                 "dev/",
                 "wuschel/",
                 "tests/fixtures/replay/",
-                "tests/fixtures/ha_interface/",
             )
         )
         for p in paths
@@ -88,9 +87,7 @@ def select(paths: list[str], *, full: bool = False, cache_probe: bool = False) -
             continue
         if p.startswith("docs/") and Path(p).suffix in {".md", ".png", ".svg", ".webp"}:
             continue
-        if p.startswith("custom_components/traber/") or p == "tests/test_bridge_kernel.py":
-            selected["ha-bridge"] = True
-        elif p.startswith("src/"):
+        if p.startswith("src/"):
             full = True  # An unmapped backend path is shared core.
         elif p.startswith("client/"):
             for name in ("platform", "ha-bridge", "workbench-e2e"):

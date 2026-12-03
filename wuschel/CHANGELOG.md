@@ -13,11 +13,11 @@
 
 - Klassen-Umzug, Dateiimport, Übernahme in eine Vorlage und Titelübernahme speichern den geprüften Stand. Hat sich das Ziel inzwischen geändert, kannst du erneut prüfen.
 - Bestehende Kennungen bleiben fest. Beim Prüfen siehst du die geänderten Felder vor den Auswirkungen.
-- Ein Klick auf einen Katalogtitel öffnet die Bearbeitung. Den Wiedergabezähler kannst du dort ablesen. [#208](https://github.com/Levtos/wuschel/issues/208)
+- Ein Klick auf einen Katalogtitel öffnet die Bearbeitung. Den Wiedergabezähler kannst du dort ablesen. [#208](https://github.com/Levtos/prisma/issues/208)
 
 ## 1.0.0b39 - Stand und Bedienung
 
-- Nach dem Speichern zeigt Wuschel den aktuellen Konfigurationsstand. Die Bereichs-Reparatur nennt bei einem veralteten Stand die Abweichung. [#208](https://github.com/Levtos/wuschel/issues/208)
+- Nach dem Speichern zeigt Wuschel den aktuellen Konfigurationsstand. Die Bereichs-Reparatur nennt bei einem veralteten Stand die Abweichung. [#208](https://github.com/Levtos/prisma/issues/208)
 
 - Meine Verträge passen ins schmale Home-Assistant-Seitenpanel. Die Liste zeigt Wert, Zustand, Bereich, Quellenanzahl und den Grund eines Suchtreffers. Quellen und Verknüpfungen führen gezielt zu ihren Einstellungen.
 - Klassen-Umzug, Titelabgleich und Katalogpflege zeigen Änderungen vor dem Speichern. Aufräumen und Bereichs-Reparatur zeigen Auswahl, Auswirkungen und den nächsten Schritt nach einem Konflikt.
@@ -26,7 +26,7 @@
 
 ## 1.0.0b38 - Objektweises Speichern
 
-- Die Oberfläche nutzt `react-router` 7.18.7. Das behebt zwei Sicherheitshinweise (GHSA-2rq8-3rm6-2w8f, GHSA-qhgm-jj2j-75wj). [#236](https://github.com/Levtos/wuschel/issues/236)
+- Die Oberfläche nutzt `react-router` 7.18.7. Das behebt zwei Sicherheitshinweise (GHSA-2rq8-3rm6-2w8f, GHSA-qhgm-jj2j-75wj). [#236](https://github.com/Levtos/prisma/issues/236)
 - Die Migrationsprüfung vergleicht über 27 Prüfpunkte Wahrheiten, Nebenwirkungen und die Home-Assistant-Projektion nach dem Neustart.
 - Import- und Aktivierungsvorschauen bleiben gültig, wenn sich zwischenzeitlich nur der Laufzeitkontext ändert.
 - Bei der Umstellung sichert Wuschel den bisherigen Datenbankstand automatisch. Du kannst ihn über die App-Option „Datenbankstand für b37 wiederherstellen“ zurückholen.
@@ -34,7 +34,7 @@
 - In der Auftragsübersicht siehst du, wie lange wartende und laufende Aufträge schon offen sind.
 - Beim Export setzt Wuschel die aktive Konfiguration und die Kataloginhalte aus den gespeicherten Zeilen zusammen.
 - Beim Aufräumen bleibt eine neuere Wiedergabe erhalten. Änderungen an anderen Einträgen oder Verträgen lassen die Vorschau gültig.
-- Beim ersten Start von b38 übernimmt Wuschel die aktive Konfiguration und die Katalogeinträge in einzelne Zeilen. Offene Altentwürfe bleiben im Archiv erhalten. Bei einer Neuinstallation speichert Wuschel die erste Konfiguration nach der Vorschau direkt. [#208](https://github.com/Levtos/wuschel/issues/208)
+- Beim ersten Start von b38 übernimmt Wuschel die aktive Konfiguration und die Katalogeinträge in einzelne Zeilen. Offene Altentwürfe bleiben im Archiv erhalten. Bei einer Neuinstallation speichert Wuschel die erste Konfiguration nach der Vorschau direkt. [#208](https://github.com/Levtos/prisma/issues/208)
 - Die Register-API liefert je Abfrage lokal eine SQL-Seite mit Suche, Filtern, Sortierung und Trefferzahl. Der Latenztest prüft das 50-ms-Budget.
 - Beim Bearbeiten eines Vertrags, einer Quelle, einer Verknüpfung oder einer Abhängigkeit lädt Wuschel das Objekt mit seiner Zeilenversion und prüft diese Version bei der Vorschau.
 - Beim Neustart lädt Wuschel Register und Kataloge mit gebündelten Datenbankabfragen aus den Zeilen. Vertragsverweise löst Wuschel über einen Index auf.
@@ -50,14 +50,14 @@
 - Katalogpflege, Eintragseditor und vorbereitete Katalogaufträge schreiben im Zeilenmodus nur die geänderten Eintragszeilen. Wiedergaben während der Bearbeitung führen zu keinem Konflikt mehr. Das Wiederherstellen eines alten Katalogstands entfällt.
 - Nach dem Speichern eines Vertrags sendet Wuschel an Home Assistant nur die Projektionszeilen, die sich geändert haben.
 - Der Titelabgleich liest im Zeilenmodus nur die abgeglichenen Einträge und schreibt nur die geänderten. Eine laufende Wiedergabe führt beim Abgleich zu keinem Konflikt mehr.
-- Die Bereichs-Reparatur schreibt im Zeilenmodus nur die verschobenen Einträge und ihre Sichtungen. Eine laufende Wiedergabe zwischen Vorschau und Ausführen führt zu keinem Konflikt mehr, ihre Zählungen bleiben erhalten. [#208](https://github.com/Levtos/wuschel/issues/208)
-- Hochstufen und Gruppieren in der Katalogpflege lesen im Zeilenmodus die Familie über den Master-Index statt den ganzen Katalog. [#208](https://github.com/Levtos/wuschel/issues/208)
-- Klassen speichern im Zeilenmodus je eine Zeile. Ein neuer Klassenwert oder eine neue Klasse ändert weder Vorlagen- noch Katalogversion. Das Werteschema einer Vorlage stammt aus der aktuellen Klassenzeile. [#208](https://github.com/Levtos/wuschel/issues/208)
+- Die Bereichs-Reparatur schreibt im Zeilenmodus nur die verschobenen Einträge und ihre Sichtungen. Eine laufende Wiedergabe zwischen Vorschau und Ausführen führt zu keinem Konflikt mehr, ihre Zählungen bleiben erhalten. [#208](https://github.com/Levtos/prisma/issues/208)
+- Hochstufen und Gruppieren in der Katalogpflege lesen im Zeilenmodus die Familie über den Master-Index statt den ganzen Katalog. [#208](https://github.com/Levtos/prisma/issues/208)
+- Klassen speichern im Zeilenmodus je eine Zeile. Ein neuer Klassenwert oder eine neue Klasse ändert weder Vorlagen- noch Katalogversion. Das Werteschema einer Vorlage stammt aus der aktuellen Klassenzeile. [#208](https://github.com/Levtos/prisma/issues/208)
 - Einen Klassenwert umbenennen oder löschen schreibt nur die Einträge, die ihn tragen. Verwendet ein Katalog, eine Vorlagenlogik oder ein Vertrag den Wert ausdrücklich, zeigt die Vorschau diese Stellen und das Speichern ist gesperrt.
 - Eine Klasse einem Katalog zuordnen oder entziehen schreibt die Katalogzeile ohne neue Version. Beim Entziehen werden nur die Einträge mit Werten dieser Klasse bereinigt. Klassenwerte sind über einen Index durchsuchbar.
 - Eine geöffnete Vertragsvorschau gilt als veraltet, wenn sich eine Klasse ihrer Vorlage inzwischen geändert hat.
-- Vorlagen-Entwürfe, Importe und der Klassen-Umzug werden im Zeilenmodus als Mehrfachänderung in einer Transaktion übernommen. Geschrieben werden nur die geänderten Objekte und Katalogeinträge, eine Gesamtrevision entfällt. [#208](https://github.com/Levtos/wuschel/issues/208)
-- Ein Entwurf speichert seinen Basisstand mit, als Abweichungen der betroffenen Objekte. Hat sich die aktive Konfiguration inzwischen geändert, vergleicht Wuschel ihn beim Fortsetzen automatisch, auch im Zeilenmodus und nach Ablauf des Änderungsprotokolls. [#241](https://github.com/Levtos/wuschel/issues/241)
+- Vorlagen-Entwürfe, Importe und der Klassen-Umzug werden im Zeilenmodus als Mehrfachänderung in einer Transaktion übernommen. Geschrieben werden nur die geänderten Objekte und Katalogeinträge, eine Gesamtrevision entfällt. [#208](https://github.com/Levtos/prisma/issues/208)
+- Ein Entwurf speichert seinen Basisstand mit, als Abweichungen der betroffenen Objekte. Hat sich die aktive Konfiguration inzwischen geändert, vergleicht Wuschel ihn beim Fortsetzen automatisch, auch im Zeilenmodus und nach Ablauf des Änderungsprotokolls. [#241](https://github.com/Levtos/prisma/issues/241)
 - Wuschel stellt die Entwurfsbasis auch bei unterschiedlich geschriebenen Zahlen exakt wieder her. Beim Speichern ergänzt Wuschel die Basis älterer Entwürfe, wenn deren Prüfsumme zum aktiven Stand passt.
 - Verträge, Quellen, Verknüpfungen und Abhängigkeiten speicherst du nach einer Vorschau direkt. Bei Konflikten zeigt Wuschel die betroffene Zeile und ihre Version.
 - Katalogpflege und Klassenverwaltung laden und speichern im Zeilenmodus über die Datenbank. Die Katalogpflege zeigt jeweils eine Seite mit passenden Einträgen und lädt Varianten auf Abruf.
@@ -69,26 +69,26 @@
 
 - Wuschel schließt die Lesetransaktion vor der Berechnung großer Katalog-Entwürfe.
 - Bei einem Abbruch siehst du den Fehlercode. Deine Eingaben bleiben für einen weiteren Versuch erhalten.
-- Wuschel wertet wiederholte Meldungen zum selben Titel auch nach dem Katalogabgleich aus. [#203](https://github.com/Levtos/wuschel/issues/203)
+- Wuschel wertet wiederholte Meldungen zum selben Titel auch nach dem Katalogabgleich aus. [#203](https://github.com/Levtos/prisma/issues/203)
 
 ## 1.0.0b36 - Fällige Verträge gezielt auswerten
 
 - Wuschel bewertet beim Zeittakt fällige Verträge und ihre Abhängigkeiten. Bei neuen Zuständen berechnet Wuschel die betroffenen Vertragswerte.
 - Wuschel bündelt die Historienabfragen beim Zustandsabgleich und verwendet beim Neustart einen vorbereiteten Registerplan.
-- Für Traber baut Wuschel nur geänderte Ausgabezeilen neu auf. Historische Registerdokumente und Katalogstände lädt der Verarbeiter. [#189](https://github.com/Levtos/wuschel/issues/189)
+- Für Traber baut Wuschel nur geänderte Ausgabezeilen neu auf. Historische Registerdokumente und Katalogstände lädt der Verarbeiter. [#189](https://github.com/Levtos/prisma/issues/189)
 
 ## 1.0.0b35 - Zustandsänderungen schneller speichern
 
 - Wuschel schreibt nur geänderte Zustandszeilen. Ohne Rückstau speichert Wuschel Eingänge sofort.
 - Wuschel schaltet erst nach anhaltender hoher Last auf „geschützt“.
 - Die Katalogübersicht läuft im Verarbeiter. Die Problemliste lädt nur die benötigten Vertragszustände.
-- Unter „Aufträge“ siehst du deine Aktionen. Fertige Aufträge verschwinden nach drei Minuten. Fehlgeschlagene Aufträge zeigen einen Grund und lassen sich ausblenden. [#189](https://github.com/Levtos/wuschel/issues/189)
+- Unter „Aufträge“ siehst du deine Aktionen. Fertige Aufträge verschwinden nach drei Minuten. Fehlgeschlagene Aufträge zeigen einen Grund und lassen sich ausblenden. [#189](https://github.com/Levtos/prisma/issues/189)
 
 ## 1.0.0b34 - Weniger Arbeit im Wahrheitsweg
 
 - Wuschel nutzt vorbereitete Daten für MQTT-Meldungen und Katalogabfragen.
 - Laufende Verarbeiter arbeiten im Zustand „geschützt“ weiter. Wuschel übernimmt fertige Ergebnisse, sobald der Schreiber frei ist.
-- Die Betriebsdiagnose zeigt die Zeit je Phase und das Alter offener Wahrheiten. [#189](https://github.com/Levtos/wuschel/issues/189)
+- Die Betriebsdiagnose zeigt die Zeit je Phase und das Alter offener Wahrheiten. [#189](https://github.com/Levtos/prisma/issues/189)
 
 ## 1.0.0b33 - Wahrheiten haben Vorfahrt
 
@@ -101,7 +101,7 @@
 
 - Steuerungen können Schaltungen über Traber anmelden. Ein gemeinsamer Ausführer verwendet die Kennung der beauftragenden Steuerung.
 - Die Vorlage „Manuell geändert“ zeigt den Zeitpunkt des letzten belegten Wechsels und unterscheidet Steuerung, HA-Automation oder Skript, direkte HA-Bedienung und Änderungen ohne Herkunftsbeleg. Die Zuordnungsfrist ist am Vertrag einstellbar.
-- Erzeuger lassen sich in der HA-Anbindung pflegen und per Entwurf übernehmen. [#176](https://github.com/Levtos/wuschel/issues/176)
+- Erzeuger lassen sich in der HA-Anbindung pflegen und per Entwurf übernehmen. [#176](https://github.com/Levtos/prisma/issues/176)
 
 ## 1.0.0b31 - Katalogklassen und Sensortypen
 
@@ -109,19 +109,19 @@
 - Der Umzug und seine Rücknahme verwenden eine gemeinsame Registry- und Katalogübernahme. Die Vorschau zeigt alte Werte, neue Zuordnungen und betroffene Entitäten. Der Titelabgleich zeigt unbekannte Zahlen mit dem verwendeten Standard.
 - Neu zugeordnete Katalogklassen lassen sich über einen Entwurf im zugehörigen Vertrag ausgeben. Beim Umzug greifen für ungepflegte Dimensionen die jeweiligen Standards.
 - Apple TV erfasst Filme ohne zweite Titelzeile auch in Apps mit Serienerkennung als Einzeltitel.
-- Sensortypen lassen sich pflegen und anhand von Geräteklasse, Einheit und Wertart gesammelt zuordnen. Präsenzmelder werden als Bewegung vorgeschlagen. Gleiche Aktualitätsregeln können zu einer Vorlage zusammengefasst werden, während Quellen ihre bisherigen Fristen und Lebenszeichengeber behalten. [#169](https://github.com/Levtos/wuschel/issues/169)
+- Sensortypen lassen sich pflegen und anhand von Geräteklasse, Einheit und Wertart gesammelt zuordnen. Präsenzmelder werden als Bewegung vorgeschlagen. Gleiche Aktualitätsregeln können zu einer Vorlage zusammengefasst werden, während Quellen ihre bisherigen Fristen und Lebenszeichengeber behalten. [#169](https://github.com/Levtos/prisma/issues/169)
 
 ## 1.0.0b30 - Schnellere Ansichten und verständliche Diagnose
 
 - Die Entwurfsliste lädt Kopfdaten. Inhalte folgen bei Auswahl, abgeschlossene Entwürfe auf Wunsch.
 - Katalogzahlen und Katalogpflege verwenden dieselbe aus Katalogstand und Sichtungen abgeleitete Zeilengrundlage. Warnungen nennen den logischen Anfragepfad.
-- Die Übersicht nennt die Zahl gestörter Signale und unvollständiger Einstellungen. Sie zeigt Störungen, Erholung und Verbindungswechsel. „Regel ansehen“ führt zu den Ausgaben der Vorlage. [#171](https://github.com/levtos/wuschel/issues/171)
+- Die Übersicht nennt die Zahl gestörter Signale und unvollständiger Einstellungen. Sie zeigt Störungen, Erholung und Verbindungswechsel. „Regel ansehen“ führt zu den Ausgaben der Vorlage. [#171](https://github.com/levtos/prisma/issues/171)
 
 ## 1.0.0b29 - Lastdiagnose im Log
 
 - Die Zeitmessungen für Vorgänge, Beobachtungen und PostgreSQL-Commits erscheinen bei DEBUG. Beobachtungsblöcke werden einmal protokolliert.
 - Das Log nennt bei Lastwechseln beide Zustände, Gründe, Messwerte und den laufenden oder zuletzt beendeten Vorgang.
-- Für aufeinanderfolgende verzögerte Messungen der Ereignisschleife gibt es eine Warnzeile mit Spitzenwert und den dabei überlappenden Vorgängen oder HTTP-Routenmustern. [#167](https://github.com/Levtos/wuschel/issues/167)
+- Für aufeinanderfolgende verzögerte Messungen der Ereignisschleife gibt es eine Warnzeile mit Spitzenwert und den dabei überlappenden Vorgängen oder HTTP-Routenmustern. [#167](https://github.com/Levtos/prisma/issues/167)
 
 ## 1.0.0b28 — Verständliche Bedienung (A2)
 
@@ -132,25 +132,25 @@
 - Katalogpflege: denselben Master erneut wählen ändert nichts; Familien zusammenführen und Rollen tauschen mit vollständiger Vorschau.
 - Lastschutz: Eigene Aktionen warten sichtbar, statt abgewiesen zu werden. Bleibt der Schutz bestehen, siehst du Messwert, Schwelle und den Link zu Betrieb.
 - Kein kurzes „Nicht bereit“ mehr beim Tabwechsel; Auswahlwerte übersetzt, ⓘ-Hinweise ergänzt.
-- Nur amd64. [Auftrag, Abnahme und Nachweise #152](https://github.com/Levtos/wuschel/issues/152).
+- Nur amd64. [Auftrag, Abnahme und Nachweise #152](https://github.com/Levtos/prisma/issues/152).
 
 ## 1.0.0b27 — Feiertagskalender
 
 - In den Einstellungen jeder Feiertagsquelle lässt sich die maximal erlaubte Lücke auf 1 bis 12 Monate setzen (leer = 4). Die Prüfmeldung zeigt die eingestellte Grenze.
-- Nur amd64. [PR #153](https://github.com/Levtos/wuschel/pull/153).
+- Nur amd64. [PR #153](https://github.com/Levtos/prisma/pull/153).
 
 ## 1.0.0b26 — Wiederanlauf, Betriebsdiagnose und Selbstschutz
 
 - Bereits migrierte Entwürfe benötigen beim Start keine Vollkopie des Zustands; Startphasen und Startversuche sind sichtbar.
 - 55 Betriebseinstellungen und die Seite „Systemzustand“ zeigen Warteschlangen, Ereignisschleife, Speicherzeiten, Verbindungen und Lastzustand.
 - Der Lastschutz erholt sich ohne Neustart; die HA-Projektion lässt sich getrennt pausieren. Traber kennzeichnet ausbleibende Projektionen nach der Karenz als veraltet.
-- Nur amd64. Keine Schemamigration. [#135](https://github.com/Levtos/wuschel/issues/135).
+- Nur amd64. Keine Schemamigration. [#135](https://github.com/Levtos/prisma/issues/135).
 
 ## 1.0.0b25 — Kartuschen-Umbau
 
 - Die Zentrale verteilt Vorgänge über ausdrückliche Steckplätze; Katalogpflege, Titelübernahme, Weckplanung und Öffnungen liegen in eigenen Kartuschen.
 - Traber schreibt nur geänderte Vertragszustände. Der Start protokolliert seine Phasen.
-- Nur amd64. Keine Schemamigration, Konfigurationsformat unverändert. [#120](https://github.com/Levtos/wuschel/issues/120).
+- Nur amd64. Keine Schemamigration, Konfigurationsformat unverändert. [#120](https://github.com/Levtos/prisma/issues/120).
 
 ## 1.0.0b24 — Startkorrektur
 
@@ -162,7 +162,7 @@
 - Gruppen-Commits und einmal berechnete Revisionsindizes senken die Grundkosten. Aktivierungen bleiben vollständig und atomar; die Prüfung externer Daten bleibt erhalten.
 - Traber bewahrt letzte Werte bei kurzen Unterbrechungen mit 120 s Karenz und erhält nach dem Wiederverbinden einen vollständigen Snapshot. Primärfelder, `not_applicable`, Booleans als on/off und Zahlengenauigkeit sind vereinheitlicht.
 - Feiertagslücken werden benannt. Das Schließen der Entwurfsauswahl ist ein stiller Abbruch; eine zu lange Vorbereitung endet mit verständlicher Meldung. Testvorlagen erscheinen ausschließlich in der Testumgebung.
-- Nur amd64. Keine neue Datenbankmigration. Installation und Live-Abnahme erfolgen separat durch Benni und Claude. [Auftrag und Nachweise #100](https://github.com/Levtos/wuschel/issues/100).
+- Nur amd64. Keine neue Datenbankmigration. Installation und Live-Abnahme erfolgen separat durch Benni und Claude. [Auftrag und Nachweise #100](https://github.com/Levtos/prisma/issues/100).
 
 ## 1.0.0b21 — Gerätebereiche, lesbare Katalogpflege und HTTP
 
@@ -172,7 +172,7 @@
 - Apple TV zeigt den vorhandenen App-Namen bei unveränderter App-Kennung. Die bestätigte Bestandskorrektur entfernt alte leere Sichtungen; neue leere Schlüssel werden nicht erfasst.
 - Titelimport, Aktivierung und manuelle Eingaben verwenden den HTTP-fähigen UUID-Helfer. Eine Quellprüfung verhindert neue direkte Aufrufe außerhalb dieses Helfers.
 - Nur amd64. Keine neue Datenbankmigration, Traber bleibt unverändert. Benni führt die Bestandskorrektur selbst in der Oberfläche aus; für diese Version ist laut #92 kein vzdump erforderlich. Technische Installation und Live-Abnahme bleiben getrennt.
-- [Auftrag #92](https://github.com/levtos/wuschel/issues/92).
+- [Auftrag #92](https://github.com/levtos/prisma/issues/92).
 
 ## 1.0.0b20 — Stabile Titelpaare, bestätigte Bereinigung und vollständige Sicherung
 
@@ -181,7 +181,7 @@
 - Bereinigung ausschließlich über die Vorschau: belegte Übergänge, unklare Fälle mit gefilterter Sammelauswahl und gesperrte geschützte Einträge. Entfernen und Zählerreset verlangen Deine ausdrückliche Bestätigung; Installation allein ändert keine Katalogdaten. Alle laufenden Katalogzähler beginnen beim bestätigten Reset bei null.
 - Konfiguration sichern funktioniert auch für bereits gespeicherte historische Herkunftsangaben. Die Datei bleibt unverändert vollständig; eine notwendige Korrektur wird erst beim Einlesen als Entwurf ausdrücklich angeboten. Aktuelle Entwurfssicherungen enthalten Katalogzuordnungen und redaktionelle Angaben.
 - Pflegezeiten sind getrennt messbar; der b18-Rest zur konsistenten Vorschau bei Datenbankwiederherstellung ist korrigiert. Kein Speicherumbau und keine neue Datenbankmigration. Nur amd64; Traber bleibt unverändert auf 1.0.0b11.
-- [Auftrag und Design #89](https://github.com/Levtos/wuschel/issues/89), [Umsetzung und Prüfnachweise](docs/beta/b20/A2.md). Installation erst nach Bennis Bestätigung des vzdump von LXC 108; Bereinigung und Live-Abnahme bleiben eigene Schritte.
+- [Auftrag und Design #89](https://github.com/Levtos/prisma/issues/89), [Umsetzung und Prüfnachweise](docs/beta/b20/A2.md). Installation erst nach Bennis Bestätigung des vzdump von LXC 108; Bereinigung und Live-Abnahme bleiben eigene Schritte.
 
 ## 1.0.0b19 — Variantenvorschläge für Wuschel-Sichtungen
 
@@ -189,7 +189,7 @@
 - Katalogpflege, Variantenmodus, Detail und Abgleich zeigen lesbare Titel statt roher Listenschlüssel, einschließlich Masterbezügen und Auswahlfeldern. Gespeicherte Schlüssel, Identitäten und API-Werte bleiben unverändert.
 - Original-, Remix- und Edit-Versionen sowie gemischte TC-/Wuschel-Bestände sind synthetisch geprüft. Die bestehenden TC-Regeln für Klammerzusätze und Wortpräfixe bleiben erhalten; andere Fassungen kannst du manuell gruppieren.
 - GitHub-Beta als Pre-Release gemäß Bennis ausdrücklicher Freigabe; ausschließlich amd64. Keine neue Datenbankmigration; Traber bleibt auf 1.0.0b11. Installation, Import und Live-Abnahme erfolgen separat durch Benni.
-- [Auftrag #80](https://github.com/levtos/wuschel/issues/80), [Umsetzung und Claude-Review #87](https://github.com/levtos/wuschel/pull/87).
+- [Auftrag #80](https://github.com/levtos/prisma/issues/80), [Umsetzung und Claude-Review #87](https://github.com/levtos/prisma/pull/87).
 
 ## 1.0.0b18 — TC-Abgleich mit reaktionsfähiger Vorschau und Seitenübernahme
 
@@ -198,7 +198,7 @@
 - Breite Vorschau mit festen Spalten, deutschen Datums- und Sichtungsangaben, Geräte-/Änderungsfiltern und zusammengefassten Kontextfehlern. Lade- und Fehleranzeigen stehen direkt bei den Aktionen. Zwei Tabs überschreiben ihre Durchläufe nicht mehr.
 - Die Katalogpflege funktioniert auch über HTTP durch den UUID-Ersatz. TC-Vorrang, ersetzte Sichtungszahlen, ausgeblendete Titel und Dateiimport bleiben erhalten.
 - Nur amd64. Keine neue Datenbankmigration; Traber bleibt auf 1.0.0b11. Installation, Import und Live-Abnahme erfolgen separat durch Benni. Die Zeit- und Parallelitätsnachweise sind synthetisch; der echte TC wurde für diese Korrektur nicht gelesen.
-- [Auftrag #80](https://github.com/levtos/wuschel/issues/80), [Umsetzung und Claude-Review #85](https://github.com/levtos/wuschel/pull/85).
+- [Auftrag #80](https://github.com/levtos/prisma/issues/80), [Umsetzung und Claude-Review #85](https://github.com/levtos/prisma/pull/85).
 
 ## 1.0.0b17 — Titelabgleich, Katalogpflege und Import-Korrekturen
 
@@ -207,7 +207,7 @@
 - Kategorie Geräte, Bereich statt Raum, deutsche Weckerbeschriftungen und verständliche Validierung unzulässiger Herkunft an Connectivity-/Scheduler-Quellen. Neue portable TV-Nutzungsvorlage v2 mit TV-an-Wächter.
 - Import-Vorschau mit zwei bewussten Sammelaktionen: „Alle Konflikte: Datei übernehmen“ und „Alle Kategorien und Bereiche: aus Datei“. Alle Einzelauswahlen bleiben sichtbar und änderbar; kein automatisches Einlesen oder Aktivieren.
 - Migration 009 speichert ausschließlich Wuschels Kontextabbildung. Nur amd64; Traber unverändert auf 1.0.0b11. Benni prüft den echten TC-Abgleich nach der Installation über dessen rein lesende Vorschau; keine Zugangsdatenweitergabe. Installation, Import und Live-Abnahme bleiben seine getrennten Schritte.
-- [Auftrag #80](https://github.com/levtos/wuschel/issues/80), [Review und Umsetzung #83](https://github.com/levtos/wuschel/pull/83).
+- [Auftrag #80](https://github.com/levtos/prisma/issues/80), [Review und Umsetzung #83](https://github.com/levtos/prisma/pull/83).
 
 ## 1.0.0b16 — Zustandserhaltung, Klimaformeln und vollständiger Beta-Bestand
 
@@ -216,7 +216,7 @@
 - Direkte Vertragsbeziehungen mit Namen, Art, Link und Rolle; indirekte Quellpfade unter Technischen Details. Manuelle Eingaben nur beim zuständigen Vertrag, passende Editor-Referenzen einschließlich enum → text.
 - 14 portable Vorlagen und geprüfte private Pakete für den Bestand 59 → 81 → 85. Aktualitätsregeln gemäß Abschlussreview korrigiert; Connectivity DNS und Eltern-Standort bleiben zwei getrennte offene Einrichtungsvoraussetzungen. Private Daten werden nicht veröffentlicht.
 - Ausschließlich amd64. Keine Datenbankmigration; Traber bleibt unverändert auf 1.0.0b11. Installation, Import, Übernahme und Live-Abnahme bleiben gesonderte Gates von Benni.
-- [Umsetzung und Nachweise](docs/beta/abschluss/A2.md), [Auftrag #80](https://github.com/Levtos/wuschel/issues/80).
+- [Umsetzung und Nachweise](docs/beta/abschluss/A2.md), [Auftrag #80](https://github.com/Levtos/prisma/issues/80).
 
 ## 1.0.0b15 — Medienwahrheiten, Klassenlegenden und Titelimport
 

@@ -3,10 +3,10 @@
 Ziel von rc1 ist, die HA-Schnittstelle v1 für eine Installation und einen
 Nutzer unter dem Namen Prisma einzufrieren. Benni prüft den Release-Kandidaten
 vor dem Live-Schalter. Die Bauphase beginnt nach Claude-Review, Bennis Go und
-dem Merge von b40 ([#208](https://github.com/Levtos/wuschel/issues/208)).
-Die Reihenfolge nach [#180](https://github.com/Levtos/wuschel/issues/180) gilt
-weiterhin. [Auftrag #181](https://github.com/Levtos/wuschel/issues/181) ·
-[Claude-Review](https://github.com/Levtos/wuschel/pull/251#issuecomment-7361763182)
+dem Merge von b40 ([#208](https://github.com/Levtos/prisma/issues/208)).
+Die Reihenfolge nach [#180](https://github.com/Levtos/prisma/issues/180) gilt
+weiterhin. [Auftrag #181](https://github.com/Levtos/prisma/issues/181) ·
+[Claude-Review](https://github.com/Levtos/prisma/pull/251#issuecomment-7361763182)
 
 ## Namensgeschichte
 
@@ -19,7 +19,7 @@ Sie werden mit der späteren Versionsänderung eingecheckt.
 
 ## Inventar
 
-Basis ist [`main` nach b40 bei `4440b16`](https://github.com/Levtos/wuschel/tree/4440b16e677e4abc9b160c4637be17ceea91d84b).
+Basis ist [`main` nach b40 bei `4440b16`](https://github.com/Levtos/prisma/tree/4440b16e677e4abc9b160c4637be17ceea91d84b).
 Die Zählung erfasst jede Übereinstimmung von `wuschel` ohne Beachtung der
 Großschreibung in versionierten Texten (1.822) und separat in versionierten
 Dateipfaden (16). Mehrere Treffer auf derselben Zeile zählen einzeln. Generierte
@@ -77,7 +77,7 @@ passenden Handshake vor der Anlage der Sensoren aus der rc1-Projektion.
   des Ziels migriert der nächste Setup-Lauf dieselbe Registry-Zeile. Die
   Reparatur ist vor der Live-Freigabe zu erledigen.
 
-[Traber-Sensor im Basisstand](https://github.com/Levtos/wuschel/blob/c3d59206ee5f88cfe20cfdf7422caa5ffdee7ed8/custom_components/traber/sensor.py#L56-L65) ·
+[Traber-Sensor im Basisstand](https://github.com/Levtos/prisma/blob/c3d59206ee5f88cfe20cfdf7422caa5ffdee7ed8/custom_components/traber/sensor.py#L56-L65) ·
 [HA-Registry-API](https://github.com/home-assistant/core/blob/2026.10.0/homeassistant/helpers/entity_registry.py)
 
 Der Recorder reagiert auf die Änderung der Entity-ID. Ein synthetischer Test
@@ -134,7 +134,8 @@ weiter und Benni setzt den GitHub-Repository-Namen zurück.
 [Supervisor-Store](https://github.com/home-assistant/supervisor/blob/d5fee82677cd4fd4cbe4e2a4ec7631d4d656d20f/supervisor/store/__init__.py) ·
 [URL-Hash](https://github.com/home-assistant/supervisor/blob/d5fee82677cd4fd4cbe4e2a4ec7631d4d656d20f/supervisor/store/utils.py)
 
-Die Auslagerung nach `Levtos/traber` folgt separat. Beide Schritte betreffen
-die Bezugsquelle. Entitäten, HA-Schnittstelle, Traber-Domain, `unique_id`
-und App-Slug bleiben erhalten. Für rc1 sind keine fachlichen Entscheidungen
-offen.
+Die Auslagerung nach [Levtos/traber](https://github.com/Levtos/traber) erfolgt
+separat. Das dortige README beschreibt den HACS-Wechsel. Entitäten,
+HA-Schnittstelle, Traber-Domain, `unique_id` und App-Slug bleiben erhalten.
+Die [HA-Schnittstellendokumentation](ha-interface.md#gemeinsame-tests-mit-traber)
+beschreibt die Tests in beiden Repositories.

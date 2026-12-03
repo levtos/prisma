@@ -9,7 +9,7 @@ import yaml
 
 
 def validate_run(run, jobs, revision):
-    assert run["repository"]["full_name"].lower() == "levtos/wuschel"
+    assert run["repository"]["full_name"].lower() == "levtos/prisma"
     assert run["path"] == ".github/workflows/publish-images.yml"
     assert run["event"] == "workflow_dispatch"
     assert run["head_sha"] == revision and run["head_branch"] == "main"
@@ -46,7 +46,7 @@ def main():
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     run = json.loads(
         subprocess.check_output(
-            ["gh", "api", f"repos/levtos/wuschel/actions/runs/{args.run_id}"], text=True
+            ["gh", "api", f"repos/levtos/prisma/actions/runs/{args.run_id}"], text=True
         )
     )
     jobs = json.loads(
@@ -54,7 +54,7 @@ def main():
             [
                 "gh",
                 "api",
-                f"repos/levtos/wuschel/actions/runs/{args.run_id}/jobs?filter=latest&per_page=100",
+                f"repos/levtos/prisma/actions/runs/{args.run_id}/jobs?filter=latest&per_page=100",
             ],
             text=True,
         )

@@ -1,7 +1,7 @@
 # ADR 0030 – Gemeinsame Aktualität und getrennte Nachweiskompatibilität
 
 - Status: **Angenommen** – Go von Benni für A2 b4 am 23.10.2026.
-- Datum: 23.10.2026; Design [#35](https://github.com/Levtos/wuschel/issues/35), Umsetzung [#37](https://github.com/Levtos/wuschel/issues/37).
+- Datum: 23.10.2026; Design [#35](https://github.com/Levtos/prisma/issues/35), Umsetzung [#37](https://github.com/Levtos/prisma/issues/37).
 - Implementierungsbasis: b3-Merge `23d200f101ca0f8b356361aeed02c688e209ab0c`.
 - Ausarbeitung: [UX-A1 §§7–8 und Testliste](../beta/ux/A1.md).
 - Grenzen: [ADR 0019](0019-sensor-profile-value-origin.md),

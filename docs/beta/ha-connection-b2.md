@@ -1,6 +1,6 @@
 # Wuschel 1.0.0b2 – HA-Verbindung, A1+A2
 
-Auftrag: [#33](https://github.com/Levtos/wuschel/issues/33), Benni, 22.10.2026.
+Auftrag: [#33](https://github.com/Levtos/prisma/issues/33), Benni, 22.10.2026.
 Agent: `agent:codex`. Basis: `main@11ff615`. Kleiner Verbindungsfix bis PR;
 danach **STOPP für Review**. Technisch geprüft bedeutet nicht Live.
 

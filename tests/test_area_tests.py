@@ -16,7 +16,7 @@ def test_area_files_exist_and_arguments_match_reviewed_mapping():
     assert {name: area["paths"] for name, area in areas.items()} == {
         name: area["paths"] for name, area in baseline.items()
     }
-    assert "tests/test_bridge_kernel.py" in areas["traber"]["tests"]
+    assert "tests/test_beta5_projection.py" in areas["traber"]["tests"]
     for name, area in areas.items():
         assert area["tests"] == sorted(set(area["tests"])) and area["tests"]
         assert all((ROOT / path).is_file() for path in area["tests"])

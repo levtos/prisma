@@ -76,10 +76,17 @@ besteht beide. Diese Ergänzung ersetzt keine früheren Entscheidungen.
 
 ## Ergänzung: unveränderter Traber bei App-Fixes (Benni, 22.10.2026)
 
-Für [Wuschel 1.0.0b2, Issue #33](https://github.com/Levtos/wuschel/issues/33)
+Für [Wuschel 1.0.0b2, Issue #33](https://github.com/Levtos/prisma/issues/33)
 bleibt Traber bei `1.0.0b1`, weil ausschließlich der App-Client repariert wird.
 Dies präzisiert die frühere pauschale Versionsgleichheit: App, Python-Paket und
 Frontend bleiben gleich versioniert. Eine abweichende, ältere Traber-Version
 ist nur zulässig, wenn sein vollständiger getrackter Verzeichnisinhalt gegenüber
 seinem vorhandenen Versionstag unverändert ist; fehlender Tag oder Codeänderung
 blockieren das Gate. Alle übrigen CI-/Release-Prüfungen bleiben unverändert.
+
+## Eigenständige Traber-Releases ab der Auslagerung
+
+Seit der [Auslagerung nach rc1](../prisma-rc1-design.md#nach-rc1) versionieren
+Prisma und Traber ihre Releases unabhängig. Für den Prisma-Versionsgate zählen
+App, Python-Projekt und Frontend. Die Kompatibilität mit Traber prüft die
+[repoübergreifende CI](../ha-interface.md#gemeinsame-tests-mit-traber).

@@ -1,6 +1,6 @@
 # b13 – Gleichwertige JSON-Zahlen
 
-Verbindlicher Auftrag: [Issue #67](https://github.com/Levtos/wuschel/issues/67).
+Verbindlicher Auftrag: [Issue #67](https://github.com/Levtos/prisma/issues/67).
 Diese Entscheidung ersetzt für Zahlenvergleiche die frühere Abgrenzung in #64.
 
 Browser unterscheiden JSON-Zahlenschreibweisen wie `840` und `840.0` nicht.

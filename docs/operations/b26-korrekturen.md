@@ -1,8 +1,8 @@
 # b26: Korrekturen aus der Abschlussprüfung
 
-Auftrag: [#143](https://github.com/Levtos/wuschel/issues/143), nach der
-[Abschlussprüfung #135](https://github.com/Levtos/wuschel/issues/135), innerhalb
-des [Masterplans #115](https://github.com/Levtos/wuschel/issues/115).
+Auftrag: [#143](https://github.com/Levtos/prisma/issues/143), nach der
+[Abschlussprüfung #135](https://github.com/Levtos/prisma/issues/135), innerhalb
+des [Masterplans #115](https://github.com/Levtos/prisma/issues/115).
 
 ## Lastschutz
 

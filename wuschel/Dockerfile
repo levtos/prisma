@@ -32,7 +32,7 @@ ARG SOURCE_REVISION=unknown
 LABEL io.hass.type="app" \
     io.hass.version="${BUILD_VERSION}" \
     io.hass.arch="${BUILD_ARCH}" \
-    org.opencontainers.image.source="https://github.com/levtos/wuschel" \
+    org.opencontainers.image.source="https://github.com/levtos/prisma" \
     org.opencontainers.image.version="${BUILD_VERSION}" \
     org.opencontainers.image.revision="${SOURCE_REVISION}"
 ENV PATH="/app/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1

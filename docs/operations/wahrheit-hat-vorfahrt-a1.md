@@ -1,7 +1,7 @@
 # Wuschel – Wahrheit hat Vorfahrt
 
-A1-Design zu [#180](https://github.com/Levtos/wuschel/issues/180), Stand b32.
-Die fünf [Auflagen der Claude-Nachprüfung](https://github.com/Levtos/wuschel/pull/182#issuecomment-7226676193) sind eingearbeitet.
+A1-Design zu [#180](https://github.com/Levtos/prisma/issues/180), Stand b32.
+Die fünf [Auflagen der Claude-Nachprüfung](https://github.com/Levtos/prisma/pull/182#issuecomment-7226676193) sind eingearbeitet.
 Die Entscheidung zur Reihenfolge steht in [ADR 0034](../adr/0034-wahrheit-hat-vorfahrt.md).
 Das [Inventar](wahrheit-hat-vorfahrt-routen.md) benennt die heutigen Einstiegspunkte.
 Die unten genannten Startwerte und Budgets sind Vorschläge für A2.
@@ -282,7 +282,7 @@ und [Control #17](https://github.com/Levtos/control/issues/17).
 | `portable/stage` 17 s, beobachteter Schleifenverzug bis 13,3 s | Eingabe, erneute Planbildung, Kodierung, Staging, Übernahme und Beleg messen. |
 | TC-Vorschau 1,4 s und Verlauf 1,4–2,8 s | TC-Abruf, Einlesen und Unterschiede bzw. SQL, Seitenkodierung und Lieferung messen. |
 
-Die Zahlen stammen aus dem [Issue](https://github.com/Levtos/wuschel/issues/180).
+Die Zahlen stammen aus dem [Issue](https://github.com/Levtos/prisma/issues/180).
 Vorher und Nachher für den synthetischen Bestand werden erst in A2 ermittelt.
 
 - Einen versionierten Generator und einen außerhalb der App laufenden

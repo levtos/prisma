@@ -556,8 +556,8 @@ Nach deiner Freigabe mache ich aus den Paketen 0 bis 3 einen einzigen vollständ
 ## Quellen
 
 - Repository: <https://github.com/Levtos/wuschel> (Stand `0b1fc9d`), darin `docs/uebergabe.md`, `docs/ha-interface.md`, `docs/adr/0005`, `0026`, `0028`, `docs/beta/b23/P6.md`, `P7.md`, `blocked-acceptance.md`
-- [Issue #109 – Start bricht live ab](https://github.com/Levtos/wuschel/issues/109)
-- [Issue #111 – Go-Live-Härtung](https://github.com/Levtos/wuschel/issues/111)
+- [Issue #109 – Start bricht live ab](https://github.com/Levtos/prisma/issues/109)
+- [Issue #111 – Go-Live-Härtung](https://github.com/Levtos/prisma/issues/111)
 - [Home Assistant Entwicklerdoku: App-Konfiguration (`docker_api`)](https://developers.home-assistant.io/docs/add-ons/configuration/)
 - [Home Assistant 2026.2: Add-ons heißen Apps](https://www.home-assistant.io/blog/2026/02/04/release-20262/)
 - [import-linter: Vertragsarten](https://import-linter.readthedocs.io/en/stable/contract_types/)

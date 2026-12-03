@@ -1,8 +1,8 @@
 # Wuschel – Übergabe an die Beta
 
-Fortgeschrieben am 15.11.2026 für b26 ([#135](https://github.com/Levtos/wuschel/issues/135)).
+Fortgeschrieben am 15.11.2026 für b26 ([#135](https://github.com/Levtos/prisma/issues/135)).
 Letzter belegter Live-Stand: **b25**, seit 13.11.2026 laut
-[Masterplan #115](https://github.com/Levtos/wuschel/issues/115).
+[Masterplan #115](https://github.com/Levtos/prisma/issues/115).
 **b26 ist der technische Stand auf dem Sammelzweig**, einschließlich der
 Korrekturen aus #143 (PR #145). Review, Go, Veröffentlichung, Installation und
 Live-Abnahme bleiben einzeln zu belegen; b26 ist hier nicht als installiert bestätigt.

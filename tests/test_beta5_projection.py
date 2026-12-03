@@ -5,7 +5,6 @@ import copy
 import importlib.util
 import json
 from datetime import timedelta
-from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -18,9 +17,10 @@ from tests.conftest import activate
 from tests.test_beta_openings import NOW, closed, configuration, make_runtime
 from tests.test_declarative import definition
 from tests.test_declarative import registry as declarative_registry
+from tests.traber_checkout import TRABER_COMPONENT
 
 spec = importlib.util.spec_from_file_location(
-    "traber_projection", Path(__file__).parents[1] / "custom_components/traber/projection.py"
+    "traber_projection", TRABER_COMPONENT / "projection.py"
 )
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)

@@ -1,6 +1,6 @@
 # Alpha 10 — A2-Abnahme
 
-20.10.2026 · PR [wuschel#27](https://github.com/levtos/wuschel/pull/27),
+20.10.2026 · PR [wuschel#27](https://github.com/levtos/prisma/pull/27),
 [control#61](https://github.com/levtos/control/pull/61). Freigabe: Bennis Review A1
 mit K1–K8; keine andere Freigabe wird vorausgesetzt. **Teil B bleibt gesperrt.**
 
@@ -26,7 +26,7 @@ deutsches Wörterbuch ohne sichtbare Mimir/Terra/Bifröst-Produktnamen.
 Lokale Backend-Suite: 704 bestanden, 25 umgebungsabhängige Tests ausgenommen.
 Ruff/Format und mypy strict erfolgreich. Der vollständige CI-Lauf ist die abschließende
 Prüfung. Der verbindliche Head samt erfolgreichem Lauf steht im PR-Abschlussvermerk
-und in der abschließenden Übergabe; laufende Jobs gelten nicht als bestanden. [CI](https://github.com/levtos/wuschel/actions/workflows/ci.yml).
+und in der abschließenden Übergabe; laufende Jobs gelten nicht als bestanden. [CI](https://github.com/levtos/prisma/actions/workflows/ci.yml).
 PostgreSQL-Tests laufen isoliert gegen Version 18; keine Verbindung zu LXC 108.
 Beide Architekturimages werden nur gebaut/geprüft; CI publiziert kein Image.
 

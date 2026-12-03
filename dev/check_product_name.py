@@ -46,9 +46,6 @@ def problems(root: Path) -> list[str]:
         "frontend/src/i18n/**/*.json",
         "src/core_contracts/resources/**/*.json",
         "wuschel/translations/**/*.yaml",
-        "custom_components/traber/translations/**/*.json",
-        "custom_components/traber/strings.json",
-        "custom_components/traber/services.yaml",
     ):
         for path in sorted(root.glob(pattern)):
             check(path, path.read_text(encoding="utf-8"))
@@ -65,7 +62,7 @@ def problems(root: Path) -> list[str]:
     for match in TITLE.finditer(html):
         check(path, match[1], html.count("\n", 0, match.start(1)) + 1)
 
-    for folder in ("src/core_contracts", "custom_components/traber"):
+    for folder in ("src/core_contracts",):
         for path in sorted((root / folder).rglob("*.py")):
             source = io.StringIO(path.read_text(encoding="utf-8"))
             for item in tokenize.generate_tokens(source.readline):

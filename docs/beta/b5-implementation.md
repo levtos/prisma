@@ -1,6 +1,6 @@
 # 1.0.0b5 – Nachweise, optionale HA-Sensoren und Verlauf
 
-Auftrag: [#42](https://github.com/levtos/wuschel/issues/42), einschließlich Bennis Umfangsänderung: Media-Verträge und Media-Importpakete entfallen. A–D werden vollständig gebaut; ein gemeinsamer PR geht vor Merge an Claude. Release und Installation erst nach Review und Go. Dieser Nachweis behauptet keine Live-Abnahme.
+Auftrag: [#42](https://github.com/levtos/prisma/issues/42), einschließlich Bennis Umfangsänderung: Media-Verträge und Media-Importpakete entfallen. A–D werden vollständig gebaut; ein gemeinsamer PR geht vor Merge an Claude. Release und Installation erst nach Review und Go. Dieser Nachweis behauptet keine Live-Abnahme.
 
 ## A – identische retained-Messung
 
@@ -24,7 +24,7 @@ Der direkt erzeugte HA-Kernel erhält dazu seinen echten `ConfigEntries(hass, {}
 
 Der Sensor wird über HA-Loader und echte Sensor-EntityComponent hinzugefügt, damit HA selbst Plattform, Entitätsregistrierung und Zustandsschreiben initialisiert. Direktes manuelles Zuweisen von `hass`/`entity_id` erwies sich im zweiten HA-CI-Versuch als unvollständig (`KeyError: integrations`). Keine Zustandsassertion wird dafür entfernt.
 
-Auflösung der drei HA-Aufbaufehler: [Claudes unveränderter Patch](https://github.com/levtos/wuschel/pull/43#issuecomment-6390142245) lädt die Basisfunktionalität mit `bootstrap.async_load_base_functionality(hass)`. Die Sensor-ID wird über das unterstützte `entity_id = f"sensor.wuschel_{slugify(contract_id)}"` vorbelegt; `_attr_suggested_object_id` existiert in HA 2026.10 nicht. Beide Ergebnis-Dateiblobs stimmen mit Claudes Diff überein (`6c6d4b0…`, `e5140fe…`). Lokal vor dem Push: Python 3.14.5, Home Assistant 2026.10.0, asyncpg 0.32.0, pydantic 2.12.5, pytest 9.0.2, pytest-asyncio 1.3.0; `tests/test_bridge_kernel.py -q`: **5 passed**. Unter Windows verwendet die lokale `.ha-venv` den Pfad `Scripts/python.exe`, im Linux-CI-Job `bin/python`. Für jede künftige Änderung an Traber oder diesem Test ist dieser lokale Test vor dem Push verbindlich.
+Auflösung der drei HA-Aufbaufehler: [Claudes unveränderter Patch](https://github.com/levtos/prisma/pull/43#issuecomment-6390142245) lädt die Basisfunktionalität mit `bootstrap.async_load_base_functionality(hass)`. Die Sensor-ID wird über das unterstützte `entity_id = f"sensor.wuschel_{slugify(contract_id)}"` vorbelegt; `_attr_suggested_object_id` existiert in HA 2026.10 nicht. Beide Ergebnis-Dateiblobs stimmen mit Claudes Diff überein (`6c6d4b0…`, `e5140fe…`). Lokal vor dem Push: Python 3.14.5, Home Assistant 2026.10.0, asyncpg 0.32.0, pydantic 2.12.5, pytest 9.0.2, pytest-asyncio 1.3.0; `tests/test_bridge_kernel.py -q`: **5 passed**. Unter Windows verwendet die lokale `.ha-venv` den Pfad `Scripts/python.exe`, im Linux-CI-Job `bin/python`. Für jede künftige Änderung an Traber oder diesem Test ist dieser lokale Test vor dem Push verbindlich.
 
 ## C – fester Zeitraum
 

@@ -1,10 +1,10 @@
 # Betrieb: Wuschel
 
-Stand b26, vorbereitet in [#135](https://github.com/Levtos/wuschel/issues/135).
+Stand b26, vorbereitet in [#135](https://github.com/Levtos/prisma/issues/135).
 Die Änderungen liegen auf dem Sammelzweig `b26`; Veröffentlichung und Installation
 folgen nach Claudes Nachprüfung und Bennis Go im Issue. Ein grüner Testlauf ist
 keine Live-Abnahme. Der letzte belegte Live-Stand ist b25, siehe
-[Masterplan #115](https://github.com/Levtos/wuschel/issues/115).
+[Masterplan #115](https://github.com/Levtos/prisma/issues/115).
 
 Wuschel verwendet den Slug `wuschel`. Jede Installation braucht eine eigene
 logische PostgreSQL-DB, eigene DB-Rolle und eigene Tokens. Keine Verbindung zur
@@ -12,7 +12,7 @@ Legacy-DB herstellen. Alle Beispiele bleiben synthetisch. Die folgenden Schritte
 sind eine Betriebsvorlage; ältere Alpha-Abnahmen belegen keinen aktuellen Live-Stand.
 
 Der geplante Verarbeiter-Pool, die Auftragswarteschlange und der Lastschutz für
-[#180](https://github.com/Levtos/wuschel/issues/180) stehen im
+[#180](https://github.com/Levtos/prisma/issues/180) stehen im
 [A1-Betriebsentwurf](operations/wahrheit-hat-vorfahrt-a1.md).
 
 ## Betriebseinstellungen und Systemzustand ab b26
@@ -77,7 +77,7 @@ Aufforderung, die bestehenden produktiven Optionen zu ändern.
    (Migrationen benötigen auch CREATE/ALTER und Index-Erstellung). Die Rolle
    muss die unten genannten Session-Settings beim Verbindungsaufbau setzen dürfen.
    Zugangsdaten außerhalb des Repository verwahren.
-2. Traber aus `custom_components/traber` über HACS
+2. Traber aus [Levtos/traber](https://github.com/Levtos/traber) über HACS
    oder manuell installieren und einmal in HA hinzufügen. Keine Entities oder
    Services entstehen. Keine Registry-Konfiguration gehört in die Bridge.
 3. Für b26 wird ausschließlich amd64 angeboten. Das in `wuschel/config.yaml`
@@ -284,7 +284,7 @@ benni_core_contracts 0.2.4 bleibt unberührt.
 2. HACS: Das bisherige Paket folgt dem umbenannten Repo levtos/mimir
    (HACS-ID 1409323489) und ist als Commit f039081 installiert, nicht als Release.
    Altes Paket entfernen; keine zweite Repositoryidentität erfinden.
-3. Repo levtos/wuschel auswählen, „Beta-Versionen anzeigen“ einschalten und
+3. Damalige Bezugsquelle `Levtos/prisma` auswählen, "Beta-Versionen anzeigen" einschalten und
    Traber gezielt als Release v1.0.0a10 laden. Nicht nur den neuesten Commit wählen.
    HACS-Name Traber; Dateipfad custom_components/traber.
 4. Falls übrig: Benni entfernt genau custom_components/bifrost. Keine Änderung

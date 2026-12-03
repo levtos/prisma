@@ -2,7 +2,7 @@
 
 - Status: **Angenommen** – Go von Benni für A2 b3 am 22.10.2026. **Ersetzt durch [ADR 0035](0035-objektweises-speichern.md)** außer für Vorlagen.
 - Datum: 22.10.2026.
-- Auftrag: [Wuschel #35](https://github.com/Levtos/wuschel/issues/35).
+- Auftrag: [Wuschel #35](https://github.com/Levtos/prisma/issues/35).
 - Basis: `c8d4dff35048f0c69290ea500b0609e89d531a60`, nach PR #34.
 - Konkretisierung: [UX-A1 §§3–6 und Testliste](../beta/ux/A1.md),
   [Konzept §§3–4](../beta/ux/konzept-2026-10-22.md),

@@ -10,7 +10,7 @@
   Frischer Clone, Basis vor Änderungen sauber.
 - Control main: `8347af48a908c05aded86c3d29431968abdda86a`.
   Frischer Clone, eigener ergänzender Dokumentationsbranch.
-- [wuschel#24](https://github.com/Levtos/wuschel/issues/24): vollständiger
+- [wuschel#24](https://github.com/Levtos/prisma/issues/24): vollständiger
   Body, alle zehn bis Arbeitsbeginn vorhandenen Kommentare, Labels und
   sämtliche Projektfelder gelesen. Eingang: Testing / Feature / Codex /
   Platform / Tests Pass; diese Evidence gehört zum historischen Alpha-9-Stand.

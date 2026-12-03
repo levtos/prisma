@@ -1,6 +1,6 @@
 # Schaltungen anmelden und Herkunft ausgeben
 
-A1-Entwurf für [Wuschel #176](https://github.com/Levtos/wuschel/issues/176), Zielversion `1.0.0b32`. Der [Entscheid vom 27.11.2026](https://github.com/Levtos/wuschel/issues/176#issuecomment-7215660352) weist die Ausführung Cosmo zu. Wuschel führt den Herkunftsnachweis. Traber transportiert die Anmeldung. Bei jeder Schaltung ist die beauftragende Engine der Erzeuger. Die Umsetzung berücksichtigt das Claude-Review und den [Nachtrag vom 27.11.2026](https://github.com/Levtos/wuschel/pull/178#issuecomment-7217472556).
+A1-Entwurf für [Wuschel #176](https://github.com/Levtos/prisma/issues/176), Zielversion `1.0.0b32`. Der [Entscheid vom 27.11.2026](https://github.com/Levtos/prisma/issues/176#issuecomment-7215660352) weist die Ausführung Cosmo zu. Wuschel führt den Herkunftsnachweis. Traber transportiert die Anmeldung. Bei jeder Schaltung ist die beauftragende Engine der Erzeuger. Die Umsetzung berücksichtigt das Claude-Review und den [Nachtrag vom 27.11.2026](https://github.com/Levtos/prisma/pull/178#issuecomment-7217472556).
 
 ## Ausgangslage
 

@@ -1,6 +1,6 @@
 # b12 – Importvorschau
 
-Auftrag und aktueller Nachweis: [Issue #64](https://github.com/Levtos/wuschel/issues/64).
+Auftrag und aktueller Nachweis: [Issue #64](https://github.com/Levtos/prisma/issues/64).
 
 Die Importvorschau zeigt Konflikte zuerst. Bei vollständigen Konfigurationspaketen
 ersetzt „Aus Datei übernehmen“ das vorhandene Objekt unter derselben Kennung im

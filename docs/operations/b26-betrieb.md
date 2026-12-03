@@ -1,7 +1,7 @@
 # Betrieb und Systemzustand (b26, Schritt 2)
 
-Entschieden in [#131](https://github.com/Levtos/wuschel/issues/131), aufbauend auf
-[#130](https://github.com/Levtos/wuschel/issues/130). Dies ist der technische
+Entschieden in [#131](https://github.com/Levtos/prisma/issues/131), aufbauend auf
+[#130](https://github.com/Levtos/prisma/issues/130). Dies ist der technische
 Umsetzungsstand auf `b26`; Release, Sammeldurchsicht und Live-Abnahme folgen in #135.
 
 Schritt 3 ergänzt zwölf Betriebswerte, Lastschutz, Projektionspause und

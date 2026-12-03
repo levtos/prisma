@@ -133,19 +133,6 @@ def test_watchdog_security_and_container():
     assert "setpriv --reuid=10001 --regid=10001" in entry
 
 
-def test_bridge_has_no_domain_or_await_in_subscription():
-    path = ROOT / "custom_components/traber/__init__.py"
-    tree = ast.parse(path.read_text())
-    subscribe = next(
-        n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "subscribe"
-    )
-    assert not any(isinstance(n, ast.Await) for n in ast.walk(subscribe))
-    imports = [n.module or "" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)]
-    assert not any(name.startswith("core_contracts.") for name in imports)
-    text = path.read_text()
-    assert "async_track_state_report_event" in text and "require_admin" in text
-
-
 def test_client_supports_declared_python_minimum():
     for path in (ROOT / "client/core_contracts_client").glob("*.py"):
         ast.parse(path.read_text(), feature_version=(3, 12))

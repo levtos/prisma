@@ -1,6 +1,6 @@
 # b10: Kalenderabruf und Importdialog
 
-Auftrag und Freigabe: [#58](https://github.com/Levtos/wuschel/issues/58), einschließlich [#57](https://github.com/Levtos/wuschel/issues/57). Kleine Fehlerkorrektur gemäß Arbeitsregeln, Release und Installation einschließlich HA-Neustart freigegeben.
+Auftrag und Freigabe: [#58](https://github.com/Levtos/prisma/issues/58), einschließlich [#57](https://github.com/Levtos/prisma/issues/57). Kleine Fehlerkorrektur gemäß Arbeitsregeln, Release und Installation einschließlich HA-Neustart freigegeben.
 
 Traber übersetzt die unveränderten Protokollargumente `start` und `end` ausschließlich an der HA-Dienstgrenze. Der neue HA-Kernel-Test registriert den echten Kalender-Entity-Dienst mit dessen Originalschema und einem synthetischen `CalendarEntity`. Er prüft die Antwort über den registrierten Traber-WebSocket-Befehl, einschließlich eines Fensters über die Zeitumstellung.
 

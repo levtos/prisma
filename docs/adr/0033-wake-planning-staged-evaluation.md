@@ -2,7 +2,7 @@
 
 - Datum: 26.10.2026
 - Status: **angenommen für A2 am 26.10.2026; technisches Review vor Veröffentlichung offen**
-- Auftrag: [wuschel#61](https://github.com/Levtos/wuschel/issues/61)
+- Auftrag: [wuschel#61](https://github.com/Levtos/prisma/issues/61)
 - Normativer Fachumfang/Testmatrix: [Bereich 4 A1](../beta/bereich-4/A1.md)
 - Bezüge: [0013](0013-calendar-cache.md), [0015](0015-state-machine-deadlines.md),
   [0016](0016-manual-source.md), [0028](0028-grenze-wuschel-engines.md),
@@ -145,5 +145,5 @@ bearbeitet dieselben Parameter; sie enthält keine eigene Planberechnung.
 
 
 A2 übernimmt K1–K5 aus Claudes Review sowie die gemeinsame Kalenderquelle
-und das unveränderte Fensterlimit aus dem [Issue-Nachtrag](https://github.com/Levtos/wuschel/issues/61#issuecomment-6415883723).
+und das unveränderte Fensterlimit aus dem [Issue-Nachtrag](https://github.com/Levtos/prisma/issues/61#issuecomment-6415883723).
 Regex wird begrenzt inline ausgewertet; kein eigener Prozess.
