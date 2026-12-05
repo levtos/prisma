@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0
+
+- Prisma legt die HA-Schnittstelle v1 fest.
+- Die Apple-TV-Titelklasse behandelt fehlende App- und Titelkorrekturen korrekt.
+- „Quelle prüfen“ führt zu den betroffenen Quellen. Beim Anlegen und Deaktivieren von Verträgen zeigt Prisma die nötigen Verknüpfungen.
+
 ## 1.0.0rc2
 
 - Große Änderungen lassen sich bei laufender Auswertung speichern. Nach einem Verbindungsabbruch zeigt Prisma das gespeicherte Ergebnis wieder an.

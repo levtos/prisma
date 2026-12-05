@@ -83,6 +83,30 @@ it('saves one object on row storage after its preview, without a draft', async (
   expect(api.calls.some(call => call.path === 'registry/drafts' && call.method === 'POST')).toBe(false);
 });
 
+it('names the blocked consumer and links to the required input when preview validation fails', async () => {
+  const reader = { ...contract, contract_id: 'synthetic.reader', display_name: 'Beispielverbraucher' };
+  const registry = sampleConfig({ contracts: [contract, reader] });
+  const api = installFakeApi({ revisions: [{ ...revision, config: registry }] });
+  api.routes.push(
+    { match: /^info$/, respond: () => new Response(JSON.stringify({ object_storage: true }), { status: 200 }) },
+    { match: /^registry\/objects\/contract\/synthetic\.contract$/, method: 'GET', respond: () => new Response(JSON.stringify({ payload: contract, row_version: 3 }), { status: 200 }) },
+    { match: /\/preview$/, method: 'POST', respond: () => new Response(JSON.stringify({
+      error: 'invalid_request', issues: [{ code: 'disabled_dependency', path: '/inputs/0/ref', object_id: reader.contract_id }],
+    }), { status: 422 }) },
+  );
+  const user = userEvent.setup();
+  mount(() => undefined);
+  await user.click(screen.getByRole('button', { name: 'Open editor' }));
+  const editor = within(await screen.findByRole('dialog', { name: 'Synthetic editor' }));
+  await user.type(editor.getByLabelText('Name'), ' changed');
+  await waitFor(() => expect(editor.getByRole('button', { name: 'Prüfen' })).toBeEnabled());
+  await user.click(editor.getByRole('button', { name: 'Prüfen' }));
+  const preview = within(await screen.findByRole('dialog', { name: 'Vertrag synthetic.contract speichern' }));
+  expect(await preview.findByText(/Schalte den benötigten Vertrag wieder ein/)).toBeInTheDocument();
+  expect(preview.getByRole('link', { name: /Beispielverbraucher/ })).toHaveAttribute('href', '/contracts/view/synthetic.reader?tab=config&edit=1&focus=%2Fcontracts%2F1%2Finputs%2F0%2Fref');
+  expect(preview.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+});
+
 it('shows the conflict reason when the object changed since its preview', async () => {
   const api = installFakeApi({ revisions: [revision] });
   api.routes.push(

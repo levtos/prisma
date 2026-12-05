@@ -532,7 +532,14 @@ def test_apple_tv_adds_offsets_and_preserves_positive_absence_evidence():
     absent = offset_sum(evaluation, rule)
     assert absent.value == 12
     assert absent.evidence == ("app-evidence", "title-absent")
+    active_app = values["app"]
+    values["app"] = values["title"].model_copy(update={"evidence": ("app-absent",)})
+    idle = offset_sum(evaluation, rule)
+    assert (idle.status, idle.quality, idle.value) == ("not_applicable", "healthy", None)
+    assert idle.evidence == ("app-absent", "title-absent")
     values["title"] = unknown(ReasonCode.INPUT_UNKNOWN, "title", NOW)
+    assert offset_sum(evaluation, rule).status == "unknown"
+    values["app"] = active_app
     assert offset_sum(evaluation, rule).status == "unknown"
 
 

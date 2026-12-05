@@ -117,6 +117,36 @@ it('starts a draft-only contract with an explicit draft state and no invented li
   expect(api.revisions).toHaveLength(0);
 });
 
+it('lets a new contract on row storage bind a required input before preview', async () => {
+  const withTemplate = sampleConfig({
+    sources: [{ source_id: 'source.synthetic', source_type: 'boolean' }],
+    definitions: [{ type_id: 'synthetic.required', type_version: 1,
+      inputs: [{ name: 'state', schema: { type: 'bool', required: true } }],
+      schema: { fields: { value: { type: 'bool', required: true } } } }],
+  });
+  const api = installFakeApi({ revisions: [{ revision: 1, config: withTemplate, checksum: 'sum', created_at: at }] });
+  api.routes.push(
+    { match: /^info$/, respond: () => reply(200, { object_storage: true }) },
+    { match: /\/preview$/, method: 'POST', respond: () => reply(200, {
+      preview_id: 'synthetic-preview', operation: 'create', changed_fields: [], affected_contracts: [], affected_count: 0,
+    }) },
+  );
+  const user = userEvent.setup();
+  app('#/contracts/list/all');
+  await user.click(await screen.findByRole('button', { name: 'Neuer Vertrag' }));
+  await user.click(await screen.findByRole('button', { name: 'Ohne Gerät anlegen' }));
+  const editor = within(await screen.findByRole('dialog', { name: 'Neuer Vertrag' }));
+  await user.type(editor.getByLabelText('Vertragskennung'), 'synthetic.new');
+  await user.selectOptions(editor.getByLabelText('Vorlage und Version'), 'synthetic.required@1');
+  await user.selectOptions(editor.getByLabelText('Verknüpfter Wert'), 'source.synthetic');
+  await user.click(editor.getByRole('button', { name: 'Prüfen' }));
+  const preview = within(await screen.findByRole('dialog', { name: 'Vertrag synthetic.new speichern' }));
+  expect(await preview.findByRole('button', { name: 'Speichern' })).toBeEnabled();
+  expect(api.calls.find(call => call.path.endsWith('/preview'))?.body).toMatchObject({
+    payload: { inputs: [{ name: 'state', ref: 'source.synthetic' }] },
+  });
+});
+
 it('keeps history scoped to the selected contract and retains unknown samples as gaps', () => {
   const points = historyPoints([
     { id: '1', contract_id: 'other', published_at: at, fields: { value: field } },

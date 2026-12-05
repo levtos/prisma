@@ -68,6 +68,29 @@ it('offers everyday explanations with a direct solution and German relative time
   expect(relativeTime('broken')).toBe('Zeit unbekannt');
 });
 
+it('opens and filters exactly the sources named by affected contract inputs', async () => {
+  const sources = ['source.first', 'source.second', 'source.other'].map(source_id => ({
+    source_id, origin: 'adapter', source_type: 'boolean', display_name: source_id,
+    freshness: { mode: 'periodic_ttl', interval_s: 60 },
+  }));
+  const linked = sampleConfig({ sources, contracts: [{
+    contract_id: 'room', display_name: 'Temperatur im Zimmer', enabled: true, type_id: 'test.boolean', type_version: 1,
+    inputs: [{ name: 'first', ref: 'source.first' }, { name: 'second', ref: 'source.second' }],
+  }] });
+  const api = installFakeApi({ revisions: [{ revision: 4, config: linked, checksum: 'sum', created_at: at }] });
+  const reasons = [{ code: 'input_stale', input: 'first', since: at }, { code: 'input_stale', input: 'second', since: at }];
+  api.routes.push({ match: /^diagnostics\/problems$/, respond: () => reply(200, { problems: [{ contract_id: 'room', reasons }] }) });
+  expect(problemAdvice(reasons.slice(0, 1), linked, 'room').to).toBe('/sources/devices?source_id=source.first');
+  app();
+  await userEvent.click(await screen.findByText('Details'));
+  const link = screen.getByRole('link', { name: 'Quelle prüfen' });
+  expect(link).toHaveAttribute('href', '#/sources/devices?source_id=source.first&source_id=source.second');
+  await userEvent.click(link);
+  const main = within(await screen.findByRole('main'));
+  expect(await main.findByText('source.second')).toBeVisible();
+  expect(main.queryByText('source.other')).not.toBeInTheDocument();
+});
+
 function app(live = idleLive()) {
   window.location.hash = '#/';
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={live} /></QueryClientProvider>);
