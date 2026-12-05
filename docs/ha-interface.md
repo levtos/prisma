@@ -1,6 +1,6 @@
 # HA-Schnittstelle für Engines
 
-**Schnittstellenversion 1, Prisma-Entitäts-IDs ab 1.0.0rc1**
+**Schnittstellenversion 1, eingefroren mit Prisma 1.0.0.** Die Prisma-Entitäts-IDs gelten ab 1.0.0rc1.
 
 Bis zu einer Schnittstellenversion 2 sind nur Ergänzungen erlaubt: neue Attribute
 und neue Verträge. Bestehende Entitäts-IDs, `unique_id`, Zustandsabbildungen und
@@ -72,7 +72,8 @@ Vorrang. Bei mehreren gleichrangigen Slots entscheidet die Slot-Reihenfolge.
 
 Der Apple-TV-Titelvertrag liefert die bereits berechnete Summe aus App- und
 Titelkorrektur (−60 bis +60 Punkte). Bei belegter Nichtanwendbarkeit des
-Titels gilt die App-Korrektur. Bei unbekanntem Titel bleibt die Summe
+Titels gilt die App-Korrektur. Sind App- und Titelkorrektur beide nachweislich
+nicht anwendbar, gilt das auch für die Summe. Bei unbekanntem Titel bleibt die Summe
 unbekannt. Die Engine verwendet die veröffentlichte Summe direkt.
 
 ## Was eine Engine bei welchem Zustand tun muss

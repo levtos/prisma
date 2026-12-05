@@ -1,24 +1,17 @@
-# Wuschel – Übergabe an die Beta
+# Prisma – Übergabe für 1.0
 
-Fortgeschrieben am 15.11.2026 für b26 ([#135](https://github.com/Levtos/prisma/issues/135)).
-Letzter belegter Live-Stand: **b25**, seit 13.11.2026 laut
-[Masterplan #115](https://github.com/Levtos/prisma/issues/115).
-**b26 ist der technische Stand auf dem Sammelzweig**, einschließlich der
-Korrekturen aus #143 (PR #145). Review, Go, Veröffentlichung, Installation und
-Live-Abnahme bleiben einzeln zu belegen; b26 ist hier nicht als installiert bestätigt.
-Der Alpha-10-Betriebsstand in §5 ist historisch. Diese Datei fasst die aktuelle
-Ausgangslage zusammen; neuere verbindliche Entscheidungen im Issue gelten vor
-älteren Zwischenständen und Chats.
+Fortgeschrieben für Prisma 1.0.0 ([#136](https://github.com/Levtos/prisma/issues/136)).
+Der Beta-Plan ist abgeschlossen. Den zuletzt belegten Installationsstand und die
+Live-Nachweise hält #136 fest. Der Alpha-10-Betriebsstand in §5 und der Beta-Plan
+in §7 dokumentieren die Entwicklung.
 
 ---
 
 ## 1. Projekt in einem Absatz
 
-Wuschel (früher Core Contracts / Terra / Mimir) ist die Wahrheitsschicht für Bennis Smart Home
-(„Einhornzentrale“, Home Assistant). Wuschel sammelt Messwerte aus Quellen, macht daraus geprüfte
-Wahrheiten („Verträge“) und stellt sie anderen Modulen bereit. Wuschel handelt selbst nicht – handeln
-tun die Policy-Module (künftig Schnüffel, Kuschel, Funkel, Blinzel, Schlummer, Träller, Pförtchen).
-Traber ist die HA-Integration, die Wuschel mit Home Assistant verbindet.
+Prisma (Beta-Name Wuschel) sammelt Messwerte aus Quellen, macht daraus geprüfte
+Wahrheiten („Verträge“) und stellt sie anderen Modulen bereit. Die Policy-Module
+entscheiden über Handlungen. Traber verbindet Prisma mit Home Assistant.
 
 Registry-Prinzip (wie ein Symlink): Policies lesen eine feste Vertrags-ID. Welche HA-Entität dahinter
 steckt, steht nur in der Verknüpfung und lässt sich austauschen, ohne Policy-Code zu ändern.
@@ -120,7 +113,7 @@ dann nicht, ist es ein echter Fehler.
   bis Version 2 erhalten. Der Vergleichstest läuft im echten HA-Kern.
 - Keine Profile in Wuschel: Bennis Eltern (Vanaheim) bekommen eine eigene Wuschel-Installation.
 
-## 7. Beta-Plan
+## 7. Abgeschlossener Beta-Plan
 
 - Beta = echte Verträge **Bereich für Bereich**, parallel zur Legacy-Integration. Keine DB-Resets mehr.
 - Zum Kern gehören laut Akte auch: Weckplanung als 1:1-Port (`wake.plan`, P4-60), Tagesphase

@@ -3,7 +3,7 @@ import { asArray, asObject, str } from '@/features/authoring/model';
 import { isObject, type JsonObject } from '@/lib/json';
 import type { BrowserConnectionEvent } from '@/lib/live';
 import type { Envelope, HistoryItem, Reason, Registry } from '@/lib/types';
-import { contractState, contractTitle } from '@/features/contracts/presentation';
+import { contractSourcePaths, contractSources, contractState, contractTitle } from '@/features/contracts/presentation';
 import { sourceHref } from '@/features/authoring/ObjectReadLinks';
 
 export function contractCounts(config: Registry | null | undefined, envelopes: Record<string, Envelope> | null) {
@@ -27,8 +27,25 @@ export function contractName(config: Registry | null | undefined, id: string): s
 export function problemAdvice(reasons: Reason[], config: Registry | null | undefined, contractId: string) {
   const codes = new Set(reasons.map(reason => reason.code));
   const ids = new Set(asArray(config?.sources).filter(isObject).map(item => str(item.source_id)));
-  const source = reasons.flatMap(reason => [reason.source_id, reason.input]).find(id => id && ids.has(id));
-  const sourceLink = source ? sourceHref(source) : '/sources/devices';
+  const paths = contractSourcePaths(contractId, config ?? null, []);
+  const inputs = contractSources(contractId, config ?? null, []);
+  const bindings = asArray(config?.bindings).filter(isObject);
+  const sources = [...new Set(reasons.flatMap(reason => {
+    const refs = [reason.source_id, reason.input];
+    const direct = inputs.filter(input => refs.includes(input.inputName) || refs.includes(input.ref));
+    return [
+      ...refs.filter((id): id is string => !!id && ids.has(id)),
+      ...direct.filter(input => input.kind === 'source').map(input => input.id),
+      ...paths.filter(path => refs.includes(path.source.id) ||
+        direct.some(input => input.kind === 'contract' && path.ids[1] === input.id) ||
+        bindings.some(binding => binding.source_id === path.source.id &&
+          (refs.includes(str(binding.binding_id)) || refs.includes(str(asObject(binding.adapter).catalog_profile)))))
+        .map(path => path.source.id),
+    ];
+  }))];
+  const sourceLink = sources.length > 1
+    ? `/sources/devices?${new URLSearchParams(sources.map(id => ['source_id', id]))}`
+    : sources[0] ? sourceHref(sources[0]) : '/sources/devices';
   const calendar = reasons.find(reason => reason.code === 'calendar_coverage_missing');
   if (calendar) {
     const calendarSource = [calendar.source_id, calendar.input].find(id => id && ids.has(id));

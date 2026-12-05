@@ -389,6 +389,10 @@ def offset_sum(evaluation: Any, rule: dm.CatalogOffsetSumRule) -> Any:
     title = evaluation.evaluate(rule.title)
     now = evaluation.now
     if title.status == "not_applicable" and title.positively_not_applicable:
+        if app.status == "not_applicable" and app.positively_not_applicable:
+            return title.model_copy(
+                update={"evidence": tuple(dict.fromkeys((*app.evidence, *title.evidence)))}
+            )
         title = title.model_copy(
             update={"status": "valid", "value": 0, "positively_not_applicable": False}
         )

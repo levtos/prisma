@@ -8,8 +8,11 @@ import { FieldChanges } from '@/components/FieldChanges';
 import { PreviewSections } from '@/components/PreviewSections';
 import { fieldLabel } from '@/i18n/codes';
 import { Notice } from '@/components/ui/layout';
-import { describeError } from '@/lib/api';
-import { refreshRevisionViews } from '@/lib/queries';
+import { ApiError, describeError } from '@/lib/api';
+import { refreshRevisionViews, useActiveRevision } from '@/lib/queries';
+import { IssueList } from '@/features/registry/IssueList';
+import { asArray } from './model';
+import { isObject } from '@/lib/json';
 import { t } from '@/i18n';
 import { previewObject, saveObject, type ObjectPreview, type ObjectSaved, type PlannedObject } from './objectSave';
 
@@ -23,7 +26,8 @@ export function ObjectSaveDialog({ item, onClose, onSaved }: { item: PlannedObje
   const client = useQueryClient();
   const [preview, setPreview] = useState<ObjectPreview | null>(null);
   const [state, setState] = useState<'previewing' | 'ready' | 'saving'>('previewing');
-  const [error, setError] = useState('');
+  const active = useActiveRevision();
+  const [error, setError] = useState<unknown>(null);
   const [started, setStarted] = useState(Date.now);
   const [requestId] = useState(uuid);
 
@@ -31,7 +35,7 @@ export function ObjectSaveDialog({ item, onClose, onSaved }: { item: PlannedObje
     let current = true;
     previewObject(item)
       .then(result => { if (current) { setPreview(result); setState('ready'); } })
-      .catch(failure => { if (current) { setError(describeError(failure)); setState('ready'); } });
+      .catch(failure => { if (current) { setError(failure); setState('ready'); } });
     return () => { current = false; };
   }, [item]);
 
@@ -39,18 +43,25 @@ export function ObjectSaveDialog({ item, onClose, onSaved }: { item: PlannedObje
     if (!preview) return;
     setState('saving');
     setStarted(Date.now());
-    setError('');
+    setError(null);
     try {
       const saved = await saveObject(item, preview, requestId);
       await refreshRevisionViews(client, 'registry');
       onSaved(saved);
     } catch (failure) {
-      setError(describeError(failure));
+      setError(failure);
       setState('ready');
     }
   };
 
   const shown = preview?.affected_contracts.slice(0, SHOWN) ?? [];
+  const config = active.data?.config ?? null;
+  const collection = item.kind === 'dependency' ? 'dependencies' : `${item.kind}s`;
+  const objects = asArray(config?.[collection]).filter(isObject);
+  const issues = error instanceof ApiError ? error.issues.map(issue => {
+    const index = objects.findIndex(object => object[`${item.kind}_id`] === issue.object_id);
+    return index < 0 ? issue : { ...issue, path: `/${collection}/${index}${issue.path}` };
+  }) : [];
   return (
     <Dialog
       open
@@ -77,7 +88,7 @@ export function ObjectSaveDialog({ item, onClose, onSaved }: { item: PlannedObje
         </>} />}
         {state === 'saving' && <p role="status">{t('b38.objects.savingDetail')}</p>}
         {state !== 'ready' && <ElapsedTime since={started} />}
-        {error && <Notice tone="bad">{error}</Notice>}
+        {issues.length > 0 ? <IssueList issues={issues} config={config} /> : error != null && <Notice tone="bad">{describeError(error)}</Notice>}
       </div>
     </Dialog>
   );

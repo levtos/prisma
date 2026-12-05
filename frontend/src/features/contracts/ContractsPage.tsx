@@ -11,11 +11,12 @@ import { ID_HINT, ID_LIMIT, validIdentifier } from '@/lib/identifiers';
 import { Empty, PageHeader, Panel, Spinner } from '@/components/ui/layout';
 import { ReadOnlyNotice } from '@/features/authoring/DraftBar';
 import { asArray, str, uniqueName } from '@/features/authoring/model';
-import { typeCatalog, typeKey } from '@/features/authoring/catalog';
+import { refOptions, typeCatalog, typeKey } from '@/features/authoring/catalog';
+import { ContractEditor } from '@/editors/RegistryObjects';
 import { useAuthoringSource } from '@/features/authoring/useAuthoringSource';
 import { useWorkingDocument } from '@/features/authoring/WorkingDocument';
 import { DraftEditor, useEditorBase } from '@/features/authoring/DraftEditor';
-import { setAt, isObject } from '@/lib/json';
+import { setAt, isObject, type JsonObject } from '@/lib/json';
 import { useLive } from '@/lib/live-context';
 import type { Envelope } from '@/lib/types';
 import { useActiveRevision, useCapabilities, useObjectStorage } from '@/lib/queries';
@@ -65,29 +66,47 @@ function ManualNewContractDialog({ onOpenChange, onCreated }: { onOpenChange: (o
   const src = useAuthoringSource();
   const base = useEditorBase();
   const ids = asArray(base.contracts).filter(isObject).map((c) => str(c.contract_id));
+  const rows = useObjectStorage();
   const [id, setId] = useState('');
   const [type, setType] = useState('');
+  const [draftContract, setDraftContract] = useState<JsonObject | null>(null);
   const metadata = useEditorial(); const [category, setCategory] = useState<Category | null>(null);
   const availableTypes = src.types.filter(entry => entry.lifecycle !== 'retired');
   const chosen = availableTypes.find((t) => t.key === type) ?? availableTypes[0];
   const selectedCategory = category ?? metadata.item({ kind: 'template', id: chosen?.type_id ?? '' }).category;
-  const taken = ids.includes(id.trim());
-  const valid = validIdentifier(id.trim()) && !taken && !!chosen && !metadata.isPending && !metadata.isError;
+  const contract = draftContract ?? {
+    contract_id: id, type_id: chosen?.type_id ?? '', type_version: chosen?.type_version ?? 1,
+    enabled: true, inputs: [], parameters: {},
+  };
+  const contractId = str(contract.contract_id).trim();
+  const taken = ids.includes(contractId);
+  const valid = validIdentifier(contractId) && !taken && !!chosen && !metadata.isPending && !metadata.isError;
   return (
-    <DraftEditor base={base} dirty={!!id || !!type || category !== null} input={[id, chosen?.key, selectedCategory]} ready={valid}
-      onClose={() => onOpenChange(false)} onSaved={() => onCreated(id.trim())}
+    <DraftEditor base={base} dirty={!!contractId || !!type || category !== null || draftContract !== null} input={[contract, selectedCategory]} ready={valid}
+      onClose={() => onOpenChange(false)} onSaved={() => onCreated(contractId)}
       title={uiText("features.contracts.ContractsPage.neue_contract_instanz_a62401")}
       description={uiText("features.contracts.ContractsPage.eine_instanz_bindet_einen_typ_paket_typ_oder_dek_e77e04")}
       plan={() => {
-        const contractId = id.trim();
         const object = { kind: 'contract' as const, id: contractId };
         return {
-          config: setAt(base, '/contracts', [...asArray(base.contracts), { contract_id: contractId, type_id: chosen!.type_id, type_version: chosen!.type_version, enabled: true, inputs: [], parameters: {} }]),
+          config: setAt(base, '/contracts', [...asArray(base.contracts), { ...contract, contract_id: contractId }]),
           editorial: [{ object, category: selectedCategory, room: NO_ROOM, expected_editorial_version: metadata.item(object).editorial_version }],
         };
       }}
     >
       <div className="flex flex-col gap-4">
+        {rows ? <>
+          <ContractEditor value={contract} pointer={`/contracts/${ids.length}`} types={availableTypes} refs={refOptions(base, src.types, contractId)}
+            onChange={next => {
+              const nextType = typeKey(str(next.type_id), Number(next.type_version));
+              if (nextType !== chosen?.key) {
+                setType(nextType);
+                setCategory(null);
+                setDraftContract({ ...next, inputs: [] });
+              } else setDraftContract(next);
+            }} />
+          {taken && <p role="alert">{uiText("features.contracts.ContractsPage.diese_id_ist_bereits_vergeben_20f34e")}</p>}
+        </> : <>
         <Field label={uiText("features.contracts.ContractsPage.contract_id_f9f7ff")} hint={ID_HINT} errors={taken ? [{ code: 'duplicate_identity', message: uiText("features.contracts.ContractsPage.diese_id_ist_bereits_vergeben_20f34e") }] : id && !validIdentifier(id.trim()) ? [{ code: 'identity_invalid', message: ID_HINT }] : []}>
           {(p) => <Input {...p} autoFocus maxLength={ID_LIMIT} value={id} placeholder={uniqueName(uiText('alpha7.copy.newContractId'), ids)} onChange={(e) => setId(e.target.value)} />}
         </Field>
@@ -100,6 +119,7 @@ function ManualNewContractDialog({ onOpenChange, onCreated }: { onOpenChange: (o
             </Select>
           )}
         </Field>
+        </>}
         <CategorySelect value={selectedCategory} onChange={value => setCategory(value || 'other')} />
       </div>
     </DraftEditor>

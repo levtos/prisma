@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0
+
+- Die HA-Schnittstelle v1 ist festgeschrieben.
+- Die Apple-TV-Titelklasse meldet die Lautstärkekorrektur als nicht anwendbar, wenn weder App noch Titel eine Korrektur liefern. [#261](https://github.com/Levtos/prisma/issues/261)
+- „Quelle prüfen“ öffnet die betroffene Quelle oder zeigt eine gefilterte Liste der betroffenen Quellen. [#262](https://github.com/Levtos/prisma/issues/262)
+- Beim Anlegen ohne Gerät kannst du Eingänge vor dem Speichern verknüpfen. Die Vorschau erklärt blockierende Abhängigkeiten. [#136](https://github.com/Levtos/prisma/issues/136)
+
 ## 1.0.0rc2
 
 - Klassen-Umzug, Dateiimport, Titelübernahme und Vorlagenaktivierung lassen sich bei laufender Auswertung speichern.

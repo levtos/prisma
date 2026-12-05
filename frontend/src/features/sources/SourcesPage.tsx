@@ -73,6 +73,8 @@ function Collection({ name, idKey, singular, make, render, subtitle, usage, onMo
   const [removing, setRemoving] = useState(false);
   const [filterParams, setFilterParams] = useSearchParams();
   const templateFilter = filterParams.get('freshness');
+  const requestedSources = filterParams.getAll('source_id');
+  const filterSources = name === 'sources' && requestedSources.length > 1;
   const route = useRouteFilters(); const [deviations, setDeviations] = route.field('deviations', 'false');
   const deviationsOnly = deviations === 'true'; const setDeviationsOnly = (value: boolean) => setDeviations(value ? 'true' : 'false');
   const [listSearch, setListSearch] = route.field('list_search', '');
@@ -82,7 +84,7 @@ function Collection({ name, idKey, singular, make, render, subtitle, usage, onMo
     label: name === 'sources' ? str(item.display_name) || ha.entities.find(entity => asArray(config.bindings).filter(isObject).some(binding => binding.source_id === item.source_id && isObject(binding.adapter) && binding.adapter.ha_entity_id === entity.entity_id))?.display_name || str(item[idKey]) : str(item[idKey]),
     sub: name === 'sources' ? `${rowsMode ? '' : `${str(item[idKey])} · `}${freshnessLabel(config, item)}` : subtitle(item),
     errors: issues.filter((i) => i.path === `/${name}/${index}` || i.path.startsWith(`/${name}/${index}/`)).length,
-  })).filter(item => { if (name !== 'sources') return true; const source = list[Number(item.key)]!; const selection = asObject(source.freshness_selection); return (!templateFilter || selection.template_id === templateFilter || selection.comparison_template_id === templateFilter) && (!deviationsOnly || freshnessLabel(config, source).includes(uiText('b4.differs'))); });
+  })).filter(item => { if (name !== 'sources') return true; const source = list[Number(item.key)]!; if (filterSources) return requestedSources.includes(str(source.source_id)); const selection = asObject(source.freshness_selection); return (!templateFilter || selection.template_id === templateFilter || selection.comparison_template_id === templateFilter) && (!deviationsOnly || freshnessLabel(config, source).includes(uiText('b4.differs'))); });
   const add = () => {
     const rows = asArray(config[name]);
     const item = make(config, rows.filter(isObject).map(row => str(row[idKey])));
@@ -139,9 +141,14 @@ function Collection({ name, idKey, singular, make, render, subtitle, usage, onMo
       {name !== 'sources' && <PageHeader title={uiText(`alpha7.nav.${name}`)} description={uiText(`alpha9.pages.${name}`)} actions={<Button variant="primary" disabled={doc.starting || doc.saving || src.loading || !active.isSuccess} disabledReason={uiText('alpha7.copy.inProgress')} onClick={add}>{uiText(`alpha9.actions.add${name === 'bindings' ? 'Binding' : name === 'catalogs' ? 'Catalog' : 'Dependency'}`)}</Button>} />}
       {name !== 'sources' && <ReadOnlyNotice what={singular} />}
       {name === 'sources' && <div className="mb-3 flex flex-wrap gap-3"><label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" checked={deviationsOnly} onChange={event => setDeviationsOnly(event.target.checked)} />{uiText('b4.differs')}</label>{templateFilter && <Button onClick={() => { const next = new URLSearchParams(filterParams); next.delete('freshness'); setFilterParams(next); }}>{uiText('b4.clearFilter')}</Button>}</div>}
+      {filterSources && <Button onClick={() => {
+        const next = new URLSearchParams(filterParams);
+        next.delete('source_id');
+        setFilterParams(next);
+      }}>{uiText('b4.clearFilter')}</Button>}
       <MasterDetail
         title={singular}
-        search={listSearch} onSearchChange={setListSearch}
+        search={filterSources ? undefined : listSearch} onSearchChange={filterSources ? undefined : setListSearch}
         items={items}
         selected={current ? String(selected) : null}
         onSelect={(key) => setSelected(Number(key))}
