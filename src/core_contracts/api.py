@@ -1219,12 +1219,13 @@ class API:
                 return queued
             result = await runtime.submit("rollback", {**body, "_actor": request["actor"]})
         elif path == "tokens" and method == "GET":
-            result = {"roles": ["consumer", "admin"], "tokens_visible": False}
+            roles = self.tokens.rotation_roles if self.tokens else ("consumer", "admin")
+            result = {"roles": list(roles), "tokens_visible": False}
         elif path == "tokens/rotate" and method == "POST":
             if self.tokens is None:
                 raise web.HTTPForbidden()
             role = (await self.object_body(request))["role"]
-            if role not in {"admin", "consumer"}:
+            if role not in self.tokens.rotation_roles:
                 raise ValueError("invalid token role")
             rotation_id = str(uuid4())
             await runtime.submit(

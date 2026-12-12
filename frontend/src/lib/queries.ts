@@ -293,7 +293,7 @@ export function useActivation() {
  * client's mutation cache, which would keep the one-time credential alive after
  * it was dismissed. The caller holds the response in component state only.
  */
-export const rotateToken = (role: 'admin' | 'consumer') => api<TokenRotation>('tokens/rotate', { method: 'POST', body: { role } });
+export const rotateToken = (role: TokenRotation['role']) => api<TokenRotation>('tokens/rotate', { method: 'POST', body: { role } });
 
 export const useSubmitCommand = () =>
   useMutation({

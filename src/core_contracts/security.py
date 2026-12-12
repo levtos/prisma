@@ -1,5 +1,6 @@
 """Installation-scoped tokens, constant-time comparisons and bounded rate limits."""
 
+import re
 import secrets
 from collections import OrderedDict
 from pathlib import Path
@@ -12,6 +13,9 @@ class Tokens:
     def __init__(self, directory: Path) -> None:
         self.directory = directory
         self.values: dict[str, str] = {}
+        # Keep the optional key outside the REST role lookup, even when enabled.
+        self._mcp_read: str | None = None
+        self.mcp_enabled = False
         for role in ("consumer", "admin"):
             path = directory / f"{role}_token"
             if path.exists():
@@ -22,12 +26,36 @@ class Tokens:
             else:
                 self.rotate(role)
 
+    @property
+    def rotation_roles(self) -> tuple[str, ...]:
+        return ("consumer", "admin", "mcp_read") if self.mcp_enabled else ("consumer", "admin")
+
+    def enable_mcp(self) -> None:
+        """Load a previously issued read key. First issuance requires explicit rotation."""
+        path = self.directory / "mcp_read_token"
+        if path.exists():
+            token = path.read_text(encoding="utf-8").strip()
+            if not re.fullmatch(r"[A-Za-z0-9_-]{43}", token) or token in self.values.values():
+                raise ValueError("invalid_mcp_key")
+            self._mcp_read = token
+        self.mcp_enabled = True
+
+    def accepts_mcp(self, header: str) -> bool:
+        return bool(
+            self.mcp_enabled
+            and self._mcp_read
+            and secrets.compare_digest(header.encode(), ("Bearer " + self._mcp_read).encode())
+        )
+
     def rotate(self, role: str) -> str:
-        if role not in {"consumer", "admin"}:
+        if role not in self.rotation_roles:
             raise ValueError("unknown role")
         token = secrets.token_urlsafe(32)
         write_private(self.directory / f"{role}_token", token)
-        self.values[role] = token
+        if role == "mcp_read":
+            self._mcp_read = token
+        else:
+            self.values[role] = token
         return token
 
     def role(self, header: str) -> str | None:

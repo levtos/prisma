@@ -2727,6 +2727,7 @@
   "codes.intent": "angefordert",
   "codes.admin": "Administrator",
   "codes.consumer": "lesender Zugriff",
+  "codes.mcp_read": "MCP-Diagnose (nur lesen)",
   "codes.ingress": "Home-Assistant-Zugriff",
   "codes.token": "Zugangsschlüssel",
   "codes.system": "App",
