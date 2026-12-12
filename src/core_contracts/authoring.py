@@ -1533,6 +1533,11 @@ async def publish_activation(
             raise AuthoringError("editorial_version_conflict")
     else:
         raise ValueError("work_commit_invalid")
+    if draft is not None and (
+        type(payload.get("expected_active_revision")) is not int
+        or payload["expected_active_revision"] != plan.revision
+    ):
+        raise AuthoringError("active_revision_conflict")
     if state.active_revision != plan.revision:
         raise AuthoringError(
             "active_revision_conflict",

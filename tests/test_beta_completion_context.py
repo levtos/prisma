@@ -24,7 +24,10 @@ from .test_declarative import definition, literal, observation, registry, schema
 from .test_phase1a import field
 
 
-async def test_catalog_import_preview_matches_actual_selective_context_reset(runtime, config):
+@pytest.mark.parametrize("prepared", [False, True])
+async def test_catalog_import_preview_matches_actual_selective_context_reset(
+    runtime, config, prepared, monkeypatch
+):
     from core_contracts.portable import payload_digest
 
     from .test_managed_catalog import change, configured, lookup_rule
@@ -85,7 +88,30 @@ async def test_catalog_import_preview_matches_actual_selective_context_reset(run
     draft = await stage(runtime, package, preview)
     comparison = await runtime.submit("draft_preview", {"draft_id": draft["draft_id"]})
     assert comparison["context_effects"] == preview["context_effects"]
-    await activate_draft(runtime, draft, expected_active_revision=1)
+    if prepared:
+        from core_contracts import object_activation
+        from core_contracts.authoring import operation_activate
+        from core_contracts.object_storage import ObjectWrite
+        from tests.test_beta3_authoring import envelope
+
+        async def memory_write(*args):
+            return ObjectWrite(changes=(), actor={}, at=runtime.clock.now_utc())
+
+        monkeypatch.setattr(object_activation, "activation_write", memory_write)
+        command = await envelope(runtime, draft, _actor={"role": "admin"})
+        job = await operation_activate(
+            runtime,
+            runtime.state.clone(),
+            "activate",
+            command,
+            runtime.clock.now_utc(),
+            runtime.config,
+            prepare_only=True,
+        )
+        result = await runtime.submit("activation_prepared", job)
+        assert result["context_effects"] == preview["context_effects"]
+    else:
+        await activate_draft(runtime, draft, expected_active_revision=1)
     after = runtime.state.tables["node_state"]["test.catalog_history"]["rules"]
     assert after["other"] == before["other"]
     assert after["value"]["temporal"]["since_at"] is None
@@ -466,9 +492,13 @@ async def test_event_match_basis_is_selective_without_revision_event(runtime, co
         changed["contracts"][0]["display_name"] = "Synthetic rename"
     draft = await runtime.submit("draft_create", {"config": changed})
     preview = await runtime.submit("draft_preview", {"draft_id": draft["draft_id"]})
-    assert {e["slot"] for e in preview["context_effects"] if e["storage"] == "events"} == (
-        {"a"} if case == "b" else set()
-    )
+    # A whole-node reset (c) must bind both concrete slots, unlike selective invalidation (b).
+    expected_slots = {"a": set(), "b": {"a"}, "c": {"a", "b"}, "d": set()}
+    assert {
+        e["slot"] for e in preview["context_effects"] if e["storage"] == "events"
+    } == expected_slots[case]
+    if case == "c":
+        assert any(e["storage"] == "node" for e in preview["context_effects"])
     await activate_draft(runtime, draft)
     assert field(runtime, key="a")["value"] is not True
     if case in {"a", "b"}:
