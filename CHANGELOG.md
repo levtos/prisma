@@ -1,5 +1,9 @@
 # Changelog
 
+## Unver?ffentlicht
+
+- Prisma bietet einen optionalen MCP-Lesezugang mit eigenem Schl?ssel. Er bleibt standardm??ig ausgeschaltet. Du kannst einen begrenzten Verlauf f?r einzelne Vertragsfelder abrufen. [#106](https://github.com/Levtos/prisma/issues/106)
+
 ## 1.0.0
 
 - Die HA-Schnittstelle v1 ist festgeschrieben.
