@@ -1671,6 +1671,8 @@ async def operation_activate(
     if type(payload.get("expected_active_revision")) is not int:
         raise ValueError("invalid_expected_revision")
     if payload["expected_active_revision"] != state.active_revision:
+        if operation == "activate":
+            raise AuthoringError("active_revision_conflict")
         raise ValueError("active_revision_conflict")
     # Row storage keeps a change log instead of whole-revision rollback (ADR 0035).
     rows_mode = getattr(runtime.store, "object_storage", False) is True
@@ -1682,7 +1684,7 @@ async def operation_activate(
     if operation == "activate":
         draft = state.tables["registry_draft"][payload["draft_id"]]
         if payload["draft_version"] != draft["draft_version"]:
-            raise ValueError("draft_version_conflict")
+            raise AuthoringError("draft_version_conflict")
         if not prepare_only:
             checked = authoring.prepare_activation(runtime, state, draft, payload)
         document = draft["config"]

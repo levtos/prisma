@@ -35,6 +35,20 @@ def job(runtime, command):
 
 
 @pytest.mark.parametrize("prepared", [False, True])
+async def test_conflict_reserves_identity_after_restart(runtime, config, prepared):
+    draft = await runtime.submit("draft_create", {"config": config})
+    command = await envelope(runtime, draft)
+    stale = dict(command, expected_active_revision=1)
+    action = ("activation_prepared", job(runtime, stale)) if prepared else ("activate", stale)
+    with pytest.raises(AuthoringError, match="active_revision_conflict"):
+        await runtime.submit(*action)
+    await runtime._restore("process_restart")
+    with pytest.raises(AuthoringError, match="request_identity_conflict"):
+        await runtime.submit("activate", command)
+    assert runtime.state.active_revision == 0
+
+
+@pytest.mark.parametrize("prepared", [False, True])
 async def test_empty_to_slot_and_final_conflict(runtime, config, prepared):
     await activate(runtime, config)
     await runtime.submit("observation", obs(runtime))
