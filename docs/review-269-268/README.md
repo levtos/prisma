@@ -1,12 +1,14 @@
 # Gemeinsame Prisma-Version · Review und Release-Vorbereitung
 
-Stand 12.12.2026 · Basis [d1c80df](https://github.com/Levtos/prisma/commit/d1c80dfc4b62696633785b4cfefaf2c38a7c5db3). Zwei Designs und eine vorhandene Implementierung. Keine Freigabe zur Veröffentlichung.
+Kandidat 1.1.0 · [Freigegebenes Design 22de501](https://github.com/levtos/prisma/pull/270#issuecomment-7654851747). Die Go-Kommentare in #269 und #268 gelten für die Umsetzung. Abschlussreview und Freigabe zur Veröffentlichung stehen aus.
 
 | Paket | Gegenstand für Claude | Stand |
 |---|---|---|
-| 1 · [#269](https://github.com/Levtos/prisma/issues/269) | [M8 und Kaleido-Vertrag](m8.md) · vollständige Ziele, Schreibgrenze, UUID und Beleg | Designreview und Go offen. Kaleido bleibt gesperrt |
-| 2 · [#268](https://github.com/Levtos/prisma/issues/268) | [Netflix](netflix.md) · Auswahl vor Lookup, vorläufige Evidenz und Aufnahme ohne Zählung | Designreview und Go offen |
-| 3 · [#106](https://github.com/Levtos/prisma/issues/106) | [Draft #267](https://github.com/Levtos/prisma/pull/267) · Rechte, Lastschutz, Projektion im Leseprozess | Implementiert auf 2994742. Claude-Review und reale Abnahme offen |
+| 1 · [#269](https://github.com/Levtos/prisma/issues/269) | [M8 und Kaleido-Vertrag](m8.md) · vollständige Ziele, Schreibgrenze, UUID und Beleg | 3d5e6b9. Kaleido bleibt gesperrt |
+| 2 · [#268](https://github.com/Levtos/prisma/issues/268) | [Netflix](netflix.md) · Auswahl vor Lookup, vorläufige Evidenz und Aufnahme ohne Zählung | 4f3f13c · v2 mit optionaler Quelle |
+| 3 · [#106](https://github.com/Levtos/prisma/issues/106) | [Draft #267](https://github.com/Levtos/prisma/pull/267) · Rechte, Lastschutz, Projektion im Leseprozess | 2994742 mit Nachweisen in 0df7b66. Reale Abnahme offen |
+
+Die vollständigen Commit- und Tree-IDs sowie die CI-Läufe stehen beim [gemeinsamen Integrations-PR](https://github.com/levtos/prisma/pulls?q=is%3Apr+head%3Acodex%2Fprisma-integration-269-268). Maßgeblich ist sein letzter geprüfter Stand.
 
 ## Ein gemeinsamer Ablauf
 

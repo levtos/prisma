@@ -1,8 +1,10 @@
 # Changelog
 
-## Unveröffentlicht
+## 1.1.0
 
-- Prisma bietet einen optionalen MCP-Lesezugang mit eigenem Schlüssel. Er bleibt standardmäßig ausgeschaltet. Der Verlauf zeigt Epochen, gespeicherte Historienlücken sowie vorhandene Qualitäts- und Katalogbefunde. [#106](https://github.com/Levtos/prisma/issues/106)
+- Prisma prüft beim Anwenden, ob die bestätigten Folgen einer Vorlage noch stimmen. Bei Änderungen musst du die neue Vorschau bestätigen.
+- Du kannst Netflix-Titel über den Title Resolver im Apple-TV-Katalog pflegen. Prisma zählt dafür keine Wiedergaben.
+- Über einen optionalen, standardmäßig ausgeschalteten MCP-Zugang kannst du im Heimnetz Zustände und Verlauf lesen.
 
 ## 1.0.0
 
