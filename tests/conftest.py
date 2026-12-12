@@ -71,6 +71,8 @@ async def activate_draft(runtime, draft, **overrides):
             "draft_version": draft["draft_version"],
             "request_id": str(uuid4()),
             "comparison_digest": preview["comparison_digest"],
+            "activation_effects_version": preview["activation_effects_version"],
+            "effects_digest": preview["effects_digest"],
             "confirmations": preview["required_confirmations"],
             "expected_active_revision": runtime.state.active_revision,
             **overrides,
@@ -87,5 +89,7 @@ async def activation_body(client, path, headers, version):
         "draft_version": version,
         "expected_active_revision": preview["expected_active_revision"],
         "comparison_digest": preview["comparison_digest"],
+        "activation_effects_version": preview["activation_effects_version"],
+        "effects_digest": preview["effects_digest"],
         "confirmations": preview["required_confirmations"],
     }

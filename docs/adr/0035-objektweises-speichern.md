@@ -49,6 +49,12 @@ Vergleiche flüchtigen Laufzeitzustand (Latches, `node_state`, Sichtungen) einsc
 7. **Vergleiche enthalten nur Vorbedingungen**, nie flüchtigen Laufzeitzustand.
 8. **Import/Export** bleiben als Mehrfachänderung in einer Transaktion mit Vorschau.
 
+**Präzisierung zu 7 für [M8](../review-269-268/m8.md).** Bei einer Vorlagenaktivierung
+ist die bestätigte Liste konkreter Zustandsfolgen einschließlich einer leeren Liste
+eine Vorbedingung bis zum Commit. Die Identität der betroffenen Speicherplätze zählt.
+Ihre laufenden Werte bleiben ebenso wie Sichtungszähler außerhalb des Vergleichs.
+Objekt- und Mehrfachspeichern bleiben unverändert.
+
 ## Folgen
 
 - Ein globaler Konfigurationsstand-Zähler bleibt (Beobachtungen, Pläne, HA-Abo

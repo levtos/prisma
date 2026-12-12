@@ -1,4 +1,7 @@
 {
+  "activation.effects": "Beim Aktivieren verworfene Zustände",
+  "activation.none": "Es werden keine weiteren Zustände verworfen.",
+  "activation.effectsRequired": "Die Zustandsfolgen fehlen oder sind unvollständig. Prüfe die Vorlage erneut.",
   "b39.contracts.rowActions": "Aktionen für {name}",
   "b39.contracts.mine": "Meine Verträge",
   "b39.contracts.intro": "Hier siehst du die Werte und den Zustand deiner Verträge.",

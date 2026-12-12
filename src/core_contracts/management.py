@@ -43,7 +43,7 @@ OPERATIONS = frozenset(
         "portable_export",
         "draft_create",
         "draft_update",
-        "activate",
+        # Draft activation resolves effects and terminal UUIDs in the serial writer.
         "activate_batch",
         "batch_preview",
         "rollback",

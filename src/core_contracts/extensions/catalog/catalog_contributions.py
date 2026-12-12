@@ -249,9 +249,10 @@ def apply_runtime_effects(
     effects: list[dict[str, Any]],
     migrations: list[dict[str, Any]],
     now: Any,
+    reported: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     for result in effects:
-        latches = invalidate(state, result, latches)
+        latches = invalidate(state, result, latches, reported)
     migrate_runtime(state, migrations, now)
     register_migration(state, migrations)
     return latches

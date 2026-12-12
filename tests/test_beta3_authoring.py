@@ -23,6 +23,8 @@ async def envelope(runtime, draft, **changes):
         "request_id": str(uuid4()),
         "expected_active_revision": runtime.state.active_revision,
         "comparison_digest": preview["comparison_digest"],
+        "activation_effects_version": preview["activation_effects_version"],
+        "effects_digest": preview["effects_digest"],
         "confirmations": preview["required_confirmations"],
         **changes,
     }

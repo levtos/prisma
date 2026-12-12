@@ -89,7 +89,7 @@ it('invalidates the confirmation when the optional note changes and sends the no
   expect(screen.getByRole('button', { name: 'Jetzt übernehmen' })).toBeDisabled();
   await user.click(confirm); await user.click(screen.getByRole('button', { name: 'Jetzt übernehmen' }));
   await screen.findByText("Konfiguration 5 ist übernommen.");
-  expect(api.calls.find(call => call.path.endsWith('/activate'))?.body).toEqual({ draft_version: 1, expected_active_revision: 4, note: 'Temperatursensor ergänzt', comparison_digest: 'd1:1:4', confirmations: ['impact'], request_id: expect.any(String) });
+  expect(api.calls.find(call => call.path.endsWith('/activate'))?.body).toEqual({ draft_version: 1, expected_active_revision: 4, note: 'Temperatursensor ergänzt', activation_effects_version: 1, effects_digest: 'effects', comparison_digest: 'd1:1:4', confirmations: ['impact'], request_id: expect.any(String) });
 });
 
 it('cannot confirm a rollback dialog opened for the current version', async () => {

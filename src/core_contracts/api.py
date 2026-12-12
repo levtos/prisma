@@ -1087,6 +1087,10 @@ class API:
             result = await runtime.store.get("registry_revision", path.split("/")[-1])
         elif path.startswith("registry/activation-requests/") and method == "GET":
             receipt = await runtime.store.get("activation_receipt", path.split("/")[-1])
+            if receipt and "error" in receipt:
+                return web.json_response(
+                    {"status": "failed", "error": receipt["error"], "details": receipt["details"]}
+                )
             result = (
                 {"status": "completed", "receipt": receipt, "result": receipt["result"]}
                 if receipt

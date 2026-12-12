@@ -13,6 +13,8 @@ async def activate_draft(runtime: Any, draft: dict[str, Any], **overrides: Any) 
             "draft_version": draft["draft_version"],
             "request_id": str(uuid4()),
             "comparison_digest": preview["comparison_digest"],
+            "activation_effects_version": preview["activation_effects_version"],
+            "effects_digest": preview["effects_digest"],
             "confirmations": preview["required_confirmations"],
             "expected_active_revision": runtime.state.active_revision,
             **overrides,

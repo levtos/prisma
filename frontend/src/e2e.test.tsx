@@ -68,8 +68,8 @@ async function draftSnapshot(): Promise<Draft[]> {
 }
 
 async function activationInput(draft: { draft_id: string; draft_version: number }, expected: number) {
-  const preview = (await raw<{ comparison_digest: string; required_confirmations: string[] }>(`registry/drafts/${draft.draft_id}/activation-preview`, json('POST', {}))).body;
-  return { request_id: crypto.randomUUID(), draft_version: draft.draft_version, expected_active_revision: expected, comparison_digest: preview.comparison_digest, confirmations: preview.required_confirmations };
+  const preview = (await raw<{ activation_effects_version: 1; effects_digest: string; comparison_digest: string; required_confirmations: string[] }>(`registry/drafts/${draft.draft_id}/activation-preview`, json('POST', {}))).body;
+  return { request_id: crypto.randomUUID(), draft_version: draft.draft_version, expected_active_revision: expected, activation_effects_version: preview.activation_effects_version, effects_digest: preview.effects_digest, comparison_digest: preview.comparison_digest, confirmations: preview.required_confirmations };
 }
 
 /** The server stores/exports its canonical form (defaults filled in), so equality is judged by the server's own diff. */
