@@ -174,6 +174,43 @@ async def test_projection_filters_private_data_and_unconfirmed_publications(
         assert (await read("luecken"))["structuredContent"]["items"][-1]["reason"] == "other"
 
 
+async def test_activation_and_netflix_stay_private(runtime, config, tmp_path, aiohttp_client):
+    from tests.test_beta3_authoring import envelope
+    from tests.test_netflix import RESOLVER, TITLE, send, setup
+
+    keys = Tokens(tmp_path)
+    assert await mcp.start_listener(False, runtime, keys) is None
+    doc = await setup(runtime, config)
+    await send(runtime)
+    draft = await runtime.submit("draft_create", {"config": doc})
+    command = await envelope(runtime, draft)
+    title = "Synthetic restricted episode"
+    await send(runtime, RESOLVER, media_title=title)
+    revision = runtime.state.active_revision
+    keys.enable_mcp()
+    key = keys.rotate("mcp_read")
+    client = await aiohttp_client(mcp.application(runtime, keys))
+    with patch.object(type(runtime), "ready", property(lambda self: True)):
+        runtime.confirmed = True
+        for method, params in [
+            ("vertraege", {}),
+            ("vertrag", {"id": TITLE}),
+            ("activate", command),
+        ]:
+            response = await client.post(
+                "/mcp", headers=headers(key), json=rpc("tools/call", name=method, arguments=params)
+            )
+            body = await response.json()
+            assert title not in json.dumps(body) and key not in json.dumps(body)
+            if method == "vertraege":
+                assert TITLE not in json.dumps(body["result"]["structuredContent"])
+            else:
+                # The media namespace is private even for targeted reads.
+                assert body["error"]["code"] == -32602
+    assert runtime.state.active_revision == revision
+    assert (await runtime.submit("activate", command))["revision"] == revision + 1
+
+
 async def test_mcp_no_key_no_access_and_separate_rate_limit(runtime, tmp_path, aiohttp_client):
     keys = Tokens(tmp_path)
     keys.enable_mcp()

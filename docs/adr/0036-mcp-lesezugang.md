@@ -14,6 +14,10 @@ Die Rolle `mcp_read` wird erst nach erfolgreichem Start angeboten. Erstausgabe u
 
 Den Port nur in einem vertrauenswürdigen privaten Netz freigeben. Direkte Verbindungen sprechen HTTP. Bei Netzgrenzen ist ein geeigneter geschützter Transport erforderlich. Keine Portweiterleitung ins Internet. Netzfilter müssen auch vor vorgeschalteten Proxys oder NAT greifen, da der Dienst nur den direkten Verbindungspartner sieht. Keine Geheimnisse in URLs, Ausgaben, Protokollen oder Arbeitsaufträgen.
 
+Der Filter `local_peer` lässt neben Loopback und IPv6-ULA alle privaten IPv4-Netze nach RFC 1918 zu (10/8, 172.16/12 und 192.168/16). Auch andere Add-ons im HA-Netz können einen eingeschalteten Listener erreichen, wenn das Netz die Verbindung erlaubt. Die fehlende Host-Port-Zuordnung isoliert diese Teilnehmer nicht. Jeder Aufruf braucht weiterhin den eigenen MCP-Leseschlüssel.
+
+Erfolgreiche Verlaufsabfragen bleiben als abgeschlossene Lesejobs im Work-Journal. Die bestehende Bereinigung prüft jede Minute bis zu 100 abgelaufene Jobs und löscht sie nach mehr als 24 Stunden einschließlich der Artefakte. Die Ausnahme für Aktivierungsaufträge greift bei `history/query/contracts` nicht.
+
 Der Client sendet POST mit Bearer-Authentifizierung und akzeptiert JSON sowie Event-Stream. Die Antworten sind zustandsloses JSON. Anfragen mit Browser-Origin, URL-Parametern oder doppelter Anmeldung werden abgewiesen. Das Limit beträgt 8 KiB Eingabe, zwei gleichzeitige Anfragen und 120 Anfragen pro Minute und Quelladresse. Das Ereignis `mcp_access` erfasst im normalen INFO-Log nur Operation und HTTP-Status. Bei strengeren Logstufen sind diese INFO-Ereignisse ausgeblendet. Der HTTP-Status allein belegt keinen fachlichen Erfolg einer JSON-RPC-Anfrage.
 
 ### Werkzeuge

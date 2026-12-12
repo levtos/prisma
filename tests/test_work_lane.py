@@ -835,6 +835,23 @@ async def test_work_survives_pause_and_isolates_owner(database, runtime, tmp_pat
         assert (
             await client.get(f"/api/v1/work/jobs/{isolated}/result", headers=headers)
         ).status == 404
+        journal = WorkJournal(store._writer())
+        await journal.prune()
+        assert (
+            await store._writer().fetchval("SELECT phase FROM cc_work_job WHERE id=$1", isolated)
+            == "finished"
+        )
+        await store._writer().execute(
+            "UPDATE cc_work_job SET updated_at=clock_timestamp()-interval '25 hours' WHERE id=$1",
+            isolated,
+        )
+        await journal.prune()
+        assert not await store._writer().fetchval(
+            "SELECT count(*) FROM cc_work_job WHERE id=$1", isolated
+        )
+        assert not await store._writer().fetchval(
+            "SELECT count(*) FROM cc_work_artifact WHERE job_id=$1", isolated
+        )
 
         catalog_response = await client.get("/api/v1/catalogs", headers=headers)
         assert catalog_response.status == 202
