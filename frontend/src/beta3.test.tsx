@@ -71,7 +71,7 @@ describe('b3 UX-1, UX-2 and UX-5-09..12', () => {
       return result;
     });
     const uncertain = vi.fn();
-    const preview: ActivationPreview = { expected_active_revision: 0, comparison_digest: 'd1:1:0', no_effect: false, required_confirmations: ['impact'], retention: { before: null, after: null, changed: false, shortening: [] } };
+    const preview: ActivationPreview = { expected_active_revision: 0, activation_effects_version: 1, effects_digest: 'effects', context_effects: [], comparison_digest: 'd1:1:0', no_effect: false, required_confirmations: ['impact'], retention: { before: null, after: null, changed: false, shortening: [] } };
     const result = await activateWithReceipt(makeDraft('d1', sampleConfig()), preview, crypto.randomUUID(), '', false, uncertain);
     expect(result.revision).toBe(1); expect(uncertain).toHaveBeenCalledOnce(); expect(fake.activations).toHaveLength(1);
     expect(fake.calls.filter(c => c.path.endsWith('/activate'))).toHaveLength(1);
@@ -154,7 +154,7 @@ describe('b3 UX-1, UX-2 and UX-5-09..12', () => {
     ['operation', true, [], { raw_days: 30, rollup_days: 365, batch_size: 100 }, { raw_days: 30, rollup_days: 365, batch_size: 200 }],
   ] as const)('UX-5-09/10 renders the server retention comparison: %s', async (_case, changed, shortening, before, after) => {
     const draft = makeDraft('d1', sampleConfig()); const fake = installFakeApi({ drafts: [draft] });
-    fake.routes.push({ match: /\/activation-preview$/, respond: () => reply(200, { expected_active_revision: 0, comparison_digest: 'fixture', no_effect: false, required_confirmations: ['impact', ...(shortening.length ? ['retention'] : [])], retention: { before, after, changed, shortening } }) });
+    fake.routes.push({ match: /\/activation-preview$/, respond: () => reply(200, { expected_active_revision: 0, activation_effects_version: 1, effects_digest: 'effects', context_effects: [], comparison_digest: 'fixture', no_effect: false, required_confirmations: ['impact', ...(shortening.length ? ['retention'] : [])], retention: { before, after, changed, shortening } }) });
     mount(<ActivateDialog draft={draft} open onOpenChange={() => {}} />);
     await screen.findByRole('checkbox', { name: /Auswirkungen geprüft/ });
     expect(!!screen.queryByText(t('beta3.5c8fb977482e'))).toBe(changed);

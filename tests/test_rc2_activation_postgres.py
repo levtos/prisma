@@ -172,6 +172,8 @@ async def stage_request(client, clock, runtime, route, package):
                 "draft_version": staged["draft_version"],
                 "expected_active_revision": revision,
                 "comparison_digest": review["comparison_digest"],
+                "activation_effects_version": review["activation_effects_version"],
+                "effects_digest": review["effects_digest"],
                 "confirmations": review["required_confirmations"],
             }
     assert not plan["unresolved"]

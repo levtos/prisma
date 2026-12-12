@@ -33,7 +33,7 @@ def settings():
     )
 
 
-def build():
+def build(*, netflix=False):
     classes = ["normal", "private"]
     active = mapping(
         inp("state"),
@@ -53,13 +53,19 @@ def build():
         "key": inp("title"),
         "schema": schema("enum", classes),
     }
+    inputs = {"title": schema("text"), "state": schema("text")}
+    if netflix:
+        inputs["netflix"] = schema("text")
+        lookup["netflix"] = inp("netflix")
     result = definition(
         "media.appletv_title_class",
-        {"title": schema("text"), "state": schema("text")},
+        inputs,
         {"value": select((negate(active), not_applicable("enum", classes)), (active, lookup))},
         {"value": schema("enum", classes)},
     )
     result.update(language_version=8, display_name="Apple-TV-Titelklasse")
+    if netflix:
+        result["type_version"] = 2
     return [result]
 
 

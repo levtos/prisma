@@ -116,17 +116,12 @@ async def test_import_and_activation_allow_runtime_context_changes(runtime, conf
     refreshed = await runtime.submit("draft_preview", {"draft_id": draft["draft_id"]})
     assert refreshed["context_effects"] == []
     assert refreshed["comparison_digest"] == comparison["comparison_digest"]
-    await runtime.submit(
-        "activate",
-        {
-            "draft_id": draft["draft_id"],
-            "draft_version": draft["draft_version"],
-            "request_id": str(uuid4()),
-            "comparison_digest": comparison["comparison_digest"],
-            "confirmations": comparison["required_confirmations"],
-            "expected_active_revision": 1,
-        },
-    )
+    from core_contracts.errors import AuthoringError
+
+    with pytest.raises(AuthoringError, match="activation_effects_conflict"):
+        await activate_draft(runtime, draft, effects_digest=comparison["effects_digest"])
+    assert runtime.state.active_revision == 1
+    await activate_draft(runtime, draft)
     assert runtime.state.active_revision == 2
 
 

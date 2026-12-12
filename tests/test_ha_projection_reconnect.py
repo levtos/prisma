@@ -208,6 +208,8 @@ async def test_twenty_first_protected_event_crosses_activation_in_order(
                         "request_id": str(uuid4()),
                         "expected_active_revision": 1,
                         "comparison_digest": preview["comparison_digest"],
+                        "activation_effects_version": preview["activation_effects_version"],
+                        "effects_digest": preview["effects_digest"],
                         "confirmations": preview["required_confirmations"],
                     },
                 )

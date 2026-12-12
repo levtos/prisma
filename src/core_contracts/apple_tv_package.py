@@ -13,6 +13,8 @@ def augment(
     catalog: dict[str, Any],
     player: str,
     settings: AppleTitleConfig,
+    *,
+    netflix: tuple[str, float] | None = None,
 ) -> dict[str, Any]:
     if not player.startswith("media_player."):
         raise ValueError("apple_tv_player_required")
@@ -112,11 +114,47 @@ def augment(
             }
         )
         inputs.append({"name": field, "ref": source_id})
+    if netflix:
+        entity, interval = netflix
+        if not entity.startswith("media_player.") or entity == player or interval <= 0:
+            raise ValueError("netflix_source_invalid")
+        source_id = "source.appletv.netflix"
+        freshness = {"mode": "periodic_ttl", "interval_s": interval, "future_tolerance_s": 0}
+        config["sources"].append(
+            {
+                "source_id": source_id,
+                "display_name": "Netflix-Titel",
+                "source_type": "text",
+                "source_origin": "local",
+                "dependency_id": dependency,
+                "physical_source_key": "physical.appletv.netflix",
+                "value_schema": {"type": "text", "required": True, "physical_state": False},
+                **(
+                    {"freshness_selection": {"kind": "own", "rule": freshness}}
+                    if config["config_schema_version"] in {4, 5}
+                    else {"freshness": freshness}
+                ),
+            }
+        )
+        config["bindings"].append(
+            {
+                "binding_id": "binding.appletv.netflix",
+                "source_id": source_id,
+                "adapter": {
+                    "kind": "ha_attribute",
+                    "ha_entity_id": entity,
+                    "ha_attribute": "media_content_id",
+                    "catalog_profile": "netflix_title",
+                },
+                "transform": {"kind": "type_cast", "target": "text"},
+            }
+        )
+        inputs.append({"name": "netflix", "ref": source_id})
     config["contracts"].append(
         {
             "contract_id": contract_id,
             "type_id": "media.appletv_title_class",
-            "type_version": 1,
+            "type_version": 2 if netflix else 1,
             "display_name": "Apple-TV-Titelklasse",
             "enabled": True,
             "ha_projection": True,

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- Prisma prüft beim Anwenden, ob die bestätigten Folgen einer Vorlage noch stimmen. Bei Änderungen musst du die neue Vorschau bestätigen.
+- Du kannst Netflix-Titel über den Title Resolver im Apple-TV-Katalog pflegen. Prisma zählt dafür keine Wiedergaben.
+- Über einen optionalen, standardmäßig ausgeschalteten MCP-Zugang kannst du im Heimnetz Zustände und Verlauf lesen.
+
 ## 1.0.0
 
 - Die HA-Schnittstelle v1 ist festgeschrieben.

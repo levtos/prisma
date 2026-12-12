@@ -239,6 +239,18 @@ class CatalogMediaMetadata(Model):
     app_name: str = Field(default="", max_length=1024)
     live_tv: bool = False
     sender: str = Field(default="", max_length=1024)
+    media_series_title: str | None = Field(
+        default=None, max_length=512, exclude_if=lambda v: v is None
+    )
+    media_content_type: str | None = Field(
+        default=None, max_length=128, exclude_if=lambda v: v is None
+    )
+    media_season: int | None = Field(
+        default=None, ge=0, strict=True, exclude_if=lambda v: v is None
+    )
+    media_episode: int | None = Field(
+        default=None, ge=0, strict=True, exclude_if=lambda v: v is None
+    )
 
 
 class EntryChange(Model):

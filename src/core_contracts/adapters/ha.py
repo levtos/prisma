@@ -464,6 +464,8 @@ class BridgeAdapter:
             catalog_frame["event"] = checksum([catalog_frame, (state or {}).get("last_updated")])
             if profile := slots.SOURCE_PROFILES.get(binding.adapter.catalog_profile or ""):
                 profile.metadata(catalog_frame, attributes, binding.adapter, state)
+                if profile.origin:
+                    origin_fields["value_origin"] = profile.origin(attributes, source.freshness)
         if self.protocol_selected == 2:
             raw_context = (
                 (state or {}).get("context") if kind == "snapshot" else event.get("context")

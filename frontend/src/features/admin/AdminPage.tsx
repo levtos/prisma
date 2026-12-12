@@ -117,10 +117,10 @@ function BridgePanel({ discovery }: { discovery: ReturnType<typeof useDiscovery>
 }
 
 function TokensPanel() {
-  const roles = useQuery({ queryKey: ['tokens'], queryFn: () => api<{ roles: string[]; tokens_visible: boolean }>('tokens') });
+  const roles = useQuery({ queryKey: ['tokens'], queryFn: () => api<{ roles: TokenRotation['role'][]; tokens_visible: boolean }>('tokens') });
   const [rotating, setRotating] = useState(false);
   const [rotateError, setRotateError] = useState<unknown>(null);
-  const [pending, setPending] = useState<'admin' | 'consumer' | null>(null);
+  const [pending, setPending] = useState<TokenRotation['role'] | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
   const [result, setResult] = useState<TokenRotation | null>(null);
   const [revealed, setRevealed] = useState(false);
@@ -155,7 +155,7 @@ function TokensPanel() {
             {(roles.data?.roles ?? []).map((role) => (
               <li key={role} className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-line px-3 py-2">
                 <span className="flex items-center gap-2 text-sm"><KeyRound size={14} className="text-fg" /> <strong className="font-medium">{codeLabel(role)}</strong></span>
-                <Button size="sm" variant="danger" disabled={rotating} disabledReason={uiText('alpha7.copy.inProgress')} onClick={() => setPending(role as 'admin' | 'consumer')}>{uiText("features.admin.AdminPage.token_rotieren_ce44a8")}</Button>
+                <Button size="sm" variant="danger" disabled={rotating} disabledReason={uiText('alpha7.copy.inProgress')} onClick={() => setPending(role)}>{uiText("features.admin.AdminPage.token_rotieren_ce44a8")}</Button>
               </li>
             ))}
           </ul>
@@ -165,7 +165,7 @@ function TokensPanel() {
             {describeError(rotateError)} {uiText("features.admin.AdminPage.das_ergebnis_ist_unbestimmt_falls_die_antwort_ve_f7ba98")}<strong>{uiText("features.admin.AdminPage.nicht_automatisch_wiederholen_008a18")}</strong>{uiText("features.admin.AdminPage.zugriff_prufen_und_ggf_uber_die_vertrauenswurdig_5d01cc")}</Notice>
         )}
         {result && (
-          <Notice tone={result.audit_status === 'complete' ? 'ok' : 'warn'} title={uiText("features.admin.AdminPage.v0_token_rotiert_376829", { v0: (result.role) })}>
+          <Notice tone={result.audit_status === 'complete' ? 'ok' : 'warn'} title={uiText("features.admin.AdminPage.v0_token_rotiert_376829", { v0: codeLabel(result.role) })}>
             <p>{uiText("features.admin.AdminPage.neues_token_wird_nur_jetzt_angezeigt_und_nicht_i_f57447")}</p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <input readOnly aria-label={uiText("features.admin.AdminPage.neues_token_f72672")} type={revealed ? 'text' : 'password'} value={result.token} className="h-9 min-w-72 flex-1 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-2.5 font-mono text-xs" />

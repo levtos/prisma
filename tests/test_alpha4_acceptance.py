@@ -195,6 +195,8 @@ async def test_data_only_cascade_full_manual_first_acceptance(
                 "draft_version": 2,
                 "request_id": str(uuid4()),
                 "comparison_digest": preview["comparison_digest"],
+                "activation_effects_version": preview["activation_effects_version"],
+                "effects_digest": preview["effects_digest"],
                 "confirmations": preview["required_confirmations"],
                 "expected_active_revision": revision,
             },

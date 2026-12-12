@@ -24,6 +24,7 @@ from .b38_backup import restore_b37
 from .clock import SystemClock
 from .contract_types import type_registry
 from .identity import load_id, reconcile, write_private
+from .mcp import start_listener
 from .model import Model, canonical
 from .operations import OperationsFile, OperationsSettings
 from .persistence import PersistenceUnavailable, PostgresStore
@@ -67,6 +68,7 @@ class Options(Model):
     mqtt_ca: str = ""
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"]
     log_format: Literal["text", "json"]
+    mcp_enabled: StrictBool = False
 
 
 class JsonFormatter(logging.Formatter):
@@ -329,9 +331,10 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
     )
     runtime.retention_dispatch = work.retention_due.set
     work_task: asyncio.Task[None] | None = None
+    tokens = Tokens(data / "secrets")
     api = API(
         runtime,
-        Tokens(data / "secrets"),
+        tokens,
         "",
         installation_label=options.installation_label,
         frontend=frontend,
@@ -466,6 +469,7 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
                 await setup.changed.wait()
                 setup.changed.clear()
 
+    mcp = await start_listener(options.mcp_enabled, runtime, tokens, work.mcp_history)
     initialization = asyncio.create_task(initialize())
     try:
         done, _ = await asyncio.wait(
@@ -560,6 +564,8 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
         finally:
             LOGGER.info("stopping")
     finally:
+        if mcp is not None:
+            await mcp.cleanup()
         if work_task:
             work_task.cancel()
             await asyncio.gather(work_task, return_exceptions=True)

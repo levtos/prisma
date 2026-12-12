@@ -5,7 +5,7 @@ import type { Draft, DraftSummary, RevisionRow } from '@/lib/types';
 
 export const CONTINUE = uiText('beta3.95163eb65ff9');
 export interface ActivationPreview {
-  comparison_digest: string;
+  activation_effects_version: 1; effects_digest: string; context_effects: Record<string, string>[]; comparison_digest: string;
   expected_active_revision: number;
   no_effect: boolean;
   required_confirmations: string[];
@@ -25,7 +25,7 @@ export function draftState(draft: DraftSummary, active: number | undefined): str
 /** Keep the exact envelope after an uncertain response; never mint a second command. */
 export async function activateWithReceipt(draft: Draft, preview: ActivationPreview, requestId: string, note: string, complete: boolean, onUncertain: () => void, onWork?: (phase: string) => void): Promise<RevisionRow> {
   const key = `wuschel.activation.${draft.draft_id}`;
-  const body = { request_id: requestId, draft_version: draft.draft_version, expected_active_revision: preview.expected_active_revision, comparison_digest: preview.comparison_digest, confirmations: preview.required_confirmations, note };
+  const body = { request_id: requestId, draft_version: draft.draft_version, expected_active_revision: preview.expected_active_revision, activation_effects_version: preview.activation_effects_version, effects_digest: preview.effects_digest, comparison_digest: preview.comparison_digest, confirmations: preview.required_confirmations, note };
   const pending = { path: `registry/drafts/${encodeURIComponent(draft.draft_id)}/${complete ? 'complete' : 'activate'}`, body };
   if (!complete && onWork) return saveJob(pending.path, requestId, body, onWork);
   sessionStorage.setItem(key, JSON.stringify(pending));

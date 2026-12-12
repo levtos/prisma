@@ -134,7 +134,12 @@ export function ActivateDialog({ draft, open, onOpenChange }: { draft: Draft; op
       throw new StaleSubject(uiText("features.registry.ActivationDialogs.der_draft_wurde_zwischenzeitlich_auf_v_v0_geande_f36298", { v0: (saved.draft_version), v1: (draft.draft_version) }));
     }
     const result = await api<ValidationResult>(`registry/drafts/${encodeURIComponent(draft.draft_id)}/validate`, { method: 'POST', body: {}, interactive: true, signal });
-    setPreview(await api<ActivationPreview>(`registry/drafts/${encodeURIComponent(draft.draft_id)}/activation-preview`, { method: 'POST', body: {}, interactive: true, signal }));
+    const next = await api<ActivationPreview>(`registry/drafts/${encodeURIComponent(draft.draft_id)}/activation-preview`, { method: 'POST', body: {}, interactive: true, signal });
+    if (next.activation_effects_version !== 1 || !next.effects_digest || !Array.isArray(next.context_effects)
+      || !next.context_effects.every(row => row && ['contract_id', 'storage', 'slot', 'case', 'reason'].every(k => typeof row[k] === 'string'))) {
+      throw new StaleSubject(uiText('activation.effectsRequired'));
+    }
+    setPreview(next);
     const after = await api<Draft>(`registry/drafts/${encodeURIComponent(draft.draft_id)}`);
     if (after.draft_version !== saved.draft_version) throw new StaleSubject(uiText("features.registry.ActivationDialogs.der_draft_hat_sich_wahrend_der_prufung_geandert__832d36"));
     return result;
@@ -154,7 +159,7 @@ export function ActivateDialog({ draft, open, onOpenChange }: { draft: Draft; op
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, subject]);
   const ready = check.state === 'ok' && check.result.valid && (!activate.error || activate.error instanceof ActionCancelled) && preview !== null;
-  useEffect(() => { setConfirmedFor(null); setRetentionConfirmed(false); }, [preview?.comparison_digest]);
+  useEffect(() => { setConfirmedFor(null); setRetentionConfirmed(false); }, [preview?.comparison_digest, preview?.effects_digest]);
 
   return (
     <Dialog
@@ -204,6 +209,10 @@ export function ActivateDialog({ draft, open, onOpenChange }: { draft: Draft; op
           )}
           {check.state === 'ok' && check.result.diff && <DiffView diff={check.result.diff} config={draft.config} against={uiText("features.registry.ActivationDialogs.aktive_revision_v0_d363db", { v0: (expected || '–') })} />}
           {preview?.no_effect && <Notice tone="info">{uiText('beta3.32d735e08ded')}</Notice>}
+          {preview && <Notice tone={preview.context_effects.length ? 'warn' : 'info'} title={uiText('activation.effects')}>
+            {preview.context_effects.length ? <ul>{preview.context_effects.map((row, i) =>
+              <li key={i} className="break-all">{row.contract_id} · {row.storage} {row.slot} · {row.case} · {row.reason}</li>)}</ul> : uiText('activation.none')}
+          </Notice>}
           {preview?.retention.changed && <Notice tone={preview.retention.shortening.length ? 'warn' : 'info'} title={uiText('beta3.5c8fb977482e')}>
             {(['raw_days', 'rollup_days'] as const).filter(key => preview.retention.before?.[key] !== preview.retention.after?.[key]).map(key => <p key={key}>{key === 'raw_days' ? uiText('beta3.3a9f00a1ce0d') : uiText('beta3.7037f98da0fe')}: {preview.retention.before?.[key] ?? uiText('beta3.f711fa65f056')} → {preview.retention.after?.[key] ?? uiText('beta3.06c6cbc2bdef')} {uiText('beta3.6770c319ff7b')}</p>)}
             {preview.retention.shortening.length ? uiText('beta3.d9d1a2d04aaa') : ['raw_days', 'rollup_days'].every(key => preview.retention.before?.[key] === preview.retention.after?.[key]) ? uiText('b3.retentionOperation') : uiText('beta3.186ef596ae3b')}
@@ -213,7 +222,7 @@ export function ActivateDialog({ draft, open, onOpenChange }: { draft: Draft; op
           {check.state === 'error' && <Link to={`/changes/drafts/${draft.draft_id}`} onClick={() => onOpenChange(false)}>{CONTINUE}</Link>}
           <Field label={uiText('alpha7.versions.note')} hint={uiText('alpha7.versions.noteHelp')}>{(props) => <Input {...props} maxLength={256} value={note} disabled={activate.isPending} onChange={(e) => { setNote(e.target.value); setConfirmedFor(null); }} />}</Field>
           {check.state === 'ok' && check.result.warnings?.map((warning) => <Notice key={warning.path} tone="warn" title={validationLabel(warning)}>{warning.object_id}</Notice>)}
-          {!uncertain && <Outcome error={activate.error} draftId={draft.draft_id} close={() => onOpenChange(false)} onRecheck={() => { activate.reset(); setConfirmedFor(null); void restart(); }} />}
+          {!uncertain && <Outcome error={activate.error} draftId={draft.draft_id} close={() => onOpenChange(false)} onRecheck={() => { activate.reset(); requestId.current = uuid(); setPreview(null); setConfirmedFor(null); void restart(); }} />}
           {rows && activate.isPending && !preview?.no_effect && <p role="status">{uiText(`work.savePhase.${savePhase}`)}</p>}
         </div>
       )}

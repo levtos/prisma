@@ -374,6 +374,10 @@ async def genuine_load(aiohttp_server, store=None):
                                     "request_id": str(uuid4()),
                                     "expected_active_revision": 11,
                                     "comparison_digest": preview["comparison_digest"],
+                                    "activation_effects_version": preview[
+                                        "activation_effects_version"
+                                    ],
+                                    "effects_digest": preview["effects_digest"],
                                     "confirmations": preview["required_confirmations"],
                                 },
                                 asyncio.get_running_loop(),
@@ -561,6 +565,8 @@ async def test_live_size_management_preparations_under_two_seconds():
                 "request_id": str(uuid4()),
                 "expected_active_revision": 11,
                 "comparison_digest": preview["comparison_digest"],
+                "activation_effects_version": preview["activation_effects_version"],
+                "effects_digest": preview["effects_digest"],
                 "confirmations": preview["required_confirmations"],
             },
             asyncio.get_running_loop(),

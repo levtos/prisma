@@ -140,7 +140,7 @@ def context_effects(
             if old_lineage.get(resolve_ref(item.ref, before)[0])
             != new_lineage.get(resolve_ref(item.ref, before)[0])
         }
-        effects += contract_context_effects(
+        rows = contract_context_effects(
             contract,
             state.tables["node_state"].get(key, {}),
             stored=stored_fingerprints[key],
@@ -150,6 +150,16 @@ def context_effects(
             definition=resolved.get(contract.type_id, contract.type_version).definition or {},
             latches=latches,
         )
+        effects.extend(rows)
+        if rows and rows[0]["storage"] == "node":
+            node = state.tables["node_state"][key]
+            # Bind individual targets even for a whole-node reset.
+            for group in ("rules", "events", "catalog_buckets"):
+                for slot in node.get(group, {}):
+                    effects.append({**rows[0], "storage": group, "slot": slot})
+            for name in ("machine", "temporal", "age_input"):
+                if name in node:
+                    effects.append({**rows[0], "storage": name, "slot": ""})
     # Shared named expressions may be reached from more than one output.
     return [dict(items) for items in sorted({tuple(sorted(e.items())) for e in effects})]
 
@@ -258,8 +268,12 @@ def preserve(
     after: RegistryConfig,
     types: TypeRegistry,
     latches: dict[str, Any] | None = None,
+    *,
+    checked: list[dict[str, str]] | None = None,
 ) -> set[str]:
-    apply_context_effects(state, context_effects(state, before, after, types, latches), latches)
+    if checked is None:
+        checked = context_effects(state, before, after, types, latches)
+    apply_context_effects(state, checked, latches)
     old_observations, new_observations = (
         observation_fingerprints(before),
         observation_fingerprints(after),

@@ -15,6 +15,7 @@ panel_admin: true
 panel_icon: mdi:script-text-outline
 ports:
   8787/tcp: null
+  8797/tcp: null
 watchdog: http://[HOST]:[PORT:8787]/health/live
 timeout: 30
 backup: hot
@@ -22,6 +23,7 @@ services: [mqtt:want]
 map: [ssl:ro]
 image: ghcr.io/levtos/{arch}-wuschel
 options:
+  mcp_enabled: false
   title_classifier:
     database: ""
     user: ""
@@ -47,6 +49,7 @@ options:
   log_level: INFO
   log_format: json
 schema:
+  mcp_enabled: bool
   title_classifier:
     database: str
     user: str

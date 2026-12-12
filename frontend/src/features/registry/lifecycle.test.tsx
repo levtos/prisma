@@ -192,7 +192,7 @@ describe('activation requires an explicit, version-checked confirmation', () => 
     expect(button).toBeEnabled();
     await user.click(button);
     await screen.findByText("Konfiguration 5 ist übernommen.");
-    expect(api.calls.find((c) => c.path.endsWith('/activate'))!.body).toEqual({ draft_version: 1, expected_active_revision: 4, comparison_digest: 'd1:1:4', confirmations: ['impact'], note: '', request_id: expect.any(String) });
+    expect(api.calls.find((c) => c.path.endsWith('/activate'))!.body).toEqual({ draft_version: 1, expected_active_revision: 4, activation_effects_version: 1, effects_digest: 'effects', comparison_digest: 'd1:1:4', confirmations: ['impact'], note: '', request_id: expect.any(String) });
   });
 
   it('reports an active-revision conflict honestly and activates nothing', async () => {

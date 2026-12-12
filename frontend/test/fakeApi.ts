@@ -169,7 +169,7 @@ export function installFakeApi(initial: { revisions?: FakeRevision[]; drafts?: F
         return json(200, { deleted: true, draft_id: id });
       }
       if (draftMatch[2] === 'validate') return validation(draft.config);
-      if (draftMatch[2] === 'activation-preview') return json(200, { expected_active_revision: api.active(), comparison_digest: `${id}:${draft.draft_version}:${api.active()}`, no_effect: false, required_confirmations: ['impact'], retention: { before: null, after: null, changed: false, shortening: [] } });
+      if (draftMatch[2] === 'activation-preview') return json(200, { expected_active_revision: api.active(), activation_effects_version: 1, effects_digest: 'effects', context_effects: [], comparison_digest: `${id}:${draft.draft_version}:${api.active()}`, no_effect: false, required_confirmations: ['impact'], retention: { before: null, after: null, changed: false, shortening: [] } });
       if (draftMatch[2] === 'activate') {
         if (body.expected_active_revision !== api.active()) return json(409, { error: 'active_revision_conflict', details: [] });
         if (body.draft_version !== draft.draft_version) return json(409, { error: 'draft_version_conflict', details: [] });

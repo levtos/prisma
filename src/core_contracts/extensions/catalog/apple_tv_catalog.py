@@ -75,6 +75,13 @@ def lookup(ctx: Any, rule: Any, args: list[FieldValue]) -> FieldValue:
     from core_contracts.extensions.catalog.catalog_hierarchy import source_frame
     from core_contracts.quality import FieldValue, ReasonCode, derive, unknown
 
+    if getattr(rule, "netflix", None):
+        from core_contracts.extensions.catalog.netflix import select_title
+
+        native = args[:-1]
+        if (selected := select_title(ctx, rule, native, args[-1])) is not None:
+            return selected
+        args = native
     frame = source_frame(ctx, args, "apple_tv_title")
     if not frame:
         return unknown(ReasonCode.INPUT_UNKNOWN, "apple_tv_title", ctx.now)

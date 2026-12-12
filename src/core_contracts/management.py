@@ -209,6 +209,10 @@ def prepare(
 
 async def execute(runtime: Runtime, operation: str, payload: Any) -> Any:
     async with runtime.management_slots:
+        if operation == "activate":
+            # Keep management admission, but decide the UUID and the effects together.
+            # A private planner cannot persist a terminal conflict on its own.
+            return await runtime._enqueue(operation, payload)
         for attempt in range(3):
             plan = await runtime.submit("management_snapshot")
             plan.operation = operation

@@ -4,6 +4,7 @@ from typing import Any
 
 from core_contracts import slots
 from core_contracts.extensions.catalog.apple_tv_catalog import parse
+from core_contracts.extensions.catalog.netflix import resolver_frame, resolver_origin
 from core_contracts.extensions.catalog.stash_catalog import metadata
 from core_contracts.model import checksum
 
@@ -24,3 +25,6 @@ def title_frame(frame: dict[str, Any], attributes: Any, adapter: Any, state: Any
 
 slots.SOURCE_PROFILES["stash_slot"] = slots.SourceProfile(read=metadata, metadata=stash_frame)
 slots.SOURCE_PROFILES["apple_tv_title"] = slots.SourceProfile(read=parse, metadata=title_frame)
+slots.SOURCE_PROFILES["netflix_title"] = slots.SourceProfile(
+    read=resolver_frame, metadata=resolver_frame, origin=resolver_origin
+)

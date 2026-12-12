@@ -31,7 +31,7 @@ async function installRegistry(page: Page) {
       const draft = drafts.get(match[1]!)!;
       if (!match[2] && request.method() === 'PUT') { draft.config = body.config; draft.display_name = body.display_name; draft.draft_version++; }
       if (match[2] === 'validate') data = valid;
-      else if (match[2] === 'activation-preview') data = { expected_active_revision: active.revision, comparison_digest: 'synthetic', no_effect: false, required_confirmations: ['impact'], retention: { before: null, after: null, changed: false, shortening: [] } };
+      else if (match[2] === 'activation-preview') data = { expected_active_revision: active.revision, activation_effects_version: 1, effects_digest: 'effects', context_effects: [], comparison_digest: 'synthetic', no_effect: false, required_confirmations: ['impact'], retention: { before: null, after: null, changed: false, shortening: [] } };
       else if (match[2] === 'activate') { active = { ...active, config: structuredClone(draft.config), revision: active.revision + 1 }; draft.lifecycle = 'completed'; data = active; publish.forEach(send => send()); }
       else data = draft;
     } else if (name === 'registry/validate') data = valid;

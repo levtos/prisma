@@ -72,6 +72,7 @@ class Rule:
 class SourceProfile:
     read: Callable[..., Any]
     metadata: Callable[..., dict[str, Any]]
+    origin: Callable[..., Any] | None = None
 
 
 RULES: dict[type[BaseModel], Rule] = {}

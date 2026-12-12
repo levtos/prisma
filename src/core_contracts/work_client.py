@@ -288,6 +288,49 @@ class WorkClient:
         kind = request["actor"]["kind"]
         return {"X-Work-Owner": kind + ":" + role}
 
+    async def mcp_history(self, query: dict[str, Any]) -> dict[str, Any]:
+        """Only projected contract history, under a dedicated non-REST owner."""
+        if self.pressure != "normal" or not self.ready.is_set():
+            raise RuntimeError("History busy")
+        session = await self.connected()
+        key = str(uuid4())
+        owner = {"X-Work-Owner": "mcp:read"}
+        metadata = {
+            "method": "GET",
+            "path": "history/query/contracts",
+            "actor": {"kind": "mcp", "role": "read"},
+            "query": query,
+            "visible": False,
+        }
+        url = "http://localhost/jobs/" + key
+        try:
+            async with asyncio.timeout(4):
+                async with session.post(
+                    "http://localhost/jobs",
+                    headers={**owner, "X-Work-Id": key, "X-Work-Request": json.dumps(metadata)},
+                    data=b"",
+                ) as response:
+                    if response.status != 202:
+                        raise RuntimeError("History unavailable")
+                while True:
+                    async with session.get(url + "/result", headers=owner) as response:
+                        if response.status == 200:
+                            data = await response.json()
+                            if not isinstance(data, dict):
+                                raise RuntimeError("Invalid history")
+                            return data
+                        if response.status != 202:
+                            raise RuntimeError("History unavailable")
+                    await self.clock.sleep(0.25)
+        except TimeoutError, asyncio.CancelledError, aiohttp.ClientError:
+            # Do not let timed out or disconnected callers accumulate waiting jobs.
+            try:
+                async with asyncio.timeout(0.5), session.delete(url, headers=owner):
+                    pass
+            except TimeoutError, aiohttp.ClientError:
+                pass
+            raise
+
     async def queue(
         self,
         request: web.Request,

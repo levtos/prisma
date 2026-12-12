@@ -54,9 +54,12 @@ def test_all_app_secrets_use_password_schema():
     assert app["options"]["postgres_password"] == app["options"]["mqtt_password"] == ""
 
 
-def test_all_twenty_one_options_have_names_and_descriptions_in_both_languages():
+def test_all_twenty_two_options_have_names_and_descriptions_in_both_languages():
     app = yaml.safe_load((ROOT / "wuschel/config.yaml").read_text(encoding="utf-8"))
-    assert len(app["options"]) == 21
+    assert len(app["options"]) == 22
+    assert app["options"]["mcp_enabled"] is False
+    assert app["schema"]["mcp_enabled"] == "bool"
+    assert app["ports"]["8797/tcp"] is None
     assert set(app["options"]["title_classifier"]) == {"database", "user", "password"}
     assert app["schema"]["title_classifier"]["password"] == "password"
     for language in ("de", "en"):
