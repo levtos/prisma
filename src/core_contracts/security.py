@@ -40,6 +40,9 @@ class Tokens:
             self._mcp_read = token
         self.mcp_enabled = True
 
+    def public_mcp_text(self, text: str) -> bool:
+        return all(not key or key not in text for key in (*self.values.values(), self._mcp_read))
+
     def accepts_mcp(self, header: str) -> bool:
         return bool(
             self.mcp_enabled
