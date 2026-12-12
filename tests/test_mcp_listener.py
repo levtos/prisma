@@ -138,7 +138,11 @@ async def test_projection_filters_private_data_and_unconfirmed_publications(
                 "quality": "healthy",
                 "status": "held",
                 "evidence": [marker],
-                "reasons": [marker],
+                "reasons": [{"code": "input_stale", "source_id": marker, "detail": marker}],
+                "configuration": {
+                    "complete": False,
+                    "hints": [{"code": "catalog_assignment_missing", "message": marker}],
+                },
             },
             "origin": {"value": "known_automatic", "status": "valid"},
             "name": {"value": marker, "status": "valid"},
@@ -162,6 +166,11 @@ async def test_projection_filters_private_data_and_unconfirmed_publications(
             "structuredContent"
         ]
         assert list(detail["fields"]) == ["count"] and "value" not in detail["fields"]["count"]
+        assert detail["fields"]["count"]["reasons"] == ["input_stale"]
+        assert detail["fields"]["count"]["configuration"] == {
+            "complete": False,
+            "hints": ["catalog_assignment_missing"],
+        }
         assert (await read("luecken"))["structuredContent"]["items"][-1]["reason"] == "other"
 
 

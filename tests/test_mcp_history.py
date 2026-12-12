@@ -52,6 +52,13 @@ async def test_history_http_window_and_revocation(runtime, tmp_path, aiohttp_cli
     for hour in (8, 9, 10, 11):
         rows[str(hour)] = publication(hour, 0 if hour == 9 else "private-fixture")
     rows["other"] = publication(10, 9999) | {"contract_id": "fixture.other"}
+    epochs = [str(uuid4()), str(uuid4())]
+    rows["9"]["epoch_id"], rows["10"]["epoch_id"] = epochs
+    runtime.store.state.tables["history_gap"]["gap"] = {
+        "reason": "restart",
+        "at": "2026-01-01T09:30:00Z",
+        "epoch_id": epochs[1],
+    }
 
     async def read(**overrides):
         response = await client.post(
@@ -91,6 +98,16 @@ async def test_history_http_window_and_revocation(runtime, tmp_path, aiohttp_cli
         assert [row["publication_seq"] for row in result["items"]] == [10, 9]
         assert result["items"][0]["field"]["value_redacted"]
         assert result["items"][1]["field"]["value"] == 0
+        assert result["items"][0]["epoch_ref"] != result["items"][1]["epoch_ref"]
+        assert result["gaps"] == [
+            {
+                "at": "2026-01-01T09:30:00+00:00",
+                "epoch_ref": result["items"][0]["epoch_ref"],
+                "reason": "restart",
+            }
+        ]
+        assert not result["gaps_truncated"]
+        assert all(epoch not in json.dumps(result) for epoch in epochs)
         assert (await read(limit=1))["result"]["structuredContent"]["truncated"]
         rotate = True
         assert (await read())["result"]["isError"]
@@ -117,7 +134,7 @@ async def test_worker_projects_before_writing_result(tmp_path, monkeypatch):
     conn = MagicMock()
     conn.close = AsyncMock()
     conn.fetch = AsyncMock(
-        return_value=[{"key": "x", "payload": json.dumps(publication(10, False))}]
+        side_effect=[[{"key": "x", "payload": json.dumps(publication(10, False))}], []]
     )
     connect = AsyncMock(return_value=conn)
     monkeypatch.setattr(work_worker.asyncpg, "connect", connect)

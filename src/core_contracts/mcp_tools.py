@@ -4,13 +4,16 @@ import math
 import re
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 from itertools import islice
 from typing import Any
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from .history import HistoryQuery
 from .persistence import Store
+from .quality import ReasonCode
 from .runtime import Runtime
 
 
@@ -84,6 +87,7 @@ _STATUS = {
     "held",
     "stale",
     "unknown",
+    "unresolved",
     "not_applicable",
     "unavailable",
     "invalid",
@@ -139,6 +143,7 @@ def _field(field: dict[str, Any], include: bool) -> dict[str, Any]:
             _label(
                 reason.get("code") if isinstance(reason, dict) else reason,
                 _STATUS
+                | set(ReasonCode)
                 | {
                     "no_source",
                     "no_data",
@@ -154,12 +159,23 @@ def _field(field: dict[str, Any], include: bool) -> dict[str, Any]:
             for reason in (field.get("reasons") or [])[:8]
         ],
     }
+    configuration = field.get("configuration")
+    if isinstance(configuration, dict) and configuration.get("complete") is False:
+        result["configuration"] = {
+            "complete": False,
+            "hints": [
+                _label(hint.get("code"), {"catalog_assignment_missing"}) or "other"
+                for hint in (configuration.get("hints") or [])[:8]
+                if isinstance(hint, dict)
+            ],
+        }
     value = field.get("value")
     if include:
         if (
             value is None
             or type(value) is bool
-            or (type(value) in (float, int) and math.isfinite(value))
+            or type(value) is int
+            or (type(value) is float and math.isfinite(value))
         ):
             result["value"] = value
         else:
@@ -167,10 +183,38 @@ def _field(field: dict[str, Any], include: bool) -> dict[str, Any]:
     return result
 
 
+def _epoch_ref(value: Any) -> str | None:
+    try:
+        return sha256(UUID(value).bytes).hexdigest() if isinstance(value, str) else None
+    except ValueError:
+        return None
+
+
+def _gap(entry: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "at": _timestamp(entry.get("at")),
+        "reason": _label(
+            entry.get("reason"),
+            {
+                "db_outage",
+                "database_older_than_last_shutdown",
+                "unclean_shutdown",
+                "restart",
+                "startup",
+                "storage_unavailable",
+            },
+        )
+        or "other",
+        "epoch_ref": _epoch_ref(entry.get("epoch_id")),
+    }
+
+
 async def history_projection(store: Store, arguments: dict[str, Any]) -> dict[str, Any]:
     """Runs inside the read worker. Only the reduced result enters the job journal."""
     args = History.model_validate(arguments)
-    page = await store.history("contract_state_history", args.query())
+    query = args.query()
+    page = await store.history("contract_state_history", query)
+    gaps = await store.history("history_gap", query.model_copy(update={"contract_id": None}))
     items = []
     for row in page["items"][: args.limit]:
         if row.get("contract_id") != args.id:
@@ -181,6 +225,7 @@ async def history_projection(store: Store, arguments: dict[str, Any]) -> dict[st
             {
                 "published_at": _timestamp(row.get("published_at")),
                 "publication_seq": seq if type(seq) is int else None,
+                "epoch_ref": _epoch_ref(row.get("epoch_id")),
                 "field": _field(field, True) if isinstance(field, dict) else None,
             }
         )
@@ -189,6 +234,8 @@ async def history_projection(store: Store, arguments: dict[str, Any]) -> dict[st
         "field": args.field,
         "items": items,
         "truncated": bool(page.get("next_cursor")),
+        "gaps": [_gap(entry) for entry in gaps["items"][: args.limit]],
+        "gaps_truncated": bool(gaps.get("next_cursor")),
     }
 
 
@@ -244,23 +291,7 @@ async def diagnose(
         rows: list[dict[str, Any]] = []
         for key, entry in islice(items, args.offset, args.offset + args.limit):
             if name == "luecken":
-                rows.append(
-                    {
-                        "at": _timestamp(entry.get("at")),
-                        "reason": _label(
-                            entry.get("reason"),
-                            {
-                                "db_outage",
-                                "database_older_than_last_shutdown",
-                                "unclean_shutdown",
-                                "restart",
-                                "startup",
-                                "storage_unavailable",
-                            },
-                        )
-                        or "other",
-                    }
-                )
+                rows.append(_gap(entry))
             elif _id(key):
                 rows.append(
                     {
@@ -282,6 +313,10 @@ async def diagnose(
         health=_label(row.get("contract_health")),
         available=row.get("available") is True,
         published_at=_timestamp(row.get("published_at")),
+        contract_publication_seq=row.get("publication_seq")
+        if type(row.get("publication_seq")) is int
+        else None,
+        epoch_ref=_epoch_ref(row.get("epoch_id")),
     )
     fields = row.get("fields") or {}
     if args.field is not None:
