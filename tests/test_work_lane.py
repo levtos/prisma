@@ -820,7 +820,14 @@ async def test_work_survives_pause_and_isolates_owner(database, runtime, tmp_pat
                 "until": "2026-01-01T10:00:00Z",
             }
         )
-        assert history == {"id": "fixture.echo", "field": "count", "items": [], "truncated": False}
+        assert history == {
+            "id": "fixture.echo",
+            "field": "count",
+            "items": [],
+            "truncated": False,
+            "gaps": [],
+            "gaps_truncated": False,
+        }
         isolated = await store._writer().fetchval(
             "SELECT id FROM cc_work_job WHERE owner='mcp:read'"
         )
