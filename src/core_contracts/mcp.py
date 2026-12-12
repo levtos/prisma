@@ -11,7 +11,7 @@ from aiohttp import web
 
 # Keep transport semantics aligned with Levtos/kaleido #20 (727feb7).
 from . import __version__
-from .mcp_tools import TOOLS, diagnose
+from .mcp_tools import TOOLS, HistoryReader, diagnose
 from .runtime import Runtime
 from .security import RateLimiter, Tokens
 
@@ -61,7 +61,11 @@ def _metadata_matches(request: web.Request, method: str, params: dict[str, Any])
     )
 
 
-def install_mcp(app: web.Application, runtime: Runtime, keys: Tokens) -> None:
+def install_mcp(
+    app: web.Application, runtime: Runtime, keys: Tokens, history: HistoryReader | None
+) -> None:
+    history_limit = RateLimiter(runtime.clock, limit=12)
+
     async def transport(request: web.Request) -> web.Response:
         if request.method != "POST":
             raise web.HTTPMethodNotAllowed(request.method, ["POST"])
@@ -159,7 +163,13 @@ def install_mcp(app: web.Application, runtime: Runtime, keys: Tokens) -> None:
                 return _error(identifier, -32602, "Invalid tool or arguments")
             request["mcp_operation"] = name
             try:
-                data = diagnose(runtime, name, arguments)
+                if not keys.public_mcp_text(json.dumps(arguments)):
+                    raise ValueError("Protected input")
+                if name == "verlauf" and not history_limit.allow("history"):
+                    raise RuntimeError("History busy")
+                data = await diagnose(runtime, name, arguments, history)
+                if not keys.accepts_mcp(request.headers["Authorization"]):
+                    raise RuntimeError("Key changed")
                 if not keys.public_mcp_text(json.dumps(data)):
                     raise RuntimeError("Protected output")
                 result = {
@@ -215,7 +225,9 @@ def local_peer(request: web.Request) -> bool:
     return any(address in network for network in NETWORKS)
 
 
-def application(runtime: Runtime, keys: Tokens) -> web.Application:
+def application(
+    runtime: Runtime, keys: Tokens, history: HistoryReader | None = None
+) -> web.Application:
     slots = asyncio.Semaphore(2)
     limiter = RateLimiter(runtime.clock, limit=120)
 
@@ -254,15 +266,20 @@ def application(runtime: Runtime, keys: Tokens) -> web.Application:
             )
 
     app = web.Application(middlewares=[authorize], client_max_size=8192)
-    install_mcp(app, runtime, keys)
+    install_mcp(app, runtime, keys, history)
     return app
 
 
-async def start_listener(enabled: bool, runtime: Runtime, keys: Tokens) -> web.AppRunner | None:
+async def start_listener(
+    enabled: bool, runtime: Runtime, keys: Tokens, history: HistoryReader | None = None
+) -> web.AppRunner | None:
     if not enabled:
         return None
     runner = web.AppRunner(
-        application(runtime, keys), access_log=None, auto_decompress=False, shutdown_timeout=2
+        application(runtime, keys, history),
+        access_log=None,
+        auto_decompress=False,
+        shutdown_timeout=2,
     )
     try:
         await runner.setup()

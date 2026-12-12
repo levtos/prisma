@@ -22,6 +22,7 @@ from .b38_backup import B38_OBJECT_MIGRATION
 from .clock import SystemClock
 from .contract_types import type_registry
 from .errors import diagnostic_code
+from .mcp_tools import history_projection
 from .model import Model, canonical, checksum
 from .operations import OperationsSettings
 from .persistence import PostgresStore, State
@@ -215,6 +216,11 @@ async def run(
     method, path = metadata["method"], metadata["path"]
     if not work_route(method, path):
         raise ValueError("work_route_invalid")
+    mcp = metadata["actor"]["kind"] == "mcp"
+    if mcp and (
+        method != "GET" or path != "history/query/contracts" or metadata["actor"]["role"] != "read"
+    ):
+        raise ValueError("work_route_invalid")
     database = Connection.model_validate(configuration["connection"])
     settings = OperationsSettings.model_validate(configuration["operations"])
     plan_kind = {
@@ -273,6 +279,16 @@ async def run(
             await snapshot.enter_async_context(
                 connection.transaction(isolation="repeatable_read", readonly=True)
             )
+            if mcp:
+                result = await history_projection(store, metadata["query"])
+                await snapshot.aclose()
+                encoded = canonical(result).encode()
+                if len(encoded) > FRAME_LIMIT:
+                    raise ValueError("work_response_invalid")
+                write_frame(sys.stdout.buffer, b'{"status":200}')
+                write_frame(sys.stdout.buffer, encoded)
+                write_frame(sys.stdout.buffer, b"")
+                return
             runtime.read_snapshot = snapshot
             tables = None
             if method == "GET":

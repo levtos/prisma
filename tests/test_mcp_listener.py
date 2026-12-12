@@ -91,6 +91,7 @@ async def test_mcp_isolated_transport_and_safe_logging(runtime, tmp_path, aiohtt
         "herkunft",
         "regel_erklaerung",
         "luecken",
+        "verlauf",
     }
     assert all(t["annotations"]["readOnlyHint"] for t in tools)
     assert (await (await call(rpc("tools/call", name="zustand"))).json())["result"][

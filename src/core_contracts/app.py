@@ -469,7 +469,7 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
                 await setup.changed.wait()
                 setup.changed.clear()
 
-    mcp = await start_listener(options.mcp_enabled, runtime, tokens)
+    mcp = await start_listener(options.mcp_enabled, runtime, tokens, work.mcp_history)
     initialization = asyncio.create_task(initialize())
     try:
         done, _ = await asyncio.wait(

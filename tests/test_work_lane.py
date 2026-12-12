@@ -812,6 +812,23 @@ async def test_work_survives_pause_and_isolates_owner(database, runtime, tmp_pat
                 await clock.sleep(0.15)
         assert result.status == 200 and (await result.json())["items"] == []
 
+        history = await work.mcp_history(
+            {
+                "id": "fixture.echo",
+                "field": "count",
+                "since": "2026-01-01T09:00:00Z",
+                "until": "2026-01-01T10:00:00Z",
+            }
+        )
+        assert history == {"id": "fixture.echo", "field": "count", "items": [], "truncated": False}
+        isolated = await store._writer().fetchval(
+            "SELECT id FROM cc_work_job WHERE owner='mcp:read'"
+        )
+        assert isolated is not None
+        assert (
+            await client.get(f"/api/v1/work/jobs/{isolated}/result", headers=headers)
+        ).status == 404
+
         catalog_response = await client.get("/api/v1/catalogs", headers=headers)
         assert catalog_response.status == 202
         catalog_result = "/api/v1/" + catalog_response.headers["Location"] + "/result"

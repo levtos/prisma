@@ -2,12 +2,15 @@
 
 import math
 import re
-from datetime import datetime
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, timedelta
 from itertools import islice
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .history import HistoryQuery
+from .persistence import Store
 from .runtime import Runtime
 
 
@@ -25,7 +28,36 @@ class Contract(Empty):
     field: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_.-]{0,127}$")
 
 
+HistoryReader = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
+
+
+class History(Empty):
+    id: str = Field(max_length=128)
+    field: str = Field(max_length=128)
+    since: str = Field(max_length=40, description="ISO 8601 mit Zeitzone, einschließlich")
+    until: str = Field(max_length=40, description="ISO 8601 mit Zeitzone, einschließlich")
+    limit: int = Field(default=10, ge=1, le=20)
+
+    def query(self) -> HistoryQuery:
+        if not _id(self.id) or not _id(self.field):
+            raise ValueError("Invalid field")
+        start, end = datetime.fromisoformat(self.since), datetime.fromisoformat(self.until)
+        if start.tzinfo is None or end.tzinfo is None:
+            raise ValueError("Missing timezone")
+        try:
+            start, end = start.astimezone(UTC), end.astimezone(UTC)
+        except OverflowError:
+            raise ValueError("Invalid interval") from None
+        if not timedelta() <= end - start <= timedelta(hours=24):
+            raise ValueError("Invalid interval")
+        return HistoryQuery(contract_id=self.id, since=start, until=end, limit=self.limit)
+
+
 TOOLS: dict[str, tuple[type[Empty], str]] = {
+    "verlauf": (
+        History,
+        "Veröffentlichungen eines Vertragsfelds, neueste zuerst, maximal 24 Stunden.",
+    ),
     "zustand": (Empty, "Betriebszustand und Bestätigung der Prisma-Veröffentlichung."),
     "vertraege": (
         Page,
@@ -105,7 +137,7 @@ def _field(field: dict[str, Any], include: bool) -> dict[str, Any]:
         "evidence_count": len(field.get("evidence") or []),
         "reasons": [
             _label(
-                reason,
+                reason.get("code") if isinstance(reason, dict) else reason,
                 _STATUS
                 | {
                     "no_source",
@@ -135,7 +167,34 @@ def _field(field: dict[str, Any], include: bool) -> dict[str, Any]:
     return result
 
 
-def diagnose(runtime: Runtime, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+async def history_projection(store: Store, arguments: dict[str, Any]) -> dict[str, Any]:
+    """Runs inside the read worker. Only the reduced result enters the job journal."""
+    args = History.model_validate(arguments)
+    page = await store.history("contract_state_history", args.query())
+    items = []
+    for row in page["items"][: args.limit]:
+        if row.get("contract_id") != args.id:
+            raise RuntimeError("Unexpected contract")
+        field = (row.get("fields") or {}).get(args.field)
+        seq = row.get("publication_seq")
+        items.append(
+            {
+                "published_at": _timestamp(row.get("published_at")),
+                "publication_seq": seq if type(seq) is int else None,
+                "field": _field(field, True) if isinstance(field, dict) else None,
+            }
+        )
+    return {
+        "id": args.id,
+        "field": args.field,
+        "items": items,
+        "truncated": bool(page.get("next_cursor")),
+    }
+
+
+async def diagnose(
+    runtime: Runtime, name: str, arguments: dict[str, Any], history: HistoryReader | None
+) -> dict[str, Any]:
     args = TOOLS[name][0].model_validate(arguments)
     state = runtime.state
     published = runtime.confirmed and runtime.ready
@@ -154,6 +213,30 @@ def diagnose(runtime: Runtime, name: str, arguments: dict[str, Any]) -> dict[str
         return result
     if not published:
         raise RuntimeError("Publication unavailable")
+    if isinstance(args, History):
+        args.query()
+        if history is None:
+            raise RuntimeError("History unavailable")
+        current = state.peek("contract_state_current", args.id)
+        if (
+            not current
+            or current.get("enabled") is False
+            or args.field not in (current.get("fields") or {})
+        ):
+            raise ValueError("Field unavailable")
+        epoch = state.epoch_id
+        page = await history(args.model_dump())
+        latest = runtime.state.peek("contract_state_current", args.id)
+        if (
+            not runtime.confirmed
+            or not runtime.ready
+            or runtime.state.epoch_id != epoch
+            or not latest
+            or latest.get("enabled") is False
+            or args.field not in (latest.get("fields") or {})
+        ):
+            raise RuntimeError("Publication changed")
+        return page
     if isinstance(args, Page):
         table = "history_gap" if name == "luecken" else "contract_state_current"
         # Bypass mutable row leases, like Runtime.snapshot. Bound work to one page.
