@@ -504,6 +504,7 @@
   "validation.definition.language_version_7_required": "Dieser Regelbaustein braucht mindestens Vorlagenformat 7. Speichere die Vorlage mit diesem oder einem neueren Format.",
   "validation.definition.language_version_8_required": "Dieser Regelbaustein braucht mindestens Vorlagenformat 8. Speichere die Vorlage mit diesem oder einem neueren Format.",
   "validation.definition.catalog_classification_schema": "Die Katalogregel braucht eine Werteliste mit erlaubten Klassen. Wähle diese Liste als Ausgabe der Regel.",
+  "validation.definition.netflix_title_catalog_required": "Wähle für die Netflix-Quelle den Apple-TV-Titelkatalog und das Profil für Apple-TV-Titel.",
   "validation.definition.wake_settings_parameter_required": "Der Weckplanung fehlt die passende Einstellungsvorlage. Ergänze eine Einstellung vom Typ Weckplanung und wähle sie für diese Regel.",
   "validation.definition.wake_input_required": "Der Weckplanung fehlt ein passender Eingang für Datum, Kalender oder Feiertage. Ergänze die benötigten Eingänge mit passenden Datentypen.",
   "validation.definition.wake_exception_input_required": "Die gewählte Weckausnahme fehlt oder hat einen falschen Datentyp. Wähle einen vorhandenen strukturierten Eingang für die Ausnahme.",
