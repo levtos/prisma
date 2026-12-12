@@ -17,7 +17,7 @@ class AdapterConfig(Model):
     ha_entity_id: str | None = None
     ha_attribute: str | None = None
     ha_time_attribute: str | None = None
-    catalog_profile: Literal["stash_slot", "apple_tv_title"] | None = Field(
+    catalog_profile: Literal["stash_slot", "apple_tv_title", "netflix_title"] | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
     title_catalog: AppleTitleConfig | None = Field(
@@ -44,6 +44,13 @@ class AdapterConfig(Model):
             self.kind != "ha_attribute" or self.ha_attribute != "scene_id"
         ):
             raise ValueError("catalog_profile_requires_scene_binding")
+        if self.catalog_profile == "netflix_title" and (
+            self.kind != "ha_attribute"
+            or self.ha_attribute != "media_content_id"
+            or self.value_origin_path
+            or self.ha_time_attribute
+        ):
+            raise ValueError("netflix_title_binding_required")
         if self.catalog_profile == "apple_tv_title" and (
             self.kind != "ha_attribute"
             or self.ha_attribute != "media_title"

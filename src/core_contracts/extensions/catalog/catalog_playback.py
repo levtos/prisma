@@ -139,6 +139,15 @@ def frame(state: Any, observation: Observation) -> None:
     )
     if live and value.get("state") == "playing" and (old.get("state") in {"idle", "off"} or repeat):
         session += 1
+    if value.get("catalog_profile") == "apple_tv_title":
+        same_app = (old.get("app_id"), old.get("app_name")) == (app_id, app_name)
+        since = (
+            old.get("app_since")
+            if same_app
+            and old.get("state") not in {"idle", "off", "standby", "unavailable", "unknown"}
+            else None
+        )
+        value = {**value, "app_since": since or observation.received_at.isoformat()}
     state.tables["service_state"][key] = {**value, "session": session}
 
 
@@ -359,84 +368,7 @@ def flush(state: Any, now: datetime) -> None:
         if current_frame.get("state") in {"paused", "idle", "off", "unavailable", "unknown"}:
             tracker.pop("pending", None)
             continue
-        sighting_key = pending["catalog"] + ":" + pending["identity"]
-        hierarchy = pending.get("hierarchy")
-        if hierarchy and hierarchy.get("master_key"):
-            parent = identity(
-                pending["scope"],
-                pending["media_type"],
-                pending["signal_type"],
-                hierarchy["master_key"],
-            )
-            parent_key = pending["catalog"] + ":" + parent
-            if parent_key not in state.tables["catalog_sighting"]:
-                state.tables["catalog_sighting"][parent_key] = {
-                    **{
-                        key: pending[key]
-                        for key in ("catalog", "scope", "media_type", "signal_type", "source")
-                    },
-                    "identity": parent,
-                    "key": hierarchy["master_key"],
-                    "display_name": hierarchy["master_display_name"],
-                    "first_seen": pending["observed_at"],
-                    "last_seen": pending["observed_at"],
-                    "seen_count": 0,
-                    "hierarchy_master": True,
-                    **(
-                        {"catalog_metadata": hierarchy["catalog_metadata"]}
-                        if "catalog_metadata" in hierarchy
-                        else {}
-                    ),
-                }
-        previous = state.tables["catalog_sighting"].get(sighting_key, {})
-        tombstone = (
-            state.tables["catalog_head"]
-            .get(pending["catalog"], {})
-            .get("entries", {})
-            .get(pending["identity"], {})
-            .get("tombstone", False)
-        )
-        state.tables["catalog_sighting"][sighting_key] = {
-            **(
-                {
-                    "master_key": hierarchy["master_key"],
-                    "master_identity": parent,
-                }
-                if hierarchy and hierarchy.get("master_key")
-                else {}
-            ),
-            **(
-                {
-                    "display_metadata": hierarchy["display_metadata"],
-                    **(
-                        {"catalog_metadata": hierarchy["catalog_metadata"]}
-                        if "catalog_metadata" in hierarchy
-                        else {}
-                    ),
-                }
-                if hierarchy
-                else {}
-            ),
-            **{
-                k: pending[k]
-                for k in (
-                    "catalog",
-                    "identity",
-                    "scope",
-                    "media_type",
-                    "signal_type",
-                    "key",
-                    "source",
-                )
-            },
-            **({"hierarchy_master": True} if previous.get("hierarchy_master") else {}),
-            "first_seen": previous.get("first_seen", pending["observed_at"]),
-            "last_seen": pending["observed_at"],
-            "seen_count": previous.get("seen_count", 0) + 1,
-            "report": tracker["report"],
-            "display_name": pending.get("display_name") or previous.get("display_name", ""),
-            **({"after_removal": True} if tombstone else {}),
-        }
+        record_title(state, pending, tracker["report"], count=True)
         tracker.update(
             last=pending["identity"], last_raw=pending["key"], last_session=pending["session"]
         )
@@ -445,6 +377,88 @@ def flush(state: Any, now: datetime) -> None:
         else:
             tracker.pop("last_pair", None)
         tracker.pop("pending", None)
+
+
+def record_title(state: Any, pending: dict[str, Any], report: Any, *, count: bool) -> None:
+    """Persist the care row independently of playback counting."""
+    sighting_key = pending["catalog"] + ":" + pending["identity"]
+    hierarchy = pending.get("hierarchy")
+    if hierarchy and hierarchy.get("master_key"):
+        parent = identity(
+            pending["scope"],
+            pending["media_type"],
+            pending["signal_type"],
+            hierarchy["master_key"],
+        )
+        parent_key = pending["catalog"] + ":" + parent
+        if parent_key not in state.tables["catalog_sighting"]:
+            state.tables["catalog_sighting"][parent_key] = {
+                **{
+                    key: pending[key]
+                    for key in ("catalog", "scope", "media_type", "signal_type", "source")
+                },
+                "identity": parent,
+                "key": hierarchy["master_key"],
+                "display_name": hierarchy["master_display_name"],
+                "first_seen": pending["observed_at"],
+                "last_seen": pending["observed_at"],
+                "seen_count": 0,
+                "hierarchy_master": True,
+                **(
+                    {"catalog_metadata": hierarchy["catalog_metadata"]}
+                    if "catalog_metadata" in hierarchy
+                    else {}
+                ),
+            }
+    previous = state.tables["catalog_sighting"].get(sighting_key, {})
+    tombstone = (
+        state.tables["catalog_head"]
+        .get(pending["catalog"], {})
+        .get("entries", {})
+        .get(pending["identity"], {})
+        .get("tombstone", False)
+    )
+    state.tables["catalog_sighting"][sighting_key] = {
+        **(
+            {
+                "master_key": hierarchy["master_key"],
+                "master_identity": parent,
+            }
+            if hierarchy and hierarchy.get("master_key")
+            else {}
+        ),
+        **(
+            {
+                "display_metadata": hierarchy["display_metadata"],
+                **(
+                    {"catalog_metadata": hierarchy["catalog_metadata"]}
+                    if "catalog_metadata" in hierarchy
+                    else {}
+                ),
+            }
+            if hierarchy
+            else {}
+        ),
+        **{
+            k: pending[k]
+            for k in (
+                "catalog",
+                "identity",
+                "scope",
+                "media_type",
+                "signal_type",
+                "key",
+                "source",
+            )
+        },
+        **({"hierarchy_master": True} if previous.get("hierarchy_master") else {}),
+        "first_seen": previous.get("first_seen", pending["observed_at"]),
+        "last_seen": pending["observed_at"],
+        "seen_count": previous.get("seen_count", 0) + int(count),
+        "report": report,
+        "display_name": pending.get("display_name") or previous.get("display_name", ""),
+        **({"after_removal": True} if tombstone else {}),
+    }
 
 
 def next_due(state: Any, now: datetime) -> datetime | None:

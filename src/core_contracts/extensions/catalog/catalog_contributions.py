@@ -30,6 +30,10 @@ from core_contracts.schema import FieldSchema
 def check(
     rule: dm.ManagedCatalogRule, definition: Any, inputs: Any, args: Any, require: Any, scalar: Any
 ) -> FieldSchema:
+    if rule.netflix and (
+        rule.profile != "apple_tv_title" or rule.catalog_id != "media.appletv_titles"
+    ):
+        raise ValueError("netflix_title_catalog_required")
     if rule.profile == "apple_tv_title" and definition.language_version < 8:
         raise ValueError("language_version_8_required")
     if rule.profile and definition.language_version < 7:
@@ -53,7 +57,10 @@ def evaluate(evaluation: Any, rule: dm.ManagedCatalogRule) -> Any:
 
 
 def children(rule: dm.ManagedCatalogRule) -> list[tuple[str, Any]]:
-    return [(name, getattr(rule, name)) for name in ("scope", "media_type", "signal_type", "key")]
+    names = ["scope", "media_type", "signal_type", "key"]
+    if rule.netflix:
+        names.append("netflix")
+    return [(name, getattr(rule, name)) for name in names]
 
 
 def export_contents(

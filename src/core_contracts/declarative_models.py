@@ -459,6 +459,7 @@ class ManagedCatalogRule(DeclarativeModel):
     media_type: Rule
     signal_type: Rule
     key: Rule
+    netflix: InputRule | None = Field(default=None, exclude_if=lambda value: value is None)
     field_schema: FieldSchema = Field(alias="schema")
 
 

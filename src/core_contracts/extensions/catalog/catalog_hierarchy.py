@@ -72,6 +72,10 @@ def lookup(
                 )
             }
         )
+    if hierarchy.get("profile") == "netflix":
+        from core_contracts.extensions.catalog.netflix import classify
+
+        return classify(ctx, result, hierarchy, head_key(catalog), key, scope, media, signal)
     offer(
         ctx,
         catalog,
