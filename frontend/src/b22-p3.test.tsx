@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, expect, it } from 'vitest';
+import { UpgradeNotice } from '@/features/contracts/SleepUpgrade';
+import MailboxCalendar from '@/features/sources/MailboxCalendar';
 import { Workbench } from '@/Workbench';
 import { t } from '@/i18n';
 import { WorkingDocumentProvider, useWorkingDocument } from '@/features/authoring/WorkingDocument';
@@ -182,4 +184,32 @@ it('labels an evidenced source problem as a source and links to that source', ()
   wrap(<SourceProblems config={config()} rows={[{ stale: false, envelope }]} />);
   expect(screen.getByText('Quelle')).toBeVisible();
   expect(screen.getByRole('link', { name: 'Synthetic source' })).toHaveAttribute('href', '/sources/devices?source_id=source.synthetic');
+});
+
+it('shows all calendar sources and saves patterns to the existing wake parameters', async () => {
+  const current = sampleConfig({
+    contracts:[{...contract,type_id:'sleep.flow',parameters:{wake_settings:{ vacation_pattern:'*Urlaub*' }}}],
+    sources:['a','b'].map(id=>({...source,source_id:id,display_name:'Calendar '+id})),
+    bindings:['a','b'].map(id=>({binding_id:'binding.'+id,source_id:id,adapter:{kind:'ha_calendar'}})),
+  });
+  const draft = makeDraft('synthetic-draft', current, { base_revision: 1 });
+  const fake = installFakeApi({ revisions: [revision(current)], drafts: [draft] });
+  fake.routes.push({ match: /^sources\/calendar-status$/, respond: () => reply(200, []) });
+  mountDraft(draft as Draft,<MailboxCalendar />);
+  expect(await screen.findByText('Calendar a')).toBeVisible();
+  expect(screen.getByText('Calendar b')).toBeVisible();
+  await userEvent.click(screen.getByRole('button',{name:t('somnus.patterns')}));
+  expect(await screen.findByDisplayValue('*Krank*')).toBeVisible();
+  await userEvent.click(screen.getAllByRole('button',{name:t('somnus.remove')})[0]!);
+  await userEvent.click(screen.getByRole('button',{name:t('somnus.add')}));
+  fireEvent.change(screen.getByDisplayValue(''),{target:{value:'*Test*'}});
+  await userEvent.click(screen.getByRole('button',{name:t('a2.edit.save')}));
+  await waitFor(()=>expect(asObject(asObject(asArray(fake.drafts.get(draft.draft_id)!.config.contracts)[0]).parameters).wake_settings).toMatchObject({ vacation_pattern:['*Krank*','*Test*'] }));
+});
+
+it('shows the pending upgrade until the idle handover succeeds', () => {
+  const view = render(<UpgradeNotice status="waiting" />);
+  expect(screen.getByText(t('somnus.waiting'))).toBeVisible();
+  view.rerender(<UpgradeNotice />);
+  expect(screen.queryByText(t('somnus.waiting'))).toBeNull();
 });

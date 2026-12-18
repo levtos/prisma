@@ -1,3 +1,4 @@
+import { SleepUpgrade } from '@/features/contracts/SleepUpgrade';
 import { Link, useNavigate } from 'react-router';
 import { Plus, Upload } from 'lucide-react';
 import { t } from '@/i18n';
@@ -44,6 +45,7 @@ export function OverviewPage() {
   ] as const;
   return <>
     <PageHeader title={t('alpha7.nav.overview')} description={t('alpha9.pages.overview')} actions={<Button variant="primary" onClick={() => navigate('/contracts/list/all?new=1')}><Plus size={16} />{t('alpha7.overview.newContract')}</Button>} />
+    <SleepUpgrade />
     <CalendarCoverageWarnings />
     {!live.stale && live.service?.ha_disconnected_since && <p role="status" className="mb-4 rounded-xl border border-warn/40 p-4 text-sm text-warn">{t(live.service.ha_unbounded_values === 1 ? 'alpha9.ha.disconnectedOne' : 'alpha8.ha.disconnected', { since: new Date(live.service.ha_disconnected_since).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' }), count: live.service.ha_unbounded_values ?? 0 })}</p>}
     <PanelLayout view="overview.alpha7">

@@ -2,11 +2,15 @@
 
 from datetime import date, datetime, timedelta
 from typing import Any
+from uuid import uuid4
 
 from core_contracts import declarative_models as dm
 from core_contracts import slots
-from core_contracts.extensions.wake.operator import build_plan, local_start
+from core_contracts.extensions.wake.day import check_day, evaluate_day
+from core_contracts.extensions.wake.legacy import WakeSettings as LegacySettings
+from core_contracts.extensions.wake.operator import build_plan, local_start, manual_target
 from core_contracts.extensions.wake.settings import WakeSettings
+from core_contracts.extensions.wake.upgrade import upgrade
 from core_contracts.model import canonical, utc
 from core_contracts.quality import ReasonCode, unknown
 from core_contracts.rules.wake import WakeException
@@ -16,7 +20,10 @@ def check(
     rule: dm.WakePlanRule, definition: Any, inputs: Any, args: Any, require: Any, scalar: Any
 ) -> Any:
     wake_declaration = definition.parameter_schema.get(rule.settings_parameter)
-    if not wake_declaration or wake_declaration.structured_schema != "wake_planning_v1":
+    if not wake_declaration or wake_declaration.structured_schema not in {
+        "wake_planning_v1",
+        "wake_planning_v2",
+    }:
         raise ValueError("wake_settings_parameter_required")
     for name, wake_kind in (
         (rule.date_input, "text"),
@@ -42,8 +49,17 @@ def check(
 def evaluate(evaluation: Any, rule: dm.WakePlanRule) -> Any:
     if rule.id not in evaluation.plans:
         state = evaluation.machine_snapshot()
-        evaluation.plans[rule.id] = build_plan(
-            WakeSettings.model_validate(evaluation.parameters[rule.settings_parameter]),
+        raw = evaluation.parameters[rule.settings_parameter]
+        legacy = (
+            evaluation.definition.parameter_schema[rule.settings_parameter].structured_schema
+            == "wake_planning_v1"
+        )
+        previous = LegacySettings.model_validate(raw).model_dump(mode="json") if legacy else None
+        settings = WakeSettings.model_validate(
+            {**previous, "vacation_pattern": [previous["vacation_pattern"]]} if previous else raw
+        )
+        plan_result = build_plan(
+            settings,
             evaluation.now,
             evaluation.inputs[rule.calendar_input],
             evaluation.inputs[rule.holidays_input],
@@ -51,7 +67,34 @@ def evaluate(evaluation: Any, rule: dm.WakePlanRule) -> Any:
             evaluation.evaluate(rule.sleep_since),
             evaluation.inputs.get(rule.exception_input) if rule.exception_input else None,
             state.consumed_absolute if state else (),
+            legacy_settings=previous,
+            catch_up=bool(not legacy and state and state.state in ("pre_sleep", "sleep")),
         )
+        if state and evaluation.context and state.state in ("pre_sleep", "sleep"):
+            from core_contracts.clock import berlin_zone
+            from core_contracts.quality import FieldValue
+
+            today = evaluation.now.astimezone(berlin_zone()).date().isoformat()
+            planned = plan_result.get("next_wake_start")
+            target = (
+                datetime.fromisoformat(planned.value)
+                if planned and planned.usable(evaluation.now)
+                else None
+            )
+            pending = state.pending_plan
+            if (
+                pending
+                and pending.get("plan_date", "") < today
+                and "all" not in plan_result
+                and pending.get("minimum_sleep_applied")
+            ):
+                carried = datetime.fromisoformat(pending["next_wake_start"])
+                if carried + timedelta(hours=1) > evaluation.now and (
+                    not target or carried < target
+                ):
+                    for name, val in pending.items():
+                        plan_result[name] = FieldValue(status="valid", quality="healthy", value=val)
+        evaluation.plans[rule.id] = plan_result
     plan = evaluation.plans[rule.id]
     due(evaluation, rule, plan)
     return plan.get(rule.field, plan.get("all")) or unknown(
@@ -96,14 +139,33 @@ def validate(rule: dm.WakePlanRule, plans: dict[str, str], issues: Any, error: A
 def manual(normalized: Any, end: datetime | None, now: datetime) -> tuple[Any, datetime]:
     exception = WakeException.model_validate(normalized)
     maximum_end = utc(local_start(date.fromisoformat(exception.date) + timedelta(days=1)))
-    if maximum_end <= now or (end is not None and end != maximum_end):
+    if end is not None and end != maximum_end:
+        raise ValueError("exception_expiry")
+    if not exception.skip:
+        target = manual_target(exception.model_copy(update={"target_utc": None}))
+        if target < now:
+            raise ValueError("wake_time_past")
+        exception = exception.model_copy(
+            update={"target_utc": target.isoformat(), "exception_id": str(uuid4())}
+        )
+        maximum_end = max(maximum_end, target + timedelta(hours=1))
+    if maximum_end <= now:
         raise ValueError("exception_expiry")
     end = maximum_end
     normalized = exception.model_dump(mode="json", exclude_none=True)
     return normalized, end
 
 
-slots.PARAMETER_MODELS["wake_planning_v1"] = WakeSettings
+slots.CONFIGURATION["sleep_upgrade"] = upgrade
+slots.RULES[dm.SleepParameterRule] = slots.Rule(
+    check=check_day,
+    evaluate=evaluate_day,
+    children=lambda rule: [],
+    due=lambda *args: None,
+    minimum_language=6,
+)
+slots.PARAMETER_MODELS["wake_planning_v1"] = LegacySettings
+slots.PARAMETER_MODELS["wake_planning_v2"] = WakeSettings
 slots.RULES[dm.WakePlanRule] = slots.Rule(
     check=check,
     evaluate=evaluate,

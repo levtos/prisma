@@ -1,3 +1,4 @@
+import { patternsFor } from '@/features/sources/MailboxCalendar';
 import { useState } from 'react';
 import { t } from '@/i18n';
 import { SchemaForm } from '@/editors/SchemaForm';
@@ -13,7 +14,7 @@ export function WakePlanningDialog({ base: openedConfig, contractId, parameterSc
   const index = asArray(base.contracts).findIndex(row => isObject(row) && row.contract_id === contractId);
   const parameters = asObject(asObject(asArray(base.contracts)[index]).parameters);
   const initial = asObject(parameters.wake_settings);
-  const [planning, setPlanning] = useState(() => clone(initial));
+  const [planning, setPlanning] = useState(() => clone(initial.vacation_pattern === undefined ? initial : { ...initial, vacation_pattern: patternsFor(initial.vacation_pattern) }));
   const schema = { ...parameterSchema, properties: { wake_settings: asObject(parameterSchema.properties).wake_settings! }, required: ['wake_settings'] };
   return <DraftEditor base={base} dirty={!deepEqual(initial, planning)} input={planning} plan={() => ({ config: patchObject(base, 'contracts', 'contract_id', contractId, { parameters: { ...parameters, wake_settings: planning } }) })} size="xl" onClose={onClose} title={t('b22.wake.edit')} description={t('b22.wake.help')}>
     <SchemaForm root={schema} node={schema} pointer={`/contracts/${index}/parameters`} value={{ wake_settings: planning }} onChange={next => setPlanning(asObject(asObject(next).wake_settings))} />

@@ -1,0 +1,123 @@
+"""Dated sleep context and permission from the active phase and one parameter owner."""
+
+from datetime import date, datetime, time, timedelta
+from typing import Any
+
+from core_contracts import declarative_models as dm
+from core_contracts.calendar_coverage import missing_coverage
+from core_contracts.extensions.wake.operator import ZONE, calendar_events, day_context_at
+from core_contracts.extensions.wake.settings import WakeSettings
+from core_contracts.extensions.wake.wake_config import default_config
+from core_contracts.model import utc
+from core_contracts.quality import FieldValue, ReasonCode, derive, unknown
+
+
+def check_day(
+    rule: dm.SleepParameterRule, definition: Any, inputs: Any, args: Any, require: Any, scalar: Any
+) -> Any:
+    required = {
+        "context": ("date", "appointments", "holidays"),
+        "permission": ("phase", "today_workday", "tomorrow_workday"),
+    }.get(rule.field, ())
+    if any(key not in inputs for key in required):
+        raise ValueError("wake_input_required")
+    return scalar("text" if rule.field == "context" else "bool")
+
+
+def shared_settings(ev: Any) -> WakeSettings:
+    if ev.context and ev.context.registry:
+        owners = [
+            c.parameters["wake_settings"]
+            for c in ev.context.registry.contracts
+            if c.enabled and c.type_id == "sleep.flow" and "wake_settings" in c.parameters
+        ]
+        if len(owners) != 1:
+            raise ValueError("sleep_parameter_owner")
+        return WakeSettings.model_validate(owners[0])
+    # Isolated authoring preview.
+    raw = default_config().to_dict()
+    return WakeSettings.model_validate(
+        {
+            **{k: v for k, v in raw.items() if k in WakeSettings.model_fields},
+            **{k: v for k, v in ev.parameters.items() if k in WakeSettings.model_fields},
+        }
+    )
+
+
+def start_at(day: date, clock: str) -> datetime:
+    local = time.fromisoformat(clock)
+    stamp = datetime.combine(day - timedelta(days=int(local.hour >= 12)), local, ZONE)
+    while utc(stamp).astimezone(ZONE).replace(tzinfo=None) != stamp.replace(tzinfo=None):
+        stamp += timedelta(minutes=1)
+    return utc(stamp)
+
+
+def evaluate_day(ev: Any, rule: dm.SleepParameterRule) -> FieldValue:
+    now, inputs = ev.now, ev.inputs
+    try:
+        settings = shared_settings(ev)
+        if rule.field == "context":
+            deps = [inputs[k] for k in ("date", "appointments", "holidays")]
+            if not all(v.usable(now) for v in deps):
+                return derive(None, deps, now)
+            day = date.fromisoformat(deps[0].value)
+            end = day + timedelta(days=1)
+            expiries = []
+            for item in deps[1:]:
+                coverage = item.calendar_coverage
+                if coverage:
+                    if (
+                        utc(datetime.combine(day, time(), ZONE)) >= coverage.before
+                        or now >= coverage.expires_at
+                    ):
+                        return missing_coverage(
+                            coverage.source_id, now, "Die Kalenderprüfung belegt den Tag nicht."
+                        )
+                    expiries.append(coverage.expires_at)
+                expiries.append(utc(datetime.fromisoformat(item.value["expires_at"])))
+            if ev.context:
+                ev.context.node.setdefault("clock_due", []).extend(
+                    t.isoformat() for t in expiries if t > now
+                )
+            days = day_context_at(
+                settings,
+                calendar_events(deps[1].value, now, day, end),
+                calendar_events(deps[2].value, now, day, end),
+                day,
+                end,
+            )
+            result = derive(
+                "day_off" if day in days else "weekend" if day.weekday() >= 5 else "workday",
+                deps,
+                now,
+            )
+            if result.valid_until:
+                expiries.append(result.valid_until)
+            return result.model_copy(update={"valid_until": min(expiries)})
+        if rule.field != "permission":
+            return FieldValue(
+                status="valid", quality="healthy", value=getattr(settings, rule.field)
+            )
+        phase: FieldValue = inputs["phase"]
+        if not phase.usable(now):
+            return phase
+        local = now.astimezone(ZONE)
+        morning = local.hour < 12
+        work: FieldValue = inputs["today_workday" if morning else "tomorrow_workday"]
+        if not work.usable(now):
+            return work
+        target = local.date() + timedelta(days=int(not morning))
+        start = start_at(
+            target, settings.before_workday if work.value else settings.before_free_day
+        )
+        if ev.context:
+            for stamp in (start, utc(datetime.combine(target, time(), ZONE))):
+                if stamp > now:
+                    ev.context.node.setdefault("clock_due", []).append(stamp.isoformat())
+        active = now >= start and (
+            not morning
+            or phase.value in {"early_night", "late_night", "early_morning", "late_evening"}
+        )
+        return derive(active, [phase, work], now)
+    except ValueError, TypeError, KeyError, OverflowError:
+        return unknown(ReasonCode.INVALID_VALUE, rule.field, now)

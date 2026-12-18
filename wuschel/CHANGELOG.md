@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0
+
+- Du kannst die Startzeiten für den Vor-Schlaf einstellen. Eine von Hand gesetzte Weckzeit gilt auch früh am Morgen.
+- Unter Mailbox › Kalender siehst du deine Kalender. Dort legst du fest, welche ganztägigen Termine als freie Tage zählen.
+- Langes Drücken auf An weckt dich zuerst. Du kannst weitere Wecksignale einschalten.
+- Prisma meldet einzelne Tastergesten in ihrer Reihenfolge. Alte Gesten werden nach einem Neustart nicht wiederholt.
+
 ## 1.1.0
 
 - Prisma prüft beim Anwenden, ob die bestätigten Folgen einer Vorlage noch stimmen. Bei Änderungen musst du die neue Vorschau bestätigen.

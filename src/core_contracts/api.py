@@ -74,6 +74,7 @@ LOGICAL_ROUTES = frozenset(
         "registry/validate",
         "snapshot",
         "sources",
+        "button-events",
         "sources/calendar-status",
         "system/state",
         "tokens",
@@ -507,6 +508,7 @@ class API:
             "reasons",
             "contracts",
             "snapshot",
+            "button-events",
             "diagnostics/problems",
             "commands",
         } or path.startswith(("contracts/", "commands/"))
@@ -877,6 +879,8 @@ class API:
             if result is None:
                 raise web.HTTPNotFound()
             result = result["result"]
+        elif path == "button-events" and method == "GET":
+            result = runtime.read_buttons(request.query.get("after"))
         elif path == "sources/calendar-status" and method == "GET":
             from .service_jobs import calendar_status
 

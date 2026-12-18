@@ -1,5 +1,6 @@
 import { t as uiText } from '@/i18n';
 import {
+  Mail,
   Cable,
   ChevronDown,
   ChevronsLeft,
@@ -36,7 +37,7 @@ import { isObject } from '@/lib/json';
 import { catalogLabel, type NamedCatalog } from '@/features/catalog/catalogLabels';
 import { SaveJobRecovery } from '@/features/jobs/SaveJobRecovery';
 
-const MODULE_ICONS = { contracts: FileCode2, 'catalog-care': FileCode2, sources: Cable, changes: FlaskConical, settings: Settings2 };
+const MODULE_ICONS = { contracts: FileCode2, 'catalog-care': FileCode2, sources: Cable, mailbox: Mail, changes: FlaskConical, settings: Settings2 };
 const CONNECTION_GRACE_MS = 10_000;
 
 /** Top-bar chips: readiness and connection are separate facts. */

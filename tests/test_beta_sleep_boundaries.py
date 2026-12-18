@@ -120,6 +120,7 @@ def test_night_permission_keeps_the_same_morning_group_across_midnight(stamp, ex
         model,
         dict(
             date=value(now.astimezone(ZoneInfo("Europe/Berlin")).date().isoformat()),
+            phase=value("forenoon" if not expected else "early_night"),
             today_workday=value(True),
             tomorrow_workday=value(True),
         ),

@@ -1,0 +1,246 @@
+{
+  "type_id": "day.context_at",
+  "type_version": 1,
+  "language_version": 6,
+  "display_name": "Tagesart für ein Datum",
+  "inputs": [
+    {
+      "name": "date",
+      "schema": {
+        "type": "text",
+        "required": true,
+        "physical_state": false
+      }
+    },
+    {
+      "name": "holidays",
+      "schema": {
+        "type": "object",
+        "required": false,
+        "physical_state": false
+      }
+    },
+    {
+      "name": "appointments",
+      "schema": {
+        "type": "object",
+        "required": false,
+        "physical_state": false
+      }
+    }
+  ],
+  "schema": {
+    "fields": {
+      "value": {
+        "type": "text",
+        "required": true,
+        "physical_state": false
+      }
+    },
+    "available_projection": [
+      "value"
+    ],
+    "fixture": false
+  },
+  "outputs": {
+    "value": {
+      "op": "first_match",
+      "cases": [
+        {
+          "when": {
+            "op": "or",
+            "args": [
+              {
+                "op": "calendar_active",
+                "arg": {
+                  "op": "input",
+                  "name": "holidays"
+                },
+                "pattern": {
+                  "op": "literal",
+                  "value": "*",
+                  "schema": {
+                    "type": "text",
+                    "required": true,
+                    "physical_state": false
+                  }
+                },
+                "all_day_only": true,
+                "on_date": {
+                  "op": "input",
+                  "name": "date"
+                }
+              },
+              {
+                "op": "calendar_active",
+                "arg": {
+                  "op": "input",
+                  "name": "appointments"
+                },
+                "pattern": {
+                  "op": "parameter",
+                  "name": "vacation_pattern"
+                },
+                "all_day_only": true,
+                "on_date": {
+                  "op": "input",
+                  "name": "date"
+                }
+              }
+            ]
+          },
+          "then": {
+            "op": "literal",
+            "value": "frei",
+            "schema": {
+              "type": "text",
+              "required": true,
+              "physical_state": false
+            }
+          }
+        },
+        {
+          "when": {
+            "op": "not",
+            "args": [
+              {
+                "op": "or",
+                "args": [
+                  {
+                    "op": "calendar_active",
+                    "arg": {
+                      "op": "input",
+                      "name": "holidays"
+                    },
+                    "pattern": {
+                      "op": "literal",
+                      "value": "*",
+                      "schema": {
+                        "type": "text",
+                        "required": true,
+                        "physical_state": false
+                      }
+                    },
+                    "all_day_only": true,
+                    "on_date": {
+                      "op": "input",
+                      "name": "date"
+                    }
+                  },
+                  {
+                    "op": "calendar_active",
+                    "arg": {
+                      "op": "input",
+                      "name": "appointments"
+                    },
+                    "pattern": {
+                      "op": "parameter",
+                      "name": "vacation_pattern"
+                    },
+                    "all_day_only": true,
+                    "on_date": {
+                      "op": "input",
+                      "name": "date"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "op": "first_match",
+            "cases": [
+              {
+                "when": {
+                  "op": "map",
+                  "arg": {
+                    "op": "calendar_at",
+                    "at": {
+                      "op": "input",
+                      "name": "date"
+                    },
+                    "field": "weekday"
+                  },
+                  "schema": {
+                    "type": "bool",
+                    "required": true,
+                    "physical_state": false
+                  },
+                  "entries": {
+                    "1": true,
+                    "2": true,
+                    "3": true,
+                    "4": true,
+                    "5": true,
+                    "6": false,
+                    "7": false
+                  }
+                },
+                "then": {
+                  "op": "literal",
+                  "value": "werktag",
+                  "schema": {
+                    "type": "text",
+                    "required": true,
+                    "physical_state": false
+                  }
+                }
+              },
+              {
+                "when": {
+                  "op": "not",
+                  "args": [
+                    {
+                      "op": "map",
+                      "arg": {
+                        "op": "calendar_at",
+                        "at": {
+                          "op": "input",
+                          "name": "date"
+                        },
+                        "field": "weekday"
+                      },
+                      "schema": {
+                        "type": "bool",
+                        "required": true,
+                        "physical_state": false
+                      },
+                      "entries": {
+                        "1": true,
+                        "2": true,
+                        "3": true,
+                        "4": true,
+                        "5": true,
+                        "6": false,
+                        "7": false
+                      }
+                    }
+                  ]
+                },
+                "then": {
+                  "op": "literal",
+                  "value": "wochenende",
+                  "schema": {
+                    "type": "text",
+                    "required": true,
+                    "physical_state": false
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "parameter_schema": {
+    "vacation_pattern": {
+      "schema": {
+        "type": "text",
+        "required": true,
+        "physical_state": false
+      },
+      "label": "Ganztägiger Urlaub"
+    }
+  }
+}

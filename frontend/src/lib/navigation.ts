@@ -20,6 +20,7 @@ export const NAVIGATION: NavigationModule[] = [
     { to: '/sources/catalogs', label: t('alpha7.nav.catalogs') },
     { to: '/sources/dependencies', label: t('alpha7.nav.dependencies') },
   ] },
+  { id: 'mailbox', label: t('somnus.mailbox'), children: [{to: '/mailbox/calendar',label:t('somnus.calendar')}] },
   { id: 'changes', label: t('alpha7.nav.changes'), children: [
     { to: '/changes/drafts', label: t('alpha7.nav.drafts') },
     { to: '/changes/versions', label: t('alpha7.nav.versions') },

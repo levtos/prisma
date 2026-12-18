@@ -38,6 +38,8 @@ def time_text(value: str) -> str:
 class WakeException(Model):
     date: str
     wake_time: str | None = None
+    target_utc: str | None = None
+    exception_id: str | None = None
     skip: bool = Field(default=False, strict=True)
 
     @model_validator(mode="after")

@@ -302,7 +302,8 @@ async def catalog(replay, config):
 
 
 async def wake(replay, config):
-    await sleep_ready(replay.runtime, config, wake_time="15:00", minimum=480)
+    # This byte-for-byte recording predates the v2 sleep contract.
+    await sleep_ready(replay.runtime, config, wake_time="15:00", minimum=480, legacy=True)
     replay.collect()
     now = replay.clock.now_utc()
     cache = {

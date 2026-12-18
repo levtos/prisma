@@ -104,7 +104,7 @@ def test_today_and_tomorrow_use_the_same_holiday_and_appointment_cache():
     definition = DeclarativeDefinition.model_validate(
         next(d for d in SLEEP if d["type_id"] == "day.context_at")
     )
-    for day, expected in (("2032-04-05", "werktag"), ("2032-04-06", "frei")):
+    for day, expected in (("2032-04-05", "workday"), ("2032-04-06", "day_off")):
         result = Evaluation(
             definition,
             dict(date=valid(day), holidays=holidays, appointments=appointments),

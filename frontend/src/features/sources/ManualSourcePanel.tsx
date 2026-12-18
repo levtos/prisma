@@ -47,7 +47,7 @@ export function ManualSourcePanel({ sourceId }: { sourceId: string }) {
   const affected = contracts.filter(contract => reached.has(str(contract.contract_id)));
   if (!source) return null;
   const unbounded = rule.mode === 'event_stateful' && !until && !wakeException;
-  const settled = (response: JsonObject) => { setResult(t(response.status === 'accepted' ? 'alpha9.manual.recorded' : 'alpha9.manual.failed')); setPending(null); setRetryAvailable(false); void client.invalidateQueries({ queryKey: ['evidence', sourceId] }); };
+  const settled = (response: JsonObject) => { setResult(t(response.status === 'accepted' ? 'alpha9.manual.recorded' : response.reason === 'wake_time_nonexistent' ? 'somnus.gap' : response.reason === 'wake_time_past' ? 'somnus.past' : 'alpha9.manual.failed')); setPending(null); setRetryAvailable(false); void client.invalidateQueries({ queryKey: ['evidence', sourceId] }); };
   const submit = async (body: JsonObject) => {
     setRetryAvailable(false);
     try { settled(await api<JsonObject>(`manual-sources/${encodeURIComponent(sourceId)}/observations`, { method: 'POST', body })); }

@@ -13,6 +13,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY src/ src/
+COPY examples/sleep-templates-v1.json examples/sleep-templates-v1.json
 RUN uv sync --frozen --no-dev
 
 FROM python:3.14.5-slim-bookworm

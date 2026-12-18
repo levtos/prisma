@@ -1,0 +1,48 @@
+{
+  "type_id": "day.is_workday",
+  "type_version": 1,
+  "language_version": 6,
+  "display_name": "Arbeitstag",
+  "inputs": [
+    {
+      "name": "context",
+      "schema": {
+        "type": "text",
+        "required": true,
+        "physical_state": false
+      }
+    }
+  ],
+  "schema": {
+    "fields": {
+      "value": {
+        "type": "bool",
+        "required": true,
+        "physical_state": false
+      }
+    },
+    "available_projection": [
+      "value"
+    ],
+    "fixture": false
+  },
+  "outputs": {
+    "value": {
+      "op": "compare",
+      "comparison": "eq",
+      "left": {
+        "op": "input",
+        "name": "context"
+      },
+      "right": {
+        "op": "literal",
+        "value": "werktag",
+        "schema": {
+          "type": "text",
+          "required": true,
+          "physical_state": false
+        }
+      }
+    }
+  }
+}

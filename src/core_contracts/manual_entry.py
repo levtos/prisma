@@ -64,6 +64,7 @@ async def enter(runtime: Runtime, state: State, payload: dict[str, Any]) -> dict
         except ValueError, TypeError, KeyError:
             origin_error = True
     values = [point.value for point in origin_fields.get("forecast", ())] or [normalized]
+    timing_error = None
     end = request.valid_until
     if source and source.manual_structured_schema and request.action == "set":
         try:
@@ -74,7 +75,9 @@ async def enter(runtime: Runtime, state: State, payload: dict[str, Any]) -> dict
             )
             assert entry.manual is not None
             normalized, end = entry.manual(normalized, end, now)
-        except ValueError, TypeError:
+        except (ValueError, TypeError) as error:
+            if str(error) in {"wake_time_nonexistent", "wake_time_past"}:
+                timing_error = str(error)
             origin_error = True
     reason = (
         "active_revision_conflict"
@@ -86,7 +89,7 @@ async def enter(runtime: Runtime, state: State, payload: dict[str, Any]) -> dict
         or source.origin != "manual"
         else "source_not_in_use"
         if not affected(config, source_id)
-        else "manual_value_type"
+        else timing_error or "manual_value_type"
         if request.action == "set"
         and (
             origin_error

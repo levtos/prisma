@@ -6,6 +6,7 @@ from collections import ChainMap, deque
 from collections.abc import Mapping
 from time import perf_counter
 
+from . import slots
 from .evidence import Observation
 from .object_storage import ObjectKey, ObjectWrite
 from .operation_timing import Timing, current, phase
@@ -173,6 +174,8 @@ async def process_block(runtime: Runtime, first: Work) -> None:
                     runtime.truth_latency.publish(runtime.state.publication_seq, min(observed))
             runtime._observation_models.update(observations.maps[0])
             runtime._field_models.update(fields.maps[0])
+        if runtime.sleep_upgrade == "waiting":
+            await slots.CONFIGURATION["sleep_upgrade"](runtime, False)
         runtime.evaluation_stats = worker.evaluation_stats
         runtime.evaluation_copies = worker.evaluation_copies
     except asyncio.CancelledError:
