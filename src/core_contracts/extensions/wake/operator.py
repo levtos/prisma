@@ -61,14 +61,17 @@ def holiday_days(
     end: date,
     *,
     vacation: bool = False,
-    pattern: str | None = None,
+    pattern: list[str] | None = None,
 ) -> dict[date, planning.WakeHoliday]:
     result = {}
     for event in events:
         if (
             not event["all_day"]
             or pattern is not None
-            and not fnmatchcase(event["summary"].strip().lower(), pattern.strip().lower())
+            and not any(
+                fnmatchcase(event["summary"].strip().casefold(), item.casefold())
+                for item in pattern
+            )
         ):
             continue
         day = max(start, event["start"].date())
@@ -76,6 +79,31 @@ def holiday_days(
             result[day] = planning.WakeHoliday(True, is_vacation=vacation, source="calendar")
             day += timedelta(days=1)
     return result
+
+
+def manual_target(item: WakeException) -> datetime:
+    if item.wake_time is None:
+        raise ValueError("exception_time_or_skip")
+    if item.target_utc:
+        return utc(datetime.fromisoformat(item.target_utc))
+    local = datetime.combine(
+        date.fromisoformat(item.date), time.fromisoformat(item.wake_time), ZONE
+    )
+    target = utc(local)
+    if target.astimezone(ZONE).replace(tzinfo=None) != local.replace(tzinfo=None):
+        raise ValueError("wake_time_nonexistent")
+    return target
+
+
+def candidate_key(day: str, effective: datetime, source: str, identity: str | None) -> str:
+    return checksum(
+        {
+            "date": day,
+            "effective": utc(effective).isoformat(),
+            "source": source,
+            "exception": identity,
+        }
+    )
 
 
 def build_plan(
@@ -87,6 +115,58 @@ def build_plan(
     sleep_since: FieldValue,
     exception: FieldValue | None,
     consumed: tuple[str, ...] = (),
+    *,
+    catch_up: bool = False,
+) -> dict[str, FieldValue]:
+    result = automatic_plan(
+        settings,
+        now,
+        calendar,
+        holidays,
+        local_date,
+        sleep_since,
+        exception,
+        consumed,
+        catch_up=catch_up,
+    )
+    if not exception or not exception.usable(now):
+        return result
+    item = WakeException.model_validate(exception.value)
+    if item.skip:
+        return result
+    target = manual_target(item)
+    key = candidate_key(item.date, target, "manual", item.exception_id)
+    if key in consumed or target < now and (not catch_up or target + timedelta(hours=1) <= now):
+        return result
+    if "all" not in result and item.date >= now.astimezone(ZONE).date().isoformat():
+        return result
+    day = date.fromisoformat(item.date)
+    profile = settings.profiles["weekend" if day.weekday() >= 5 else "weekday"]
+    delta = timedelta(minutes=profile.wake_window_minutes)
+    values = {
+        "status": "scheduled",
+        "next_wake_start": target.isoformat(),
+        "window_start": (target - delta).isoformat(),
+        "window_end": (target + delta).isoformat(),
+        "plan_date": item.date,
+        "candidate_key": key,
+        "decision": "manual_time",
+        "minimum_sleep_applied": False,
+    }
+    return {**result, **{name: derive(value, [exception], now) for name, value in values.items()}}
+
+
+def automatic_plan(
+    settings: WakeSettings,
+    now: datetime,
+    calendar: FieldValue,
+    holidays: FieldValue,
+    local_date: FieldValue,
+    sleep_since: FieldValue,
+    exception: FieldValue | None,
+    consumed: tuple[str, ...] = (),
+    *,
+    catch_up: bool = False,
 ) -> dict[str, FieldValue]:
     inputs = [calendar, holidays, local_date]
     coverage = holidays.calendar_coverage
@@ -110,15 +190,7 @@ def build_plan(
         holiday_events = calendar_events(holidays.value, now, today, end)
     except ValueError, TypeError, KeyError, OverflowError:
         return {"all": unknown(ReasonCode.INVALID_VALUE, "wake_calendar", now)}
-    days = holiday_days(holiday_events, today, end)
-    days.update(
-        holiday_days(appointments, today, end, vacation=True, pattern=settings.vacation_pattern)
-    )
-    days.update(
-        planning.parse_manual_holiday_dates(
-            settings.manual_holiday_intervals, today, end - timedelta(days=1)
-        )
-    )
+    days = day_context_at(settings, appointments, holiday_events, today, end)
     # Expand all-day markers over their local dates; timed appointments retain original order.
     expanded = []
     for event in appointments:
@@ -167,36 +239,43 @@ def build_plan(
             if override.skip:
                 decision = planning.WakeDayDecision(day, "skipped", None, "manual", "manual_skip")
             else:
-                decision = planning._build_decision(
-                    params,
+                decision = planning.WakeDayDecision(
                     day,
-                    planning.parse_time(override.wake_time),
                     "scheduled",
+                    planning.parse_time(override.wake_time),
                     "manual",
                     "manual_time",
-                    holiday=planning._holiday_for_day(params, day),
+                    next_wake=manual_target(override),
                 )
         if offset == 0:
             current = decision
         if decision.next_wake is None:
             continue
         base = utc(decision.next_wake)
-        key = checksum(
-            {
-                "date": day.isoformat(),
-                "base": base.isoformat(),
-                "settings": settings.model_dump(mode="json"),
-                "reason": decision.reason,
-            }
-        )
+        manual = decision.reason == "manual_time"
         effective = base
-        if profile_id == "weekend" and profile.minimum_sleep_minutes and sleep_since.usable(now):
+        if (
+            not manual
+            and profile_id == "weekend"
+            and profile.minimum_sleep_minutes
+            and sleep_since.usable(now)
+        ):
             effective = max(
                 base,
                 utc(datetime.fromisoformat(sleep_since.value))
                 + timedelta(minutes=profile.minimum_sleep_minutes),
             )
-        if effective < now or key in consumed:
+        key = candidate_key(
+            day.isoformat(),
+            effective,
+            decision.decided_by,
+            override.exception_id if manual and override else None,
+        )
+        if (
+            key in consumed
+            or effective < now
+            and (not catch_up or effective + timedelta(hours=1) <= now)
+        ):
             continue
         window = timedelta(minutes=profile.wake_window_minutes)
         candidates.append(
@@ -211,7 +290,7 @@ def build_plan(
             )
         )
     assert current is not None
-    selected = min(candidates, key=lambda row: row[0]) if candidates else None
+    selected = min(candidates, key=lambda row: (row[0], row[4])) if candidates else None
     # The first missing day invalidates the whole run of dates up to the candidate.
     if coverage and selected and local_start(date.fromisoformat(selected[3])) >= coverage.before:
         return {
@@ -219,7 +298,11 @@ def build_plan(
                 coverage.source_id, now, "Für den Weckplan fehlt ein lückenloser Feiertagsnachweis."
             )
         }
-    if exception and exception.usable(now):
+    if selected and selected[5] == "manual_time" and exception:
+        # Keep the independent hand decision usable through a cache expiry.
+        inputs = [exception]
+        coverage_end = None
+    elif exception and exception.usable(now):
         inputs.append(exception)
     if sleep_since.usable(now) and selected and selected[6]:
         inputs.append(sleep_since)
@@ -252,3 +335,22 @@ def build_plan(
                 else field
             )
     return result
+
+
+def day_context_at(
+    settings: WakeSettings,
+    appointments: list[dict[str, Any]],
+    holiday_events: list[dict[str, Any]],
+    today: date,
+    end: date,
+) -> dict[date, planning.WakeHoliday]:
+    days = holiday_days(holiday_events, today, end)
+    days.update(
+        holiday_days(appointments, today, end, vacation=True, pattern=settings.vacation_pattern)
+    )
+    days.update(
+        planning.parse_manual_holiday_dates(
+            settings.manual_holiday_intervals, today, end - timedelta(days=1)
+        )
+    )
+    return days

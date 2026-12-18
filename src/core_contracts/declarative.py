@@ -325,7 +325,15 @@ def check_definition(definition: dm.DeclarativeDefinition) -> None:
                     "bool"
                     if rule.field == "episode_active"
                     else "timestamp"
-                    if rule.field in {"since_at", "episode_started_at", "deadline_at"}
+                    if rule.field
+                    in {
+                        "since_at",
+                        "episode_started_at",
+                        "deadline_at",
+                        "last_sleep_entered_at",
+                        "waking_planned_at",
+                        "missed_at",
+                    }
                     else "text"
                 )
         if isinstance(rule, dm.InputRule):
@@ -1020,6 +1028,17 @@ def compile_machine(
         evaluation.parameters if evaluation else effective_parameters(definition, parameters or {})
     )
 
+    def planned_fields() -> dict[str, Any]:
+        assert evaluation is not None
+        for plan in evaluation.plans.values():
+            if "candidate_key" in plan and plan["candidate_key"].usable(evaluation.now):
+                return {
+                    name: field.value
+                    for name, field in plan.items()
+                    if field.usable(evaluation.now)
+                }
+        return {}
+
     def absolute_value(state: MachineState) -> tuple[FieldValue, str | None]:
         assert evaluation is not None and machine.absolute_transition is not None
         assert machine.absolute_transition.at_rule is not None
@@ -1101,6 +1120,11 @@ def compile_machine(
             ),
             ordered=machine.transition_selection == "ordered",
             required_inputs_by_state=machine.required_inputs_by_state,
+            planned_fields=planned_fields
+            if evaluation and definition.type_id == "sleep.flow"
+            else None,
+            sleep_schedule=definition.type_id == "sleep.flow"
+            and "last_sleep_entered_at" in definition.outputs,
             captures={name: item.on_enter for name, item in machine.captures.items()},
             on_state=evaluation.set_machine_state
             if evaluation and definition.language_version == 6

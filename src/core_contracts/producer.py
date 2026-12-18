@@ -284,7 +284,11 @@ def state_machine(
             current, ctx.inputs, now, baseline=ctx.origin in {"restore", "snapshot", "revision"}
         )
         if ctx.override is None:
-            if ctx.origin in {"input", "revision"}:
+            if ctx.origin in {"input", "revision"} or (
+                machine.definition.sleep_schedule
+                and current.state == "awake"
+                and ctx.origin == "timer"
+            ):
                 current, _ = machine.step(
                     current, "input", ctx.inputs, now, ctx.state.active_revision
                 )
@@ -303,6 +307,14 @@ def state_machine(
                 current = machine.prepare(current, ctx.inputs, now)
                 if outcome != "accepted":
                     break
+        if (
+            machine.definition.sleep_schedule
+            and current.state == "awake"
+            and current.since_at == now
+            and current.previous_state
+            and ctx.origin != "restore"
+        ):
+            node.setdefault("clock_due", []).append((now + timedelta(microseconds=1)).isoformat())
         if ctx.origin == "restore":
             current = current.model_copy(update={"origin": "restore"})
     elif ctx.override is None:

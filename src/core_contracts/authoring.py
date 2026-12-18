@@ -1785,6 +1785,7 @@ async def finish_activation(
     next_latches: dict[str, Any],
     *,
     draft: dict[str, Any] | None,
+    machine_override: dict[str, Any] | None = None,
     checked: list[dict[str, str]] | None = None,
     write: ObjectWrite | None = None,
     object_versions: dict[ObjectKey, int | None] | None = None,
@@ -1874,6 +1875,7 @@ async def finish_activation(
         state,
         new_config,
         origin="revision",
+        machine_override=machine_override,
         reassessment=config is not None,
         initial_latches=next_latches,
     )
@@ -1919,6 +1921,9 @@ async def finish_activation(
     runtime.revision_changed.set()
     runtime.mqtt_revision_changed.set()
     return activation_result
+
+
+slots.AUTHORING["finish_activation"] = finish_activation
 
 
 async def guarded_activation(

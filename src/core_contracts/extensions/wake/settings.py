@@ -2,7 +2,7 @@
 
 import re
 from datetime import date
-from typing import Literal, Self
+from typing import Any, Literal, Self
 
 from pydantic import Field, field_validator, model_validator
 
@@ -80,7 +80,7 @@ class PlanningRule(Model):
         return self
 
 
-class WakeSettings(Model):
+class PlanningSettings(Model):
     version: Literal[1] = 1
     profiles: dict[Literal["weekday", "weekend"], Profile]
     rules: tuple[PlanningRule, ...] = Field(default=(), max_length=128)
@@ -95,8 +95,6 @@ class WakeSettings(Model):
     calendar_conflict_behavior: Literal["ignore", "warn_only", "wake_earlier"] = "warn_only"
     holiday_behavior: Literal["weekend_profile"] = "weekend_profile"
     wake_floor: str = "06:00"
-    vacation_pattern: str = Field(default="*Urlaub*", min_length=1, max_length=256)
-
     _floor = field_validator("wake_floor")(time_text)
 
     @model_validator(mode="after")
@@ -132,3 +130,54 @@ class WakeSettings(Model):
 
     def original(self) -> config.WakePlanningConfig:
         return config.WakePlanningConfig.from_dict(self.model_dump(mode="json"))
+
+
+class WakeSettings(PlanningSettings):
+    vacation_pattern: list[str] = Field(
+        default_factory=lambda: ["*Urlaub*", "*Krank*"], max_length=128
+    )
+    before_workday: str = "23:00"
+    before_free_day: str = "00:00"
+    button_sources: dict[str, list[str]] = Field(
+        default_factory=lambda: {
+            "bedside": ["on_key", "off_key", "dim_up", "dim_down"],
+            "room": ["on_key", "off_key"],
+            "blind": ["up", "down", "stop"],
+        },
+        max_length=128,
+    )
+    gestures: list[str] = Field(
+        default_factory=lambda: ["short", "long", "double", "hold", "release"], max_length=64
+    )
+
+    @field_validator("button_sources", "gestures")
+    @classmethod
+    def identifiers(cls, value: Any) -> Any:
+        keys = (
+            [*value, *(key for buttons in value.values() for key in buttons)]
+            if isinstance(value, dict)
+            else value
+        )
+        if not all(re.fullmatch(r"[a-z][a-z0-9_]{0,47}", key) for key in keys):
+            raise ValueError("invalid_button_key")
+        return value
+
+    hot_water_enabled: bool = Field(False, strict=True)
+    floor_door_enabled: bool = Field(False, strict=True)
+    nintendo_enabled: bool = Field(False, strict=True)
+
+    _starts = field_validator("before_workday", "before_free_day")(time_text)
+
+    @field_validator("vacation_pattern", mode="before")
+    @classmethod
+    def normalize_patterns(cls, value: object) -> list[str]:
+        if isinstance(value, str):
+            value = [value, "*Krank*"] if value == "*Urlaub*" else [value]
+        if not isinstance(value, list):
+            raise ValueError("invalid_pattern_list")
+        unique: dict[str, str] = {}
+        for item in value:
+            if not isinstance(item, str) or not 1 <= len(item.strip()) <= 256:
+                raise ValueError("invalid_pattern")
+            unique.setdefault(item.strip().casefold(), item.strip())
+        return list(unique.values())

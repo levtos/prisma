@@ -239,6 +239,9 @@ class Runtime:
         self.ingress_slug: str | None = None
         self.context_index: ContextIndex | None = None
         self.state = State()
+        self.sleep_upgrade: str | None = None
+        self.button_sequence = 0
+        self.button_events: list[dict[str, Any]] = []
         self._config_cache: tuple[int, str, RegistryConfig | None] | None = None
         self._plans: dict[tuple[Any, ...], EvaluationPlan] = {}
         self._structures: dict[int, Any] = {}
@@ -695,6 +698,7 @@ class Runtime:
     def service_state(self) -> dict[str, Any]:
         return {
             "type": "service_state",
+            **({"sleep_upgrade": self.sleep_upgrade} if self.sleep_upgrade else {}),
             "startup": {key: round(value) for key, value in self.startup_timings.items()},
             "startup_attempts": self.startup_attempts,
             "load": self.load_view(),
@@ -883,6 +887,8 @@ class Runtime:
             self.persistence = True
             restored_at = perf_counter()
             await self._restore("process_restart", phases=phases)
+            if upgrade := slots.CONFIGURATION.get("sleep_upgrade"):
+                await upgrade(self, True)
             phases["restore"] = (perf_counter() - restored_at) * 1000
             if self.task is None:
                 self.task = asyncio.create_task(self.run(), name="processor")
@@ -1201,7 +1207,22 @@ class Runtime:
             await self._drain_overflow()
         token = _measure_commit_load.set(entry is None)
         try:
-            return await self._process(operation, payload, entry)
+            result = await self._process(operation, payload, entry)
+            if (
+                not self._block_active
+                and self.sleep_upgrade == "waiting"
+                and operation
+                in {
+                    "command",
+                    "observation",
+                    "tick",
+                    "snapshot",
+                    "recover",
+                    "manual_source_enter",
+                }
+            ):
+                await slots.CONFIGURATION["sleep_upgrade"](self, False)
+            return result
         finally:
             _measure_commit_load.reset(token)
 
@@ -1940,6 +1961,17 @@ class Runtime:
                     old_node = state.tables["node_state"].get(old.contract_id, {})
                     self._dispose(old, old_node, state)
                     old_node.pop("trace", None)
+        if (
+            projected
+            and affected_contracts
+            and any(
+                c.type_id == "sleep.flow" and c.contract_id in affected_contracts for c in order
+            )
+        ):
+            # Date projections read the same settings, without a value cycle.
+            affected_contracts = affected_contracts | {
+                c.contract_id for c in order if c.type_id in {"day.context_at", "daily.window"}
+            }
         affected = structure.affected(roots | calendar_changed | (affected_contracts or set()))
         current_contracts = state.tables["contract_state_current"]
         if incremental:
@@ -2247,6 +2279,38 @@ class Runtime:
                 )
             node.pop("producer_epoch", None)
 
+    def read_buttons(self, after: str | None) -> dict[str, Any]:
+        epoch = self.state.epoch_id
+        head = self.button_sequence
+        result: dict[str, Any] = {
+            "stream": "button.events.v1",
+            "publication_seq": self.state.publication_seq,
+            "cursor": f"{epoch}:{head}",
+            "events": [],
+            "status": "ok",
+        }
+        if after is None:
+            return result
+        token, _, raw = after.rpartition(":")
+        seq = int(raw) if raw.isascii() and raw.isdigit() and len(raw) <= 18 else -1
+        now = self.clock.now_utc()
+        rows = [
+            row for row in self.button_events if row["seq"] > seq and row["stream_epoch"] == epoch
+        ]
+        if (
+            token != str(epoch)
+            or seq < 0
+            or seq > head
+            or len(rows) != head - seq
+            or any(datetime.fromisoformat(row["valid_until"]) <= now for row in rows)
+        ):
+            result["status"] = "resync_required"
+            return result
+        result["events"] = rows[:64]
+        if rows:
+            result["cursor"] = f"{epoch}:{result['events'][-1]['seq']}"
+        return result
+
     async def _command(self, state: State, command: Command) -> dict[str, Any]:
         digest, now = checksum(command), self.clock.now_utc()
         old = await self.store.get("command_log", command.command_id)
@@ -2265,6 +2329,17 @@ class Runtime:
             else None
         )
         override: dict[str, MachineState] = {}
+        gesture = bool(
+            contract and contract.type_id == "sleep.flow" and command.command == "button_gesture"
+        )
+        event_row: dict[str, Any] | None = None
+        if gesture:
+            self.button_events = [
+                r
+                for r in self.button_events
+                if datetime.fromisoformat(r["valid_until"]) > now
+                and r["stream_epoch"] == state.epoch_id
+            ]
         if command.valid_until <= now:
             result["status"] = "expired"
         elif command.issued_at > now or command.valid_until <= command.issued_at:
@@ -2314,7 +2389,21 @@ class Runtime:
                     args = args_model.model_validate(args, strict=True).model_dump()
                 except ValidationError:
                     invalid_args = True
-            if command.command not in machine.definition.commands:
+            if gesture and not invalid_args and args_model:
+                settings = (
+                    slots.PARAMETER_MODELS["wake_planning_v2"]
+                    .model_validate(contract.parameters["wake_settings"])
+                    .model_dump()
+                )
+                invalid_args = (
+                    args.get("button") not in settings["button_sources"].get(args.get("source"), [])
+                    or args.get("gesture") not in settings["gestures"]
+                )
+            if gesture and len(self.button_events) >= 256:
+                result["status"] = "busy"
+            elif gesture and command.issued_at + timedelta(seconds=30) <= now:
+                result["status"] = "expired"
+            elif command.command not in machine.definition.commands:
                 result["status"] = "not_supported"
             elif invalid_args:
                 result.update(status="rejected", reason="invalid_value")
@@ -2322,8 +2411,9 @@ class Runtime:
                 result.update(status="rejected", reason="state_unknown")
             else:
                 try:
+                    before = MachineState.model_validate(data)
                     updated, status = machine.step(
-                        MachineState.model_validate(data),
+                        before,
                         command.command,
                         self._inputs(contract, config, state),
                         now,
@@ -2340,20 +2430,62 @@ class Runtime:
                     if status in {"guard_rejected", "guard_unknown"}:
                         result["reason"] = status
                     if status == "accepted":
+                        if (
+                            machine.definition.sleep_schedule
+                            and before.state in ("sleep", "waking")
+                            and updated.state == "awake"
+                            and command.issued_at <= before.since_at
+                        ):
+                            updated = before
                         override[contract.contract_id] = updated
+                        if gesture:
+                            event_row = {
+                                **args,
+                                "event_id": command.command_id,
+                                "stream_epoch": state.epoch_id,
+                                "seq": self.button_sequence + 1,
+                                "occurred_at": command.issued_at.isoformat(),
+                                "valid_until": min(
+                                    command.valid_until, command.issued_at + timedelta(seconds=30)
+                                ).isoformat(),
+                                "revision": state.active_revision,
+                                "before": before.state,
+                                "after": updated.state,
+                                "episode_before": before.episode_id,
+                                "episode_after": updated.episode_id,
+                                "wake_only": before.state in ("sleep", "waking")
+                                and args["button"] == "on_key"
+                                and args["gesture"] == "long"
+                                and args["source"] == "bedside",
+                            }
         if override and config:
             evaluation_errors = self._evaluate(
                 state, config, origin="command", machine_override=override
             )
             if command.contract_id in evaluation_errors:
                 result.update(status="rejected", reason="evaluation_error")
+        if event_row and result["status"] == "accepted":
+            for key, snapshot in (("before", self.state), ("after", state)):
+                value = (
+                    snapshot.tables["contract_state_current"]
+                    .get(command.contract_id, {})
+                    .get("fields", {})
+                    .get("value", {})
+                )
+                event_row["quality_" + key] = value.get("quality", "unknown")
+        else:
+            event_row = None
         state.tables["command_log"][command.command_id] = {
+            **({"button_event": event_row} if event_row else {}),
             "digest": digest,
             "result": result,
             "at": now.isoformat(),
             "command": command.model_dump(mode="json"),
         }
         await self._commit(state, publication=bool(override))
+        if event_row:
+            self.button_sequence += 1
+            self.button_events.append(event_row)
         if result["status"] != "accepted":
             LOGGER.debug(
                 "command_rejected",

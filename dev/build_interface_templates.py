@@ -15,6 +15,13 @@ def definitions():
             old = latest.get(row["type_id"])
             if old is None or old["type_version"] < row["type_version"]:
                 latest[row["type_id"]] = row
+    # Reproduce the historical b22 bundle from its immutable v1 input.
+    latest["day.context_at"] = json.loads(
+        (ROOT / "dev/fixtures/day-context-b22-input.json").read_text(encoding="utf-8")
+    )
+    latest["day.is_workday"] = json.loads(
+        (ROOT / "dev/fixtures/day-is-workday-b22-input.json").read_text(encoding="utf-8")
+    )
     # day.context is deliberately replaced by the date-specific day.context_at.
     return [
         new

@@ -37,6 +37,7 @@ export interface ServiceState {
   reasons: string[];
   conditions?: { code: string; satisfied: boolean | null }[];
   ha_disconnected_since?: string | null;
+  sleep_upgrade?: "waiting" | "review";
   ha_unbounded_values?: number;
 }
 

@@ -898,6 +898,14 @@ def _direct_contract_fingerprint(
                 .model_dump(mode="json")
             )
         interfaces.append({"name": item.name, "ref": item.ref, "schema": interface})
+    # Plan parameters are read again on each evaluation. The state machine
+    # and its capture history depend on the definition and wired interfaces.
+    if contract.type_id == "sleep.flow" and contract.type_version == 2:
+        contract = contract.model_copy(
+            update={
+                "parameters": {k: v for k, v in contract.parameters.items() if k != "wake_settings"}
+            }
+        )
     return semantic_fingerprint(
         {
             "context_algorithm": "direct-interface-v1",

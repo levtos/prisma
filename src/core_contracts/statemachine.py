@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from pydantic import Field
 
+from .clock import berlin_zone
 from .model import Model
 from .quality import FieldValue, ReasonCode, unknown
 from .temporal import Deadline
@@ -48,6 +49,8 @@ class Definition:
     required_inputs_by_state: dict[str, tuple[str, ...]] = field(default_factory=dict)
     captures: dict[str, str] = field(default_factory=dict)
     absolute_value: Callable[[MachineState], tuple[FieldValue, str | None]] | None = None
+    sleep_schedule: bool = False
+    planned_fields: Callable[[], dict[str, Any]] | None = None
     on_state: Callable[[MachineState], None] | None = None
 
     def __post_init__(self) -> None:
@@ -88,6 +91,13 @@ class MachineState(Model):
     consumed_absolute: tuple[str, ...] = Field(
         default=(), max_length=128, exclude_if=lambda v: not v
     )
+    last_sleep_entered_at: datetime | None = Field(default=None, exclude_if=lambda v: v is None)
+    last_sleep_episode_id: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    waking_planned_at: datetime | None = Field(default=None, exclude_if=lambda v: v is None)
+    sleep_night: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    consumed_night: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    pending_plan: dict[str, Any] = Field(default_factory=dict, exclude_if=lambda v: not v)
+    missed_at: datetime | None = Field(default=None, exclude_if=lambda v: v is None)
     absolute_key: str | None = Field(default=None, exclude_if=lambda v: v is None)
     episode_active: bool = Field(default=False, exclude_if=lambda v: not v)
 
@@ -137,6 +147,18 @@ class Machine:
         *,
         baseline: bool = False,
     ) -> MachineState:
+        if self.definition.sleep_schedule and state.episode_active and not state.sleep_night:
+            phase = inputs.get("phase")
+            if phase and phase.usable(now):
+                local = now.astimezone(berlin_zone())
+                previous = phase.value in ("early_night", "late_night") or (
+                    phase.value == "late_evening" and local.hour < 12
+                )
+                state = state.model_copy(
+                    update={
+                        "sleep_night": (local.date() - timedelta(days=int(previous))).isoformat()
+                    }
+                )
         if self.definition.on_state:
             self.definition.on_state(state)
         if not self.definition.deadline_v2:
@@ -144,7 +166,7 @@ class Machine:
         absolute = self.definition.absolute_transition
         at = None
         key = None
-        value: FieldValue | None
+        value: FieldValue | None = None
         if absolute and state.state in absolute["states"]:
             if self.definition.absolute_value:
                 value, key = self.definition.absolute_value(state)
@@ -158,6 +180,17 @@ class Machine:
                 key = key or (at.isoformat() if at else None)
                 if key in state.consumed_absolute:
                     at = None
+        if self.definition.sleep_schedule and state.state in ("pre_sleep", "sleep"):
+            if state.sleep_night and state.sleep_night == state.consumed_night:
+                at = key = None
+            if state.absolute_at and state.absolute_at + timedelta(hours=1) <= now:
+                state = state.model_copy(update={"missed_at": state.absolute_at})
+        pending: dict[str, Any] = {}
+        if self.definition.planned_fields:
+            if at:
+                pending = self.definition.planned_fields()
+            elif value and value.status == "unknown":
+                pending = state.pending_plan
         levels = dict(state.reset_levels)
         if baseline:
             for index, rule in enumerate(self.definition.transitions):
@@ -166,6 +199,7 @@ class Machine:
         return state.model_copy(
             update={
                 "absolute_at": at,
+                "pending_plan": pending,
                 "reset_levels": levels,
                 "deadline_generation": state.deadline_generation + int(at != state.absolute_at),
                 **({"absolute_key": key} if self.definition.ordered else {}),
@@ -296,6 +330,18 @@ class Machine:
                     else (True if rule.new_episode else state.episode_active),
                     "consumed_absolute": consumed,
                 }
+            if self.definition.sleep_schedule:
+                if rule.new_episode:
+                    additions["sleep_night"] = None
+                    additions["missed_at"] = None
+                if rule.target == "sleep" and state.state != "sleep":
+                    additions.update(last_sleep_entered_at=now, last_sleep_episode_id=episode)
+                if event == "absolute" and state.absolute_at:
+                    additions["pending_plan"] = {}
+                    additions.update(
+                        waking_planned_at=state.absolute_at, consumed_night=state.sleep_night
+                    )
+                    deadline = self._deadline(episode, state.absolute_at, rule.target)
             return state.model_copy(
                 update={
                     "state": rule.target,
@@ -334,6 +380,12 @@ class Machine:
                     ),
                 }
             ), "accepted"
+        if (
+            manual
+            and self.definition.sleep_schedule
+            and event in ("button_gesture", "sleep_focus_off")
+        ):
+            return state, "accepted"
         if event == "deadline" and state.deadline:
             state = state.model_copy(
                 update={"deadline": state.deadline.model_copy(update={"fired": True})}

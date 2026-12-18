@@ -61,7 +61,7 @@ class ParameterDefinition(DeclarativeModel):
     display: Literal["plain", "time_of_day", "duration", "weekday"] | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
-    structured_schema: Literal["wake_planning_v1"] | None = Field(
+    structured_schema: Literal["wake_planning_v1", "wake_planning_v2"] | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
 
@@ -303,6 +303,11 @@ class MachineMemoryRule(Model):
 class MachineFieldRule(Model):
     op: Literal["machine_field"]
     field: Literal[
+        "last_sleep_entered_at",
+        "last_sleep_episode_id",
+        "waking_planned_at",
+        "missed_at",
+        "sleep_night",
         "since_at",
         "entry_label",
         "episode_id",
@@ -355,6 +360,13 @@ class DailyWindowRule(Model):
                 raise ValueError("daily_window_curve")
             AnnualCurveRule(op="annual_curve", at=self.at, points=points)
         return self
+
+
+class SleepParameterRule(Model):
+    op: Literal["sleep_parameter"]
+    field: Literal[
+        "context", "permission", "hot_water_enabled", "floor_door_enabled", "nintendo_enabled"
+    ]
 
 
 class WakePlanRule(Model):
@@ -529,6 +541,7 @@ Rule = Annotated[
     | EventMatchRule
     | CalendarAtRule
     | DailyWindowRule
+    | SleepParameterRule
     | WakePlanRule
     | NotApplicableRule
     | TimeReachedRule
@@ -837,6 +850,7 @@ for _model in (
     EventMatchRule,
     CalendarAtRule,
     DailyWindowRule,
+    SleepParameterRule,
     WakePlanRule,
     AbsoluteTransition,
 ):

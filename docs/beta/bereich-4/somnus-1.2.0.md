@@ -92,7 +92,7 @@ P3 liest keine MQTT-Rohdaten. Retained und Wiederanmeldung müssen vor der
 Dienstaktion ausgesondert sein. Ein nachträglich neu erzeugter Aufruf mit
 frischer UUID ist für Prisma von einem echten Druck ununterscheidbar.
 Daher Eingang mit synthetischer retained Zustellung und Wiederanmeldung
-prüfen. Ohne Nachweis dieser Filterung bleibt die Quelle für Live gesperrt.
+prüfen. Prisma nimmt Gesten normal an. Benni prüft live retain: false, reine action-Trigger und Neustarts von HA und Zigbee2MQTT.
 Keine Offline-Warteschlange. Traber braucht nach heutigem Stand keine neue
 Nachrichtenform. Das wird mit einem Vertragstest geprüft.
 
@@ -170,7 +170,7 @@ Knöpfe wirken unabhängig von Zeit, Ort, TV und PC.
 | Ausgang | Auslöser | Ergebnis |
 |---|---|---|
 | awake | Schlafknopf / Vorschlafknopf | sleep bestätigt / pre_sleep bewusst, neue Episode, 45 min |
-| awake | Fenster offen, TV an, PC aus, eindeutig zuhause | pre_sleep vermutet, neue Episode, 45 min |
+| awake | Freigabezeit aktiv, TV an, PC aus, eindeutig zuhause | pre_sleep vermutet, neue Episode, 45 min |
 | awake | eine Bedingung fehlt oder unbekannt | kein Automatikstart |
 | pre_sleep | 45 min abgelaufen | sleep durch Zeitablauf, keine neue Frist |
 | pre_sleep | Schlafknopf | sleep bestätigt, 45 min |
@@ -216,7 +216,7 @@ Historie bleibt unbekannt. Fabulas Fristen und Herkunft bleiben erhalten.
 
 **Erstinstallation nur in bestätigtem awake ohne laufende Hand-Ausnahme.**
 Vor Update und Vorlagenaktivierung prüfen, bei unbekanntem Zustand oder
-aktiver Ausnahme verschieben. Alte Daten belegen weder letzten Wiedereintritt
+aktiver Ausnahme verschieben. Übersicht und Schlafseite zeigen bis zur automatischen Übernahme „Umstellung auf 1.2.0 wartet, bis du wach bist“. Alte Daten belegen weder letzten Wiedereintritt
 noch den neuen Verbrauchsschlüssel sicher. Daher keine Rekonstruktion einer
 laufenden Alt-Episode. Vorher sichern, bei Fehlstart alten Stand mit passender
 Konfiguration wiederherstellen. Kein automatisches Wachsetzen. Für spätere
@@ -256,7 +256,7 @@ führt über den bestehenden Objektlink zur passenden Zuordnung unter Quellen.
 Ein Listenfeld für alle Muster mit Hinzufügen, Ändern, Entfernen und
 Speichern. Hilfetext „Ein Muster sucht im Namen eines ganztägigen Termins.
 Der Stern steht für beliebigen Text. Passt ein Muster, ist der Tag frei.
-Löschst du alle Muster, erkennt Prisma so keine freien Tage mehr.“
+Löschst du alle Muster, erkennt Prisma keine Urlaubs- oder Kranktage mehr aus deinem Kalender. Wochenende und Feiertage bleiben frei.“
 Alter Standard `*Urlaub*` wird zu [`*Urlaub*`, `*Krank*`]. Individueller
 Altwert bleibt allein, mit Hinweis auf den neuen Standard. Listen auch leer
 unverändert übernehmen. Leerraum außen entfernen, ohne Beachtung der

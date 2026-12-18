@@ -82,6 +82,7 @@ export function CalendarSourceStatus({ sourceId, config, focus, onEdit }: { sour
         {source && <dl className="grid gap-2 text-sm sm:grid-cols-[minmax(10rem,auto)_1fr]"><CalendarFact fact="consumers">{consumers.length ? consumers.map(id => <p key={id}><ObjectReadLink to={contractHref(id)}>{contractTitle(asArray(config?.contracts).filter(isObject).find(row => row.contract_id === id), id)}</ObjectReadLink></p>) : t('a2.calendar.noConsumers')}</CalendarFact></dl>}
         {status.error && <Notice tone="bad">{describeError(status.error)}</Notice>}
         {status.isPending && <p>{t('b10.calendarLoading')}</p>}
+        {status.data && bindings.filter(binding => !status.data.some(row => row.binding_id === binding.binding_id)).map(binding => <p key={str(binding.binding_id)}>{t('somnus.unknown')}</p>)}
         {status.data?.filter(row => row.source_id === sourceId).map(row => <div key={row.binding_id} className="space-y-2">
           <dl className="grid gap-2 text-sm sm:grid-cols-[minmax(10rem,auto)_1fr]"><dt>{t('b10.calendarFetched')}</dt><dd>{formatTime(row.fetched_at)}</dd><dt>{t('b10.calendarExpires')}</dt><dd>{formatTime(row.expires_at)}</dd></dl>
           {row.error_code && <Notice tone="bad">{t('b10.calendarFailed')} · {row.error_code}</Notice>}

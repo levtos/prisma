@@ -71,7 +71,7 @@ def configuration(config):
         dict(
             contract_id="fixture.sleep",
             type_id="sleep.flow",
-            type_version=1,
+            type_version=FLOW["type_version"],
             enabled=True,
             parameters={"wake_settings": settings()},
             inputs=[dict(name=i["name"], ref="source." + i["name"]) for i in FLOW["inputs"]],
@@ -116,7 +116,7 @@ async def observe(runtime, name, value, *, kind="live_change", retained=False, r
     )
 
 
-async def command(runtime, name, identity=None):
+async def command(runtime, name, identity=None, args=None):
     now = runtime.clock.now_utc()
     return await runtime.submit(
         "command",
@@ -124,7 +124,7 @@ async def command(runtime, name, identity=None):
             command_id=identity or str(uuid4()),
             contract_id="fixture.sleep",
             command=name,
-            args={},
+            args=args or {},
             issued_at=now.isoformat(),
             valid_until=(now + timedelta(seconds=30)).isoformat(),
             expected_registry_revision=runtime.state.active_revision,
@@ -133,8 +133,9 @@ async def command(runtime, name, identity=None):
     )
 
 
-async def ready(runtime, config, wake_time=None, minimum=None, reverse_outputs=False):
+async def ready(runtime, config, wake_time=None, minimum=None, reverse_outputs=False, **options):
     document = configuration(config)
+    document["contracts"][0]["parameters"]["wake_settings"].update(options)
     if reverse_outputs:
         document["definitions"][0]["outputs"] = dict(
             reversed(document["definitions"][0]["outputs"].items())

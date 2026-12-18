@@ -144,7 +144,7 @@
   },
   {
     "type_id": "sleep.flow",
-    "type_version": 1,
+    "type_version": 2,
     "language_version": 6,
     "display_name": "Schlafablauf (intern)",
     "inputs": [
@@ -381,6 +381,51 @@
             "tilted"
           ]
         }
+      },
+      {
+        "name": "phase",
+        "schema": {
+          "type": "text",
+          "required": false,
+          "physical_state": false
+        }
+      },
+      {
+        "name": "hot_water",
+        "schema": {
+          "type": "bool",
+          "required": false,
+          "physical_state": false
+        }
+      },
+      {
+        "name": "floor_door",
+        "schema": {
+          "type": "enum",
+          "required": false,
+          "physical_state": false,
+          "value_catalog": [
+            "closed",
+            "open",
+            "tilted"
+          ]
+        }
+      },
+      {
+        "name": "nintendo",
+        "schema": {
+          "type": "bool",
+          "required": false,
+          "physical_state": false
+        }
+      },
+      {
+        "name": "door_unlocked",
+        "schema": {
+          "type": "bool",
+          "required": false,
+          "physical_state": false
+        }
       }
     ],
     "schema": {
@@ -473,6 +518,31 @@
         },
         "wake_minimum_sleep_applied": {
           "type": "bool",
+          "required": false,
+          "physical_state": false
+        },
+        "last_sleep_entered_at": {
+          "type": "timestamp",
+          "required": false,
+          "physical_state": false
+        },
+        "last_sleep_episode_id": {
+          "type": "text",
+          "required": false,
+          "physical_state": false
+        },
+        "waking_planned_at": {
+          "type": "timestamp",
+          "required": false,
+          "physical_state": false
+        },
+        "sleep_night": {
+          "type": "text",
+          "required": false,
+          "physical_state": false
+        },
+        "missed_at": {
+          "type": "timestamp",
           "required": false,
           "physical_state": false
         }
@@ -652,6 +722,26 @@
           "slot": "first_sleep_at"
         },
         "field": "minimum_sleep_applied"
+      },
+      "last_sleep_entered_at": {
+        "op": "machine_field",
+        "field": "last_sleep_entered_at"
+      },
+      "last_sleep_episode_id": {
+        "op": "machine_field",
+        "field": "last_sleep_episode_id"
+      },
+      "waking_planned_at": {
+        "op": "machine_field",
+        "field": "waking_planned_at"
+      },
+      "sleep_night": {
+        "op": "machine_field",
+        "field": "sleep_night"
+      },
+      "missed_at": {
+        "op": "machine_field",
+        "field": "missed_at"
       }
     },
     "rules": {
@@ -1183,6 +1273,58 @@
           {
             "op": "ref",
             "name": "event_window_8"
+          },
+          {
+            "op": "and",
+            "args": [
+              {
+                "op": "sleep_parameter",
+                "field": "hot_water_enabled"
+              },
+              {
+                "op": "ref",
+                "name": "event_hot_water"
+              }
+            ]
+          },
+          {
+            "op": "and",
+            "args": [
+              {
+                "op": "sleep_parameter",
+                "field": "floor_door_enabled"
+              },
+              {
+                "op": "ref",
+                "name": "event_floor_door"
+              }
+            ]
+          },
+          {
+            "op": "and",
+            "args": [
+              {
+                "op": "sleep_parameter",
+                "field": "nintendo_enabled"
+              },
+              {
+                "op": "ref",
+                "name": "event_nintendo"
+              }
+            ]
+          },
+          {
+            "op": "and",
+            "args": [
+              {
+                "op": "sleep_parameter",
+                "field": "floor_door_enabled"
+              },
+              {
+                "op": "ref",
+                "name": "event_unlock"
+              }
+            ]
           }
         ]
       },
@@ -1246,6 +1388,124 @@
           "slot": "first_sleep_at"
         },
         "field": "next_wake_start"
+      },
+      "event_hot_water": {
+        "op": "fusion",
+        "strategy": "first_usable",
+        "args": [
+          {
+            "op": "event_match",
+            "id": "event_hot_water",
+            "arg": {
+              "op": "input",
+              "name": "hot_water"
+            },
+            "mode": "rising",
+            "after_state_entry": true
+          },
+          {
+            "op": "literal",
+            "value": false,
+            "schema": {
+              "type": "bool",
+              "required": true,
+              "physical_state": false
+            }
+          }
+        ]
+      },
+      "event_floor_door": {
+        "op": "fusion",
+        "strategy": "first_usable",
+        "args": [
+          {
+            "op": "event_match",
+            "id": "event_floor_door",
+            "arg": {
+              "op": "compare",
+              "comparison": "eq",
+              "left": {
+                "op": "input",
+                "name": "floor_door"
+              },
+              "right": {
+                "op": "literal",
+                "value": "open",
+                "schema": {
+                  "type": "enum",
+                  "required": true,
+                  "physical_state": false,
+                  "value_catalog": [
+                    "closed",
+                    "open",
+                    "tilted"
+                  ]
+                }
+              }
+            },
+            "mode": "rising",
+            "after_state_entry": true
+          },
+          {
+            "op": "literal",
+            "value": false,
+            "schema": {
+              "type": "bool",
+              "required": true,
+              "physical_state": false
+            }
+          }
+        ]
+      },
+      "event_nintendo": {
+        "op": "fusion",
+        "strategy": "first_usable",
+        "args": [
+          {
+            "op": "event_match",
+            "id": "event_nintendo",
+            "arg": {
+              "op": "input",
+              "name": "nintendo"
+            },
+            "mode": "rising",
+            "after_state_entry": true
+          },
+          {
+            "op": "literal",
+            "value": false,
+            "schema": {
+              "type": "bool",
+              "required": true,
+              "physical_state": false
+            }
+          }
+        ]
+      },
+      "event_unlock": {
+        "op": "fusion",
+        "strategy": "first_usable",
+        "args": [
+          {
+            "op": "event_match",
+            "id": "event_unlock",
+            "arg": {
+              "op": "input",
+              "name": "door_unlocked"
+            },
+            "mode": "rising",
+            "after_state_entry": true
+          },
+          {
+            "op": "literal",
+            "value": false,
+            "schema": {
+              "type": "bool",
+              "required": true,
+              "physical_state": false
+            }
+          }
+        ]
       }
     },
     "machine": {
@@ -1278,7 +1538,27 @@
       },
       "commands": {
         "confirm_sleep": {},
-        "start_pre_sleep": {}
+        "start_pre_sleep": {},
+        "sleep_focus_off": {},
+        "button_gesture": {
+          "arguments": {
+            "source": {
+              "type": "text",
+              "required": true,
+              "physical_state": false
+            },
+            "button": {
+              "type": "text",
+              "required": true,
+              "physical_state": false
+            },
+            "gesture": {
+              "type": "text",
+              "required": true,
+              "physical_state": false
+            }
+          }
+        }
       },
       "transitions": [
         {
@@ -1544,6 +1824,259 @@
           },
           "reason": "intentional",
           "entry_label": "intentional"
+        },
+        {
+          "source": "awake",
+          "target": "sleep",
+          "event": "button_gesture",
+          "guard": {
+            "op": "literal",
+            "value": true,
+            "schema": {
+              "type": "bool",
+              "required": true,
+              "physical_state": false
+            }
+          },
+          "reason": "confirmed",
+          "entry_label": "confirmed",
+          "new_episode": true,
+          "argument_equals": {
+            "source": "bedside",
+            "button": "off_key",
+            "gesture": "long"
+          }
+        },
+        {
+          "source": "awake",
+          "target": "pre_sleep",
+          "event": "button_gesture",
+          "guard": {
+            "op": "literal",
+            "value": true,
+            "schema": {
+              "type": "bool",
+              "required": true,
+              "physical_state": false
+            }
+          },
+          "reason": "intentional",
+          "entry_label": "intentional",
+          "new_episode": true,
+          "argument_equals": {
+            "source": "bedside",
+            "button": "dim_down",
+            "gesture": "long"
+          }
+        },
+        {
+          "source": "pre_sleep",
+          "target": "sleep",
+          "event": "button_gesture",
+          "guard": {
+            "op": "literal",
+            "value": true,
+            "schema": {
+              "type": "bool",
+              "required": true,
+              "physical_state": false
+            }
+          },
+          "reason": "confirmed",
+          "entry_label": "confirmed",
+          "argument_equals": {
+            "source": "bedside",
+            "button": "off_key",
+            "gesture": "long"
+          }
+        },
+        {
+          "source": "pre_sleep",
+          "target": "pre_sleep",
+          "event": "button_gesture",
+          "guard": {
+            "op": "literal",
+            "value": true,
+            "schema": {
+              "type": "bool",
+              "required": true,
+              "physical_state": false
+            }
+          },
+          "reason": "intentional",
+          "entry_label": "intentional",
+          "deadline_action": "reset",
+          "argument_equals": {
+            "source": "bedside",
+            "button": "dim_down",
+            "gesture": "long"
+          }
+        },
+        {
+          "source": "sleep",
+          "target": "sleep",
+          "event": "button_gesture",
+          "guard": {
+            "op": "literal",
+            "value": true,
+            "schema": {
+              "type": "bool",
+              "required": true,
+              "physical_state": false
+            }
+          },
+          "reason": "confirmed",
+          "entry_label": "confirmed",
+          "deadline_action": "reset",
+          "argument_equals": {
+            "source": "bedside",
+            "button": "off_key",
+            "gesture": "long"
+          }
+        },
+        {
+          "source": "sleep",
+          "target": "pre_sleep",
+          "event": "button_gesture",
+          "guard": {
+            "op": "literal",
+            "value": true,
+            "schema": {
+              "type": "bool",
+              "required": true,
+              "physical_state": false
+            }
+          },
+          "reason": "intentional",
+          "entry_label": "intentional",
+          "new_episode": true,
+          "argument_equals": {
+            "source": "bedside",
+            "button": "dim_down",
+            "gesture": "long"
+          }
+        },
+        {
+          "source": "waking",
+          "target": "sleep",
+          "event": "button_gesture",
+          "guard": {
+            "op": "literal",
+            "value": true,
+            "schema": {
+              "type": "bool",
+              "required": true,
+              "physical_state": false
+            }
+          },
+          "reason": "confirmed",
+          "entry_label": "confirmed",
+          "argument_equals": {
+            "source": "bedside",
+            "button": "off_key",
+            "gesture": "long"
+          }
+        },
+        {
+          "source": "waking",
+          "target": "pre_sleep",
+          "event": "button_gesture",
+          "guard": {
+            "op": "literal",
+            "value": true,
+            "schema": {
+              "type": "bool",
+              "required": true,
+              "physical_state": false
+            }
+          },
+          "reason": "intentional",
+          "entry_label": "intentional",
+          "argument_equals": {
+            "source": "bedside",
+            "button": "dim_down",
+            "gesture": "long"
+          }
+        },
+        {
+          "source": "sleep",
+          "target": "awake",
+          "event": "sleep_focus_off",
+          "guard": {
+            "op": "literal",
+            "value": true,
+            "schema": {
+              "type": "bool",
+              "required": true,
+              "physical_state": false
+            }
+          },
+          "reason": "wake_signal",
+          "entry_label": "wake_signal",
+          "ends_episode": true,
+          "argument_equals": {}
+        },
+        {
+          "source": "sleep",
+          "target": "awake",
+          "event": "button_gesture",
+          "guard": {
+            "op": "literal",
+            "value": true,
+            "schema": {
+              "type": "bool",
+              "required": true,
+              "physical_state": false
+            }
+          },
+          "reason": "wake_signal",
+          "entry_label": "wake_signal",
+          "ends_episode": true,
+          "argument_equals": {
+            "source": "bedside",
+            "button": "on_key",
+            "gesture": "long"
+          }
+        },
+        {
+          "source": "waking",
+          "target": "awake",
+          "event": "sleep_focus_off",
+          "guard": {
+            "op": "literal",
+            "value": true,
+            "schema": {
+              "type": "bool",
+              "required": true,
+              "physical_state": false
+            }
+          },
+          "reason": "wake_signal",
+          "entry_label": "wake_signal",
+          "ends_episode": true,
+          "argument_equals": {}
+        },
+        {
+          "source": "waking",
+          "target": "awake",
+          "event": "button_gesture",
+          "guard": {
+            "op": "literal",
+            "value": true,
+            "schema": {
+              "type": "bool",
+              "required": true,
+              "physical_state": false
+            }
+          },
+          "reason": "wake_signal",
+          "entry_label": "wake_signal",
+          "ends_episode": true,
+          "argument_equals": {
+            "source": "bedside",
+            "button": "on_key",
+            "gesture": "long"
+          }
         }
       ],
       "captures": {
@@ -1612,14 +2145,14 @@
           "required": true,
           "physical_state": false
         },
-        "structured_schema": "wake_planning_v1",
+        "structured_schema": "wake_planning_v2",
         "label": "Weckplanung"
       }
     }
   },
   {
     "type_id": "sleep.state_view",
-    "type_version": 1,
+    "type_version": 2,
     "language_version": 6,
     "display_name": "Schlafzustand",
     "inputs": [
@@ -1708,6 +2241,46 @@
           "required": false,
           "physical_state": false
         }
+      },
+      {
+        "name": "last_sleep_entered_at",
+        "schema": {
+          "type": "timestamp",
+          "required": false,
+          "physical_state": false
+        }
+      },
+      {
+        "name": "last_sleep_episode_id",
+        "schema": {
+          "type": "text",
+          "required": false,
+          "physical_state": false
+        }
+      },
+      {
+        "name": "waking_planned_at",
+        "schema": {
+          "type": "timestamp",
+          "required": false,
+          "physical_state": false
+        }
+      },
+      {
+        "name": "sleep_night",
+        "schema": {
+          "type": "text",
+          "required": false,
+          "physical_state": false
+        }
+      },
+      {
+        "name": "missed_at",
+        "schema": {
+          "type": "timestamp",
+          "required": false,
+          "physical_state": false
+        }
       }
     ],
     "schema": {
@@ -1767,6 +2340,31 @@
           "type": "text",
           "required": false,
           "physical_state": false
+        },
+        "last_sleep_entered_at": {
+          "type": "timestamp",
+          "required": false,
+          "physical_state": false
+        },
+        "last_sleep_episode_id": {
+          "type": "text",
+          "required": false,
+          "physical_state": false
+        },
+        "waking_planned_at": {
+          "type": "timestamp",
+          "required": false,
+          "physical_state": false
+        },
+        "sleep_night": {
+          "type": "text",
+          "required": false,
+          "physical_state": false
+        },
+        "missed_at": {
+          "type": "timestamp",
+          "required": false,
+          "physical_state": false
         }
       },
       "available_projection": [
@@ -1814,6 +2412,26 @@
       "last_action_origin": {
         "op": "input",
         "name": "last_action_origin"
+      },
+      "last_sleep_entered_at": {
+        "op": "input",
+        "name": "last_sleep_entered_at"
+      },
+      "last_sleep_episode_id": {
+        "op": "input",
+        "name": "last_sleep_episode_id"
+      },
+      "waking_planned_at": {
+        "op": "input",
+        "name": "waking_planned_at"
+      },
+      "sleep_night": {
+        "op": "input",
+        "name": "sleep_night"
+      },
+      "missed_at": {
+        "op": "input",
+        "name": "missed_at"
       }
     }
   },
@@ -1956,7 +2574,7 @@
   },
   {
     "type_id": "day.context_at",
-    "type_version": 1,
+    "type_version": 3,
     "language_version": 6,
     "display_name": "Tagesart für ein Datum",
     "inputs": [
@@ -2000,203 +2618,8 @@
     },
     "outputs": {
       "value": {
-        "op": "first_match",
-        "cases": [
-          {
-            "when": {
-              "op": "or",
-              "args": [
-                {
-                  "op": "calendar_active",
-                  "arg": {
-                    "op": "input",
-                    "name": "holidays"
-                  },
-                  "pattern": {
-                    "op": "literal",
-                    "value": "*",
-                    "schema": {
-                      "type": "text",
-                      "required": true,
-                      "physical_state": false
-                    }
-                  },
-                  "all_day_only": true,
-                  "on_date": {
-                    "op": "input",
-                    "name": "date"
-                  }
-                },
-                {
-                  "op": "calendar_active",
-                  "arg": {
-                    "op": "input",
-                    "name": "appointments"
-                  },
-                  "pattern": {
-                    "op": "parameter",
-                    "name": "vacation_pattern"
-                  },
-                  "all_day_only": true,
-                  "on_date": {
-                    "op": "input",
-                    "name": "date"
-                  }
-                }
-              ]
-            },
-            "then": {
-              "op": "literal",
-              "value": "frei",
-              "schema": {
-                "type": "text",
-                "required": true,
-                "physical_state": false
-              }
-            }
-          },
-          {
-            "when": {
-              "op": "not",
-              "args": [
-                {
-                  "op": "or",
-                  "args": [
-                    {
-                      "op": "calendar_active",
-                      "arg": {
-                        "op": "input",
-                        "name": "holidays"
-                      },
-                      "pattern": {
-                        "op": "literal",
-                        "value": "*",
-                        "schema": {
-                          "type": "text",
-                          "required": true,
-                          "physical_state": false
-                        }
-                      },
-                      "all_day_only": true,
-                      "on_date": {
-                        "op": "input",
-                        "name": "date"
-                      }
-                    },
-                    {
-                      "op": "calendar_active",
-                      "arg": {
-                        "op": "input",
-                        "name": "appointments"
-                      },
-                      "pattern": {
-                        "op": "parameter",
-                        "name": "vacation_pattern"
-                      },
-                      "all_day_only": true,
-                      "on_date": {
-                        "op": "input",
-                        "name": "date"
-                      }
-                    }
-                  ]
-                }
-              ]
-            },
-            "then": {
-              "op": "first_match",
-              "cases": [
-                {
-                  "when": {
-                    "op": "map",
-                    "arg": {
-                      "op": "calendar_at",
-                      "at": {
-                        "op": "input",
-                        "name": "date"
-                      },
-                      "field": "weekday"
-                    },
-                    "schema": {
-                      "type": "bool",
-                      "required": true,
-                      "physical_state": false
-                    },
-                    "entries": {
-                      "1": true,
-                      "2": true,
-                      "3": true,
-                      "4": true,
-                      "5": true,
-                      "6": false,
-                      "7": false
-                    }
-                  },
-                  "then": {
-                    "op": "literal",
-                    "value": "werktag",
-                    "schema": {
-                      "type": "text",
-                      "required": true,
-                      "physical_state": false
-                    }
-                  }
-                },
-                {
-                  "when": {
-                    "op": "not",
-                    "args": [
-                      {
-                        "op": "map",
-                        "arg": {
-                          "op": "calendar_at",
-                          "at": {
-                            "op": "input",
-                            "name": "date"
-                          },
-                          "field": "weekday"
-                        },
-                        "schema": {
-                          "type": "bool",
-                          "required": true,
-                          "physical_state": false
-                        },
-                        "entries": {
-                          "1": true,
-                          "2": true,
-                          "3": true,
-                          "4": true,
-                          "5": true,
-                          "6": false,
-                          "7": false
-                        }
-                      }
-                    ]
-                  },
-                  "then": {
-                    "op": "literal",
-                    "value": "wochenende",
-                    "schema": {
-                      "type": "text",
-                      "required": true,
-                      "physical_state": false
-                    }
-                  }
-                }
-              ]
-            }
-          }
-        ]
-      }
-    },
-    "parameter_schema": {
-      "vacation_pattern": {
-        "schema": {
-          "type": "text",
-          "required": true,
-          "physical_state": false
-        },
-        "label": "Ganztägiger Urlaub"
+        "op": "sleep_parameter",
+        "field": "context"
       }
     }
   },
@@ -2302,7 +2725,7 @@
   },
   {
     "type_id": "day.is_workday",
-    "type_version": 1,
+    "type_version": 2,
     "language_version": 6,
     "display_name": "Arbeitstag",
     "inputs": [
@@ -2338,7 +2761,7 @@
         },
         "right": {
           "op": "literal",
-          "value": "werktag",
+          "value": "workday",
           "schema": {
             "type": "text",
             "required": true,
@@ -2350,9 +2773,9 @@
   },
   {
     "type_id": "daily.window",
-    "type_version": 1,
+    "type_version": 2,
     "language_version": 6,
-    "display_name": "Tägliches Zeitfenster",
+    "display_name": "Freigabezeit für den Vor-Schlaf",
     "inputs": [
       {
         "name": "date",
@@ -2377,6 +2800,25 @@
           "required": false,
           "physical_state": false
         }
+      },
+      {
+        "name": "phase",
+        "schema": {
+          "type": "enum",
+          "required": true,
+          "physical_state": false,
+          "value_catalog": [
+            "early_night",
+            "late_night",
+            "early_morning",
+            "forenoon",
+            "midday",
+            "afternoon",
+            "late_afternoon",
+            "evening",
+            "late_evening"
+          ]
+        }
       }
     ],
     "schema": {
@@ -2394,288 +2836,8 @@
     },
     "outputs": {
       "value": {
-        "op": "daily_window",
-        "at": {
-          "op": "input",
-          "name": "date"
-        },
-        "before_workday": {
-          "op": "input",
-          "name": "tomorrow_workday"
-        },
-        "current_workday": {
-          "op": "input",
-          "name": "today_workday"
-        },
-        "start_kind": {
-          "op": "parameter",
-          "name": "work_kind"
-        },
-        "start_phase": {
-          "op": "parameter",
-          "name": "work_phase"
-        },
-        "start_time": {
-          "op": "parameter",
-          "name": "work_time"
-        },
-        "otherwise_kind": {
-          "op": "parameter",
-          "name": "other_kind"
-        },
-        "otherwise_phase": {
-          "op": "parameter",
-          "name": "other_phase"
-        },
-        "otherwise_time": {
-          "op": "parameter",
-          "name": "other_time"
-        },
-        "phase_curves": {
-          "early_night": [
-            {
-              "day": "03-21",
-              "value": 54.6
-            },
-            {
-              "day": "06-21",
-              "value": 109.2
-            },
-            {
-              "day": "09-23",
-              "value": 54.6
-            },
-            {
-              "day": "12-21",
-              "value": 0.0
-            }
-          ],
-          "late_night": [
-            {
-              "day": "03-21",
-              "value": 233.93333333333334
-            },
-            {
-              "day": "06-21",
-              "value": 227.86666666666667
-            },
-            {
-              "day": "09-23",
-              "value": 233.93333333333334
-            },
-            {
-              "day": "12-21",
-              "value": 240.0
-            }
-          ],
-          "early_morning": [
-            {
-              "day": "03-21",
-              "value": 323.6
-            },
-            {
-              "day": "06-21",
-              "value": 287.2
-            },
-            {
-              "day": "09-23",
-              "value": 323.6
-            },
-            {
-              "day": "12-21",
-              "value": 360.0
-            }
-          ],
-          "forenoon": [
-            {
-              "day": "03-21",
-              "value": 516.6
-            },
-            {
-              "day": "06-21",
-              "value": 493.2
-            },
-            {
-              "day": "09-23",
-              "value": 516.6
-            },
-            {
-              "day": "12-21",
-              "value": 540.0
-            }
-          ],
-          "midday": [
-            {
-              "day": "03-21",
-              "value": 709.6
-            },
-            {
-              "day": "06-21",
-              "value": 699.2
-            },
-            {
-              "day": "09-23",
-              "value": 709.6
-            },
-            {
-              "day": "12-21",
-              "value": 720.0
-            }
-          ],
-          "afternoon": [
-            {
-              "day": "03-21",
-              "value": 842.6
-            },
-            {
-              "day": "06-21",
-              "value": 845.2
-            },
-            {
-              "day": "09-23",
-              "value": 842.6
-            },
-            {
-              "day": "12-21",
-              "value": 840.0
-            }
-          ],
-          "late_afternoon": [
-            {
-              "day": "03-21",
-              "value": 975.6
-            },
-            {
-              "day": "06-21",
-              "value": 991.2
-            },
-            {
-              "day": "09-23",
-              "value": 975.6
-            },
-            {
-              "day": "12-21",
-              "value": 960.0
-            }
-          ],
-          "evening": [
-            {
-              "day": "03-21",
-              "value": 1108.6
-            },
-            {
-              "day": "06-21",
-              "value": 1137.2
-            },
-            {
-              "day": "09-23",
-              "value": 1108.6
-            },
-            {
-              "day": "12-21",
-              "value": 1080.0
-            }
-          ],
-          "late_evening": [
-            {
-              "day": "03-21",
-              "value": 1301.6
-            },
-            {
-              "day": "06-21",
-              "value": 1343.2
-            },
-            {
-              "day": "09-23",
-              "value": 1301.6
-            },
-            {
-              "day": "12-21",
-              "value": 1260.0
-            }
-          ]
-        },
-        "end_phase": "forenoon"
-      }
-    },
-    "parameter_schema": {
-      "work_kind": {
-        "schema": {
-          "type": "enum",
-          "required": true,
-          "physical_state": false,
-          "value_catalog": [
-            "phase",
-            "time"
-          ]
-        },
-        "label": "Abend vor einem Arbeitstag · Beginn wählen"
-      },
-      "work_phase": {
-        "schema": {
-          "type": "enum",
-          "required": true,
-          "physical_state": false,
-          "value_catalog": [
-            "early_night",
-            "late_night",
-            "early_morning",
-            "forenoon",
-            "midday",
-            "afternoon",
-            "late_afternoon",
-            "evening",
-            "late_evening"
-          ]
-        },
-        "label": "Abend vor einem Arbeitstag · Tagesphase"
-      },
-      "work_time": {
-        "schema": {
-          "type": "text",
-          "required": true,
-          "physical_state": false
-        },
-        "label": "Abend vor einem Arbeitstag · Uhrzeit"
-      },
-      "other_kind": {
-        "schema": {
-          "type": "enum",
-          "required": true,
-          "physical_state": false,
-          "value_catalog": [
-            "phase",
-            "time"
-          ]
-        },
-        "label": "Sonst · Beginn wählen"
-      },
-      "other_phase": {
-        "schema": {
-          "type": "enum",
-          "required": true,
-          "physical_state": false,
-          "value_catalog": [
-            "early_night",
-            "late_night",
-            "early_morning",
-            "forenoon",
-            "midday",
-            "afternoon",
-            "late_afternoon",
-            "evening",
-            "late_evening"
-          ]
-        },
-        "label": "Sonst · Tagesphase"
-      },
-      "other_time": {
-        "schema": {
-          "type": "text",
-          "required": true,
-          "physical_state": false
-        },
-        "label": "Sonst · Uhrzeit"
+        "op": "sleep_parameter",
+        "field": "permission"
       }
     }
   }

@@ -1,3 +1,5 @@
+import { SleepSources } from './SleepSources';
+import { SleepUpgrade } from '@/features/contracts/SleepUpgrade';
 import { PageLoading } from '@/components/PageLoading';
 import { t as uiText } from '@/i18n';
 import { Stethoscope, Trash2 } from 'lucide-react';
@@ -138,6 +140,8 @@ export default function ContractDetailPage() {
 
   return (
     <>
+      {contract.type_id === 'sleep.flow' && <SleepUpgrade />}
+      {contract.type_id === 'sleep.flow' && contract.type_version === 2 && <SleepSources contractId={contractId} />}
       <ObjectReadBack fallback={{ to: '/contracts/list/all', label: uiText('features.contracts.ContractDetailPage.alle_contracts_67b49f') }} />
       <PageHeader pinAction={rowsMode}
         title={<span className="block whitespace-normal [overflow-wrap:anywhere]" title={contractId}>{str(contract.display_name) || contractId}</span>}
