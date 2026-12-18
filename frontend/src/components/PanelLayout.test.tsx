@@ -145,8 +145,16 @@ it('keeps navigation accessible and marks definitions active while collapsed; si
   await user.click(screen.getByRole('button', { name: 'Navigation einklappen' }));
   const nav = within(screen.getByRole('navigation', { name: 'Hauptnavigation' }));
   expect(nav.getByRole('button', { name: 'Verträge' })).toHaveAttribute('aria-current', 'true');
-  expect(nav.getAllByRole('button')).toHaveLength(5);
+  expect(nav.getAllByRole('button')).toHaveLength(6);
   expect(nav.getAllByRole('link')).toHaveLength(1);
+  const mailbox = nav.getByRole('button', { name: 'Mailbox' });
+  expect(mailbox).toHaveAttribute('title', 'Mailbox');
+  expect(mailbox).toHaveAttribute('aria-expanded', 'false');
+  mailbox.focus();
+  await user.keyboard('{Enter}');
+  expect(mailbox).toHaveAttribute('aria-expanded', 'true');
+  expect(nav.getByRole('link', { name: 'Kalender' })).toHaveAttribute('href', '/mailbox/calendar');
+  await user.click(screen.getByRole('button', { name: 'Navigation einklappen' }));
   view.unmount();
   render(ui());
   await screen.findByRole('button', { name: 'Navigation ausklappen' });
