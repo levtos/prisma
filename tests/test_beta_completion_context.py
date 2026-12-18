@@ -220,8 +220,8 @@ async def test_temporal_matrix_and_independent_slot(runtime, config, operation, 
         assert any(e["case"] == "c" for e in expected)
 
 
-async def pc_chain(runtime, config):
-    await ready(runtime, config)
+async def pc_chain(runtime, config, *, legacy=False):
+    await ready(runtime, config, legacy=legacy)
     doc = storage_document(runtime.config)
     pc = next(deepcopy(d) for d in SLEEP if d["type_id"] == "device.active")
     doc["definitions"].append(pc)
@@ -263,8 +263,12 @@ async def pc_chain(runtime, config):
 
 
 @pytest.mark.parametrize("case", ["a", "b", "c", "d"])
-async def test_episode_captures_memory_and_absolute_deadline_matrix(runtime, config, case):
-    doc = await pc_chain(runtime, config)
+@pytest.mark.parametrize("legacy", [True, False], ids=["v1", "v2"])
+async def test_episode_captures_memory_and_absolute_deadline_matrix(runtime, config, case, legacy):
+    doc = await pc_chain(runtime, config, legacy=legacy)
+    # v1 discarded the episode on a settings edit. S16/S19 require v2 to
+    # preserve the episode while re-evaluating the candidate.
+    reset = case == "c" and legacy
     assert (await command(runtime, "confirm_sleep"))["status"] == "accepted"
     before = deepcopy(machine(runtime))
     assert before["captures"]["first_sleep_at"]
@@ -281,13 +285,16 @@ async def test_episode_captures_memory_and_absolute_deadline_matrix(runtime, con
     runtime.clock.advance(30)
     draft = await runtime.submit("draft_create", {"config": changed})
     preview = await runtime.submit("draft_preview", {"draft_id": draft["draft_id"]})
-    assert any(
-        e["contract_id"] == "fixture.sleep" and e["storage"] == "node"
-        for e in preview["context_effects"]
-    ) is (case == "c")
+    assert (
+        any(
+            e["contract_id"] == "fixture.sleep" and e["storage"] == "node"
+            for e in preview["context_effects"]
+        )
+        is reset
+    )
     await activate_draft(runtime, draft)
     after = runtime.state.tables["node_state"]["fixture.sleep"].get("machine")
-    if case == "c":
+    if reset:
         assert after is None or after["episode_id"] != before["episode_id"]
     else:
         assert after is not None

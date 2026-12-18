@@ -1121,7 +1121,7 @@ def compile_machine(
             ordered=machine.transition_selection == "ordered",
             required_inputs_by_state=machine.required_inputs_by_state,
             planned_fields=planned_fields
-            if evaluation and definition.type_id == "sleep.flow"
+            if evaluation and definition.type_id == "sleep.flow" and definition.type_version == 2
             else None,
             sleep_schedule=definition.type_id == "sleep.flow"
             and "last_sleep_entered_at" in definition.outputs,

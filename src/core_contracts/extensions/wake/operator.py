@@ -117,6 +117,7 @@ def build_plan(
     consumed: tuple[str, ...] = (),
     *,
     catch_up: bool = False,
+    legacy_settings: dict[str, Any] | None = None,
 ) -> dict[str, FieldValue]:
     result = automatic_plan(
         settings,
@@ -128,8 +129,9 @@ def build_plan(
         exception,
         consumed,
         catch_up=catch_up,
+        legacy_settings=legacy_settings,
     )
-    if not exception or not exception.usable(now):
+    if legacy_settings is not None or not exception or not exception.usable(now):
         return result
     item = WakeException.model_validate(exception.value)
     if item.skip:
@@ -167,6 +169,7 @@ def automatic_plan(
     consumed: tuple[str, ...] = (),
     *,
     catch_up: bool = False,
+    legacy_settings: dict[str, Any] | None = None,
 ) -> dict[str, FieldValue]:
     inputs = [calendar, holidays, local_date]
     coverage = holidays.calendar_coverage
@@ -238,6 +241,16 @@ def automatic_plan(
         if override and override.date == day.isoformat():
             if override.skip:
                 decision = planning.WakeDayDecision(day, "skipped", None, "manual", "manual_skip")
+            elif legacy_settings is not None:
+                decision = planning._build_decision(
+                    params,
+                    day,
+                    planning.parse_time(override.wake_time),
+                    "scheduled",
+                    "manual",
+                    "manual_time",
+                    holiday=planning._holiday_for_day(params, day),
+                )
             else:
                 decision = planning.WakeDayDecision(
                     day,
@@ -255,7 +268,7 @@ def automatic_plan(
         manual = decision.reason == "manual_time"
         effective = base
         if (
-            not manual
+            (not manual or legacy_settings is not None)
             and profile_id == "weekend"
             and profile.minimum_sleep_minutes
             and sleep_since.usable(now)
@@ -265,11 +278,23 @@ def automatic_plan(
                 utc(datetime.fromisoformat(sleep_since.value))
                 + timedelta(minutes=profile.minimum_sleep_minutes),
             )
-        key = candidate_key(
-            day.isoformat(),
-            effective,
-            decision.decided_by,
-            override.exception_id if manual and override else None,
+        # A v1 machine waiting for the idle handover still holds v1 receipts.
+        key = (
+            checksum(
+                {
+                    "date": day.isoformat(),
+                    "base": base.isoformat(),
+                    "settings": legacy_settings,
+                    "reason": decision.reason,
+                }
+            )
+            if legacy_settings is not None
+            else candidate_key(
+                day.isoformat(),
+                effective,
+                decision.decided_by,
+                override.exception_id if manual and override else None,
+            )
         )
         if (
             key in consumed
@@ -298,7 +323,7 @@ def automatic_plan(
                 coverage.source_id, now, "Für den Weckplan fehlt ein lückenloser Feiertagsnachweis."
             )
         }
-    if selected and selected[5] == "manual_time" and exception:
+    if legacy_settings is None and selected and selected[5] == "manual_time" and exception:
         # Keep the independent hand decision usable through a cache expiry.
         inputs = [exception]
         coverage_end = None

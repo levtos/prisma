@@ -12,6 +12,7 @@ import pytest
 from core_contracts.declarative import check_definition
 from core_contracts.declarative_models import DeclarativeDefinition
 from core_contracts.evidence import Observation
+from core_contracts.extensions.wake.legacy import WakeSettings as LegacySettings
 from core_contracts.extensions.wake.settings import WakeSettings
 from core_contracts.extensions.wake.wake_config import default_config
 from core_contracts.freshness_templates import upgrade_document
@@ -24,21 +25,28 @@ TEMPLATES = json.loads((Path(__file__).parents[1] / "examples/sleep-templates-v1
 FLOW = next(item for item in TEMPLATES if item["type_id"] == "sleep.flow")
 
 
-def settings():
+def settings(*, legacy=False):
     raw = default_config().to_dict()
     for name in ("contract_version", "calendar_entity", "holiday_calendar_entity", "migration"):
         raw.pop(name)
-    return WakeSettings.model_validate(raw).model_dump(mode="json")
+    return (LegacySettings if legacy else WakeSettings).model_validate(raw).model_dump(mode="json")
 
 
-def configuration(config):
+def configuration(config, *, legacy=False):
+    flow = (
+        json.loads(
+            (Path(__file__).parent / "fixtures/sleep-flow-v1.json").read_text(encoding="utf-8")
+        )
+        if legacy
+        else FLOW
+    )
     data = copy.deepcopy(config)
     data["config_schema_version"] = 3
     data["fingerprint_version"] = 3
     data["dependencies"] = [dict(dependency_id="dep.manual", kind="manual", monitor="internal")]
-    data["definitions"] = [copy.deepcopy(FLOW)]
+    data["definitions"] = [copy.deepcopy(flow)]
     data["sources"], data["bindings"] = [], []
-    for item in FLOW["inputs"]:
+    for item in flow["inputs"]:
         name, schema = item["name"], item["schema"]
         data["sources"].append(
             dict(
@@ -71,10 +79,10 @@ def configuration(config):
         dict(
             contract_id="fixture.sleep",
             type_id="sleep.flow",
-            type_version=FLOW["type_version"],
+            type_version=flow["type_version"],
             enabled=True,
-            parameters={"wake_settings": settings()},
-            inputs=[dict(name=i["name"], ref="source." + i["name"]) for i in FLOW["inputs"]],
+            parameters={"wake_settings": settings(legacy=legacy)},
+            inputs=[dict(name=i["name"], ref="source." + i["name"]) for i in flow["inputs"]],
         )
     ]
     return upgrade_document(data)
@@ -133,8 +141,10 @@ async def command(runtime, name, identity=None, args=None):
     )
 
 
-async def ready(runtime, config, wake_time=None, minimum=None, reverse_outputs=False, **options):
-    document = configuration(config)
+async def ready(
+    runtime, config, wake_time=None, minimum=None, reverse_outputs=False, *, legacy=False, **options
+):
+    document = configuration(config, legacy=legacy)
     document["contracts"][0]["parameters"]["wake_settings"].update(options)
     if reverse_outputs:
         document["definitions"][0]["outputs"] = dict(

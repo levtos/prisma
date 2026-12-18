@@ -49,8 +49,17 @@ def check(
 def evaluate(evaluation: Any, rule: dm.WakePlanRule) -> Any:
     if rule.id not in evaluation.plans:
         state = evaluation.machine_snapshot()
+        raw = evaluation.parameters[rule.settings_parameter]
+        legacy = (
+            evaluation.definition.parameter_schema[rule.settings_parameter].structured_schema
+            == "wake_planning_v1"
+        )
+        previous = LegacySettings.model_validate(raw).model_dump(mode="json") if legacy else None
+        settings = WakeSettings.model_validate(
+            {**previous, "vacation_pattern": [previous["vacation_pattern"]]} if previous else raw
+        )
         plan_result = build_plan(
-            WakeSettings.model_validate(evaluation.parameters[rule.settings_parameter]),
+            settings,
             evaluation.now,
             evaluation.inputs[rule.calendar_input],
             evaluation.inputs[rule.holidays_input],
@@ -58,7 +67,8 @@ def evaluate(evaluation: Any, rule: dm.WakePlanRule) -> Any:
             evaluation.evaluate(rule.sleep_since),
             evaluation.inputs.get(rule.exception_input) if rule.exception_input else None,
             state.consumed_absolute if state else (),
-            catch_up=bool(state and state.state in ("pre_sleep", "sleep")),
+            legacy_settings=previous,
+            catch_up=bool(not legacy and state and state.state in ("pre_sleep", "sleep")),
         )
         if state and evaluation.context and state.state in ("pre_sleep", "sleep"):
             from core_contracts.clock import berlin_zone

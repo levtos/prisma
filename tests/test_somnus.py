@@ -197,10 +197,8 @@ async def test_catchup_and_waking_restore(runtime, config, late):
 async def test_upgrade_waits_for_awake(runtime, config):
     from .conftest import activate
 
-    data = configuration(config)
-    data["definitions"][0]["type_version"] = 1
-    data["contracts"][0]["type_version"] = 1
-    await activate(runtime, data)
+    await activate(runtime, configuration(config, legacy=True))
+    await observe(runtime, "coffee", False, kind="snapshot")
     await observe(runtime, "tv", True)
     await command(runtime, "confirm_sleep")
     await runtime.stop()
@@ -209,7 +207,7 @@ async def test_upgrade_waits_for_awake(runtime, config):
     try:
         assert restarted.service_state()["sleep_upgrade"] == "waiting"
         restarted.clock.advance(1)
-        await command(restarted, "sleep_focus_off")
+        await observe(restarted, "coffee", True)
         assert "sleep_upgrade" not in restarted.service_state()
         assert restarted.config.contracts[0].type_version == 2
         assert fields(restarted)["value"]["value"] == "awake"
