@@ -310,6 +310,29 @@ Reihenfolge, Gruppen, Sonnenanker und Mischung sind fest. Es gibt keinen pauscha
 
 **Abnahme.** Alle 36 Gewichte sind ohne Hilfe erreichbar. Erhöhst du im Sommer die Teile des Frühmorgens von 110 auf 120, dauert er am 21. Juni länger. Die Zeit bis zum Sonnenuntergang bleibt gleich. Ein Prozentwert lässt sich nicht überschreiben. Null führt am Feld zu „Diese Phase braucht Zeit – gib eine Zahl größer als null ein.“ Die bisherige Verteilung gilt weiter.
 
+### 7.2a Baustein „Tagesleiste“ und Personenfiguren
+
+**Ziel.** Du siehst auf einen Blick, in welcher Tagesphase du gerade bist, was als Nächstes kommt und wo die Sonne steht. Derselbe Baustein erscheint in Prisma unter „Tagesphase · Heute“ (nur die Leiste) und in Somnus auf „Heute“ (Leiste plus Schlafzeilen, Somnus-UX §2). Kaleido spiegelt ihn (§11). Entwurf von Benni, 19.12.2026.
+
+| Handy | Desktop |
+| --- | --- |
+| Spätmorgen · seit 07:31 · bis 08:33<br>„In 10 Min. beginnt der Vormittag“<br>Leiste Frühmorgen → Frühmorgen<br>Zeiten: Beginn · 12 Uhr · Ende<br>[‹] Jetzt · Spätmorgen [›]<br>[Alle 12 Phasen] [Warum?] | Kopf wie Handy, rechts der nächste Wechsel<br>Leiste mit Aufgang und Untergang<br>Zeiten: Beginn · 12 · 18 · 0 Uhr · Ende<br>Legende der vier Hauptphasen<br>[‹] Jetzt · Spätmorgen 07:31–08:33 [›]<br>[Alle 12 Phasen] [Warum?] |
+
+- **Leiste:** ein Betriebstag vom Frühmorgen bis zum nächsten Frühmorgen (M9.2). Zwölf Abschnitte, eingefärbt nach den vier Hauptphasen (Morgen, Tag, Abend, Nacht), mit Legende. Farbe ist nie das einzige Merkmal: Name und Zeit stehen immer in Text daneben.
+- **Sonne:** Aufgang und Untergang als kleine Sonnensymbole mit Uhrzeit an der Leiste, aus Sun2. Fehlt ein Wert, fehlt das Symbol, es wird nichts geschätzt.
+- **Jetzt:** ein senkrechter Zeitstrich mit Uhrzeit. Er gehört zur Uhrzeit, nicht zu einer Person.
+- **Auswahl:** Jeder Abschnitt ist antippbar und zeigt Name und Zeit. Die Pfeile ‹ › wechseln zur vorherigen bzw. nächsten Phase, auch für sehr kurze Abschnitte auf dem Handy. Ein Strich unter der Leiste markiert die gewählte Phase. „Jetzt“ springt zurück.
+- **„Warum?“** erklärt die Zeiten wie in §7.2. Kein zusätzlicher Knopf „Wechsel ansehen“.
+- **Handy (360 px):** Die Leiste bleibt, darunter nur drei Zeitangaben. Die Legende darf umbrechen.
+
+**Personenfiguren (für mehrere Personen vorbereitet).**
+- Am Jetzt-Strich hängen **Figuren je Person**. Heute ist es eine Figur (Benni). Weitere Personen kommen ohne Umbau der Karte dazu. Fachliche Grundlage sind die personenbezogenen Anwesenheitsverträge (`presence.<person>.…`).
+- **Je Person:** Name, Umrissfarbe und Figur. Als Figur wählst du entweder aus einer kleinen mitgelieferten Auswahl (z. B. mit Cappy, mit Mütze, schlank, kräftig) oder lädst ein eigenes Bild hoch (quadratisch, transparenter Hintergrund, SVG oder PNG). Unterschieden wird über Figur und Farbe, nicht über Anfangsbuchstaben (zwei Namen können gleich beginnen).
+- **Zustand an der Figur**, auch bei eigenen Bildern als Überlagerung: zu Hause normal; weg mit gestricheltem, blasserem Umriss und kleinem Haus-Symbol; schläft mit kleinem Mond. Unbekannt mit Fragezeichen. Zustand nie allein über Farbe.
+- Einstellort: Prisma › Einstellungen › Personen (mit Vorschau). Schlaf und Wecken je weitere Person sind **nicht** Teil dieses Bausteins. Das kommt erst, wenn es gebraucht wird.
+
+**Abnahme.** Am 21.12.2027 (Beispieldaten) zeigt die Leiste Frühmorgen ab 05:29, Aufgang 08:33, Untergang etwa 16:25 und den Vormittag ab 08:33. Antippen und Pfeile erreichen auch die kürzeste Phase auf 360 px. Bei fehlender Tagesphase steht „Noch unbekannt“ ohne geschätzte Leiste. Zwei Personen mit gleichem Anfangsbuchstaben sind an Figur und Farbe unterscheidbar. „Weg“ und „schläft“ sind ohne Farbe erkennbar.
+
 ### 7.3 Jahresvorschau · „Was passiert im ganzen Jahr?“
 
 **Ziel.** Vor der Übernahme siehst du auch die Folgen an kurzen, langen und ungewöhnlichen Tagen.
