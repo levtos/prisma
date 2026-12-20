@@ -1617,7 +1617,7 @@ class Runtime:
                 contract.contract_id
                 for contract in config.contracts
                 if contract.enabled
-                and contract.type_id == MANUAL_CHANGE_TYPE
+                and contract.type_id in {MANUAL_CHANGE_TYPE, "resource.light", "resource.cover"}
                 and (node := state.tables["node_state"].get(contract.contract_id))
                 and apply_registration(node, index, request.context_id, proof)
             }
@@ -1668,7 +1668,7 @@ class Runtime:
         for contract in structure.selected(structure.affected(roots)):
             state.detach_rows("node_state", [contract.contract_id])
             node = state.tables["node_state"].get(contract.contract_id, {})
-            if contract.type_id == MANUAL_CHANGE_TYPE:
+            if contract.type_id in {MANUAL_CHANGE_TYPE, "resource.light", "resource.cover"}:
                 node.pop("manual_change", None)
             for context in self._temporal_contexts(node):
                 if "temporal" in context:

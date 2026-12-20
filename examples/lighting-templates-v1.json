@@ -110,7 +110,7 @@
           "physical_state": false,
           "required": false
         },
-        "entity_id": {
+        "resource_id": {
           "type": "text",
           "physical_state": false,
           "required": false
@@ -161,9 +161,9 @@
         "op": "resource_fact",
         "field": "binding_revision"
       },
-      "entity_id": {
+      "resource_id": {
         "op": "resource_fact",
-        "field": "entity_id"
+        "field": "resource_id"
       },
       "reachable": {
         "op": "resource_fact",
@@ -239,7 +239,7 @@
           "physical_state": false,
           "required": false
         },
-        "entity_id": {
+        "resource_id": {
           "type": "text",
           "physical_state": false,
           "required": false
@@ -290,9 +290,9 @@
         "op": "resource_fact",
         "field": "binding_revision"
       },
-      "entity_id": {
+      "resource_id": {
         "op": "resource_fact",
-        "field": "entity_id"
+        "field": "resource_id"
       },
       "reachable": {
         "op": "resource_fact",

@@ -66,6 +66,32 @@ def test_return_before_timeout():
     assert not hallway(ev)["left"].value
 
 
+def test_overflow_duplicate_and_epoch():
+    ev = setup()
+    hallway(ev)
+    for i in range(258):
+        edge(ev, "motion", i % 2 == 0, 0.01)
+        hallway(ev)
+        hallway(ev)
+    assert stream(ev.context.node, "x", None, ev.now)["cursor"] == "x:258"
+    assert stream(ev.context.node, "x", "x:0", ev.now)["status"] == "resync_required"
+    page = stream(ev.context.node, "x", "x:2", ev.now)
+    assert len(page["events"]) == 64 and page["cursor"] == "x:66"
+    assert stream(ev.context.node, "y", page["cursor"], ev.now)["status"] == "resync_required"
+
+
+def test_restart_interrupts_unconfirmed_departure():
+    ev = setup()
+    hallway(ev)
+    for name, value in [("motion", True), ("door", True), ("motion", False), ("door", False)]:
+        edge(ev, name, value)
+        hallway(ev)
+    ev.context.event = None
+    ev.context.state.epoch_id = "new"
+    ev.now += timedelta(minutes=3)
+    assert "left" not in hallway(ev)
+
+
 def test_work():
     ev = setup()
     ev.inputs = {"kind": valid("workday"), "location": valid("home"), "signal": valid(True)}

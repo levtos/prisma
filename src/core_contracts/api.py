@@ -629,6 +629,39 @@ class API:
                 )
             return self.management_response(batch_result)
         state, config = runtime.state, runtime.config
+        if path == "registry/active" and method == "GET" and "resource" in request.query:
+            from .resource_facts import targets
+
+            if request["role"] != "admin":
+                raise web.HTTPForbidden()
+            key = request.query["resource"]
+            resource = (
+                next(
+                    (
+                        c
+                        for c in config.contracts
+                        if c.enabled
+                        and c.contract_id == key
+                        and c.type_id in {"resource.light", "resource.cover"}
+                    ),
+                    None,
+                )
+                if config
+                else None
+            )
+            if resource is None:
+                raise web.HTTPNotFound()
+            revision = str(state.active_revision)
+            if request.query.get("binding_revision") != revision:
+                raise web.HTTPConflict()
+            return web.json_response(
+                {
+                    "resource": key,
+                    "binding_revision": revision,
+                    "entity_id": targets(resource, config),
+                },
+                headers={"Cache-Control": "no-store"},
+            )
         if self.work:
             if job_route(method, path):
                 return await self.work.jobs(request, path)

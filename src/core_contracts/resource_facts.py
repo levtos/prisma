@@ -6,7 +6,7 @@ from typing import Any, Literal, Self
 from pydantic import Field, model_validator
 
 from . import declarative_models as dm
-from . import motion, slots
+from . import manual_change, motion, slots
 from .clock import berlin_zone
 from .media_lead import lead
 from .model import Model, checksum
@@ -91,7 +91,7 @@ def resource(ev: Any) -> dict[str, FieldValue]:
     ctx = ev.context
     if not ctx or not ctx.registry:
         return {}
-    entity = targets(ctx.contract, ctx.registry)
+    targets(ctx.contract, ctx.registry)
     revision = ctx.state.active_revision
     key = ctx.contract.contract_id
     primary = "power" if ev.definition.type_id == "resource.light" else "position"
@@ -100,10 +100,17 @@ def resource(ev: Any) -> dict[str, FieldValue]:
     if actual and primary == "position" and not 0 <= actual.value <= 100:
         return {}
     out = {
-        "entity_id": derive(entity, [], ev.now),
+        "resource_id": derive(key, [], ev.now),
         "binding_revision": derive(str(revision), [], ev.now),
         "reachable": derive(actual is not None, [], ev.now),
     }
+    if (
+        ctx.origin in {"restore", "snapshot"}
+        or not actual
+        or ctx.node.get("resource_revision") != revision
+    ):
+        ctx.node.pop("manual_change", None)
+    ctx.node["resource_revision"] = revision
     if not actual:
         return out
     out["value"] = actual
@@ -121,26 +128,29 @@ def resource(ev: Any) -> dict[str, FieldValue]:
         },
     )
     out["snapshot"] = derive(snapshot, [actual], ev.now)
-    changes = [
-        v
-        for n, v in values.items()
-        if n in (primary, "brightness", "kelvin", "color", "color_mode", "movement")
-        and v.measured_at
-        and v.evidence
-    ]
-    if changes:
-        change = max(changes, key=lambda v: v.measured_at or ev.now)
-        source = change.attribution
-        stamp = change.measured_at
-        if stamp is not None:
-            out["observed_at"] = derive(stamp.isoformat(), [change], ev.now)
-            out["observation_id"] = derive(checksum([key, change.evidence]), [change], ev.now)
-        if source and source.kind != "unknown":
-            out["origin"] = derive(
-                "manual" if source.kind == "known_user" else "automatic", [change], ev.now
-            )
-            if source.producer_id:
-                out["producer_id"] = derive(source.producer_id, [change], ev.now)
+    tracked = {primary, "brightness", "kelvin", "color", "color_mode", "movement"}
+    sources = {i.ref for i in ctx.contract.inputs if i.name in tracked and i.name in values}
+    if (
+        ctx.origin not in {"restore", "snapshot"}
+        and ctx.event
+        and any(ctx.event.reference in v.evidence for n, v in values.items() if n in tracked)
+    ):
+        manual_change.remember(ctx, sources)
+    raw = ctx.node.get("manual_change")
+    if raw:
+        change = manual_change.Change.model_validate(raw)
+        out["observed_at"] = derive(change.changed_at.isoformat(), [actual], ev.now)
+        out["observation_id"] = derive(checksum([key, revision, change.evidence]), [actual], ev.now)
+        pending = manual_change.due({}, ctx.node, ev.now)
+        if pending:
+            ctx.node.setdefault("clock_due", []).append(pending.isoformat())
+            out["origin"] = unknown(ReasonCode.ATTRIBUTION_PENDING, key, ev.now)
+        elif change.automatic:
+            out["origin"] = derive("automatic", [actual], ev.now)
+            if change.producer_id:
+                out["producer_id"] = derive(change.producer_id, [actual], ev.now)
+        elif change.has_ha_user:
+            out["origin"] = derive("manual", [actual], ev.now)
     return out
 
 

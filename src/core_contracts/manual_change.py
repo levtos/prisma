@@ -40,11 +40,11 @@ class Change(Model):
     matched_context_id: str | None = None
 
 
-def remember(ctx: Context) -> None:
+def remember(ctx: Context, sources: set[str] | None = None) -> None:
     event = ctx.event
     if (
         event is None
-        or event.source_id != ctx.contract.inputs[0].ref
+        or event.source_id not in (sources if sources is not None else {ctx.contract.inputs[0].ref})
         or not event.ha_change_epoch
         or not event.ha_time_fired
         or event.observation_kind != "live_change"

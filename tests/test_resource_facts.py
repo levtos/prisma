@@ -3,7 +3,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from core_contracts.ha_context import Attribution
+from core_contracts.ha_context import Attribution, HAContext
 from core_contracts.quality import FieldValue, ReasonCode, unknown
 from core_contracts.resource_facts import darkness, group, resource, targets
 
@@ -13,11 +13,31 @@ NOW = datetime(2027, 3, 5, tzinfo=UTC)
 
 
 def test_k8():
-    c = NS(contract_id="lamp.a", inputs=[NS(ref="source.a"), NS(ref="source.b")])
+    c = NS(
+        contract_id="lamp.a",
+        inputs=[NS(name="power", ref="source.a"), NS(name="brightness", ref="source.b")],
+    )
     registry = NS(
         bindings=[NS(source_id=i.ref, adapter=NS(ha_entity_id="synthetic")) for i in c.inputs]
     )
-    ctx = NS(registry=registry, state=NS(active_revision=10), contract=c)
+    event = NS(
+        reference="one",
+        observation_kind="live_change",
+        ha_change_epoch="epoch",
+        source_id="source.a",
+        ha_time_fired=NOW,
+        received_at=NOW,
+        ha_context=HAContext(user_id="synthetic"),
+        attribution=None,
+    )
+    ctx = NS(
+        registry=registry,
+        state=NS(active_revision=10),
+        contract=c,
+        node={},
+        event=event,
+        origin="input",
+    )
     power = FieldValue(
         status="valid",
         quality="healthy",
@@ -27,9 +47,24 @@ def test_k8():
         attribution=Attribution(kind="known_user", basis="interactive"),
     )
     ev = NS(context=ctx, definition=NS(type_id="resource.light"), inputs={"power": power}, now=NOW)
+    assert resource(ev)["origin"].status != "valid"
+    ctx.event = None
+    ev.now += timedelta(seconds=5)
     first = resource(ev)
+    assert "entity_id" not in first
     assert first["origin"].value == "manual" and first["observed_at"].value == NOW.isoformat()
     assert first["observation_id"] == resource(ev)["observation_id"]
+    event.attribution = Attribution(
+        kind="known_automatic", basis="registered_context", producer_id="test"
+    )
+    event.reference = "two"
+    ev.inputs["power"] = power.model_copy(update={"evidence": ("two",)})
+    ctx.event = event
+    second = resource(ev)
+    assert second["producer_id"].value == "test" and second["origin"].value == "automatic"
+    assert second["observation_id"] != first["observation_id"]
+    ctx.origin = "restore"
+    assert "origin" not in resource(ev)
     registry.bindings[1].adapter.ha_entity_id = "other"
     with pytest.raises(ValueError):
         targets(c, registry)
