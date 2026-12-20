@@ -25,10 +25,17 @@ async def test_restart_rearms_pc_and_sleep(runtime, config):
         await observe(restarted, "host", False, kind="snapshot")
         await observe(restarted, "watts", 160, kind="snapshot")
         assert field(restarted, contract=key)["value"] is False
+        assert field(restarted, contract=key)["attribution"]["branch"] == "host"
+        # A restore snapshot is not a live edge and cannot arm Grace.
         await observe(restarted, "host", None)
+        assert field(restarted, contract=key)["attribution"]["branch"] == "watts"
+        await observe(restarted, "host", False)
+        await observe(restarted, "host", None)
+        assert field(restarted, contract=key)["attribution"]["branch"] == "grace"
         restarted.clock.advance(11)
         await restarted.submit("tick", None)
         assert field(restarted, contract=key)["value"] is True
+        assert field(restarted, contract=key)["attribution"]["branch"] == "watts"
         await observe(restarted, "watts", 0)
         assert field(restarted, contract=key)["value"] is False
         await observe(restarted, "host", False)
