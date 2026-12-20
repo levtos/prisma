@@ -1793,6 +1793,28 @@ async def finish_activation(
     rows_mode = getattr(runtime.store, "object_storage", False) is True
     if operation == "activate":
         assert draft is not None
+    import asyncio
+
+    from . import solar
+
+    for contract in new_config.contracts:
+        if (
+            contract.enabled
+            and contract.type_id == "day.phase"
+            and contract.type_version == 2
+            and (not config or contract not in config.contracts)
+        ):
+            site = solar.SITE
+            if site is None:
+                raise ValueError("solar_site_unavailable")
+            await asyncio.to_thread(
+                solar.check_year,
+                now.astimezone(solar.ZONE).year,
+                site,
+                solar.configured(contract.parameters),
+            )
+            if solar.SITE != site:
+                raise ValueError("solar_site_changed")
     note = payload.get("note", "").strip()
     revision = (
         state.active_revision + 1

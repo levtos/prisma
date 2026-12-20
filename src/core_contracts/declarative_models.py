@@ -362,6 +362,11 @@ class DailyWindowRule(Model):
         return self
 
 
+class SolarRule(Model):
+    op: Literal["solar_phase"]
+    field: Literal["value", "main", "operating_day", "start", "end", "wake_limits"]
+
+
 class SleepParameterRule(Model):
     op: Literal["sleep_parameter"]
     field: Literal[
@@ -541,6 +546,7 @@ Rule = Annotated[
     | EventMatchRule
     | CalendarAtRule
     | DailyWindowRule
+    | SolarRule
     | SleepParameterRule
     | WakePlanRule
     | NotApplicableRule
@@ -850,6 +856,7 @@ for _model in (
     EventMatchRule,
     CalendarAtRule,
     DailyWindowRule,
+    SolarRule,
     SleepParameterRule,
     WakePlanRule,
     AbsoluteTransition,

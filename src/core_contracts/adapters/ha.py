@@ -719,7 +719,10 @@ class BridgeAdapter:
                     },
                 )
                 command_subscription = response["id"]
-            await self._result(connection, {"type": "get_config"})
+            from .. import solar
+
+            location = await self._result(connection, {"type": "get_config"})
+            solar.set_site(location)
             for event_type in ("homeassistant_started", "homeassistant_stop"):
                 await self._result(
                     connection, {"type": "subscribe_events", "event_type": event_type}

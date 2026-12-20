@@ -142,10 +142,17 @@ export function ContractParameters({ entry, value, pointer, onChange }: {
     {entry && <ObjectReadLink to={definitionHref(entry.type_id, entry.type_version) + '?tab=outputs'}>{t('a2.parameters.openRule')}</ObjectReadLink>}
   </div>;
 
+  const solar = entry?.type_id === 'day.phase' && entry.type_version === 2;
+  const segment = (name: string) => {
+    const [form, index] = name.split('_');
+    const sunriseParts = form === 'summer' ? 9 : form === 'winter' ? 3 : 7;
+    return form + (Number(index) < sunriseParts ? 'Day' : 'Night');
+  };
   const groups = new Map<string, Parameter[]>();
   for (const item of items) groups.set(item.group, [...(groups.get(item.group) ?? []), item]);
   return <div className="space-y-4">
     {onChange && <p className="text-xs text-muted">{t('alpha8.parameters.draftHint')}</p>}
+    {solar && onChange && <Button onClick={() => onChange({})}>{t('solar.reset')}</Button>}
     {[...groups].map(([group, rows]) => <section key={group}>
       {group && <h4 className="mb-2 font-medium">{group}</h4>}
       <ul className="divide-y divide-line rounded-md border border-line">
@@ -153,6 +160,8 @@ export function ContractParameters({ entry, value, pointer, onChange }: {
           const fieldPointer = join(pointer, row.name);
           const stored = value[row.name];
           const current = stored === undefined ? row.standard : stored;
+          const total = solar ? items.filter(item => segment(item.name) === segment(row.name))
+            .reduce((sum, item) => sum + Number(value[item.name] ?? item.standard), 0) : 0;
           const change = onChange ? (next: Json | undefined) => onChange(setAt(value, join('', row.name), next)) : undefined;
           const unit = row.unit === 'minute_of_day' ? t('a2.parameters.clockUnit') : row.unit;
           return <li key={row.name} className="space-y-2 p-3">
@@ -160,6 +169,9 @@ export function ContractParameters({ entry, value, pointer, onChange }: {
               <div className="min-w-0 flex-1"><ParameterControl parameter={row} root={root} value={current} pointer={fieldPointer} change={change} /></div>
               {row.description && <Tip label={row.description}><span tabIndex={0} aria-label={t('a2.parameters.help', { name: row.label })} className="inline-flex rounded p-1"><Info size={16} aria-hidden="true" /></span></Tip>}
             </div>
+            {solar && (Number(current) > 0 && total > 0
+              ? <p>{t('solar.share', { value: formatNumber(Number(current) * 100 / total) })}</p>
+              : <p role="alert">{t('solar.positive')}</p>)}
             <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
               {unit && <div><dt className="inline">{t('a2.parameters.unit')}</dt>{' '}<dd className="inline">{unit}</dd></div>}
               <div><dt className="inline">{t('a2.parameters.default')}</dt>{' '}<dd className="inline">{row.standard === undefined ? t('a2.parameters.noDefault') : parameterValue(row, row.standard)}</dd></div>

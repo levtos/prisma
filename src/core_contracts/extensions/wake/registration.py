@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from core_contracts import declarative_models as dm
 from core_contracts import slots
+from core_contracts.extensions.wake import phases as phases
 from core_contracts.extensions.wake.day import check_day, evaluate_day
 from core_contracts.extensions.wake.legacy import WakeSettings as LegacySettings
 from core_contracts.extensions.wake.operator import build_plan, local_start, manual_target

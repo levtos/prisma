@@ -1,0 +1,487 @@
+[
+  {
+    "type_id": "day.phase",
+    "type_version": 2,
+    "display_name": "Tagesphase M9.2",
+    "language_version": 6,
+    "inputs": [
+      {
+        "name": "rising_yesterday",
+        "schema": {
+          "required": false,
+          "physical_state": false,
+          "type": "timestamp"
+        }
+      },
+      {
+        "name": "rising_today",
+        "schema": {
+          "required": false,
+          "physical_state": false,
+          "type": "timestamp"
+        }
+      },
+      {
+        "name": "rising_tomorrow",
+        "schema": {
+          "required": false,
+          "physical_state": false,
+          "type": "timestamp"
+        }
+      },
+      {
+        "name": "setting_yesterday",
+        "schema": {
+          "required": false,
+          "physical_state": false,
+          "type": "timestamp"
+        }
+      },
+      {
+        "name": "setting_today",
+        "schema": {
+          "required": false,
+          "physical_state": false,
+          "type": "timestamp"
+        }
+      },
+      {
+        "name": "setting_tomorrow",
+        "schema": {
+          "required": false,
+          "physical_state": false,
+          "type": "timestamp"
+        }
+      }
+    ],
+    "schema": {
+      "fields": {
+        "value": {
+          "required": true,
+          "physical_state": false,
+          "type": "text"
+        },
+        "main": {
+          "required": true,
+          "physical_state": false,
+          "type": "text"
+        },
+        "operating_day": {
+          "required": true,
+          "physical_state": false,
+          "type": "text"
+        },
+        "start": {
+          "required": true,
+          "physical_state": false,
+          "type": "timestamp"
+        },
+        "end": {
+          "required": true,
+          "physical_state": false,
+          "type": "timestamp"
+        },
+        "wake_limits": {
+          "required": true,
+          "physical_state": false,
+          "type": "object"
+        }
+      },
+      "available_projection": [
+        "value",
+        "main",
+        "operating_day",
+        "start",
+        "end"
+      ]
+    },
+    "outputs": {
+      "value": {
+        "op": "solar_phase",
+        "field": "value"
+      },
+      "main": {
+        "op": "solar_phase",
+        "field": "main"
+      },
+      "operating_day": {
+        "op": "solar_phase",
+        "field": "operating_day"
+      },
+      "start": {
+        "op": "solar_phase",
+        "field": "start"
+      },
+      "end": {
+        "op": "solar_phase",
+        "field": "end"
+      },
+      "wake_limits": {
+        "op": "solar_phase",
+        "field": "wake_limits"
+      }
+    },
+    "parameter_schema": {
+      "summer_0": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Sommer · Frühmorgen",
+        "minimum": 0,
+        "default": 110
+      },
+      "summer_1": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Sommer · Morgen",
+        "minimum": 0,
+        "default": 111
+      },
+      "summer_2": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Sommer · Spätmorgen",
+        "minimum": 0,
+        "default": 110
+      },
+      "summer_3": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Sommer · Vormittag",
+        "minimum": 0,
+        "default": 111
+      },
+      "summer_4": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Sommer · Mittag",
+        "minimum": 0,
+        "default": 126
+      },
+      "summer_5": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Sommer · Nachmittag",
+        "minimum": 0,
+        "default": 142
+      },
+      "summer_6": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Sommer · später Nachmittag",
+        "minimum": 0,
+        "default": 72
+      },
+      "summer_7": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Sommer · früher Abend",
+        "minimum": 0,
+        "default": 71
+      },
+      "summer_8": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Sommer · Abend",
+        "minimum": 0,
+        "default": 142
+      },
+      "summer_9": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Sommer · Spätabend",
+        "minimum": 0,
+        "default": 89
+      },
+      "summer_10": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Sommer · frühe Nacht",
+        "minimum": 0,
+        "default": 89
+      },
+      "summer_11": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Sommer · Nacht",
+        "minimum": 0,
+        "default": 267
+      },
+      "transition_0": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Übergang · Morgen",
+        "minimum": 0,
+        "default": 1
+      },
+      "transition_1": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Übergang · Spätmorgen",
+        "minimum": 0,
+        "default": 1
+      },
+      "transition_2": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Übergang · Vormittag",
+        "minimum": 0,
+        "default": 1
+      },
+      "transition_3": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Übergang · Mittag",
+        "minimum": 0,
+        "default": 1.2
+      },
+      "transition_4": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Übergang · Nachmittag",
+        "minimum": 0,
+        "default": 1.4
+      },
+      "transition_5": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Übergang · später Nachmittag",
+        "minimum": 0,
+        "default": 0.7
+      },
+      "transition_6": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Übergang · früher Abend",
+        "minimum": 0,
+        "default": 0.7
+      },
+      "transition_7": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Übergang · Abend",
+        "minimum": 0,
+        "default": 1
+      },
+      "transition_8": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Übergang · Spätabend",
+        "minimum": 0,
+        "default": 1
+      },
+      "transition_9": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Übergang · frühe Nacht",
+        "minimum": 0,
+        "default": 1
+      },
+      "transition_10": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Übergang · Nacht",
+        "minimum": 0,
+        "default": 2.6
+      },
+      "transition_11": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Übergang · Frühmorgen",
+        "minimum": 0,
+        "default": 1.4
+      },
+      "winter_0": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Winter · Vormittag",
+        "minimum": 0,
+        "default": 188
+      },
+      "winter_1": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Winter · Mittag",
+        "minimum": 0,
+        "default": 126
+      },
+      "winter_2": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Winter · Nachmittag",
+        "minimum": 0,
+        "default": 157
+      },
+      "winter_3": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Winter · später Nachmittag",
+        "minimum": 0,
+        "default": 54
+      },
+      "winter_4": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Winter · früher Abend",
+        "minimum": 0,
+        "default": 54
+      },
+      "winter_5": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Winter · Abend",
+        "minimum": 0,
+        "default": 108
+      },
+      "winter_6": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Winter · Spätabend",
+        "minimum": 0,
+        "default": 107
+      },
+      "winter_7": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Winter · frühe Nacht",
+        "minimum": 0,
+        "default": 108
+      },
+      "winter_8": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Winter · Nacht",
+        "minimum": 0,
+        "default": 354
+      },
+      "winter_9": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Winter · Frühmorgen",
+        "minimum": 0,
+        "default": 61
+      },
+      "winter_10": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Winter · Morgen",
+        "minimum": 0,
+        "default": 61
+      },
+      "winter_11": {
+        "schema": {
+          "required": true,
+          "physical_state": false,
+          "type": "number"
+        },
+        "label": "Winter · Spätmorgen",
+        "minimum": 0,
+        "default": 62
+      }
+    }
+  }
+]
