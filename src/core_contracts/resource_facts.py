@@ -8,6 +8,7 @@ from pydantic import Field, model_validator
 from . import declarative_models as dm
 from . import motion, slots
 from .clock import berlin_zone
+from .media_lead import lead
 from .model import Model, checksum
 from .quality import FieldValue, ReasonCode, derive, unknown
 
@@ -252,9 +253,10 @@ def darkness(ev: Any) -> dict[str, FieldValue]:
 
 
 HANDLERS = {
-    "presence.hallway":motion.hallway,
-    "activity.homeoffice":motion.homeoffice,
-    "activity.work_light":motion.work_light,
+    "media.lead_device": lead,
+    "presence.hallway": motion.hallway,
+    "activity.homeoffice": motion.homeoffice,
+    "activity.work_light": motion.work_light,
     "resource.light": resource,
     "resource.cover": resource,
     "light.group": group,

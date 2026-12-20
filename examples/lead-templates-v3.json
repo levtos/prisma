@@ -1,0 +1,241 @@
+[
+  {
+    "type_id": "media.lead_device",
+    "type_version": 3,
+    "display_name": "Führendes Mediengerät",
+    "language_version": 6,
+    "inputs": [
+      {
+        "name": "tv_power",
+        "schema": {
+          "type": "bool",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "device",
+        "schema": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "appletv",
+        "schema": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "appletv_title",
+        "schema": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "tv",
+        "schema": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "tv_title",
+        "schema": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "ps5",
+        "schema": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "ps5_title",
+        "schema": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "nintendo",
+        "schema": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "nintendo_title",
+        "schema": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "pc",
+        "schema": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "pc_title",
+        "schema": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "homepods",
+        "schema": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "homepods_title",
+        "schema": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      }
+    ],
+    "schema": {
+      "fields": {
+        "value": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "playback": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "paused": {
+          "type": "bool",
+          "physical_state": false,
+          "required": false
+        },
+        "session_id": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "title_key": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "appletv": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "tv": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "ps5": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "nintendo": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "pc": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "homepods": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      "available_projection": [
+        "value",
+        "playback",
+        "paused",
+        "session_id",
+        "title_key",
+        "appletv",
+        "tv",
+        "ps5",
+        "nintendo",
+        "pc",
+        "homepods"
+      ]
+    },
+    "outputs": {
+      "value": {
+        "op": "resource_fact",
+        "field": "value"
+      },
+      "playback": {
+        "op": "resource_fact",
+        "field": "playback"
+      },
+      "paused": {
+        "op": "resource_fact",
+        "field": "paused"
+      },
+      "session_id": {
+        "op": "resource_fact",
+        "field": "session_id"
+      },
+      "title_key": {
+        "op": "resource_fact",
+        "field": "title_key"
+      },
+      "appletv": {
+        "op": "resource_fact",
+        "field": "appletv"
+      },
+      "tv": {
+        "op": "resource_fact",
+        "field": "tv"
+      },
+      "ps5": {
+        "op": "resource_fact",
+        "field": "ps5"
+      },
+      "nintendo": {
+        "op": "resource_fact",
+        "field": "nintendo"
+      },
+      "pc": {
+        "op": "resource_fact",
+        "field": "pc"
+      },
+      "homepods": {
+        "op": "resource_fact",
+        "field": "homepods"
+      }
+    },
+    "parameter_schema": {}
+  }
+]
