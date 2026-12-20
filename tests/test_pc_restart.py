@@ -1,10 +1,28 @@
 """Exercise the actual PC fusion and sleep machine on both sides of restore."""
 
+import pytest
+
 from core_contracts.runtime import Runtime
 from core_contracts.testing.contract_types import type_registry
 
 from .conftest import activate
 from .test_beta_media import configuration, field, observe, sleep_command, sleep_config
+
+
+@pytest.mark.parametrize(
+    ("branch", "reason"),
+    [("host", "host_valid"), ("grace", "host_held"), ("watts", "host_unavailable")],
+)
+async def test_selected_branch(runtime, config, branch, reason):
+    doc = configuration(config, "device.pc_state")
+    await activate(runtime, doc)
+    await observe(runtime, "watts", 160)
+    if branch != "watts":
+        await observe(runtime, "host", False)
+    if branch != "host":
+        await observe(runtime, "host", None)
+    choice = field(runtime, contract=doc["contracts"][0]["contract_id"])["attribution"]
+    assert (choice["branch"], choice["branch_reason"]) == (branch, reason)
 
 
 async def test_restart_rearms_pc_and_sleep(runtime, config):

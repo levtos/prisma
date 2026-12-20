@@ -976,7 +976,14 @@ class Evaluation:
                     "watts" if selected[0] == 1 else "grace" if args[0].status == "held" else "host"
                 )
                 attribution = (result.attribution or Attribution()).model_copy(
-                    update={"branch": branch}
+                    update={
+                        "branch": branch,
+                        "branch_reason": {
+                            "host": "host_valid",
+                            "watts": "host_unavailable",
+                            "grace": "host_held",
+                        }[branch],
+                    }
                 )
                 result = result.model_copy(update={"attribution": attribution})
             return result

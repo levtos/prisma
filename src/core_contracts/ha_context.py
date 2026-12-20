@@ -21,6 +21,9 @@ class HAContext(Model):
 
 
 class Attribution(Model):
+    branch_reason: Literal["host_valid", "host_unavailable", "host_held"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     branch: Literal["host", "watts", "grace"] | None = Field(
         default=None, exclude_if=lambda value: value is None
     )

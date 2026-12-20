@@ -24,6 +24,7 @@ export function CurrentValues({ envelope, fields, config, inputs = {}, names = {
       <span className="inline-flex items-center gap-1">{t('a2.read.fieldStatus', { status: (FIELD_STATUS[field.status] ?? FIELD_STATUS.unknown).label })}<InlineHelp text={(FIELD_STATUS[field.status] ?? FIELD_STATUS.unknown).hint} /></span>
       <span className="inline-flex items-center gap-1">{t('a2.read.quality', { quality: (QUALITY[field.quality] ?? QUALITY.degraded).label })}<InlineHelp text={t('a2.help.quality')} /></span>
       <span>{t(field.status === 'not_applicable' ? 'a2.read.notApplicable' : present(field) ? 'a2.read.applicable' : 'a2.read.applicabilityUnknown')}</span>
+      {field.attribution?.branch && <span>{t('pc.branch.' + field.attribution.branch)}</span>}
       {empty(field) && <InlineHelp text={t('a2.read.emptyHelp')} />}
     </div>
     {str(asObject(asObject(schema?.legend)[String(field.value)]).description) && <p className="mt-1 text-sm text-muted">{str(asObject(asObject(schema?.legend)[String(field.value)]).description)}</p>}

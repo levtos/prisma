@@ -58,7 +58,7 @@ export interface FieldValue {
   valid_from?: string | null;
   valid_until?: string | null;
   plausibility?: 'unchecked' | 'plausible' | 'suspicious';
-  attribution?: { kind: 'known_automatic' | 'known_user' | 'unknown'; basis: string; matched_context_id?: string | null };
+  attribution?: { kind: 'known_automatic' | 'known_user' | 'unknown'; basis: string; matched_context_id?: string | null; branch?: 'host' | 'watts' | 'grace' };
   configuration?: { complete: boolean; hints: { code: string; message: string }[] };
   status: FieldStatus;
   value: Json;
