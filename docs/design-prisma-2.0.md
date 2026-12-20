@@ -322,3 +322,59 @@ Nach 6. `extensions/`, `declarative.py`, `wiring.py`, `tests/equivalence/` und `
 ### 8 · Betrieb (L plus Beobachtung)
 
 Nach 7. `tests/load/` und `docs/operations.md` um Messläufe, Wiederherstellung, Versionswechsel und datensparsame Tagesberichte erweitern. Je Issue aus Lastenheft §10 Zuständigkeit, Fall, Commit, Lauf, Ergebnis und offene Fremdanteile festhalten. Technischer Abschluss nach Stabilitäts- und Korrektheitsnachweisen aus §7. Sechs Monate erst nach gesonderter Betriebsfreigabe beobachten.
+
+## 7. Teststrategie und Freigabe
+
+### 161 einzeln adressierbare Nachweise
+
+`tests/fixtures/extensions/<kind>/<case>` enthält Fassungen, Eingaben, Uhr, erwarteten Pfad und Gegenfall. Der Sammler erzeugt das kartesische Produkt folgender Zeilen mit N1 bis N7. Pro Zelle eine eindeutige ID, Commit, Image, Testlauf, erwartetes und tatsächliches Ergebnis sowie bereinigter Beleg. Menge gegen feste Sollmenge prüfen. Fehlende, doppelte, übersprungene oder nur teilweise bestandene Zellen gesondert ausweisen.
+
+| Gruppe | Zeilen und jeweiliger Prüfstein |
+|---|---|
+| Bauplan | contract_blueprint – 24 Phasen aus §3 |
+| Eingänge | device_profile – mehrdeutige Rolle, manual_input – abgelaufene Vorgabe, data_list – doppelter Eintrag, transform – Minuten in Sekunden, plausibility – Sprung kann Güte nur senken |
+| Rechnen | calculation – Taupunkt, formula – Einheitenfehler, lookup – Randpunkt, aggregate – entscheidendes Nein mit Lücke, selection – Vorrang trotz Nein |
+| Zeit | pattern – doppelter Tastendruck, timer – unterbrochene Dauer, calendar – gleichzeitige Anlässe, state_machine – konkurrierende Frist, window – Mindestabdeckung, accumulator – doppelte Ereignisnummer |
+| Einrichtung | template – zweite Belegung, setup_check – fehlende Pflichtrolle, output_profile – unbekannter Auswahlwert |
+| Diagnose und Umzug | problem – fehlende Meldung, view – gespeicherte Trefferliste, migration – Stunden in Minuten und zurück |
+
+1. **N1** Im Bauplan und über Vorlage im Vertrag einsetzen. Für den Bauplan selbst einen Vertrag bilden. Sicht an Diagnose und Umzug an Wechsel binden.
+2. **N2** Version, aufgelöste Eingänge, Weg, Ergebnis und Ablehnung erklären. Aufbau, Treffer- oder Änderungsliste als fachliches Ergebnis vergleichen.
+3. **N3** Über die erzeugte App-Maske anlegen, bearbeiten, probieren und wechseln. Ohne Hilfe keine Freigabe.
+4. **N4** Jeweils vollständig per CLI und MCP finden, lesen, anlegen, ändern, prüfen, aktivieren und zurücknehmen. Gleiche Wirkung und gleiche Verweigerung nachweisen.
+5. **N5** Alle Beispiele automatisch vor Wechsel ausführen. Absichtlich falsche Erwartung sperrt ohne Wirkung.
+6. **N6** Zwei parallele Fassungen und gezielter Wechsel v3 → v1 → v2. Abgewählte Nutzer unverändert.
+7. **N7** Export und Import in leeren sowie kollidierenden Bestand. Identische Wiedereinfuhr unschädlich, abweichender Inhalt blockiert. Mit anderen Bindungen Bedeutung vergleichen.
+
+Damit 22 × 7 plus 7 für den Bauplan. Das Transportpaket zählt nicht mit.
+
+### Querschnittstests
+
+- Fünf Status `valid`, `held`, `unknown`, `unresolved`, `not_applicable` gegen Wert, Beleg, Alter, Güte und Grund prüfen. Falsch und Zahl null bleiben Werte. Gehalten bis ausschließlich `held_until`, Höchstalter erst bei Überschreitung verletzt. Teilbeleg, Vorrang, Konflikt und fehlende Kalenderdaten gegen belegte leere Liste prüfen.
+- Prüfuhr mit Fenstern [Beginn, Ende), Ereignis vor gleichzeitiger Frist, doppelter Nachricht, überholter Generation und Neustart. Ortszeit Europe/Berlin mit Frühjahrslücke (automatisch nächster gültiger Zeitpunkt), doppelter Stunde (erstes Vorkommen), manueller Ablehnung bzw. eindeutiger Auswahl, Schaltjahr, Monats- und Jahresende.
+- T14 als Entscheidungstabelle mit unverändertem Ja/Nein-Bereich, unbekanntem HA-Leser, veralteter SDK-Meldung, Verlaufslücke und zusätzlichem Testfehler prüfen. Planwechsel, falsche Rolle, Widerruf, Rotation, Sperre, Schutz nach Vorschau, gemischte Gruppe, parallele Nummer 20 und 21, Rücknahme, Neustart, Probe bei vollem Limit und Abbruch beiderseits des Commit prüfen.
+- UX an beiden Einstiegen bei 360, 768 und 1280 × 720 einschließlich schmalem HA-Rahmen. Alle Seiten und Dialoge aus UX §12 mit langen Namen und Bildschirmtastatur aufnehmen. Kein seitliches Scrollen der Seite oder Mauszwang. iPhone-Prüfung durch Benni in HA-App und Browser gesondert dokumentieren. Moderiert aus Sicht einer zehnjährigen Person ohne Vorsagen Phase erklären, Grenze testen, fehlende Quelle korrigieren, Verträge unterscheiden, Probe vom Wechsel unterscheiden und zurücknehmen.
+
+### Drei Abnahmen auf demselben unveränderten Image
+
+Jeweils vorbereitete Datei, vorhandene Quellen, kein Zieleinsatz. Von „Datei wählen“ über Zuordnung, Probe, Vorschau, Freigabe und Aktivierung bis zur ersten erklärten Antwort messen. Kein Kern- oder Frontendbau dazwischen.
+
+1. §6 Paket 1 einschließlich selbsttätiger Grenze und geschütztem Versuch, den alten Bereich zu überschreiben.
+2. Zusätzlicher Medienzustand mit synthetischen Eingängen. Entscheidende Quellen, Güte und Fassung zeigen. Einen entscheidenden Eingang entfernen und Ausfall erklären. Bestehende Antworten bleiben gleich.
+3. Python-Taupunktwerkzeug erst ohne Nutzer, dann im Bauplan wählen. Eingänge, Einheit, Fassung und Ergebnis zeigen. Fehlerprobe isoliert, unabhängige Antworten laufen weiter.
+
+Ziel je zehn Minuten. Zusätzlich zehn Durchläufe, je fünf YAML und Python, mindestens fünf allein in der App. Ziel neun von zehn in zehn Minuten, einfache Vorlagen fünf Minuten. Wartezeiten und Ausreißer begründen, Entwicklung separat messen.
+
+### Gleichheit vor Ablösung
+
+Für Rechner, Ressourcen, Gruppen, Raumhelligkeit, Flur, Arbeitslicht, Medien, Tagesphase, Kalender und Schlaf jeden festen Zweig aus 1.3.0 einem Ersatz und Rückweg zuordnen. Originalstand und Kandidat getrennt aus demselben Ausgangszustand mit identischer Uhr, Eingangsfolge und Neustartpunkten ausführen. Bestandstests **und** aufgezeichnete echte Fälle im geschützten Vergleich, niemals private Inhalte in GitHub. Nach jedem Schritt Werte, Qualität, Gründe, Herkunft, Zustand, Fristen, Reihenfolge und Wiederanlauf exakt vergleichen. Keine Toleranz oder weggefilterten Unterschiede. Fehlende Fälle oder Abweichung sperren diesen Ersatz. Nur ein Erzeuger veröffentlicht. Geschützter Wechsel, festen Zweig abschalten, Rückweg über gleichwertige Bauplanfassung prüfen.
+
+### Last und langer Betrieb
+
+Kleinbestand, 1000 Fassungen mit 500 Verträgen und 2000 mit 1000 vergleichen. Je 100 gleiche lokale Änderungen an einem Werkzeug mit einem Verbraucher, höchstens zehn Folgewerte und kleine Beispiele. Direkte und indirekte Nutzer, gelesene Zeilen, Kopien und Schreiberzeit erfassen. Gleicher Ausschnitt darf im Schreiber nicht mit dem Bestand wachsen. Gesondert alle Nutzer wechseln. Ziel für 95 von 100 Läufen bis bedienbarer Liste zwei Sekunden, bis Speicherquittung unter einer Sekunde, vollständige Vorschau fünf Sekunden, Umschalten ab Bestätigung zwei Sekunden. Zusätzlicher App-Start höchstens fünf Sekunden. Lange Wiederholungen getrennt mit Fortschritt und Abbruch messen.
+
+Mit und ohne Probe im gleichen Testhaushalt Kaltstart, Schwall, langsame Datenbank, Verbindungsverlust, volles Laufwerk, klemmendes Werkzeug, Import bei Fristablauf, Update und Wiederherstellung fahren. Austauschbare Messung alle zwei Sekunden, Mindestabstand zehn Sekunden. Erste sofort, dann jüngste am festen Termin ohne Verschiebung. Zähler und Ereignisse vollständig geordnet oder sichtbare Lücke. Warteschlangen, Schreiberwartezeit, größte Fristverspätung, Prozessspitzen, HA-Reaktionszeit und Ausfälle erfassen. Bei gefährdeter HA-Reserve Last zuerst stoppen.
+
+Mindestens sieben Tage Dauerlast und ein beschleunigtes Kalenderjahr mit Lücken und Neustarts. Danach sechs echte Monate ab Betriebsfreigabe, keine Wartefrist für Veröffentlichung. Täglich Bereitschaft, Fehler je Ausführer, Neustarts, Datenlücken, Speichertrend, Warteschlangen, Fristen, Wiederholungen und Rückwege zusammenfassen. Werkzeug-, Eingangs-, HA- und Prisma-Fehler trennen. Korrekt isolierte Fehlerprobe zählt als Erfolg. Fehlende Zeit bleibt offen. Unerwartete Fehlfunktion beendet den Nachweis für diesen Stand. Nach Korrektur oder Kernwechsel neu beginnen, regulärer fehlerfreier Werkzeugwechsel unterbricht den Kernnachweis nicht.
+
+**Nur Korrektheit und Stabilität sperren.** Fehlende Pflichtfunktion, verletzte Isolation oder Rechte, blockiertes HA, unkontrolliertes Wachstum, verlorene Bestätigung, doppelte Aktion oder falsche Frische sperren die Freigabe. Verfehlte Zeit-, Größen- und Quotenziele untersuchen und berichten.
