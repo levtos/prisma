@@ -21,6 +21,12 @@ class HAContext(Model):
 
 
 class Attribution(Model):
+    branch_reason: Literal["host_valid", "host_unavailable", "host_held"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    branch: Literal["host", "watts", "grace"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     kind: Literal["known_automatic", "known_user", "unknown"] = "unknown"
     basis: Literal["registered_context", "ha_run", "interactive", "unknown"] = "unknown"
     matched_context_id: str | None = Field(default=None, max_length=128)

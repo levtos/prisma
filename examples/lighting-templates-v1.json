@@ -1,0 +1,947 @@
+[
+  {
+    "type_id": "resource.light",
+    "type_version": 1,
+    "display_name": "Lampe",
+    "language_version": 6,
+    "inputs": [
+      {
+        "name": "power",
+        "schema": {
+          "type": "bool",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "brightness",
+        "schema": {
+          "type": "number",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "color_mode",
+        "schema": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "kelvin",
+        "schema": {
+          "type": "number",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "color",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "modes",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "minimum_kelvin",
+        "schema": {
+          "type": "number",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "maximum_kelvin",
+        "schema": {
+          "type": "number",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "transition",
+        "schema": {
+          "type": "bool",
+          "physical_state": false,
+          "required": false
+        }
+      }
+    ],
+    "schema": {
+      "fields": {
+        "value": {
+          "type": "bool",
+          "physical_state": false,
+          "required": false
+        },
+        "origin": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "producer_id": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "observation_id": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "observed_at": {
+          "type": "timestamp",
+          "physical_state": false,
+          "required": false
+        },
+        "binding_revision": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "resource_id": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "reachable": {
+          "type": "bool",
+          "physical_state": false,
+          "required": false
+        },
+        "snapshot": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      "available_projection": [
+        "value",
+        "origin",
+        "producer_id",
+        "observation_id",
+        "observed_at",
+        "binding_revision",
+        "reachable"
+      ]
+    },
+    "outputs": {
+      "value": {
+        "op": "resource_fact",
+        "field": "value"
+      },
+      "origin": {
+        "op": "resource_fact",
+        "field": "origin"
+      },
+      "producer_id": {
+        "op": "resource_fact",
+        "field": "producer_id"
+      },
+      "observation_id": {
+        "op": "resource_fact",
+        "field": "observation_id"
+      },
+      "observed_at": {
+        "op": "resource_fact",
+        "field": "observed_at"
+      },
+      "binding_revision": {
+        "op": "resource_fact",
+        "field": "binding_revision"
+      },
+      "resource_id": {
+        "op": "resource_fact",
+        "field": "resource_id"
+      },
+      "reachable": {
+        "op": "resource_fact",
+        "field": "reachable"
+      },
+      "snapshot": {
+        "op": "resource_fact",
+        "field": "snapshot"
+      }
+    },
+    "parameter_schema": {}
+  },
+  {
+    "type_id": "resource.cover",
+    "type_version": 1,
+    "display_name": "Rollo",
+    "language_version": 6,
+    "inputs": [
+      {
+        "name": "position",
+        "schema": {
+          "type": "number",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "movement",
+        "schema": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "ready",
+        "schema": {
+          "type": "bool",
+          "physical_state": false,
+          "required": false
+        }
+      }
+    ],
+    "schema": {
+      "fields": {
+        "value": {
+          "type": "number",
+          "physical_state": false,
+          "required": false
+        },
+        "origin": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "producer_id": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "observation_id": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "observed_at": {
+          "type": "timestamp",
+          "physical_state": false,
+          "required": false
+        },
+        "binding_revision": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "resource_id": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "reachable": {
+          "type": "bool",
+          "physical_state": false,
+          "required": false
+        },
+        "snapshot": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      "available_projection": [
+        "value",
+        "origin",
+        "producer_id",
+        "observation_id",
+        "observed_at",
+        "binding_revision",
+        "reachable"
+      ]
+    },
+    "outputs": {
+      "value": {
+        "op": "resource_fact",
+        "field": "value"
+      },
+      "origin": {
+        "op": "resource_fact",
+        "field": "origin"
+      },
+      "producer_id": {
+        "op": "resource_fact",
+        "field": "producer_id"
+      },
+      "observation_id": {
+        "op": "resource_fact",
+        "field": "observation_id"
+      },
+      "observed_at": {
+        "op": "resource_fact",
+        "field": "observed_at"
+      },
+      "binding_revision": {
+        "op": "resource_fact",
+        "field": "binding_revision"
+      },
+      "resource_id": {
+        "op": "resource_fact",
+        "field": "resource_id"
+      },
+      "reachable": {
+        "op": "resource_fact",
+        "field": "reachable"
+      },
+      "snapshot": {
+        "op": "resource_fact",
+        "field": "snapshot"
+      }
+    },
+    "parameter_schema": {}
+  },
+  {
+    "type_id": "light.group",
+    "type_version": 1,
+    "display_name": "Lichtgruppe",
+    "language_version": 6,
+    "inputs": [
+      {
+        "name": "member_1",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_2",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_3",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_4",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_5",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_6",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_7",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_8",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_9",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_10",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_11",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_12",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_13",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_14",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_15",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_16",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_17",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_18",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_19",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_20",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_21",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_22",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_23",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_24",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_25",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_26",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_27",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_28",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_29",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_30",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_31",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "member_32",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      }
+    ],
+    "schema": {
+      "fields": {
+        "value": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "reachability": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "members": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      "available_projection": [
+        "value",
+        "reachability"
+      ]
+    },
+    "outputs": {
+      "value": {
+        "op": "resource_fact",
+        "field": "value"
+      },
+      "reachability": {
+        "op": "resource_fact",
+        "field": "reachability"
+      },
+      "members": {
+        "op": "resource_fact",
+        "field": "members"
+      }
+    },
+    "parameter_schema": {}
+  },
+  {
+    "type_id": "room.dark",
+    "type_version": 1,
+    "display_name": "Raum dunkel",
+    "language_version": 6,
+    "inputs": [
+      {
+        "name": "primary",
+        "schema": {
+          "type": "number",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "secondary",
+        "schema": {
+          "type": "number",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "outdoor",
+        "schema": {
+          "type": "number",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_1",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_2",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_3",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_4",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_5",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_6",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_7",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_8",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_9",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_10",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_11",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_12",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_13",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_14",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_15",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_16",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_17",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_18",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_19",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_20",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_21",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_22",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_23",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_24",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_25",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_26",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_27",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_28",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_29",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_30",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_31",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_32",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      }
+    ],
+    "schema": {
+      "fields": {
+        "value": {
+          "type": "bool",
+          "physical_state": false,
+          "required": false
+        },
+        "lux": {
+          "type": "number",
+          "physical_state": false,
+          "required": false
+        },
+        "reason": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      "available_projection": [
+        "value",
+        "lux",
+        "reason"
+      ]
+    },
+    "outputs": {
+      "value": {
+        "op": "resource_fact",
+        "field": "value"
+      },
+      "lux": {
+        "op": "resource_fact",
+        "field": "lux"
+      },
+      "reason": {
+        "op": "resource_fact",
+        "field": "reason"
+      }
+    },
+    "parameter_schema": {
+      "measurement": {
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": true
+        },
+        "structured_schema": "room_lux_v1",
+        "label": "Messquellen und Lampenbeiträge"
+      }
+    }
+  }
+]

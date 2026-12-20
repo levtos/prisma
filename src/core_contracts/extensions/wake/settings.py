@@ -5,6 +5,7 @@ from datetime import date
 from typing import Any, Literal, Self
 
 from pydantic import Field, field_validator, model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from core_contracts.extensions.wake import wake_config as config
 from core_contracts.extensions.wake import wake_planning as planning
@@ -24,7 +25,14 @@ class Profile(Model):
     _time = field_validator("wake_time")(time_text)
 
 
+DayKind = Literal["absent", "sick", "vacation", "holiday", "weekend", "workday"]
+
+
 class PlanningRule(Model):
+    # Keep the published v1/v2 schema and machine fingerprints stable.
+    day_kinds: SkipJsonSchema[tuple[DayKind, ...] | None] = Field(
+        default=None, min_length=1, max_length=6, exclude_if=lambda value: value is None
+    )
     id: str = Field(min_length=1, max_length=64)
     name: str = Field(min_length=1, max_length=64)
     priority: int = Field(default=100, strict=True)
@@ -136,6 +144,33 @@ class WakeSettings(PlanningSettings):
     vacation_pattern: list[str] = Field(
         default_factory=lambda: ["*Urlaub*", "*Krank*"], max_length=128
     )
+    sick_pattern: SkipJsonSchema[list[str] | None] = Field(
+        default=None, max_length=128, exclude_if=lambda v: v is None
+    )
+    absent_pattern: SkipJsonSchema[list[str]] = Field(
+        default_factory=list, max_length=128, exclude_if=lambda v: not v
+    )
+
+    def lists(self) -> dict[str, list[str]]:
+        if self.sick_pattern is not None:
+            return {
+                "absent": self.absent_pattern,
+                "sick": self.sick_pattern,
+                "vacation": self.vacation_pattern,
+            }
+        return {
+            "absent": self.absent_pattern,
+            "sick": [p for p in self.vacation_pattern if p.casefold() == "*krank*"],
+            "vacation": [p for p in self.vacation_pattern if p.casefold() != "*krank*"],
+        }
+
+    @field_validator("sick_pattern", "absent_pattern", mode="before")
+    @classmethod
+    def additional_patterns(cls, value: object) -> list[str] | None:
+        if value is None:
+            return None
+        return cls.normalize_patterns(value)
+
     before_workday: str = "23:00"
     before_free_day: str = "00:00"
     button_sources: dict[str, list[str]] = Field(
@@ -181,3 +216,12 @@ class WakeSettings(PlanningSettings):
                 raise ValueError("invalid_pattern")
             unique.setdefault(item.strip().casefold(), item.strip())
         return list(unique.values())
+
+
+class PhasePlanningRule(PlanningRule):
+    day_kinds: tuple[DayKind, ...] | None = Field(default=None, min_length=1, max_length=6)
+
+
+class PhaseWakeSettings(WakeSettings):
+    rules: tuple[PhasePlanningRule, ...] = Field(default=(), max_length=128)
+    wake_floor: SkipJsonSchema[str] = Field(default="05:35", exclude=True)

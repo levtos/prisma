@@ -5,7 +5,12 @@ from typing import Any
 
 from core_contracts import declarative_models as dm
 from core_contracts.calendar_coverage import missing_coverage
-from core_contracts.extensions.wake.operator import ZONE, calendar_events, day_context_at
+from core_contracts.extensions.wake.operator import (
+    ZONE,
+    calendar_events,
+    day_context_at,
+    day_reasons,
+)
 from core_contracts.extensions.wake.settings import WakeSettings
 from core_contracts.extensions.wake.wake_config import default_config
 from core_contracts.model import utc
@@ -18,10 +23,10 @@ def check_day(
     required = {
         "context": ("date", "appointments", "holidays"),
         "permission": ("phase", "today_workday", "tomorrow_workday"),
-    }.get(rule.field, ())
+    }.get("context" if rule.field in ("kind", "reasons") else rule.field, ())
     if any(key not in inputs for key in required):
         raise ValueError("wake_input_required")
-    return scalar("text" if rule.field == "context" else "bool")
+    return scalar("text" if rule.field in ("context", "kind", "reasons") else "bool")
 
 
 def shared_settings(ev: Any) -> WakeSettings:
@@ -56,7 +61,7 @@ def evaluate_day(ev: Any, rule: dm.SleepParameterRule) -> FieldValue:
     now, inputs = ev.now, ev.inputs
     try:
         settings = shared_settings(ev)
-        if rule.field == "context":
+        if rule.field in ("context", "kind", "reasons"):
             deps = [inputs[k] for k in ("date", "appointments", "holidays")]
             if not all(v.usable(now) for v in deps):
                 return derive(None, deps, now)
@@ -79,18 +84,21 @@ def evaluate_day(ev: Any, rule: dm.SleepParameterRule) -> FieldValue:
                 ev.context.node.setdefault("clock_due", []).extend(
                     t.isoformat() for t in expiries if t > now
                 )
-            days = day_context_at(
-                settings,
-                calendar_events(deps[1].value, now, day, end),
-                calendar_events(deps[2].value, now, day, end),
-                day,
-                end,
-            )
-            result = derive(
-                "day_off" if day in days else "weekend" if day.weekday() >= 5 else "workday",
-                deps,
-                now,
-            )
+            appointments = calendar_events(deps[1].value, now, day, end)
+            holidays = calendar_events(deps[2].value, now, day, end)
+            if rule.field == "context":
+                days = day_context_at(settings, appointments, holidays, day, end)
+                answer = (
+                    "day_off" if day in days else "weekend" if day.weekday() >= 5 else "workday"
+                )
+            else:
+                reasons = day_reasons(settings, appointments, holidays, day)
+                answer = (
+                    next(iter(reasons))
+                    if rule.field == "kind"
+                    else "; ".join(k + "=" + ",".join(v) for k, v in reasons.items())
+                )
+            result = derive(answer, deps, now)
             if result.valid_until:
                 expiries.append(result.valid_until)
             return result.model_copy(update={"valid_until": min(expiries)})
@@ -110,14 +118,27 @@ def evaluate_day(ev: Any, rule: dm.SleepParameterRule) -> FieldValue:
         start = start_at(
             target, settings.before_workday if work.value else settings.before_free_day
         )
+        extra = []
+        if "today_kind" in inputs:
+            kind: FieldValue = inputs["today_kind" if morning else "tomorrow_kind"]
+            if not kind.usable(now):
+                return kind
+            extra.append(kind)
+            if kind.value == "absent":
+                return derive(False, [kind], now)
         if ev.context:
             for stamp in (start, utc(datetime.combine(target, time(), ZONE))):
                 if stamp > now:
                     ev.context.node.setdefault("clock_due", []).append(stamp.isoformat())
         active = now >= start and (
             not morning
-            or phase.value in {"early_night", "late_night", "early_morning", "late_evening"}
+            or phase.value
+            in (
+                {"early_night", "night", "early_morning", "late_evening"}
+                if extra
+                else {"early_night", "late_night", "early_morning", "late_evening"}
+            )
         )
-        return derive(active, [phase, work], now)
+        return derive(active, [phase, work, *extra], now)
     except ValueError, TypeError, KeyError, OverflowError:
         return unknown(ReasonCode.INVALID_VALUE, rule.field, now)

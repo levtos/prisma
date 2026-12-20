@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, create_model, model_validator
 from . import declarative_models as dm
 from . import slots
 from .engines import FORMULA_SCHEMAS, FORMULAS, FUSION, FUSION_INPUTS
+from .ha_context import Attribution
 from .instance_parameters import effective_parameters, number_slot, parameter_model
 from .model import Model
 from .multibucket import MultiBucket
@@ -964,6 +965,27 @@ class Evaluation:
                     "evidence": list(result.evidence[:64]),
                 }
             )
+            if (
+                self.definition.type_id == "device.pc_state"
+                and rule.strategy == "first_usable"
+                and len(args) == 2
+                and selected
+                and result.usable(now)
+            ):
+                branch = (
+                    "watts" if selected[0] == 1 else "grace" if args[0].status == "held" else "host"
+                )
+                attribution = (result.attribution or Attribution()).model_copy(
+                    update={
+                        "branch": branch,
+                        "branch_reason": {
+                            "host": "host_valid",
+                            "watts": "host_unavailable",
+                            "grace": "host_held",
+                        }[branch],
+                    }
+                )
+                result = result.model_copy(update={"attribution": attribution})
             return result
         assert self.context is not None
         if isinstance(rule, dm.BucketRule):

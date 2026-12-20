@@ -1,0 +1,175 @@
+[
+  {
+    "type_id": "presence.hallway",
+    "type_version": 1,
+    "display_name": "Flurbewegung",
+    "language_version": 6,
+    "inputs": [
+      {
+        "name": "motion",
+        "schema": {
+          "type": "bool",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "door",
+        "schema": {
+          "type": "bool",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "arrival",
+        "schema": {
+          "type": "bool",
+          "physical_state": false,
+          "required": false
+        }
+      }
+    ],
+    "schema": {
+      "fields": {
+        "value": {
+          "type": "bool",
+          "physical_state": false,
+          "required": false
+        },
+        "left": {
+          "type": "bool",
+          "physical_state": false,
+          "required": false
+        },
+        "changed_at": {
+          "type": "timestamp",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      "available_projection": [
+        "value",
+        "left",
+        "changed_at"
+      ]
+    },
+    "outputs": {
+      "value": {
+        "op": "resource_fact",
+        "field": "value"
+      },
+      "left": {
+        "op": "resource_fact",
+        "field": "left"
+      },
+      "changed_at": {
+        "op": "resource_fact",
+        "field": "changed_at"
+      }
+    },
+    "parameter_schema": {}
+  },
+  {
+    "type_id": "activity.homeoffice",
+    "type_version": 1,
+    "display_name": "Homeoffice",
+    "language_version": 6,
+    "inputs": [
+      {
+        "name": "signal",
+        "schema": {
+          "type": "bool",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "location",
+        "schema": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "kind",
+        "schema": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      }
+    ],
+    "schema": {
+      "fields": {
+        "value": {
+          "type": "bool",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      "available_projection": [
+        "value"
+      ]
+    },
+    "outputs": {
+      "value": {
+        "op": "resource_fact",
+        "field": "value"
+      }
+    },
+    "parameter_schema": {}
+  },
+  {
+    "type_id": "activity.work_light",
+    "type_version": 1,
+    "display_name": "Arbeitslicht",
+    "language_version": 6,
+    "inputs": [
+      {
+        "name": "button",
+        "schema": {
+          "type": "timestamp",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "location",
+        "schema": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "sleep",
+        "schema": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      }
+    ],
+    "schema": {
+      "fields": {
+        "value": {
+          "type": "bool",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      "available_projection": [
+        "value"
+      ]
+    },
+    "outputs": {
+      "value": {
+        "op": "resource_fact",
+        "field": "value"
+      }
+    },
+    "parameter_schema": {}
+  }
+]

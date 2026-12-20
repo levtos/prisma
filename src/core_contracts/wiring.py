@@ -11,6 +11,7 @@ from . import (  # noqa: F401
     portable,
     portable_stage_work,
     reconfiguration,
+    resource_facts,
     retention_ops,
     retention_work,
     revision_plan,

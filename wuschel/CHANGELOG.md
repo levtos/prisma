@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+
+- Unter Vorlagen kannst du die neuen Verträge hinzufügen. Deine bisherigen Zuordnungen bleiben erhalten.
+- Die neue Tagesphase folgt der Sonne. Du kannst die Zeit auf zwölf Phasen verteilen.
+- Der Kalender unterscheidet sechs Tagesarten. Abwesend sperrt automatisches Wecken und automatischen Vor-Schlaf. Deine Handzeit bleibt erhalten.
+- Die neue Weckplanung nutzt den Beginn des Frühmorgens. Fehlen Sonnenzeiten, erkennst du vorläufige Grenzen.
+- Du kannst Lampen gruppieren und die Helligkeit je Raum prüfen. Prisma meldet Flurbewegungen, das Verlassen der Wohnung, Homeoffice und Arbeitslicht.
+- Du siehst, welches Gerät die Wiedergabe führt und ob es pausiert. Die PC-Diagnose zeigt, welcher Eingang entschieden hat.
+
 ## 1.2.0
 
 - Du kannst die Startzeiten für den Vor-Schlaf einstellen. Eine von Hand gesetzte Weckzeit gilt auch früh am Morgen.

@@ -6,10 +6,11 @@ from uuid import uuid4
 
 from core_contracts import declarative_models as dm
 from core_contracts import slots
+from core_contracts.extensions.wake import phases as phases
 from core_contracts.extensions.wake.day import check_day, evaluate_day
 from core_contracts.extensions.wake.legacy import WakeSettings as LegacySettings
 from core_contracts.extensions.wake.operator import build_plan, local_start, manual_target
-from core_contracts.extensions.wake.settings import WakeSettings
+from core_contracts.extensions.wake.settings import PhaseWakeSettings, WakeSettings
 from core_contracts.extensions.wake.upgrade import upgrade
 from core_contracts.model import canonical, utc
 from core_contracts.quality import ReasonCode, unknown
@@ -23,6 +24,7 @@ def check(
     if not wake_declaration or wake_declaration.structured_schema not in {
         "wake_planning_v1",
         "wake_planning_v2",
+        "wake_planning_v3",
     }:
         raise ValueError("wake_settings_parameter_required")
     for name, wake_kind in (
@@ -39,9 +41,9 @@ def check(
     require(args[0], scalar("timestamp"))
     return scalar(
         "timestamp"
-        if rule.field in {"next_wake_start", "window_start", "window_end"}
+        if rule.field in {"next_wake_start", "window_start", "window_end", "floor_at"}
         else "bool"
-        if rule.field == "minimum_sleep_applied"
+        if rule.field in ("minimum_sleep_applied", "floor_provisional")
         else "text"
     )
 
@@ -68,6 +70,12 @@ def evaluate(evaluation: Any, rule: dm.WakePlanRule) -> Any:
             evaluation.inputs.get(rule.exception_input) if rule.exception_input else None,
             state.consumed_absolute if state else (),
             legacy_settings=previous,
+            limits=evaluation.inputs.get("wake_limits")
+            or (
+                unknown(ReasonCode.INPUT_ABSENT, "wake_limits", evaluation.now)
+                if any(i.name == "wake_limits" for i in evaluation.definition.inputs)
+                else None
+            ),
             catch_up=bool(not legacy and state and state.state in ("pre_sleep", "sleep")),
         )
         if state and evaluation.context and state.state in ("pre_sleep", "sleep"):
@@ -166,6 +174,7 @@ slots.RULES[dm.SleepParameterRule] = slots.Rule(
 )
 slots.PARAMETER_MODELS["wake_planning_v1"] = LegacySettings
 slots.PARAMETER_MODELS["wake_planning_v2"] = WakeSettings
+slots.PARAMETER_MODELS["wake_planning_v3"] = PhaseWakeSettings
 slots.RULES[dm.WakePlanRule] = slots.Rule(
     check=check,
     evaluate=evaluate,

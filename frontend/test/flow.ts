@@ -45,6 +45,8 @@ export function flow(user: UserEvent) {
 
   /** Builds the complete Alpha-4 example registry in the open (empty) draft, by operating controls only. */
   const buildExampleRegistry = async () => {
+    // Load the lazy module before timing DOM discovery on a cold test runner.
+    await import('@/features/sources/SourcesPage');
     // Dependencies, sources, bindings
     await go('#/sources?tab=dependencies');
     await user.click(await screen.findByRole('button', { name: "Verbindung hinzufügen" }));

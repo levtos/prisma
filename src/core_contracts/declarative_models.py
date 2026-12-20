@@ -61,9 +61,9 @@ class ParameterDefinition(DeclarativeModel):
     display: Literal["plain", "time_of_day", "duration", "weekday"] | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
-    structured_schema: Literal["wake_planning_v1", "wake_planning_v2"] | None = Field(
-        default=None, exclude_if=lambda value: value is None
-    )
+    structured_schema: (
+        Literal["wake_planning_v1", "wake_planning_v2", "wake_planning_v3", "room_lux_v1"] | None
+    ) = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def coherent(self) -> Self:
@@ -362,10 +362,26 @@ class DailyWindowRule(Model):
         return self
 
 
+class ResourceRule(Model):
+    op: Literal["resource_fact"]
+    field: Identifier
+
+
+class SolarRule(Model):
+    op: Literal["solar_phase"]
+    field: Literal["value", "main", "operating_day", "start", "end", "wake_limits"]
+
+
 class SleepParameterRule(Model):
     op: Literal["sleep_parameter"]
     field: Literal[
-        "context", "permission", "hot_water_enabled", "floor_door_enabled", "nintendo_enabled"
+        "context",
+        "kind",
+        "reasons",
+        "permission",
+        "hot_water_enabled",
+        "floor_door_enabled",
+        "nintendo_enabled",
     ]
 
 
@@ -387,6 +403,9 @@ class WakePlanRule(Model):
         "candidate_key",
         "decision",
         "minimum_sleep_applied",
+        "floor_at",
+        "floor_source",
+        "floor_provisional",
     ]
 
 
@@ -541,6 +560,8 @@ Rule = Annotated[
     | EventMatchRule
     | CalendarAtRule
     | DailyWindowRule
+    | ResourceRule
+    | SolarRule
     | SleepParameterRule
     | WakePlanRule
     | NotApplicableRule
@@ -850,6 +871,8 @@ for _model in (
     EventMatchRule,
     CalendarAtRule,
     DailyWindowRule,
+    ResourceRule,
+    SolarRule,
     SleepParameterRule,
     WakePlanRule,
     AbsoluteTransition,

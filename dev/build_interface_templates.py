@@ -10,7 +10,10 @@ ROOT = Path(__file__).parents[1]
 
 def definitions():
     latest = {}
-    for path in sorted((ROOT / "examples").glob("*-templates-v*.json")):
+    # Freeze b22's inputs. New opt-in packages must never change released imports.
+    for bundle in ("completion-v1", "media-v1", "media-v2", "presence-v1", "sleep-v1", "time-v1"):
+        name, version = bundle.split("-")
+        path = ROOT / "examples" / f"{name}-templates-{version}.json"
         for row in json.loads(path.read_text(encoding="utf-8")):
             old = latest.get(row["type_id"])
             if old is None or old["type_version"] < row["type_version"]:

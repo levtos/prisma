@@ -149,7 +149,10 @@ class Machine:
     ) -> MachineState:
         if self.definition.sleep_schedule and state.episode_active and not state.sleep_night:
             phase = inputs.get("phase")
-            if phase and phase.usable(now):
+            operating_day = inputs.get("operating_day")
+            if operating_day and operating_day.usable(now):
+                state = state.model_copy(update={"sleep_night": operating_day.value})
+            elif operating_day is None and phase and phase.usable(now):
                 local = now.astimezone(berlin_zone())
                 previous = phase.value in ("early_night", "late_night") or (
                     phase.value == "late_evening" and local.hour < 12

@@ -1,3 +1,9 @@
+import set0 from '../../../../examples/solar-templates-v2.json';
+import set1 from '../../../../examples/sleep-templates-v3.json';
+import set2 from '../../../../examples/simulation-templates-v2.json';
+import set3 from '../../../../examples/lighting-templates-v1.json';
+import set4 from '../../../../examples/activity-templates-v1.json';
+import set5 from '../../../../examples/lead-templates-v3.json';
 import { t as uiText } from '@/i18n';
 import { definitionHref, ObjectReadLink } from '@/features/authoring/ObjectReadLinks';
 import { createColumnHelper } from '@tanstack/react-table';
@@ -21,7 +27,7 @@ import { contractsUsingDefinition } from '@/features/authoring/usage';
 import { useAuthoringSource } from '@/features/authoring/useAuthoringSource';
 import { useWorkingDocument } from '@/features/authoring/WorkingDocument';
 import { DraftEditor } from '@/features/authoring/DraftEditor';
-import { isObject } from '@/lib/json';
+import { isObject, type JsonObject } from '@/lib/json';
 import { useActiveRevision, useCapabilities } from '@/lib/queries';
 import type { Registry } from '@/lib/types';
 import { ContractsTabs, NewContractDialog } from './ContractsPage';
@@ -56,6 +62,10 @@ export default function DefinitionsPage() {
   const [category, setCategory] = useState<Category>('other');
   const route = useRouteFilters(); const [categoryFilter, setCategoryFilter] = route.field<Category | ''>('category', ''); const [groupValue, setGroupValue] = route.field('group', 'none'); const group = groupValue === 'category'; const setGroup = (value: boolean) => setGroupValue(value ? 'category' : 'none');
   const [creating, setCreating] = useState<Registry | null>(null);
+  const [installing, setInstalling] = useState<Registry | null>(null);
+  const templates = [...set0, ...set1, ...set2, ...set3, ...set4, ...set5] as unknown as (JsonObject & {type_id: string; type_version: number; display_name: string})[];
+  const additions = templates.filter(template =>
+    !asArray(installing?.definitions).filter(isObject).some(current => current.type_id === template.type_id && current.type_version === template.type_version));
   const [creatingContract, setCreatingContract] = useState(false);
   const [typeId, setTypeId] = useState('');
   const [name, setName] = useState('');
@@ -114,6 +124,14 @@ export default function DefinitionsPage() {
             <Plus size={15} /> {uiText("features.contracts.DefinitionsPage.neue_definition_fcff16")}</Button>
         }
       />
+      {!builtin && <Button disabled={doc.starting || !active.isSuccess || src.loading}
+        onClick={() => setInstalling(src.config ?? emptyRegistry())}>{uiText('package130.install')}</Button>}
+      {installing && <DraftEditor templateDraft base={installing} dirty input={additions} ready={additions.length > 0}
+        title={uiText('package130.install')} description={uiText('package130.help')} onClose={() => setInstalling(null)}
+        plan={() => ({config: {...installing, definitions:[...asArray(installing.definitions), ...additions]}})}>
+        <ul>{additions.map(row => <li key={row.type_id}>{row.display_name} · {row.type_version}</li>)}</ul>
+        {!additions.length && <p>{uiText('package130.current')}</p>}
+      </DraftEditor>}
       {doc.starting && <p role="status" className="mb-3 text-sm text-muted">{uiText('alpha7.draft.preparing')}</p>}
       <div className="mb-4 flex flex-wrap items-end gap-3"><div className="w-56"><CategorySelect value={categoryFilter} onChange={setCategoryFilter} all /></div><Field label={uiText('alpha9.editorial.group')}>{props => <Select {...props} value={group ? 'category' : 'none'} onChange={event => setGroup(event.target.value === 'category')}><option value="none">{uiText('alpha9.editorial.noGrouping')}</option><option value="category">{uiText('alpha9.category.group')}</option></Select>}</Field></div>
       <ContractsTabs />
