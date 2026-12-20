@@ -61,8 +61,8 @@ class ParameterDefinition(DeclarativeModel):
     display: Literal["plain", "time_of_day", "duration", "weekday"] | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
-    structured_schema: Literal["wake_planning_v1", "wake_planning_v2"] | None = Field(
-        default=None, exclude_if=lambda value: value is None
+    structured_schema: Literal["wake_planning_v1", "wake_planning_v2", "room_lux_v1"] | None = (
+        Field(default=None, exclude_if=lambda value: value is None)
     )
 
     @model_validator(mode="after")
@@ -362,6 +362,11 @@ class DailyWindowRule(Model):
         return self
 
 
+class ResourceRule(Model):
+    op: Literal["resource_fact"]
+    field: Identifier
+
+
 class SolarRule(Model):
     op: Literal["solar_phase"]
     field: Literal["value", "main", "operating_day", "start", "end", "wake_limits"]
@@ -555,6 +560,7 @@ Rule = Annotated[
     | EventMatchRule
     | CalendarAtRule
     | DailyWindowRule
+    | ResourceRule
     | SolarRule
     | SleepParameterRule
     | WakePlanRule
@@ -865,6 +871,7 @@ for _model in (
     EventMatchRule,
     CalendarAtRule,
     DailyWindowRule,
+    ResourceRule,
     SolarRule,
     SleepParameterRule,
     WakePlanRule,

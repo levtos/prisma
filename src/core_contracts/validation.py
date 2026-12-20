@@ -675,6 +675,22 @@ def validate_document(
                     "positive grace parameter required",
                     key,
                 )
+        if contract.enabled and contract.type_id in {"resource.light", "resource.cover"}:
+            from .resource_facts import targets
+
+            try:
+                targets(contract, config)
+            except ValueError:
+                add("resource_target_mismatch", path + "/inputs", "single HA target required", key)
+        if contract.enabled and contract.type_id == "light.group":
+            lights = {
+                c.contract_id + ".snapshot"
+                for c in config.contracts
+                if c.type_id == "resource.light" and c.enabled
+            }
+            members = {i.ref for i in contract.inputs}
+            if not members or len(members) != len(contract.inputs) or not members <= lights:
+                add("invalid_light_group", path + "/inputs", "unique logical lamps required", key)
         names = [i.name for i in contract.inputs]
         allowed = {i.name for i in declaration.inputs}
         required = {i.name for i in declaration.inputs if i.required}
