@@ -378,3 +378,137 @@ Mit und ohne Probe im gleichen Testhaushalt Kaltstart, Schwall, langsame Datenba
 Mindestens sieben Tage Dauerlast und ein beschleunigtes Kalenderjahr mit Lücken und Neustarts. Danach sechs echte Monate ab Betriebsfreigabe, keine Wartefrist für Veröffentlichung. Täglich Bereitschaft, Fehler je Ausführer, Neustarts, Datenlücken, Speichertrend, Warteschlangen, Fristen, Wiederholungen und Rückwege zusammenfassen. Werkzeug-, Eingangs-, HA- und Prisma-Fehler trennen. Korrekt isolierte Fehlerprobe zählt als Erfolg. Fehlende Zeit bleibt offen. Unerwartete Fehlfunktion beendet den Nachweis für diesen Stand. Nach Korrektur oder Kernwechsel neu beginnen, regulärer fehlerfreier Werkzeugwechsel unterbricht den Kernnachweis nicht.
 
 **Nur Korrektheit und Stabilität sperren.** Fehlende Pflichtfunktion, verletzte Isolation oder Rechte, blockiertes HA, unkontrolliertes Wachstum, verlorene Bestätigung, doppelte Aktion oder falsche Frische sperren die Freigabe. Verfehlte Zeit-, Größen- und Quotenziele untersuchen und berichten.
+
+## 8. Bibliotheken und Aufnahmeprüfung
+
+Referenzstand aus Lastenheft §9.1–9.8, einschließlich der dort angegebenen Zwecke und Lizenzhinweise. Die Fassungen sind Prüfkandidaten, keine geprüften Locks. 52 A als Erstauswahl, 24 B mit Zusatzprüfung, 2 C in diesen Versionen inkompatibel. Auch A muss alle allgemeinen Prüfungen bestehen. Zusätzlich nur freigegebene Standardbibliothek. Ausschlüsse aus §9.9 gelten auch bei transitiver Installation für die direkte Nutzung.
+
+U bezeichnet plattformunabhängige Pakete, N passende native Dateien, Q Quellbau, ? fehlenden Beleg und – unpassende Python-Anforderung. Zweite Angabe nur Planung. Maßgeblich bleibt `wuschel/config.yaml`.
+
+### 9.1 Zeit und Kalender
+
+| Kandidat laut Lastenheft | Datei amd64 / aarch64 | Entscheidung und Zusatzprüfung |
+|---|---|---|
+| python-dateutil 4.0.0 | U/U | A |
+| tzdata 2026.6 | U/U | A · identisch zur Kernuhr |
+| holidays 0.111 | U/U | A · Kalenderquelle bleibt maßgeblich |
+| workalendar 17.0.0 | U/U | B · Kalenderdaten abgleichen |
+| convertdate 2.4.1 | U/U | B · benötigt PyMeeus |
+| lunardate 0.3.0 | U/U | B · Jahresbereich prüfen |
+| isodate 0.7.2 | U/U | A |
+| icalendar 7.3.3 | U/U | A · keine Terminabfrage |
+| recurring-ical-events 3.10.3 | U/U | A · Anzahl begrenzen |
+| croniter 8.0.0 | U/U | A · Suchhorizont |
+
+### 9.2 Astronomie und Kalenderrechnung
+
+| Kandidat laut Lastenheft | Datei amd64 / aarch64 | Entscheidung und Zusatzprüfung |
+|---|---|---|
+| astral 3.2 | U/U | A · Referenztage testen |
+| ephem 4.2.1 | N/N | A |
+| skyfield 1.55 | U/U | B · nur mit lokalen Datensätzen |
+| sgp4 2.27 | N/N | A · Bahndaten als Eingang |
+| jplephem 2.24 | U/U | B · Datenausschnitt mitliefern |
+| pymeeus 0.5.12 | Q/Q | B · eigener Bau |
+| suntime 1.3.2 | U/U | B · Polartag testen |
+| astropy 8.0.3 | N/N | B · automatische Downloads aus |
+| pyerfa 2.0.1.5 | N/N | A |
+| pyluach 2.3.0 | U/U | A |
+
+### 9.3 Mathematik und Statistik
+
+| Kandidat laut Lastenheft | Datei amd64 / aarch64 | Entscheidung und Zusatzprüfung |
+|---|---|---|
+| numpy 2.5.5 | N/N | A · ein Rechenthread |
+| scipy 1.18.1 | N/N | A · Teilmodule laden |
+| pandas 3.1.2 | N/N | A · Zeilen begrenzen |
+| sympy 1.14.0 | U/U | B · nur feste Ausdrücke |
+| mpmath 1.4.1 | U/U | A · Stellen begrenzen |
+| statsmodels 0.15.0 | N/N | B · kleine Fenster |
+| scikit-learn 1.10.0 | N/N | B · keine Modelldateien |
+| sortedcontainers 2.4.0 | U/U | A |
+| uncertainties 3.2.3 | U/U | A |
+| networkx 3.7 | U/U | A · Knotengrenze |
+
+### 9.4 Signale, Farben und Bilder
+
+| Kandidat laut Lastenheft | Datei amd64 / aarch64 | Entscheidung und Zusatzprüfung |
+|---|---|---|
+| PyWavelets 1.9.0 | N/N | A |
+| filterpy 2.0.0 | U/U | B · Zustand im Kern |
+| bottleneck 1.6.0 | N/N | A |
+| ruptures 1.1.10 | –/– | C · verlangt Python unter 3.14 |
+| rapidfuzz 4.0.1 | N/N | A · kein Identitätsbeweis |
+| colorspacious 1.1.2 | U/U | B · NumPy-Verträglichkeit |
+| webcolors 25.10.0 | U/U | A |
+| colour-science 0.4.7 | U/U | B · Teilmodule |
+| pillow 13.0.0 | N/N | B · Pixelgrenze |
+| imageio 2.38.2 | U/U | B · nur lokale Speicherpuffer |
+
+### 9.5 Einheiten und Geodaten
+
+| Kandidat laut Lastenheft | Datei amd64 / aarch64 | Entscheidung und Zusatzprüfung |
+|---|---|---|
+| pint 0.26.2 | U/U | A |
+| babel 2.18.0 | U/U | A · feste Sprache |
+| geographiclib 2.1 | U/U | A |
+| geopy 2.5.0 | U/U | A · ausschließlich Distanz |
+| shapely 2.2.0 | N/N | A |
+| pyproj 3.8.0 | N/N | B · lokale Gitter |
+| haversine 2.9.0 | U/U | A |
+| pycountry 26.2.16 | U/U | A |
+| timezonefinder 8.2.5 | N/? | B · ARM-Bau und Datenlizenz prüfen |
+
+### 9.6 Wetter, Energie und Stoffwerte
+
+| Kandidat laut Lastenheft | Datei amd64 / aarch64 | Entscheidung und Zusatzprüfung |
+|---|---|---|
+| psychrolib 2.5.0 | Q/Q | B · Quellbau, Einheit fixieren |
+| metpy 1.7.1 | U/U | B · nur Formeln |
+| pvlib 0.16.2 | U/U | A · keine Wetterabfrage |
+| windpowerlib 0.2.2 | U/U | B · lokale Kennlinie |
+| pythermalcomfort 4.9.1 | U/U | B · Laufzeitübersetzung prüfen |
+| psychrochart 0.11.1 | –/– | C · verlangt Python unter 3.14 |
+| rainflow 3.3.0 | U/U | A |
+| fluids 1.3.1 | U/U | A |
+| CoolProp 8.1.0 | N/N | B · Referenzpunkte |
+
+### 9.7 Formate und Prüfung
+
+| Kandidat laut Lastenheft | Datei amd64 / aarch64 | Entscheidung und Zusatzprüfung |
+|---|---|---|
+| pyyaml 6.0.5 | N/N | A · sicherer Teilumfang |
+| ruamel.yaml 0.19.1 | U/U | A · keine Objektkonstruktion |
+| orjson 3.13.0 | N/N | A |
+| msgpack 1.2.4 | N/N | A · keine Erweiterungshaken |
+| cbor2 6.3.0 | N/N | A · Typen begrenzen |
+| defusedxml 0.7.1 | U/U | A · Größenlimit bleibt |
+| tomli-w 1.2.0 | U/U | A |
+| jsonschema 4.26.0 | U/U | A · lokale Verweise |
+| pydantic 2.14.4 | U/U | A · native Abhängigkeit prüfen |
+| attrs 26.1.0 | U/U | A |
+
+### 9.8 Abfragen, Vergleiche und Hilfen
+
+| Kandidat laut Lastenheft | Datei amd64 / aarch64 | Entscheidung und Zusatzprüfung |
+|---|---|---|
+| jmespath 1.1.0 | U/U | A |
+| jsonpointer 3.12 | U/U | A |
+| jsonpatch 1.49 | U/U | A · zugelassene Pfade |
+| deepdiff 9.3.0 | U/U | A · Vergleich begrenzen |
+| more-itertools 11.2.1 | U/U | A |
+| cachetools 8.0.5 | U/U | A · begrenzt und flüchtig |
+| intervaltree 3.2.1 | U/U | A |
+| python-slugify 8.0.4 | U/U | B · Transliteration prüfen |
+| packaging 26.4 | U/U | A |
+| referencing 0.37.0 | U/U | A · kein Nachladen |
+
+### Prüfblatt je Paket × Architektur × Image-Digest
+
+Aktuell amd64 mit normalem CPython 3.14.5 auf slim-bookworm, glibc 2.36. Bei Aufnahme von aarch64 dieselbe Matrix neu auf diesem Ziel ausführen. Kein Übertragen grüner Ergebnisse. 53 U/U und 20 N/N belegen laut Sichtung nur Direktdateien. Zwei Quellbauten, ein offener ARM-Beleg und zwei Konflikte separat führen.
+
+1. In sauberer Kopie der Zielbasis Abhängigkeiten gemeinsam lösen. Wheel-Tags, Python-Grenzen, glibc und native Bibliotheken prüfen. Quellbauten nur in getrennter Bauumgebung. Pro Ziel Lock mit Hashes, Stückliste einschließlich indirekter Pakete, Lizenzdateien, eingebetteter Daten, Weitergabehinweisen und Geltungsbereich erzeugen. Unklare Lizenzen vor Aufnahme klären. Bei Konflikten kompatible Fassungen oder zwei fest gebaute Umgebungen untersuchen.
+2. Im fertigen Image unter §5 ohne Netz auch beim Erstimport einzeln und mit der Fachgruppe testen. Je nach Gruppe Zeitwechsel, Polartag, lückenhafte Reihe, beschädigtes Bild, leere Geometrie, zwei Temperatureinheiten, fehlerhaftes Dokument oder leere Treffermenge. Datenstände für Bahnen, Feiertage und Zeitzonen festhalten. Keine stillen Datenupdates. Jede Zusatzbedingung der Tabelle mit eigenem Beleg.
+3. Gegen dieselbe Basis einzeln samt Abhängigkeiten und zusätzlich zur gemeinsamen Auswahl messen. Geteilte Bestandteile einmal zählen. Komprimiertes Image, entpackter Platz, Erst- und Update-Download, Start mit leerem und vollem Kasten. 265 MB Direktdateien und 0,7 bis 1 GB zusätzlicher Platz sind Planung. Je 30 kalte und warme Versuche pro Paket und Ziel mit Mittelwert und p95 für Import und Rechnung, realer Prozess- und Gruppenspitze, anteilig geteiltem Speicher und HA-Reserve. Profilvergleich mit 0, 1, 13 und 30 Modulen ergänzen. Fehlende Werte bleiben unbekannt.
+4. Ergebnis je Zeile mit Testfall, Lauf, Messwerten, Entscheidung und Alternative dokumentieren. Keine pauschale Vorladung. Bei Last zuerst Takt, Parallelität, Datenmenge oder Ladetechnik anpassen. Unbeherrschbares HA-Risiko, Inkompatibilität, unzulässige Weitergabe oder fehlende Isolation sperren die Fassung. Fehlendes Paket vor Wechsel erklären. Für ruptures gleitende Fenster und SciPy, für psychrochart Stoffwerte aus PsychroLib oder CoolProp je Beispiel auf Gleichwertigkeit prüfen. Kein stiller Austausch.
+5. Werkzeuganforderungen gegen das sichtbare Image-Manifest prüfen. Quartalsweise Bestand prüfen, Änderungen mit Kern-Release und Vergleichsfällen bündeln. Sicherheitsmeldungen laufend auf Erreichbarkeit unter der Isolation prüfen, gegebenenfalls Fähigkeit sperren und erreichbare Lücken außerplanmäßig beheben. Keine Nachinstallation zur Laufzeit.
