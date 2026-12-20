@@ -30,7 +30,7 @@ Ein kleiner, gründlich geprüfter Kern hält die vielen Baupläne und Werkzeuge
 | Du kannst ein Werkzeug wie einen Anspitzer bereitlegen. Ein Bauplan erklärt, wie daraus ein Vertrag entsteht. | Erst der konkrete Vertrag mit zugeordneten Quellen liefert eine Antwort. Für ein unbenutztes Werkzeug oder einen neuen Bauplan siehst du „0 Verträge betroffen“. |
 | Ein neuer Vertrag mit 24 Phasen kann neben dem mit zwölf stehen. | So erhalten die bisherigen Leser weiter ihre zwölf bekannten Antworten. Die neue Auswahl ersetzt sie nicht heimlich. |
 | Wenn du eine benutzte Fassung wechselst, sind anfangs alle betroffenen Verträge ausgewählt. | Du siehst alle Folgen und kannst einzelne Verträge oder zusammengehörige Gruppen abwählen. |
-| Ein KI-Helfer darf einen geprüften Wechsel selbst ausführen und zurücknehmen. | Du musst den Auftrag aus dem Gespräch nicht doppelt bestätigen. Bei geschützten Änderungen wartet er auf deinen Klick. Fehler musst du zuerst beheben. |
+| Ein KI-Helfer darf bei „Grün“ selbst wechseln und zurückspringen, wenn die Änderung ungeschützt ist. | Bei „Unvollständig beurteilbar“ siehst du in „Wartet auf dich“, was fehlt, und kannst mit einem Klick aktivieren. Auch geschützte Änderungen brauchen deinen Klick. Bei „Fehlgeschlagen“ kann niemand aktivieren, bis der Fehler behoben ist. |
 | Unter „Änderungen › Versionen“ stehen der Gesamtstand und die Fassungen einzelner Teile getrennt. | Abschnitt 8.1 des bisherigen UX-Lastenhefts beschreibt hauptsächlich Gesamtstände. Für 2.0 gilt vorrangig der freie Wechsel zwischen allen erhaltenen Fassungen jedes Werkzeugs, Bauplans und Vertrags. Der Gesamtstand bleibt zum Vergleichen da. |
 | Ein Rücksprung verändert keine früheren Messungen. | Prisma stellt die gewählte Fassung mit ihrem sicheren Rückweg ein. Fehlt beim Umbau eines gespeicherten Zustands etwas, siehst du das vorher. |
 | Die neue Oberfläche kommt als früher Teil von 2.0. | Es gibt dafür kein eigenes Release 1.4.0. Du bedienst Prisma direkt und in Kaleido auf die gleiche Weise. |
@@ -49,7 +49,7 @@ Zeiten und Größen für 2.0 sind Ziele oder Schätzungen. Der spätere Testberi
 | Wie wird gespeichert? | Jeder Entwurf, jede feste Fassung und jede Verwendung hat eine eigene Zeile mit ihren zusammengehörigen Angaben. |
 | Muss Prisma alles laden? | Beim Start lädt Prisma den aktiven Aufbau, bei einer einzelnen Änderung soll es nur die betroffenen Teile prüfen. |
 | Was macht „Speichern“? | Dein Entwurf bleibt für später erhalten und die bisherigen Antworten bleiben gleich. |
-| Was macht „Auswirkungen zeigen“? | Du siehst ohne Änderung, welche Antworten heute und im bisherigen Verlauf anders wären und wer sie liest. |
+| Was macht „Auswirkungen zeigen“? | Du siehst, welche Antworten sich ändern und wer sie liest, soweit Prisma das weiß. Bleiben die Art der Antwort und die möglichen Werte gleich, passt sie für alle Leser. Unbekannte Leser in Home Assistant sind dann nur ein Hinweis. |
 | Was macht „Aktivieren“? | Prisma prüft noch einmal und übernimmt die ausgewählten Teile zusammen, im Normalfall ohne Neustart. |
 | Wie lange dauert es? | Für eine kleine Änderung planen wir unter einer Sekunde zum Speichern, fünf Sekunden für die Vorschau und zwei Sekunden zum Umschalten. |
 | Wie schnell ist die App bereit? | Der Werkzeugkasten soll sich in zwei Sekunden öffnen und den App-Start um höchstens fünf Sekunden verlängern. |
@@ -324,10 +324,10 @@ Der Kern liefert die Prüfuhr `now`. Im Beispiellauf um 12:30 Uhr ist Abschnitt 
 2. Aktive und vorgeschlagene Fassung mit denselben jetzigen Eingängen und demselben Zeitpunkt prüfen. Bei unbenutzten Objekten gibt es keine Live-Bindung. Dann die mitgelieferten Beispiele durchspielen und ausdrücklich „0 Verträge betroffen“ ausweisen. Bei einem neuen Vertrag „Bisher keine Antwort“ zeigen. Keine erfundenen vorherigen Werte.
 3. Über den vorhandenen Verlauf, zum Beispiel die letzten 24 Stunden, dieselben Beobachtungen in derselben Reihenfolge mit beiden Fassungen wiederholen. Werte, Ausgaben, Qualität, Gründe, Zustandswechsel, Fristen und fehlende Zeiträume nebeneinander zeigen. Hinzugefügte, umbenannte oder entfernte Felder, veränderte Einheiten, Wertebereiche, Last und konkrete Zustandsfolgen hervorheben. Ein Vergleich allein des aktuellen Wertes reicht nicht.
 4. **Jede Ausgabe hat einen festen Typ und Wertebereich.** Der Bauplan nennt mögliche Auswahlwerte, Grenzen, Einheit, Umgang mit leeren Werten und Bedeutung. Kaleido-Plugins melden über das SDK, welche Verträge und Felder sie lesen und welche Typen und Werte sie verstehen. HA-Sensoren melden dies über ihr Ausgabeprofil. Die Meldung nennt auch die Fassung des Lesers und die dazugehörige Vertragsversion. Prisma kennt heute diese Erwartungen noch nicht vollständig.
-5. Die Vorschau vergleicht den **gesamten zulässigen Bereich** mit den Erwartungen. Beispiel für die technische Meldung „Luma liest diesen Vertrag und kennt den Wert `late_dusk` nicht.“ In der App steht der lesbare Name „Späte Dämmerung“. Das gilt auch, wenn der neue Wert heute noch gar nicht aufgetreten ist. Veraltete oder fehlende Angaben als ungeklärt zeigen. Unbekannte externe Leser hinter einem HA-Sensor nicht als geprüft ausgeben. Keine gemeldeten Leser sind kein Nachweis für null tatsächliche Leser.
-6. **Jede Änderung des Typ- oder Wertebereichs einer bestehenden Ausgabe ist ein geschützter Bedeutungsbruch**, auch bei Erweiterung und vollständigem Umzug. Ein inkompatibler Leser braucht einen geprüften Umstieg oder bleibt am bisherigen Vertrag. Der sichere Standard ist ein neuer Vertrag daneben. Bei ungeklärten Folgen gibt es keinen automatischen Wechsel. Änderungen an Lesererwartungen zwischen Prüfung und Wechsel machen den Plan ungültig.
+5. **Der Wertebereich einer Ausgabe ist das Versprechen an alle Leser.** Bleiben Typ und Wertebereich gleich, ist der Wechsel für jeden Leser verträglich, auch für unbekannte Leser hinter einem HA-Sensor. Die Vorschau zeigt bekannte Leser, HA-Sensoren und den Hinweis auf mögliche weitere Leser. Die fehlende Liste einzelner HA-Automationen ändert die Prüfstufe nicht. Davon getrennt gilt eine fehlende oder veraltete Erwartungsmeldung eines **bekannten Plugins** als „Unvollständig beurteilbar“.
+6. **Jede Änderung von Typ oder Wertebereich einer bestehenden Ausgabe ist ein geschützter Bedeutungsbruch**, auch bei Erweiterung und vollständigem Umzug. Jetzt vergleicht die Vorschau den gesamten neuen Bereich mit den gemeldeten Erwartungen und benennt die Unsicherheit für unbekannte Leser. Beispiel „Luma liest diesen Vertrag und kennt den Wert `late_dusk` nicht.“ Die App zeigt „Späte Dämmerung“, auch wenn der Wert heute noch nicht aufgetreten ist. Ein nachweislich inkompatibler Leser braucht einen geprüften Umstieg oder bleibt am bisherigen Vertrag. Der sichere Standard ist ein neuer Vertrag daneben. Änderungen an Lesererwartungen zwischen Prüfung und Wechsel machen den Plan ungültig.
 
-**Wiederholung aus vorhandenen Daten.** Der [vorhandene Verlauf](../src/core_contracts/retention.py) ist die Quelle. `raw_days` reicht von 1 bis 3.650 Tagen. Die vorhandene Einstellung bleibt maßgeblich. Keine zweite Rohaufzeichnung und keine Änderung der Aufbewahrung für eine Probe. Nur fehlende Zusatzangaben wie Anfangszustand je Speicherplatz, Ereignisfolge, Versionsbezüge und Zeitkontext ergänzen, soweit belegbar. Fehlen sie rückwirkend, den betroffenen Bereich als Lücke markieren. Zusammenfassungen sind keine einzelnen Ereignisse. Eine fehlende Ausgangslage ergibt „Kein vollständiger Vergleich möglich“. Beabsichtigte Abweichungen begründen. Fehlende Vergleichsdaten und ungeklärte Folgen getrennt zeigen. Können die Folgen für einen benutzten Vertrag dadurch nicht beurteilt werden, bleibt der Wechsel bereitgestellt. Für die Gleichheitsprüfung in Kapitel 8 sind echte Fälle erforderlich.
+**Wiederholung aus vorhandenen Daten.** Der [vorhandene Verlauf](../src/core_contracts/retention.py) ist die Quelle. `raw_days` reicht von 1 bis 3.650 Tagen. Die vorhandene Einstellung bleibt maßgeblich. Keine zweite Rohaufzeichnung und keine Änderung der Aufbewahrung für eine Probe. Nur fehlende Zusatzangaben wie Anfangszustand je Speicherplatz, Ereignisfolge, Versionsbezüge und Zeitkontext ergänzen, soweit belegbar. Fehlen sie rückwirkend, den betroffenen Bereich als Lücke markieren. Zusammenfassungen sind keine einzelnen Ereignisse. Fehlen für einen benutzten Vertrag Teile des Verlaufs, der Anfangszustand oder erst seit 2.0 erfasste Zusatzangaben, zeigt Prisma den noch möglichen Vergleich und nennt die betroffenen Zeiten und fehlenden Angaben. Das Ergebnis ist „Unvollständig beurteilbar“. Die KI stellt nur bereit. Benni kann nach sichtbarer Begründung in „Wartet auf dich“ mit einem Klick aktivieren. Ein festgestellter Fehler hat immer Vorrang. Beabsichtigte Abweichungen begründen. Die gesonderte Gleichheitsprüfung zur Ablösung fester Zweige in Kapitel 8 braucht weiterhin echte Vergleichsfälle.
 
 ### Versionen und Rückweg
 
@@ -359,7 +359,7 @@ Das [UX-Lastenheft](ux/lastenheft-prisma-ux.md) einschließlich #250, #294, #295
 | Auswirkungen zeigen | Vergleiche „Jetzt“ und „Bisheriger Verlauf“ und prüfe die Leser. | Bei einer neuen Vertragsart „0 Verträge betroffen“, bei einem Wechsel die ganze Kette mit Auswahl und verständlichen Warnungen. |
 | Vertrag › Warum? | Öffne die Erklärung der ersten Antwort. | Die tatsächlich verwendeten Zeiten, der nächste Wechsel und die Fassungen von Vertrag, Bauplan und Werkzeugen. |
 | Änderungen › Versionen | Wähle „Gesamtstände“ zum Vergleichen oder „Werkzeuge“, „Baupläne“ und „Verträge“ zum Wechseln. | Aktive Fassung, alle erhaltenen Versionen, Unterschiede und „Zu dieser Version wechseln“. Vor jedem Wechsel kommt die Vorschau. |
-| Wartet auf dich | Öffne einen geschützten oder fehlgeschlagenen Vorgang. | Grund, Absender, Auswirkungen und genau ein nächster Schritt. Bei grüner geschützter Änderung genügt dein Klick. Ein Fehler führt zum betroffenen Feld. |
+| Wartet auf dich | Öffne den Vorgang und lies, was geschützt ist, was fehlt oder was fehlgeschlagen ist. | Du siehst Absender, Auswirkungen und Grund. Bei „Unvollständig beurteilbar“ oder einer grünen geschützten Änderung kannst du mit einem Klick aktivieren. Bei „Fehlgeschlagen“ führt dich der Hinweis zum Fehler. Aktivieren ist gesperrt. |
 | Änderungen › KI-Aktivierungen | Öffne „durch KI-Zugang“ und dann „Zurücknehmen“. | Schlüsselname, Zeitpunkt, Begründung, betroffene Verträge und geprüfter Rückweg. |
 | Einstellungen › Zugänge | Wähle den Schlüssel und seine Notbremse. | „Sofort sperren“ und „Nur bereitstellen“ wirken auch auf noch offene Aufträge. |
 
@@ -476,22 +476,38 @@ Die Verwaltungs-API bleibt die einzige Schreibstelle. Das bestehende Schreibprot
 
 `prisma extension activate day_cycle_24 --dry-run` zeigt nur das Ergebnis. Dasselbe gilt für `rollback --dry-run` und den gleichwertigen MCP-Parameter `dry_run: true`. Es gibt keine Aktivierung, Bereitstellung, Änderung der Versionen oder Belastung des Aktivierungslimits durch eine reine Probe. Eine frühere grüne Vorschau ersetzt den automatischen Probelauf beim tatsächlichen Wechsel nicht.
 
-| Ergebnis des Prüfwegs | Verbindliche Folge |
-|---|---|
-| Alles grün, keine ungeklärten Folgen, ungeschützt, Schlüssel freigegeben und Limit frei | Die KI darf mit einem Befehl übernehmen oder zurückspringen. Kein zusätzlicher Klick. |
-| Eingebauter Vertragstyp, mitgeliefertes Werkzeug oder deren Umzug wird geändert | Höchstens bereitstellen. Nur Benni kann nach derselben grünen Vorschau mit einem Klick aktivieren. Die unveränderte Benutzung eines mitgelieferten Werkzeugs ändert dieses nicht. |
-| In der App von Benni als „geschützt“ markiertes Objekt ist betroffen | Dieselbe Klickpflicht. Das gilt auch beim Rückweg und bei indirekten Änderungen. |
-| Zerstörende Änderung | Höchstens bereitstellen. Dazu gehören das Entfernen von Ausgaben oder Feldern, jede Änderung von Typ oder Wertebereich, sonstige Bedeutungsbrüche ohne vollständigen Umzug, ein Umzug ohne sicheren Rückweg und das Löschen einer benutzten Fassung. |
-| Prüfung fehlgeschlagen oder Wirkung ungeklärt | Der Auftrag bleibt „bereitgestellt“ mit Grund in „Wartet auf dich“. Kein aktiver Wechsel. Fehler zuerst beheben und neu prüfen. Auch ein Klick darf eine fehlgeschlagene Prüfung nicht übergehen. |
-| Gemischter Plan | Sobald ein zu ändernder Bestandteil geschützt ist, wartet der gesamte Plan. Keine heimliche Teilaktivierung. Eine andere Auswahl benötigt einen eigenen Probelauf. |
+Für den gesamten Plan gilt die strengste der drei Prüfstufen. Ein Fehler hat Vorrang vor fehlenden Angaben. Der Schutz eines Objekts gilt unabhängig von der Prüfstufe.
 
-**Protokoll und Rückweg.** Jede KI-Aktivierung und jede KI-Rücknahme trägt „durch KI-Zugang“, Schlüsselname, Zeitpunkt, betroffene Verträge, alte und neue Fassungen, kurze Begründung und Quittung. Für geschützte Fälle Vorbereitung durch die KI und tatsächliche Freigabe durch Benni getrennt ausweisen. Keine Schlüsselwerte, vollständigen Programme oder privaten Eingaben im Protokoll. Ein Klick oder Befehl startet die Rücknahme mit denselben Prüfungen. Die frühere Pflicht zur Bestätigung jedes KI-Auftrags ist aufgehoben.
+| Prüfstufe | Wann sie gilt | Wer aktivieren oder zurücknehmen darf |
+|---|---|---|
+| **Fehlgeschlagen** | Fehler in der Form, nicht bestandene Tests, verletzte Schutzgrenzen oder ein Konflikt. | Niemand, auch Benni nicht. „Wartet auf dich“ zeigt den Fehler. Erst beheben und neu prüfen. |
+| **Unvollständig beurteilbar** | Kein Fehler, aber lückenhafter Verlauf, fehlende Zusatzangaben oder keine aktuelle Erwartungsmeldung eines bekannten Plugins. | Die KI stellt nur bereit. „Wartet auf dich“ zeigt Benni genau, welche Folge aus welchem Grund nicht beurteilt werden konnte. Benni kann mit einem Klick aktivieren oder zurücknehmen. |
+| **Grün** | Alle Prüfungen bestanden. Bei gleichem Typ und Wertebereich sind unbekannte HA-Leser nur ein Hinweis. | Die KI darf bei ungeschütztem Plan, freigegebenem Schlüssel und freiem Limit selbst aktivieren oder zurücknehmen. Bei geschützten Änderungen genügt Bennis Klick nach der Vorschau. |
+
+**Geschützte Änderungen.** Die KI darf sie höchstens bereitstellen. Das gilt auch beim Rückweg und bei indirekten Änderungen.
+
+- Eingebaute Vertragstypen, mitgelieferte Werkzeuge und deren Umzüge ändern. Die unveränderte Benutzung eines mitgelieferten Werkzeugs ändert dieses nicht.
+- Ein von Benni in der App als „geschützt“ markiertes Objekt ändern.
+- Ausgaben oder Felder entfernen, Typ oder Wertebereich ändern, sonstige Bedeutungsbrüche ohne vollständigen Umzug, Umzug ohne sicheren Rückweg oder Löschen einer benutzten Fassung.
+
+**Gemischter Plan.** Sobald ein zu ändernder Bestandteil geschützt ist, wartet der gesamte Plan. Keine heimliche Teilaktivierung. Eine andere Auswahl benötigt einen eigenen Probelauf.
+
+**Protokoll und Rückweg.** Jede KI-Aktivierung und jede KI-Rücknahme trägt „durch KI-Zugang“, Schlüsselname, Zeitpunkt, betroffene Verträge, alte und neue Fassungen, kurze Begründung und Quittung. Wenn Benni aktiviert, zeigt das Protokoll getrennt, was die KI vorbereitet und was Benni freigegeben hat. Keine Schlüsselwerte, vollständigen Programme oder privaten Eingaben im Protokoll. Ein Klick oder Befehl startet die Rücknahme mit denselben Prüfungen. Die frühere Pflicht zur Bestätigung jedes KI-Auftrags ist aufgehoben.
 
 **Notbremse und Schleifenschutz.** Benni kann jeden Schlüssel sofort sperren oder auf „nur bereitstellen“ setzen. Bei Sperre alle weiteren Zugriffe dieses Schlüssels abweisen. Herabgestufte Schlüssel dürfen vorbereiten und prüfen. Offene Aufträge dürfen nicht mehr selbst übernehmen. Unmittelbar beim Abschluss Rechte, Schutz, Empfänger und verfügbare Plätze erneut prüfen. Bereits abgeschlossene Aktionen bleiben sichtbar und rücknehmbar.
 
 Standardmäßig höchstens **20 KI-Aktivierungen pro Stunde**, durch Benni einstellbar. Als technische Auslegung zählt je Prisma-Installation ein gemeinsames gleitendes Fenster der letzten 60 Minuten über CLI, MCP und alle KI-Schlüssel. Erfolgreiche KI-Rücknahmen zählen mit. Ein unteilbarer Wechsel zählt einmal. Doppelte Anfragen mit derselben Quittung zählen nicht erneut. Parallelität, Schlüsselrotation und Neustart setzen das Fenster nicht zurück. Der nächste Auftrag bleibt mit Grund und nächstmöglichem Zeitpunkt bereitgestellt. Kein automatischer späterer Start. Benni kann weiterhin selbst eingreifen.
 
 **Gegenproben.** Falsche Rolle, gesperrter oder gewechselter Schlüssel, abgelaufener Plan, geänderter Empfänger, nachträglich gesetzter Schutz, 20. und 21. Wechsel, parallele Anfragen am Limit, Rücknahme, Neustart und Verbindungsabbruch nach dem Speichern. Zusätzlich prüfen, dass ein reiner Probelauf bei vollem Limit weiter funktioniert, ein gemischter Plan ganz wartet und der Klick nach einer geänderten Vorschau nicht mehr gilt.
+
+**Gegenprobe mit einem benutzten Vertrag.** Ein HA-Sensor gibt „Ja“ oder „Nein“ aus. Welche Automationen ihn lesen, ist unbekannt. Nur der Grenzwert der Rechnung ändert sich. Typ und mögliche Antworten bleiben gleich. Der Vertrag ist ungeschützt, der KI-Schlüssel freigegeben und das Limit frei.
+
+| Variante | Erwartung |
+|---|---|
+| Vollständiger Verlauf, alle Prüfungen bestanden | „Grün“. Die KI aktiviert selbst. Unbekannte HA-Leser erscheinen als Hinweis. |
+| Derselbe Wechsel mit einer Lücke im Verlauf | „Unvollständig beurteilbar“. Die KI stellt nur bereit. „Wartet auf dich“ zeigt die Lücke. Benni kann mit einem Klick aktivieren. |
+| Vollständiger Verlauf, aber ein bekanntes Plugin hat seine Erwartungen noch nicht gemeldet | „Unvollständig beurteilbar“. Benni sieht, welches Plugin betroffen ist, und kann mit einem Klick aktivieren. |
+| Zusätzlich zur Verlaufslücke schlägt ein Test fehl | „Fehlgeschlagen“. Auch Benni kann den Wechsel nicht aktivieren. |
 
 ### Risiken nach praktischer Bedeutung
 
@@ -797,6 +813,17 @@ Größe als grobe Zahl zusammenhängender, einzeln prüfbarer Änderungen einsch
 | 6. Werkzeugseiten und Zugang | L | Sämtliche Bildschirme aus Kapitel 5 auf dem UX-Grundpaket. Parität zwischen App, CLI und MCP, „Wartet auf dich“, KI-Protokoll, Notbremse, Schlüsselwechsel und moderierte Bedienprobe. |
 | 7. Ablösung der Sonderfälle | XL | Alle festen 1.3.0-Zweige nach Kapitel 8 vergleichen und nach erfolgreichem Wechsel abschalten. Entfernung im nächsten regulären Kern-Release vormerken. Architekturprüfung #137 abschließen. |
 | 8. Betriebsnachweis | L plus Beobachtungszeit | Belastung, Fehler, Versionswechsel, Wiederherstellung, Nachweisliste je Issue und sechs Monate Beobachtung nach gesonderter Betriebsfreigabe. |
+
+### Abhängigkeiten außerhalb von Prisma
+
+| Was Kaleido liefert | Welches Prisma-Paket darauf wartet | Was bis dahin gilt |
+|---|---|---|
+| Kaleido-SDK für die Meldung gelesener Verträge, Felder, Typen und Werte | Paket 1 für den ersten Vergleich mit echten Plugin-Meldungen, Paket 5 für alle Leserprofile | Bei einem bekannten Plugin ohne Meldung gilt „Unvollständig beurteilbar“. Benni kann nach sichtbarer Begründung aktivieren. Unbekannte HA-Leser allein ändern bei gleichem Typ und Wertebereich die Prüfstufe nicht. |
+| Gemeinsamer Formularbaustein im Kaleido UI Kit | UX-Grundpaket und Paket 6 für die endgültigen automatischen Masken | Paket 1 nutzt die schlichte Übergangsmaske. Die gemeinsame Maskenabnahme bleibt offen. |
+| Vollständige Spiegelung der Prisma-Oberfläche in [Kaleido](https://github.com/Levtos/kaleido/issues/16) | Paket 6 für die gleichwertige Bedienung an beiden Einstiegen | Der direkte Prisma-Zugang bleibt verfügbar. Die Abnahme der Spiegelung wartet. |
+| Gemeinsame Isolationsschicht aus [Kaleido #12](https://github.com/Levtos/kaleido/issues/12) | Paket 4 für die abgeschotteten Python-Arbeiter | Ohne geprüfte Schicht bleibt Python gesperrt. YAML und die übrigen Verträge laufen weiter. |
+
+Für 2.0 soll Kaleido die gemeinsame Isolationsschicht verantworten und als eigenes Paket in [Levtos/kaleido](https://github.com/Levtos/kaleido) versionieren. Beide Apps binden beim Imagebau eine festgelegte, geprüfte Paketversion ein und betreiben ihre Prozesse unabhängig. Prisma ändert dafür keinen Kaleido-Code.
 
 ### Wann das Ziel nachgewiesen ist
 
