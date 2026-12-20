@@ -200,3 +200,49 @@ Neue Tabellen im bestehenden Schema, UUID als Schlüssel, Zähler bigint, Zeiten
 Versionstext bytegetreu erhalten, für Prüfsummen SHA-256 über längengerahmte Originalbytes und kanonisch sortiertes Sperrmanifest der transitiven Fassungen. Gleiche Kennung und Nummer mit anderem Inhalt sperren. Zyklen, Doppelziele und unbekannte Pflichtmerkmale vorab verwerfen. Vorzustand ist die einzige erlaubte Rückkante.
 
 Migration additiv unter exklusiver Migrationssperre. In wiederaufnehmbaren Blöcken nach stabiler ID füllen, Fortschritt mit jedem Block sichern, bei stillstehendem Schreiber Rest abgleichen. Anzahl, Zuordnung, Zustandsfingerabdruck, Fristen und Reihenfolge gegen Ausgangsstand prüfen, erst dann Speicherrevision freigeben. Bei Fehler alten Stand unverändert weiterverwenden. Vor erstem neuen Schreiben alten Startpfad sperren. Danach Rückweg gemäß ADR 0037. Keine historische Quittung als lebenden FK auf löschbaren Text modellieren, Kennung und Digest als Beleg erhalten.
+
+## 4. Von „Auswirkungen zeigen“ bis zur Quittung
+
+### Ein Dienst für alle Zugänge
+
+Die Verwaltung handelt `extensions.v1` zusätzlich zu `X-Authoring-Protocol: 2` aus. Bestehende Vorbedingungen bleiben. Unbekannte Pflichtmerkmale scheitern vor Verarbeitung. App und `prisma extension <action>` senden `POST /management/extensions/v1/{action}`, MCP `extension_<action>` übersetzt in denselben Aufruf. Kein eigener Datenbankzugriff oder Serverpfad.
+
+| Recht | action | Rückgabe |
+|---|---|---|
+| read | list, show, uses, explain, query, receipt | Seite mit Cursor, freigegebene Projektion oder eigene Quittung. query bindet Parameter einer gespeicherten Sicht |
+| draft | create, edit, import, export | Entwurfsnummer und Zähler oder geprüftes Paket ohne lokale Bindungen |
+| prepare | check, test, simulate, replay, preview, stage | Befund, Vergleich oder gespeicherte Vorlage zur Entscheidung |
+| switch | activate, rollback | bestehende oder neue Quittung, sonst begründete Sperre |
+
+Eingang `{request_id, base_revision, edit_no?, target, source?, selection?, plan_id?, plan_digest?, reason?, dry_run?}`. Antwort `{revision, verdict, issues:[{code,path,message}], effects, plan_id?, plan_digest?, expires_at?, receipt_id?}`. 403 bei fehlendem Recht, 409 bei geänderter Basis, 422 bei fachlichem Fehler, 429 mit nächster Zeit bei ausgeschöpftem Limit. Lange Vergleiche liefern 202 mit Auftragskennung für Fortschritt und Abbruch. `--dry-run` bzw. `dry_run:true` erzwingt die volle Vorschau ohne Änderung von Entwurf, Wahrheit, Befehlen oder KI-Zähler. Auch ungespeicherte Eingabe funktioniert über einen unveränderlichen Prüfschnappschuss (draft_id optional). Einzeltests ersetzen nie die Vorschau.
+
+### Vorbereitung außerhalb des Schreibers
+
+1. Rechte, Form, vollständige Rollen und Ressourcen prüfen. Fehlende Pflichtbindung sperrt. Bei gebundener ausgefallener Quelle deren Ausfall erklären. Fassungen einschließlich Ausführer fixieren. Rückindex in konsistentem Lesestand ablaufen, jeden Nutzer einmal zählen, alle Wege zeigen. Hinzufügen und Umstellen trennen. Alle betroffenen Verträge vorwählen, gekoppelte Gruppen nur gemeinsam abwählen. Jede neue Auswahl neu prüfen.
+2. Alle Beispiele aller betroffenen Fassungen ausführen. Jetzt mit derselben Uhr, denselben Beobachtungen und isolierten Zustandskopien vergleichen. Ohne Nutzer „0 Verträge betroffen“ plus Beispieldaten, bei Erstanlage „Bisher keine Antwort“. Wiederholung aus vorhandenem Rohverlauf gemäß `raw_days` (1 bis 3650), ohne zweite Aufzeichnung. In Blöcken zu 256 Ereignissen beide Seiten in Annahmefolge fortschreiben. Nur belegte Startzustände, Reihenfolge, Versions- und Zeitbezüge ergänzen. Zusammenfassungen oder fehlende Bilder als Lücken mit Zeitraum ausweisen.
+3. Je Zweig alt und neu mit Wert, Güte, Grund, Herkunft, Frist, Übergängen, Last und Feldänderungen zeigen. Beabsichtigte Unterschiede begründen. Leserregister nach Vertrag, Feld, Vertrags- und Leserversion mit Typ, Einheit, erlaubtem Bereich und Leerwertregel führen. SDK-Meldungen und HA-Ausgabeprofile gegen die gesamte mögliche Ausgabemenge prüfen. Inkompatible Leser geprüft umziehen oder am alten Vertrag belassen, sonst sperren. Standard ist ein neuer Vertrag daneben. Unbekannte HA-Leser bei gleichem Typ und Bereich nur erwähnen. Bereichserweiterung auch bei noch nie beobachtetem Wert schützen und Unsicherheit zeigen.
+4. Sortierte Mengen für Versionen, Leser, betroffene Plätze samt Generation, Aktion, Ziel, Rückweg und explizit leere Mengen bilden. In nummerierten Blöcken mit je höchstens 256 Einträgen materialisieren. Pro Plan maximal 65536 Einträge und 16 MiB Metadaten als technische Startgrenze. Bei Überlauf vollständig ablehnen, keine automatische Teilung. Der Digest bindet Inhalt, Auswahl, Ausgangsrevision, Objektstände und Folgen an den authentifizierten Zugang für **15 Minuten**. Keine Rohhistorie im Plan.
+
+| T14 in absteigender Priorität | Entscheidung in „Wartet auf dich“ |
+|---|---|
+| Fehlgeschlagen | Form-, Test-, Schutzfehler oder Konflikt. Niemand kann übernehmen. Fehler beheben und neu prüfen |
+| Unvollständig beurteilbar | Verlauf, Zusatzangaben oder aktuelle Meldung eines bekannten Plugins fehlen. Du siehst die konkrete Lücke und kannst mit einem Klick übernehmen |
+| Grün | Ungeschützt mit freigegebenem Schlüssel und Platz selbständig möglich. Geschützt nur mit deinem Klick |
+
+Bei Übergabe an dich bindet der Dienst deine authentifizierte Bestätigung an genau die angezeigte Vorlage und ihren Urheber. Er validiert sie erneut. Keine Übertragung des Schlüssels. Änderung, Widerruf oder Ablauf entwertet die Bestätigung.
+
+### Geordneter Abschluss
+
+Der Schreiber prüft im selben Transaktionskontext zuerst Zugang und vorhandene `request_id`. Gleicher Urheber und identischer Anfragedigest ergeben denselben Beleg, andere Nutzlast einen Konflikt. Danach Revisionskopf und Rechtezeile sperren, Zeit, Plan, Rollen, Schutz, Empfänger und Budget erneut lesen. Aktuelle betroffene Kanten und Platzmengen indexgestützt exakt vergleichen. Ein anderer Platz bei gleicher Anzahl ergibt `activation_effects_conflict`. Strukturänderung erzwingt neue Vorschau. Bewegliche Zähler allein invalidieren nichts. Den geprüften Zustandsoperator auf den jüngsten kompatiblen Stand anwenden, bei veränderter Wirkung abbrechen.
+
+Nur betroffene Bindungen, Rückindex, Zustände, Fristen, inverse Schritte, Protokoll, KI-Buchung und Quittung gemeinsam mit genau einer Revision schreiben. Keine Gesamtkopie, externe Arbeit oder Netzwartezeit in der Transaktion. Vor Commit bleibt alles alt. Danach einen unveränderlichen Generationszeiger tauschen, bis zur ersten Rechnung mit neuesten Messungen ausstehend anzeigen. Alte Ergebnisse verwerfen. Nach Absturz aus Revision und Beleg rekonstruieren, Ausgabe über eindeutige Ereignisnummer deduplizieren. Bei Verbindungsverlust zuerst `receipt` abfragen.
+
+### Rückweg und Schutz
+
+Freie Wahl v3 → v1 → v2 erzeugt je einen neuen geprüften Wechsel. Gesamtstände dienen dem Vergleich. Unveränderte Plätze mit gleicher Identität und Semantik behalten, sonst geprüften Umzug samt Gegenrichtung verwenden. Keine alte Uhr, abgelaufenen Fristen oder verbrauchten Ereignisse wiederbeleben. Ohne Rückweg normalen Sprung sperren, Verlust je Platz zeigen und nur getrennte geschützte Neueinrichtung anbieten. Aus einer Fassung entsteht ein eigener Entwurf mit nächster freier Nummer. Nur du löschst nach sichtbarer Verweis- und Verlustprüfung und sicherer Umstellung aller Nutzer. Keine automatische Löschung von Fassungen oder benötigten Rückwegen. Bei Platzdruck warnen, abgelaufene Probedaten getrennt bereinigen.
+
+Schreibzugang anfangs aus. CLI und MCP mit eigenen aufgabenbezogenen Schlüsseln, einmalige Anzeige, geschützter lokaler Transport, Ablage im Systemschlüsselspeicher, serverseitig nur Prüfwert. Keine Weitergabe, Argumente, Logs oder Exporte. Rotation mit ausdrücklich gewählter Überlappung bis maximal 15 Minuten. Sperre sofort für alle Zugriffe, „nur bereitstellen“ entzieht auch offenen Aufträgen den Wechsel. Leseschlüssel bleiben lesend.
+
+Nur du verwaltest Rechte, Schutz, Notbremse und Limit. Tatsächliche direkte und indirekte Wirkung einschließlich Import, Kopie und Rücknahme prüfen. Änderungen an eingebauten Typen, gelieferten Werkzeugen und deren Umzügen, markierten Objekten, Feldentfernung, Typ- oder Bereichswechsel, sonstiger Bedeutungsbruch ohne vollständigen Umzug, fehlender sicherer Rückweg und Löschen benutzter Fassungen schützen den ganzen Plan. Unveränderte Nutzung allein ist frei. Schutz kann keine harte Sperre aufheben.
+
+Unter derselben Installationssperre erfolgreiche KI-Belege der letzten 60 Minuten zählen, linke Grenze offen. Standard 20 über alle Schlüssel und Transporte einschließlich Rücknahmen. Ein Gruppenwechsel zählt einmal. Rotation, Parallelität und Neustart ändern nichts. Bei vollem Fenster Vorlage mit frühestem freien Zeitpunkt behalten, nie automatisch starten. Probe und dein Eingriff bleiben möglich. „Durch KI-Zugang“ zeigt Schlüsselname, Zeitpunkt, Verträge, Fassungen vorher und nachher, Grund und Quittung. Vorbereitung und deine Freigabe getrennt zeigen. Keine Eingabedaten oder Programme protokollieren.
