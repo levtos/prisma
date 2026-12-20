@@ -370,7 +370,13 @@ class SolarRule(Model):
 class SleepParameterRule(Model):
     op: Literal["sleep_parameter"]
     field: Literal[
-        "context", "permission", "hot_water_enabled", "floor_door_enabled", "nintendo_enabled"
+        "context",
+        "kind",
+        "reasons",
+        "permission",
+        "hot_water_enabled",
+        "floor_door_enabled",
+        "nintendo_enabled",
     ]
 
 

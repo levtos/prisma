@@ -22,23 +22,39 @@ function PatternEditor({ onClose }: { onClose: () => void }) {
   const owners = asArray(base.contracts).filter(isObject).filter(c => c.type_id === 'sleep.flow' && c.enabled !== false);
   const parameters = asObject(owners[0]?.parameters);
   const settings = asObject(parameters.wake_settings);
-  const initial = patternsFor(settings.vacation_pattern);
+  const old = patternsFor(settings.vacation_pattern);
+  const single = typeof settings.vacation_pattern === 'string' && Number(owners[0]?.type_version ?? 1) === 1;
+  const legacy = !Array.isArray(settings.sick_pattern);
+  const initial = {
+    vacation_pattern: legacy && !single ? old.filter(p => p.trim().toLowerCase() !== '*krank*') : old,
+    sick_pattern: legacy ? old.filter(p => p.trim().toLowerCase() === '*krank*') : patternsFor(settings.sick_pattern),
+    absent_pattern: Array.isArray(settings.absent_pattern) ? settings.absent_pattern.map(String) : [],
+  };
   const [values, setValues] = useState(initial);
   if (owners.length !== 1) return <Notice tone="warn">{t('somnus.none')}</Notice>;
-  const patterns = values.map(value => value.trim());
+  const keys: (keyof typeof initial)[] = single ? ['vacation_pattern'] : Object.keys(initial) as (keyof typeof initial)[];
+  const patterns = Object.fromEntries(keys.map(key => [key, values[key].map(p => p.trim())]));
   return <DraftEditor title={t('somnus.patterns')} description={t('somnus.info')} base={base} input={values}
-    dirty={!deepEqual(initial, patterns)} ready={patterns.every(Boolean)} onClose={onClose}
+    dirty={keys.some(key => !deepEqual(initial[key], patterns[key]))} ready={Object.values(patterns).flat().every(Boolean)} onClose={onClose}
     plan={() => ({ config: patchObject(base, 'contracts', 'contract_id', str(owners[0]?.contract_id),
-      { parameters: { ...parameters, wake_settings: { ...settings, vacation_pattern: patterns } } }) })}>
-    {typeof settings.vacation_pattern === 'string' && settings.vacation_pattern !== '*Urlaub*' && <Notice tone="info">{t('somnus.custom')}</Notice>}
-    {values.map((value, i) => <div className="mb-3 flex flex-wrap items-center gap-2" key={i}>
-      <label className="flex flex-1 items-center gap-2">{t('somnus.pattern')} {i + 1}
-        <input className="min-w-0 flex-1 rounded border border-line bg-transparent p-2" maxLength={256} required value={value}
-          onChange={event => setValues(values.map((old,j) => i === j ? event.target.value : old))} />
-      </label>
-      <Button onClick={() => setValues(values.filter((_, j) => i !== j))}>{t('somnus.remove')}</Button>
-    </div>)}
-    <Button disabled={values.length >= 128} onClick={() => setValues([...values,''])}>{t('somnus.add')}</Button>
+      { parameters: { ...parameters, wake_settings: { ...settings, ...patterns } } }) })}>
+    {legacy && old.some(p => !['*urlaub*','*krank*'].includes(p.trim().toLowerCase())) && <Notice tone="info">{t('somnus.transfer')}</Notice>}
+    {keys.map(key => {
+      const rows = values[key];
+      const update = (next: string[]) => setValues({...values, [key]:next});
+      return <fieldset key={key} className="mb-4">
+        <legend>{single ? t('somnus.patterns') : t('somnus.' + key)}</legend>
+        {rows.map((value,i) => <div key={i} className="mb-3 flex flex-wrap items-center gap-2">
+          <label className="flex flex-1 items-center gap-2">{t('somnus.pattern')} {i+1}
+            <input className="min-w-0 flex-1 rounded border border-line bg-transparent p-2" maxLength={256} required value={value}
+              onChange={event => update(rows.map((old,j) => i === j ? event.target.value : old))} />
+          </label>
+          <Button onClick={() => update(rows.filter((_,j) => i !== j))}>{t('somnus.remove')}</Button>
+        </div>)}
+        {!rows.length && initial[key].length > 0 && <Notice tone="warn">{t('somnus.cleared')}</Notice>}
+        <Button disabled={rows.length >= 128} onClick={() => update([...rows,''])}>{t('somnus.add')}</Button>
+      </fieldset>;
+    })}
   </DraftEditor>;
 }
 

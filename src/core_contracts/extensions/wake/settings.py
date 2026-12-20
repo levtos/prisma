@@ -24,7 +24,11 @@ class Profile(Model):
     _time = field_validator("wake_time")(time_text)
 
 
+DayKind = Literal["absent", "sick", "vacation", "holiday", "weekend", "workday"]
+
+
 class PlanningRule(Model):
+    day_kinds: tuple[DayKind, ...] | None = Field(default=None, min_length=1, max_length=6)
     id: str = Field(min_length=1, max_length=64)
     name: str = Field(min_length=1, max_length=64)
     priority: int = Field(default=100, strict=True)
@@ -136,6 +140,29 @@ class WakeSettings(PlanningSettings):
     vacation_pattern: list[str] = Field(
         default_factory=lambda: ["*Urlaub*", "*Krank*"], max_length=128
     )
+    sick_pattern: list[str] | None = Field(default=None, max_length=128)
+    absent_pattern: list[str] = Field(default_factory=list, max_length=128)
+
+    def lists(self) -> dict[str, list[str]]:
+        if self.sick_pattern is not None:
+            return {
+                "absent": self.absent_pattern,
+                "sick": self.sick_pattern,
+                "vacation": self.vacation_pattern,
+            }
+        return {
+            "absent": self.absent_pattern,
+            "sick": [p for p in self.vacation_pattern if p.casefold() == "*krank*"],
+            "vacation": [p for p in self.vacation_pattern if p.casefold() != "*krank*"],
+        }
+
+    @field_validator("sick_pattern", "absent_pattern", mode="before")
+    @classmethod
+    def additional_patterns(cls, value: object) -> list[str] | None:
+        if value is None:
+            return None
+        return cls.normalize_patterns(value)
+
     before_workday: str = "23:00"
     before_free_day: str = "00:00"
     button_sources: dict[str, list[str]] = Field(

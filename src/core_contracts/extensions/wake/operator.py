@@ -222,12 +222,16 @@ def automatic_plan(
     current = None
     for offset in range(31):
         day = today + timedelta(days=offset)
+        kind = next(iter(day_reasons(settings, appointments, holiday_events, day)))
+        excluded = {
+            rule.id for rule in settings.rules if rule.day_kinds and kind not in rule.day_kinds
+        }
         profile_id = config.profile_id_for_date(day, days)
         profile = original.profile_for(profile_id)
         params = planning.WakePlanningInputs(
             now=now.astimezone(ZONE),
             day_state=None,
-            rules=rules,
+            rules=tuple(rule for rule in rules if rule.id not in excluded),
             holidays=days,
             calendar_decisions=decisions,
             floor_time=planning.parse_time(settings.wake_floor),
@@ -238,6 +242,8 @@ def automatic_plan(
             holiday_behavior=settings.holiday_behavior,
         )
         decision = planning._decide_for_date(params, day)
+        if kind == "absent":
+            decision = planning.WakeDayDecision(day, "skipped", None, "calendar", "absent")
         if override and override.date == day.isoformat():
             if override.skip:
                 decision = planning.WakeDayDecision(day, "skipped", None, "manual", "manual_skip")
@@ -362,6 +368,34 @@ def automatic_plan(
     return result
 
 
+def day_reasons(
+    settings: WakeSettings,
+    appointments: list[dict[str, Any]],
+    holiday_events: list[dict[str, Any]],
+    day: date,
+) -> dict[str, list[str]]:
+    reasons: dict[str, list[str]] = {}
+    for kind, patterns in settings.lists().items():
+        for event in appointments:
+            if (
+                event["all_day"]
+                and event["start"].date() <= day
+                and local_start(day) < event["end"]
+            ):
+                for index, pattern in enumerate(patterns):
+                    if fnmatchcase(event["summary"].strip().casefold(), pattern.casefold()):
+                        reasons.setdefault(kind, []).append(
+                            f"{checksum(event['key'])[:12]}:{index}"
+                        )
+    if day in planning.parse_manual_holiday_dates(settings.manual_holiday_intervals, day, day):
+        reasons.setdefault("vacation", []).append("manual")
+    if day in holiday_days(holiday_events, day, day + timedelta(days=1)):
+        reasons["holiday"] = ["calendar"]
+    if day.weekday() >= 5:
+        reasons["weekend"] = ["weekday"]
+    return reasons or {"workday": ["weekday"]}
+
+
 def day_context_at(
     settings: WakeSettings,
     appointments: list[dict[str, Any]],
@@ -371,7 +405,13 @@ def day_context_at(
 ) -> dict[date, planning.WakeHoliday]:
     days = holiday_days(holiday_events, today, end)
     days.update(
-        holiday_days(appointments, today, end, vacation=True, pattern=settings.vacation_pattern)
+        holiday_days(
+            appointments,
+            today,
+            end,
+            vacation=True,
+            pattern=[p for group in settings.lists().values() for p in group],
+        )
     )
     days.update(
         planning.parse_manual_holiday_dates(
