@@ -22,6 +22,27 @@ function app(path: string) {
   </QueryClientProvider>);
 }
 
+it('adds the 1.3 templates in one draft without changing existing contracts', async () => {
+  const api = installFakeApi();
+  const user = userEvent.setup();
+  await import('./DefinitionsPage');
+  app('/templates/own');
+  const label = 'Vorlagen für 1.3.0 hinzufügen';
+  const add = await screen.findByRole('button', { name: label });
+  await waitFor(() => expect(add).toBeEnabled());
+  await user.click(add);
+  const dialog = screen.getByRole('dialog', { name: label });
+  expect(within(dialog).getByText(/Tagesphase M9.2/)).toBeVisible();
+  expect(api.drafts.size).toBe(0);
+  await user.click(within(dialog).getByRole('button', { name: 'In Entwurf speichern' }));
+  await waitFor(() => expect(api.drafts.size).toBe(1));
+  await waitFor(() => expect([...api.drafts.values()][0]!.config.definitions).toEqual(expect.arrayContaining([
+    expect.objectContaining({ type_id: 'day.phase', type_version: 2 }),
+    expect.objectContaining({ type_id: 'sleep.flow', type_version: 3 }),
+    expect.objectContaining({ type_id: 'media.lead_device', type_version: 3 }),
+  ])));
+});
+
 it('reads a packaged opening beside its copy action and writes only a new definition', async () => {
   const api = installFakeApi();
   const original = newDefinition('opening.dual_contact', 1);
