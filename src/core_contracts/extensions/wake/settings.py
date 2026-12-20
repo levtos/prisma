@@ -29,7 +29,10 @@ DayKind = Literal["absent", "sick", "vacation", "holiday", "weekend", "workday"]
 
 
 class PlanningRule(Model):
-    day_kinds: tuple[DayKind, ...] | None = Field(default=None, min_length=1, max_length=6)
+    # Keep the published v1/v2 schema and machine fingerprints stable.
+    day_kinds: SkipJsonSchema[tuple[DayKind, ...] | None] = Field(
+        default=None, min_length=1, max_length=6, exclude_if=lambda value: value is None
+    )
     id: str = Field(min_length=1, max_length=64)
     name: str = Field(min_length=1, max_length=64)
     priority: int = Field(default=100, strict=True)
@@ -141,8 +144,12 @@ class WakeSettings(PlanningSettings):
     vacation_pattern: list[str] = Field(
         default_factory=lambda: ["*Urlaub*", "*Krank*"], max_length=128
     )
-    sick_pattern: list[str] | None = Field(default=None, max_length=128)
-    absent_pattern: list[str] = Field(default_factory=list, max_length=128)
+    sick_pattern: SkipJsonSchema[list[str] | None] = Field(
+        default=None, max_length=128, exclude_if=lambda v: v is None
+    )
+    absent_pattern: SkipJsonSchema[list[str]] = Field(
+        default_factory=list, max_length=128, exclude_if=lambda v: not v
+    )
 
     def lists(self) -> dict[str, list[str]]:
         if self.sick_pattern is not None:
@@ -211,5 +218,10 @@ class WakeSettings(PlanningSettings):
         return list(unique.values())
 
 
+class PhasePlanningRule(PlanningRule):
+    day_kinds: tuple[DayKind, ...] | None = Field(default=None, min_length=1, max_length=6)
+
+
 class PhaseWakeSettings(WakeSettings):
+    rules: tuple[PhasePlanningRule, ...] = Field(default=(), max_length=128)
     wake_floor: SkipJsonSchema[str] = Field(default="05:35", exclude=True)
