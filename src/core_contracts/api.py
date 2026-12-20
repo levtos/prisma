@@ -880,7 +880,23 @@ class API:
                 raise web.HTTPNotFound()
             result = result["result"]
         elif path == "button-events" and method == "GET":
-            result = runtime.read_buttons(request.query.get("after"))
+            if "motion" in request.query:
+                from .motion import stream
+
+                identity = request.query["motion"]
+                if not config or not any(
+                    c.contract_id == identity and c.enabled and c.type_id == "presence.hallway"
+                    for c in config.contracts
+                ):
+                    raise web.HTTPNotFound()
+                result = stream(
+                    state.tables["node_state"].get(identity, {}),
+                    state.epoch_id,
+                    request.query.get("after"),
+                    runtime.clock.now_utc(),
+                )
+            else:
+                result = runtime.read_buttons(request.query.get("after"))
         elif path == "sources/calendar-status" and method == "GET":
             from .service_jobs import calendar_status
 

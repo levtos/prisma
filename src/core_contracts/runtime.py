@@ -2459,6 +2459,19 @@ class Runtime:
                                 and args["source"] == "bedside",
                             }
         if override and config:
+            if (
+                event_row
+                and result["status"] == "accepted"
+                and args.get("source") == "room"
+                and args.get("button") == "on_key"
+                and args.get("gesture") == "long"
+            ):
+                for mode in config.contracts:
+                    if mode.enabled and mode.type_id == "activity.work_light":
+                        state.detach_rows("node_state", [mode.contract_id])
+                        state.tables["node_state"].setdefault(mode.contract_id, {})[
+                            "work_light_on"
+                        ] = command.issued_at.isoformat()
             evaluation_errors = self._evaluate(
                 state, config, origin="command", machine_override=override
             )
