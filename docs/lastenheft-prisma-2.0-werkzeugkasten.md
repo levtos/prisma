@@ -4,68 +4,76 @@
 
 ### Das baust du
 
-Prisma bekommt einen eigenen Werkzeugkasten, in den du eine neue Rechenregel legen kannst, ohne die App zu erneuern.
+Du kannst Prisma mit einer einzigen Datei eine neue Art von Vertrag beibringen, zum Beispiel einen Tag mit 24 Phasen.
 
 ### So fühlt es sich für Benni im Alltag an
 
-Du wählst zum Beispiel „Ist es hier dunkel?“, probierst zwei Helligkeiten aus und siehst vor dem Einschalten genau, für welche Räume sich die Antwort ändern würde.
+Du wählst die Datei aus, prüfst die Vorschau und legst den neuen Vertrag neben dem mit zwölf Phasen an, sodass beide ihre Antwort erklären können.
 
 ### Das passiert im Hintergrund
 
-Prisma prüft die Regel an Beispielen, merkt sich die alte Fassung und zeigt dir später, aus welchen Zahlen die Antwort entstanden ist.
+Ein kleiner, gründlich geprüfter Kern hält die vielen Baupläne und Werkzeuge voneinander getrennt, damit ein Fehler nur die betroffenen Werte ausfallen lässt und Prisma ein halbes Jahr fehlerfrei laufen kann.
 
 ### Was es NICHT ist
 
-- **Keine zweite App.** Sonst gäbe es zwei Orte, die verschiedene Antworten auf dieselbe Frage geben könnten.
-- **Keine Fernbedienung.** Prisma kann sagen, dass es dunkel ist. Ob Licht angehen soll und wer es schaltet, entscheiden andere Teile des Hauses.
-- **Kein eigener Wetterdienst.** Daten von draußen kommen über Home Assistant. So bleibt eine Probe auch ohne Internet wiederholbar.
-- **Kein automatisches Einschalten beim Ablegen einer Datei.** Ein Tippfehler in einer unfertigen Regel darf im Haus nichts verändern.
-- **Kein Laden für beliebige Programme.** Die erlaubten Rechenhilfen kommen zusammen mit Prisma. Eine neue Hilfe von außerhalb braucht eine geprüfte App-Version.
-- **Keine Firmenverwaltung.** Ein Haushalt genügt. Die Fernzugänge erhalten eigene Schlüssel, damit du einen verlorenen Schlüssel einzeln sperren kannst.
+- **Keine Fernbedienung.** Prisma liest Beobachtungen aus Home Assistant und liefert geprüfte Antworten. Prisma verändert nie das Haus. Andere Programme entscheiden selbst, was sie mit einer Antwort tun.
+- **Keine zweite App.** Du findest die Baupläne, Werkzeuge und Erklärungen in Prisma. Es gibt genau einen Ort, an dem die Antwort entsteht.
+- **Kein überwachter Ordner.** Eine Datei auf deiner Festplatte ist zum Einlesen oder Mitnehmen da. Speichern in Prisma sichert einen Entwurf. Der Entwurf ändert keine Wahrheit.
+- **Keine HA-Vorlagen mit Jinja.** Deine Formel darf nur die angegebenen Werte verwenden. So kann Prisma vorher zeigen, wovon das Ergebnis abhängt, und später dieselbe Rechnung wiederholen.
+- **Kein Internetzugang für Werkzeuge.** Wetter und Kalender kommen über Home Assistant. So lässt sich auch ohne Netz mit vorhandenen Beobachtungen rechnen.
+- **Kein Laden für beliebige Programme.** Die erlaubten Rechenhilfen kommen zusammen mit Prisma. Ein Haushalt genügt, eigene Firmenkonten oder Benutzerverwaltung sind unnötig.
 
 ### Annahmen, die von Bennis Bild abweichen könnten
 
-| So ist es hier vorgesehen | Warum das wichtig ist |
+| So ist es vorgesehen | Warum das wichtig ist |
 |---|---|
-| Die Datei ist ein Weg hinein und wieder hinaus. Nach dem Einlesen zählt die in Prisma gespeicherte Fassung. | Eine später gelöschte oder halb geschriebene Datei kann den Betrieb so nicht verändern. |
-| Speichern sichert deine Arbeit. Erst „Aktivieren“ ändert die Antworten. | Du kannst morgen weitermachen. Auch ein Befehl muss beide Schritte auseinanderhalten. |
-| Eine neue Fassung kann schon bereitstehen, während andere Räume noch die alte benutzen. | Du kannst sie zuerst in einem Raum erproben. Kein Raum wechselt unbemerkt mit. |
-| Fünf bis zehn Minuten gelten für eine vorhandene Datei oder eine passende Vorlage bis zur ersten geprüften Nutzung. | Eine ganz neue Idee entwickeln, Messwerte sammeln oder ein Gerät einrichten kann länger dauern. |
-| Zum normalen Wechsel bleibt Prisma an. Ein Neustart wäre laut Auftrag zulässig. | Ein Wechsel im Betrieb vermeidet eine Lücke bei Tasten und laufenden Zeiten. |
-| Du kannst fertige Rechenwege ohne Programmieren einsetzen und ändern. Für völlig neue Mathematik kann jemand eine Datei für dich schreiben. | Aus einem beliebigen Programm lässt sich keine verständliche Zeichnung seiner inneren Logik versprechen. Alle Wege zum Benutzen und Prüfen bleiben in der App. |
-| „Rückgängig“ stellt die Regel und ihre Zuordnung wieder her. Die Zeit läuft weiter. | Ein schon gedrückter Taster wird kein zweites Mal gedrückt. Eine bereits geschaltete Lampe bleibt, wie sie ist. |
-| Eine richtige Zahl kann inhaltlich falsch sein. | Prisma erkennt einen Text anstelle einer Zahl sicher. Ob 18 statt 19 richtig wäre, zeigen nur gute Beispiele und Gegenproben. |
-| Ein halbes Jahr fehlerfrei ist das Ziel und braucht einen echten Nachweis. | Ein kurzer Test kann viele Tage nachspielen, aber keinen langen Betrieb beweisen. |
+| Du kannst ein Werkzeug wie einen Anspitzer bereitlegen. Ein Bauplan erklärt, wie daraus ein Vertrag entsteht. | Erst der konkrete Vertrag mit zugeordneten Quellen liefert eine Antwort. Für ein unbenutztes Werkzeug oder einen neuen Bauplan siehst du „0 Verträge betroffen“. |
+| Ein neuer Vertrag mit 24 Phasen kann neben dem mit zwölf stehen. | So erhalten die bisherigen Leser weiter ihre zwölf bekannten Antworten. Die neue Auswahl ersetzt sie nicht heimlich. |
+| Wenn du eine benutzte Fassung wechselst, sind anfangs alle betroffenen Verträge ausgewählt. | Du siehst alle Folgen und kannst einzelne Verträge oder zusammengehörige Gruppen abwählen. |
+| Ein KI-Helfer darf einen geprüften Wechsel selbst ausführen und zurücknehmen. | Du musst den Auftrag aus dem Gespräch nicht doppelt bestätigen. Bei geschützten Änderungen wartet er auf deinen Klick. Fehler musst du zuerst beheben. |
+| Unter „Änderungen › Versionen“ stehen der Gesamtstand und die Fassungen einzelner Teile getrennt. | Abschnitt 8.1 des bisherigen UX-Lastenhefts beschreibt hauptsächlich Gesamtstände. Für 2.0 gilt vorrangig der freie Wechsel zwischen allen erhaltenen Fassungen jedes Werkzeugs, Bauplans und Vertrags. Der Gesamtstand bleibt zum Vergleichen da. |
+| Ein Rücksprung verändert keine früheren Messungen. | Prisma stellt die gewählte Fassung mit ihrem sicheren Rückweg ein. Fehlt beim Umbau eines gespeicherten Zustands etwas, siehst du das vorher. |
+| Die neue Oberfläche kommt als früher Teil von 2.0. | Es gibt dafür kein eigenes Release 1.4.0. Du bedienst Prisma direkt und in Kaleido auf die gleiche Weise. |
+| Die zehn Minuten beginnen bei „Datei wählen“. | Die fertige Datei beschreibt den neuen Typ vollständig. Die Zeit zum Erfinden einer neuen Rechnung und zum Einrichten fehlender Quellen ist darin nicht enthalten. |
+| Eine richtige Zahl kann inhaltlich falsch sein. | Eine fehlende Zahl fällt sofort auf. Ob ein gültiger Wert inhaltlich stimmt, zeigen Beispiele und Vergleiche. |
+| Ein halbes Jahr fehlerfrei ist ein Ziel. | Ein schneller Test kann die Zeit vorspulen. Erst der Betrieb zeigt, ob die App so lange durchhält. |
 
 ### Die Grundeigenschaften auf einen Blick
 
-Alle Zeiten und Größen für 2.0 sind Entwurfsziele. Es gibt dafür noch keine Messung.
+Zeiten und Größen für 2.0 sind Ziele oder Schätzungen. Der spätere Testbericht zeigt die Messungen.
 
 | Deine Frage | Kurze Antwort |
 |---|---|
-| Wie speichert Prisma heute? | Jeder Vertrag und jede Quelle hat eine eigene Zeile in der Datenbank, mehrere Angaben darin bleiben zusammen. |
-| Wie wird eine Regel gespeichert? | Jeder Entwurf und jede freigegebene Fassung bekommt eine eigene Zeile, die Auswahl für einen Vertrag steht getrennt davon. |
-| Muss Prisma dafür immer alles lesen? | Beim Start lädt Prisma den aktiven Aufbau, bei einer einzelnen Änderung soll es nur die betroffenen Teile neu prüfen. |
-| Was passiert bei „Speichern“? | Prisma merkt sich deinen Entwurf und lässt die laufenden Regeln in Ruhe. |
-| Was passiert bei „Aktivieren“? | Prisma prüft die Beispiele, zeigt die Folgen und schaltet nach deiner Bestätigung alle ausgewählten Teile zusammen um. |
-| Wie lange dauert es? | Für eine kleine Änderung peilen wir unter einer Sekunde zum Speichern, fünf Sekunden für die Vorschau und zwei Sekunden zum Umschalten an. |
-| Wie lange dauert das Laden? | Der Werkzeugkasten soll beim Öffnen nach zwei Sekunden benutzbar sein und den App-Start um höchstens fünf Sekunden verlängern. |
-| Was passiert bei einem Fehler? | Vor dem Wechsel bleibt die alte Regel an, bei einem späteren Rechenfehler zeigt der betroffene Wert „Nicht verfügbar“. |
-| Was passiert beim Neustart? | Die letzte vollständig bestätigte Auswahl kehrt zurück und abgelaufene Zeiten beginnen nicht von vorn. |
-| Was belastet Home Assistant? | Rechnen auf demselben Gerät kostet Kraft und viele geänderte Antworten kosten Arbeit, deshalb bremst Prisma zuerst die Proben. |
-| Wie groß darf es werden? | Wir prüfen zunächst 1.000 Fassungen und 500 Verträge und zeigen dir vor einer Erweiterung, wenn der Platz oder die Kraft dafür fehlt. |
-| Was bleibt ohne Internet möglich? | Du kannst mit vorhandenen Werten rechnen und Beispiele prüfen, fehlende neue Messungen bleiben als Lücke sichtbar. |
+| Wo liegt mein Bauplan? | Nach dem Einlesen und Speichern liegt sein Text in der Datenbank von Prisma, die PostgreSQL heißt. |
+| Wo liegt der Python-Text? | Auch er liegt in der Datenbank, und Prisma gibt nur die gewählte Fassung und die erlaubten Werte direkt an einen abgeschotteten Rechenprozess weiter. |
+| Wie wird gespeichert? | Jeder Entwurf, jede feste Fassung und jede Verwendung hat eine eigene Zeile mit ihren zusammengehörigen Angaben. |
+| Muss Prisma alles laden? | Beim Start lädt Prisma den aktiven Aufbau, bei einer einzelnen Änderung soll es nur die betroffenen Teile prüfen. |
+| Was macht „Speichern“? | Dein Entwurf bleibt für später erhalten und die bisherigen Antworten bleiben gleich. |
+| Was macht „Auswirkungen zeigen“? | Du siehst ohne Änderung, welche Antworten heute und im bisherigen Verlauf anders wären und wer sie liest. |
+| Was macht „Aktivieren“? | Prisma prüft noch einmal und übernimmt die ausgewählten Teile zusammen, im Normalfall ohne Neustart. |
+| Wie lange dauert es? | Für eine kleine Änderung planen wir unter einer Sekunde zum Speichern, fünf Sekunden für die Vorschau und zwei Sekunden zum Umschalten. |
+| Wie schnell ist die App bereit? | Der Werkzeugkasten soll sich in zwei Sekunden öffnen und den App-Start um höchstens fünf Sekunden verlängern. |
+| Wie oft wird gerechnet? | Ein Vertrag rechnet bei einer wichtigen Änderung seiner Eingänge oder wenn sein nächster Zeitpunkt kommt. |
+| Was passiert bei vielen Messungen? | Prisma kann für eine langsame Rechnung den neuesten Messwert nehmen, wenn der Bauplan das erlaubt, und zählt jeden nötigen Tastendruck weiterhin einzeln. |
+| Was passiert bei einem Fehler? | Vor dem Wechsel bleibt die bisherige Fassung aktiv, bei einem späteren Rechenfehler zeigt nur der betroffene Wert „Nicht verfügbar“. |
+| Was passiert beim Neustart? | Die letzte vollständig übernommene Auswahl kehrt zurück und abgelaufene Zeiten beginnen nicht von vorn. |
+| Was belastet Home Assistant? | Rechnen auf demselben Gerät und viele neue Antworten kosten Kraft, deshalb bremst Prisma zuerst die Proben. |
+| Wie groß wird die App? | Allein für die Bibliotheken rechnen wir grob mit 265 MB gepackten Dateien und 0,7 bis 1 GB installiert, zusätzlich zur übrigen App. |
+| Was kostet ein Update? | Auch die Rechenhilfen gehören zum App-Paket und können beim Update erneut heruntergeladen werden. |
+| Wann kommen neue Bibliotheken? | Neue Hilfen und Sicherheitskorrekturen brauchen ein Release, normalerweise gebündelt und bei erreichbaren Sicherheitslücken früher. |
+| Wie groß darf der Kasten werden? | Wir prüfen zunächst 1.000 Fassungen und 500 Verträge und zeigen dir, wenn für mehr der Platz oder die Kraft fehlt. |
+| Was bleibt ohne Internet möglich? | Du kannst vorhandene Werte und Beispiele nutzen, fehlende neue Messungen erkennst du als Lücke. |
 
 ### Kleines Wörterbuch
 
 | Wort | Einfach erklärt |
 |---|---|
 | Home Assistant (HA), App, Kern, Release | HA verbindet das Haus. Prisma ist eine App darin. Ihr festes Grundprogramm heißt Kern, eine neu ausgelieferte Fassung Release. |
-| Wahrheit, Vertrag, Vorlage | Eine Wahrheit ist eine begründete Antwort. Der Vertrag legt die Frage und die Art der Antwort fest. Eine Vorlage hilft dir, ähnliche Verträge anzulegen. |
+| Wahrheit, Vertrag, Vertragsbauplan | Eine Wahrheit ist eine geprüfte Antwort. Der Vertrag liefert sie für deine Quellen. Ein Bauplan beschreibt die ganze Vertragsart, aus der du Verträge anlegen kannst. |
 | Quelle, Bindung, Eingang, Parameter | Eine Quelle liefert eine Beobachtung. Die Bindung verbindet sie mit einem Eingang. Einen Parameter wie die gewünschte Grenze stellst du selbst ein. |
-| Erweiterung, Werkzeug, Profil | Eine Erweiterung fügt etwas hinzu. Ein Werkzeug rechnet. Ein Profil merkt sich, wie etwas angeschlossen oder angezeigt wird. |
+| Werkzeug, Vorlage, Profil | Ein Werkzeug hilft bei einer Aufgabe. Eine Vorlage füllt Angaben für einen Einsatz vor. Ein Profil merkt sich, wie etwas angeschlossen oder angezeigt wird. |
 | Schema, Typ, Einheit | Der Bauplan sagt, welche Felder gebraucht werden und ob etwa eine Zahl in Minuten hineinpasst. |
-| YAML, Python, WebAssembly | YAML beschreibt Regeln als Text, Python beschreibt Rechenschritte, WebAssembly wäre später eine weitere Art, diese auszuführen. |
+| YAML, Python, WebAssembly | YAML beschreibt Baupläne als Text, Python beschreibt Rechenschritte, WebAssembly wäre später eine weitere Art, diese auszuführen. |
 | Bibliothek, Paket, Abhängigkeit | Eine fertige Rechenhilfe steckt in einem Paket. Braucht sie eine zweite Hilfe, gehört diese mit dazu. |
 | Registry, Objekt, Revision, Version | Die Registry ist das Verzeichnis. Ein Eintrag ist ein Objekt. Die Revision zählt Änderungen am Aufbau, die Version bezeichnet eine bestimmte Fassung eines Eintrags. |
 | Entwurf, Vorschau, Migration, Rückgängig | Du bereitest etwas vor, siehst die Folgen, überträgst alte Einstellungen auf die neue Form und kannst die frühere Wahl wiederherstellen. |
@@ -76,16 +84,6 @@ Alle Zeiten und Größen für 2.0 sind Entwurfsziele. Es gibt dafür noch keine 
 | Prozess, Abschottung, Zeitlimit | Ein Programmteil arbeitet getrennt, darf nur an seine Aufgabe heran und wird bei zu langer Arbeit gestoppt. |
 | Prozessor, RAM, Image, amd64, aarch64 | Der Prozessor rechnet, der Arbeitsspeicher hält die laufende Arbeit, das Image enthält die App. Die letzten beiden Namen bezeichnen verschiedene Prozessorfamilien. |
 | Testfall, Referenz, ADR | Ein Testfall nennt Beispiel und erwartete Antwort. Eine Referenz dient zum Vergleichen. Ein ADR hält eine wichtige technische Entscheidung und ihren Grund fest. |
-
-## 1. Auftrag und Entscheidungsstand
-
-Stand 20.12.2026 · Lastenheft zur Gegenprüfung · kein Bauauftrag, keine Freigabe. Maßgeblich sind [control #83](https://github.com/Levtos/control/issues/83), [Zielbild](https://github.com/levtos/control/issues/83#issuecomment-7865923690), [Bibliotheksauftrag](https://github.com/levtos/control/issues/83#issuecomment-7865987418), [Vollständigkeit](https://github.com/levtos/control/issues/83#issuecomment-7886418674) und [Grundhaltung](https://github.com/levtos/control/issues/83#issuecomment-7893278370). Spätere Festlegungen gehen den Varianten im ersten Beitrag vor.
-
-**Entschieden.** Prisma selbst trägt die Erweiterungen. YAML und abgeschottetes Python, sprachneutrale Ein- und Ausgabe, App, CLI und schreibender KI-Zugang gehören zusammen. Jede Rechnung bleibt in Prisma erklärbar. Alle Arten erfüllen dieselben sieben Pflichten. HA hat Vorrang. Ein neues Werkzeug mit vorhandenen Fähigkeiten braucht weder App- noch Oberflächen-Release. Der Kern umfasst auch die fest gelieferten Bibliotheken und ihre Sicherheitsupdates. Neue Transporte, neue Ausführer und eine geänderte HA-Schnittstelle bleiben Releasearbeit. Kein Compiler in 2.0.
-
-**Technische Festlegung dieses Entwurfs.** Die folgenden Soll-Regeln, Zahlen, Namen und Pakete konkretisieren den Auftrag für die Gegenprüfung. Sie sind keine weiteren bereits erteilten Freigaben. Kapitel 2 beschreibt den belegten Bestand, Kapitel 10 den Vergleich mit offenen Aufgaben. Offene Alltagsfragen stehen am Ende. Die Einordnung einer Aufgabe als möglich ersetzt keinen Nachweis im Haus.
-
-**Reihenfolge.** Bestehende Arbeit an 1.3.0, Luma L0/L1-Vorbereitung und Kaleido K-E behält Vorrang. Nach diesem Lastenheft folgen Claude-Gegenprüfung, Klärung und eigener Design-PR mit erneutem Verständnisprotokoll. Erst nach Review und Go beginnt der Bau gemäß [Arbeitsregeln](https://github.com/Levtos/control/blob/main/docs/workflow/working-rules.md). Gemeinsame Nutzung durch Plugins ist eine spätere Option. Dieses Dokument erweitert die Anforderungen an die [neue Oberfläche](ux/lastenheft-prisma-ux.md), ohne eine zweite Bedienwelt einzuführen.
 | Erzeuger, Verbraucher, Plugin | Ein Teil liefert eine Antwort, ein anderer benutzt sie. Ein Plugin ergänzt seine eigene App um eine Aufgabe, etwa Licht. |
 | Datenbank, Zeile, Transaktion | Die Datenbank bewahrt Einträge auf. Eine Zeile gehört zu einem Eintrag. Eine Transaktion übernimmt alle zusammengehörigen Änderungen oder keine. |
 | Schreiber, Quittung, Generation | Eine Stelle ordnet die Änderungen. Die Quittung belegt den Abschluss. Eine laufende Nummer hilft, verspätete Antworten zu erkennen. |
@@ -95,12 +93,27 @@ Stand 20.12.2026 · Lastenheft zur Gegenprüfung · kein Bauauftrag, keine Freig
 | Lizenz, Import, Versionskonflikt | Die Lizenz sagt, unter welchen Bedingungen eine Hilfe benutzt und weitergegeben werden darf. Beim Import wird etwas eingelesen. Zwei verlangte Fassungen können sich widersprechen. |
 | Betriebssystem, Prozessgrenze, Thread | Das Betriebssystem teilt die Arbeit auf und setzt Grenzen. Ein Thread ist ein einzelner Arbeitsablauf in einem Programm. |
 | Testumgebung, Dauerlast, Perzentil | Das ist ein getrennter Ort zum Ausprobieren. Bei Dauerlast gibt es länger viel zu tun. Das 95. Perzentil zeigt, wie lange 95 von 100 Versuchen höchstens brauchen. |
+| Wertebereich, Bedeutungsbruch | Der Wertebereich sagt, welche Antworten möglich sind. Ändert sich diese Vereinbarung, kann ein Leser die neuen Antworten falsch verstehen. |
+| Probelauf, bereitgestellt, aktiv | Du kannst Folgen prüfen, eine Fassung für später bereitlegen oder sie tatsächlich verwenden. |
+| KI-Schlüssel, Notbremse | Der Schlüssel erlaubt einem Helfer bestimmte Aufgaben. Die Notbremse stoppt diesen Zugang sofort oder lässt ihn nur noch etwas vorbereiten. |
 
 **Direkt zu den Fragen**
 
-[Was gibt es schon?](#2-belegter-bestand-und-nötige-änderungen) · [Welche Werkzeuge gibt es?](#3-was-in-den-kasten-gehört) · [Wie wechsle ich eine Regel?](#4-eine-datei-dieselbe-aufgabe-in-der-app) · [Wie sieht die Bedienung aus?](#5-so-bedienst-du-die-werkzeuge) · [Was gilt bei Lücken?](#6-was-als-wahrheit-zählt) · [Wie bleibt das Haus geschützt?](#7-schutz-des-hauses-und-befehlszugang)
+[Was gibt es schon?](#2-belegter-bestand-und-nötige-änderungen) · [Welche Werkzeuge gibt es?](#3-was-in-den-kasten-gehört) · [Wie lese ich einen Bauplan ein?](#4-eine-datei-dieselbe-aufgabe-in-der-app) · [Wie sieht die Bedienung aus?](#5-so-bedienst-du-die-werkzeuge) · [Was gilt bei Lücken?](#6-was-als-wahrheit-zählt) · [Wie bleibt das Haus geschützt?](#7-schutz-des-hauses-und-befehlszugang)
 
-[Wie ziehen die bisherigen Regeln um?](#8-bestehende-sonderfälle-herauslösen) · [Welche Rechenhilfen kommen mit?](#9-python-bibliotheken-für-den-haushalt) · [Welche Aufgaben lösen wir damit?](#10-abgleich-mit-den-offenen-aufgaben) · [Wie prüfen wir das?](#11-kernarbeit-reihenfolge-und-abnahme) · [Was ist noch offen?](#12-offene-alltagsfragen-an-benni)
+[Wie ziehen bisherige Verträge um?](#8-bestehende-sonderfälle-herauslösen) · [Welche Rechenhilfen kommen mit?](#9-python-bibliotheken-für-den-haushalt) · [Welche Aufgaben lösen wir damit?](#10-abgleich-mit-den-offenen-aufgaben) · [Wie prüfen wir das?](#11-kernarbeit-reihenfolge-und-abnahme)
+
+## 1. Auftrag und Entscheidungsstand
+
+Stand 20.12.2026 · Lastenheft zur Gegenprüfung · kein Bauauftrag, keine Freigabe. Maßgeblich sind [control #83](https://github.com/Levtos/control/issues/83), [Zielbild](https://github.com/levtos/control/issues/83#issuecomment-7865923690), [Bibliotheksauftrag](https://github.com/levtos/control/issues/83#issuecomment-7865987418), [Vollständigkeit](https://github.com/levtos/control/issues/83#issuecomment-7886418674) und [Grundhaltung](https://github.com/levtos/control/issues/83#issuecomment-7893278370). Spätere Festlegungen gehen den Varianten im ersten Beitrag vor.
+
+**Verbindliche Präzisierung.** Das [Kernbild mit fünf Auflagen](https://github.com/Levtos/prisma/pull/302#issuecomment-7894232723) hat Vorrang. Ergänzend gelten die [technische Gegenprüfung](https://github.com/Levtos/prisma/pull/302#issuecomment-7893821234), die [Klärung zu Auswahl und Befunden](https://github.com/Levtos/prisma/pull/302#issuecomment-7894085105) und die [konsolidierte Auflagenliste einschließlich T11 bis T13](https://github.com/Levtos/prisma/pull/302#issuecomment-7894308779). Die [revidierte Entscheidung zum KI-Zugang samt Nachträgen](https://github.com/Levtos/prisma/pull/302#issuecomment-7894342522) ersetzt die frühere Pflicht zur Einzelbestätigung. Bei Widersprüchen mit dem UX-Lastenheft gilt für 2.0 dieses Dokument.
+
+**Entschieden.** Eine einzige Datei kann Prisma einen vollständigen neuen Vertragstyp geben. YAML und abgeschottetes Python, sprachneutrale Ein- und Ausgabe, App, CLI und schreibender KI-Zugang gehören zusammen. Jede Rechnung bleibt in Prisma erklärbar. Alle Arten erfüllen dieselben sieben Pflichten. HA hat Vorrang. Ein neuer Bauplan oder ein neues Werkzeug mit vorhandenen Fähigkeiten braucht weder App- noch Oberflächen-Release. Der Kern umfasst auch die fest gelieferten Bibliotheken und ihre Sicherheitsupdates. Neue Transporte, neue Ausführer und eine geänderte HA-Schnittstelle bleiben Releasearbeit. Kein Compiler in 2.0.
+
+**Technische Festlegung dieses Entwurfs.** Die folgenden Soll-Regeln, Zahlen, Namen und Pakete konkretisieren den Auftrag für die Gegenprüfung. Sie sind keine weiteren bereits erteilten Freigaben. Kapitel 2 beschreibt den belegten Bestand, Kapitel 10 den Vergleich mit offenen Aufgaben. Die Einordnung einer Aufgabe als möglich ersetzt keinen Nachweis im Haus.
+
+**Reihenfolge.** Bestehende Arbeit an 1.3.0, Luma L0/L1-Vorbereitung und Kaleido K-E behält Vorrang. Nach diesem Lastenheft folgen Claude-Gegenprüfung, Klärung und eigener Design-PR mit erneutem Verständnisprotokoll. Erst nach Review und Go beginnt der Bau gemäß [Arbeitsregeln](https://github.com/Levtos/control/blob/main/docs/workflow/working-rules.md). Dieses Dokument erweitert die Anforderungen an die [neue Oberfläche](ux/lastenheft-prisma-ux.md), ohne eine zweite Bedienwelt einzuführen.
 
 ## 2. Belegter Bestand und nötige Änderungen
 
@@ -108,7 +121,7 @@ Basis [Prisma 1.3.0, 670ace5](https://github.com/Levtos/prisma/tree/670ace596160
 
 | Heute | Folgerung für 2.0 |
 |---|---|
-| Vor der objektweisen Speicherung enthielt eine Revision den gesamten Aufbau. Seit [ADR 0035](adr/0035-objektweises-speichern.md) stehen in PostgreSQL einzelne Objekte in `cc_object_*`. Eine Zeile enthält einen Schlüssel und zusammengehörige Daten, etwa eine ganze Feldliste. Vertragswerte, Beobachtungen und Zustände haben ihren eigenen Speicher. | Die Regeldatei wird ein versioniertes Objekt. Kein Gesamtarchiv pro Klick, keine Zeile pro Buchstabe, Feld oder Rechenschritt. |
+| Vor der objektweisen Speicherung enthielt eine Revision den gesamten Aufbau. Seit [ADR 0035](adr/0035-objektweises-speichern.md) stehen in PostgreSQL einzelne Objekte in `cc_object_*`. Eine Zeile enthält einen Schlüssel und zusammengehörige Daten, etwa eine ganze Feldliste. Vertragswerte, Beobachtungen und Zustände haben ihren eigenen Speicher. | Der eingelesene Bauplan wird ein versioniertes Objekt. Kein Gesamtarchiv pro Klick, keine Zeile pro Buchstabe, Feld oder Rechenschritt. |
 | [Laden und Abschluss](../src/core_contracts/persistence.py), [Änderungsauswahl](../src/core_contracts/object_activation.py) und [Zeilenschreiben](../src/core_contracts/object_storage.py) sind verschiedene Arbeiten. Beim Start entsteht der aktuelle Aufbau im Speicher. Ein Vergleich kann trotzdem beide Gesamtstände durchlaufen. | „Eine Zeile geschrieben“ beweist keine schnelle Vorschau. Gelesene, kopierte, geprüfte und geschriebene Objekte sowie Wartezeit des Schreibers getrennt messen. |
 | Einfache Objekte haben Vorschau und direktes Speichern mit Versionsschutz. Vorlagen haben Entwürfe mit eigener `draft_version` und Fortsetzung nach [ADR 0029](adr/0029-draft-lifecycle-continuation.md). Bei [Mehrfachänderungen](../src/core_contracts/registry_batch.py) arbeitet die Vorschau heute mit `full`, bindet Akteur und Stand und gilt 15 Minuten. `registry/batch/save` braucht Vorschau und eindeutige Anfrage. | Entwürfe für neue Fassungen folgen dem Vorlagenweg. Bei normalen Quellen bleibt direktes Speichern erhalten. Die gebündelte Aktivierung braucht einen vorbereiteten, begrenzten Änderungsplan. |
 | `cc_object_state` zählt den gemeinsamen Stand, `cc_object_change` protokolliert Änderungen mit eigener Aufbewahrung, regulär 30 Tage. Der in API und #83 erwähnte globale Rückweg `registry/rollback` scheitert im Zeilenbetrieb in [authoring](../src/core_contracts/authoring.py) mit `registry_rollback_unavailable`. | **Widerspruch zum alten Bild.** Ein Zähler ist kein gespeichertes Gesamtbild. Rückgängig in 2.0 ist ein neuer, geprüfter Wechsel bestimmter Verweise und Einstellungen. |
@@ -119,10 +132,10 @@ Basis [Prisma 1.3.0, 670ace5](https://github.com/Levtos/prisma/tree/670ace596160
 
 **Titelvorschlag „Gespeicherte Erweiterungen und getrennte Ausführung“**. Nächste freie Nummer bei Anlage verwenden. Hier wird kein ADR beschlossen.
 
-- **Anlass und Geltung.** [0003](adr/0003-declarative-platform.md) verbietet gespeicherten Code. Diesen Teil gezielt aufheben. Zulässig sind versionierte, prüfbare Texte im Erweiterungsverzeichnis. Frei ausführbarer Text in Quellen, Feldern, Parametern, Ansichten und im Hauptprozess bleibt verboten. Die bisherige deklarative Sprache bleibt lesbar.
+- **Anlass und Geltung.** [0003](adr/0003-declarative-platform.md) verbietet gespeicherten Code. Diesen Teil gezielt aufheben. Zulässig sind versionierte, prüfbare Texte in PostgreSQL. Die Registry ist der Datenbestand, kein Ordner. Frei ausführbarer Text in Quellen, Feldern, Parametern, Ansichten und im Hauptprozess bleibt verboten. Die bisherige deklarative Sprache bleibt lesbar.
 - **Entscheidung und Folgen.** Getrennte, abschaltbare Ausführung mit festen Bibliotheken, fester Eingabe, Kostenrahmen und Sperre bei fehlendem Schutz. Im Vergleich scheiden beliebige Module im Hauptprozess wegen gemeinsamer Fehlerwirkung und eine zweite App wegen geteilter Wahrheit aus. Formeln allein decken neue Algorithmen nicht ab. Mehrkosten sind Image, Prozessstart, Pflege und neue Prüfpflichten.
 - **Benachbarte Entscheidungen.** [0006](adr/0006-instance-parameters.md) trennt Parameter von Beobachtungen. [0030](adr/0030-freshness-templates-evidence.md) regelt den Beleg, [0034](adr/0034-wahrheit-hat-vorfahrt.md) den Vorrang der Wahrheit. Beide gelten auch bei Zeitdruck. Die neue Paketart ergänzt [0026](adr/0026-import-export.md) ausdrücklich um zunächst inaktiven Quelltext. Kein ausführbarer Inhalt im alten Austauschformat.
-- **Zugriff.** [0036](adr/0036-mcp-lesezugang.md) und ältere Entwurfsgrenzen aus #106 erlauben keine Aktivierung mit dem Leseschlüssel. #83 verlangt jetzt schreibende KI-Werkzeuge bis zur Aktivierung. Eigene abschaltbare Schreibrolle, getrennte Schlüssel und gebundene Freigabe ergänzen den Leseweg. Kein stilles Aufwerten bestehender Zugänge.
+- **Zugriff.** [0036](adr/0036-mcp-lesezugang.md) und ältere Entwurfsgrenzen aus #106 erlauben keine Aktivierung mit dem Leseschlüssel. #83 verlangt jetzt schreibende KI-Werkzeuge bis zur Aktivierung. Abschaltbare Schreibrechte, getrennte Schlüssel und der automatische Probelauf aus Kapitel 7 ergänzen den Leseweg. Kein stilles Aufwerten bestehender Zugänge.
 - **Rückweg.** Ausführer einzeln sperrbar, aktive Verweise und Diagnose bleiben erhalten. Betroffene Ausgaben werden unbekannt. Rückwechsel auf kompatible Fassungen oder vorher geprüfte Bestandsdefinitionen. Ein altes Programm darf unbekannte Daten weder ausführen noch beim Speichern entfernen. Rückkehr über getestete Rückmigration oder passenden Sicherungsstand vor einem Datenbankwechsel.
 
 ### Was aus anderen Systemen übernommen wird
@@ -131,7 +144,6 @@ Basis [Prisma 1.3.0, 670ace5](https://github.com/Levtos/prisma/tree/670ace596160
 |---|---|---|
 | [Open Policy Agent, Bundles](https://www.openpolicyagent.org/docs/management-bundles) | Inhalt, Version und zusammengehörige Regeln als prüfbare Einheit aktivieren. | Kein entferntes Nachladen. |
 | [Camunda, Entscheidungstabellen](https://docs.camunda.io/docs/components/modeler/dmn/decision-table-hit-policy/) | Jede Tabelle benennt vorab, ob genau ein, der erste oder mehrere Treffer gelten. | Mehrdeutigkeit ohne Auswahlregel ist ein Fehler. |
-| [Node-RED, Subflows](https://nodered.org/docs/user-guide/editor/workspace/subflows) | Wiederverwendbare Abläufe mit Anschlüssen und eigenen Einstellungen je Einsatz. | Keine freien Nachrichtenschleifen. |
 | [Home Assistant, Blueprints](https://www.home-assistant.io/docs/blueprint/schema/) | Eingaben, Auswahlhilfen, Namen und Beschreibungen reisen mit der Vorlage. | Der Nutzer sieht Aufgaben und passende Quellen. |
 | [Confluent, Schemaentwicklung](https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html) | Gegen alle noch benutzten Fassungen prüfen, auch bei übersprungenen Versionen. | Die nächstältere Fassung allein genügt nicht. |
 | [OPC UA, DataValue](https://reference.opcfoundation.org/Core/Part4/v105/docs/7.11) und [Quellzeit](https://reference.opcfoundation.org/Core/Part4/v105/docs/7.11.3) | Wert, Güte und Zeitpunkt der Beobachtung getrennt führen. | Neu rechnen verjüngt keine Messung. |
@@ -140,7 +152,21 @@ Basis [Prisma 1.3.0, 670ace5](https://github.com/Levtos/prisma/tree/670ace596160
 
 ## 3. Was in den Kasten gehört
 
-Die App nennt den Bereich **Einstellungen › Werkzeuge**. „Erweiterung“ umfasst alle folgenden Arten. Jede kann als YAML beschrieben werden. Für eigene Berechnungen steht zusätzlich Python bereit. Ein Paket bündelt mehrere Arten, ist selbst keine weitere Art.
+### Drei verschiedene Dinge
+
+| Was du anlegst | Was es kann | Was die Vorschau sagt |
+|---|---|---|
+| **Werkzeug** | Wie ein Anspitzer liegt es bereit, bis es jemand benutzt. Es kann zum Beispiel eine Zeitspanne teilen. | „0 Verträge betroffen“, solange es niemand verwendet. |
+| **Vertragsbauplan** | Eine einzige Datei enthält die ganze Anleitung für eine neue Vertragsart, etwa „Tagesphase mit 24 Abschnitten“. Du kannst sie nach der Prüfung genauso auswählen wie einen eingebauten Vertragstyp. | „0 Verträge betroffen“, solange noch kein Vertrag daraus entsteht. |
+| **Vertrag** | Du wählst den Bauplan und die passenden Quellen. Erst jetzt entsteht eine konkrete, erklärte Antwort, die HA und Plugins lesen können. | Die Vorschau zeigt die erste neue Antwort sowie bei einem Wechsel die Unterschiede und alle bekannten Leser. |
+
+Du kannst den bisherigen Vertrag mit zwölf Phasen weiter benutzen und den neuen mit 24 daneben anlegen. Ein weiterer Bauplan mit 36 Phasen ist auf demselben Weg möglich. Die Anzahl ist keine feste Grenze im Programm. Der neue Vertrag erhält eine eigene Identität. Niemand wird automatisch auf ihn umgeleitet.
+
+**Wann sich etwas ändert.** Das bloße Hinzufügen einer Fassung hat keine Wirkung auf vorhandene Antworten. Änderst du die benutzte Werkzeugversion, folgt die Vorschau allen Verwendungen über andere Werkzeuge und Baupläne bis zu den konkreten Verträgen. Wechselst du einen Bauplan, zählt sie seine ausgewählten Verträge. Beim Vertrag zeigt sie dessen Ausgaben, nachfolgende Verträge und Verbraucher. Die erste Aktivierung eines neuen Vertrags erzeugt eine neue Wahrheit. Keine dieser Tätigkeiten schaltet Geräte.
+
+### Welche Werkzeuge ein Bauplan verwenden kann
+
+Du findest sie unter **Einstellungen › Werkzeuge**. Ein fertiger Bauplan bringt seine gesamte Beschreibung in einer YAML- oder Python-Datei mit. Er kann die folgenden Hilfen verwenden oder mitliefern. Du brauchst sie vor dem Einlesen nicht von Hand zusammenzusetzen. Eine Vertragsvorlage ist eine wiederverwendbare Voreinstellung für einen Typ. Der vollständige Bauplan definiert den Typ selbst.
 
 | Art und Kennung | Zweck und Alltagsbeispiel | Anschluss am Vertrag und Grenze | Pflichtprobe neben dem Normalfall |
 |---|---|---|---|
@@ -153,7 +179,7 @@ Die App nennt den Bereich **Einstellungen › Werkzeuge**. „Erweiterung“ umf
 | Quellenwahl `selection` | Erster brauchbarer Wert, Mehrheit, Gewicht oder jüngste Messung. | Benannte Reihenfolge, Mindestzahl, Gleichstand und erlaubtes Alter je Feld. | Gleichstand ohne Vorrang bleibt offen. |
 | Datumsregel `calendar` | Feiertage, feste Tage und mehrere gleichzeitige Anlässe. | Lokales Datum, Betriebstag und geprüfte Kalender als Eingänge. | Fehlender Kalender ist kein leerer Tag. |
 | Problemregel `problem` | Auf eine seit gestern fehlende Messung hinweisen. | An Vertrag oder Vorlage gebunden, eröffnet und beendet einen Befund im Kern. | Neustart meldet denselben Grund nicht doppelt. |
-| Vertragsvorlage `template` | Dieselbe Frage für weitere Räume anlegen. | Verbindet konkrete Versionen, Parameter, Ausgaben und Quellenrollen. | Fehlende Pflichtrolle verhindert den Wechsel. |
+| Vertragsvorlage `template` | Dieselbe Frage für weitere Räume anlegen. | Belegt für einen Bauplan Versionen, Einstellungen und Quellenrollen vor. | Fehlende Pflichtrolle verhindert den Wechsel. |
 | Geräteprofil `device_profile` | Für eine Steckdose Schalter und Leistung wiederfinden. | Liefert passende Quellrollen und Fähigkeiten für den Tausch. Keine Treiber. | Zwei passende Quellen erfordern eine Wahl. |
 | Ausgabeprofil `output_profile` | Einen Wert mit Name, Einheit und Zusatzangaben in HA zeigen. | Am Ausgang, nur unterstützte Sensorarten und stabile Identität. | Unpassende Einheit oder Doppelbelegung abweisen. |
 | Abfrage und Ansicht `view` | „Wo fehlen seit gestern Werte?“ speichern. | An Vertrag oder Vorlagenmenge gehefteter Lesefilter mit Spalten. Kein Rückfluss in die Wahrheit. | Treffergrenze anzeigen und fehlende Rechte beachten. |
@@ -161,106 +187,193 @@ Die App nennt den Bereich **Einstellungen › Werkzeuge**. „Erweiterung“ umf
 | Ablauf `state_machine` | Wach, im Übergang oder schlafend unterscheiden. | Endliche Zustände, geordnete Übergänge, definierter Anfang und Rücksetzgrund. | Zwei gleichzeitige Gründe haben klare Reihenfolge. |
 | Messreihe `window` | Mittelwert oder Trend der letzten zehn Minuten berechnen. | Begrenzter Zeit- und Stichprobenausschnitt an einem Feld. | Große Lücke verhindert scheinbar volle Abdeckung. |
 | Tabelle und Kennlinie `lookup` | Den Anteil einer Leuchte am Messwert abziehen. | Lokale geprüfte Stützpunkte, Trefferart und Zwischenwerte. | Jenseits des Messbereichs keine heimliche Fortsetzung. |
+| Gruppenauswertung `aggregate` | Alle, mindestens eine, Anzahl oder Anteil in einer Gruppe ermitteln. | Verarbeitet Mitglieder samt einzelner Güte, Abdeckung und Nenner. Eine Quellenwahl allein genügt dafür nicht. | Leere Gruppe, doppeltes Mitglied und fehlender entscheidender Beleg. |
+| Zähler und Summen `accumulator` | Laufzeit, Verbrauch oder Ereignisse über Zeit sammeln. | Dauerhafter Stand mit Einheit, letzter Ereignisnummer und festgelegtem Rücksetzen, etwa am Betriebstag. | Doppelte Meldung und Neustart an der Rücksetzgrenze zählen höchstens einmal. |
+| Manuelle Eingabe `manual_input` | Taste, Schalter, Zahl oder Auswahl in Prisma bereitstellen. | Eigener Eingang mit Herkunft, Gültigkeit und Ablauf. Die Taste ist ein einzelnes Ereignis, kein Gerätebefehl. | Abgelaufener Wert und alter Tastendruck nach Neustart. |
+| Datenliste `data_list` | Wörter oder Werte über eine eigene Liste pflegen. | Versionierte Einträge, leere Liste, Reihenfolge und Umgang mit gleichen Werten ausdrücklich beschreiben. | Leer, fehlend und doppelt unterscheiden. |
+| Einrichtungsprüfung `setup_check` | Zum Beispiel eine fehlende Pflichtquelle finden. | Prüft den geplanten Aufbau und verlinkt auf das betroffene Feld. Fehlende Messwerte gesondert beurteilen. | Ungebundene Rolle gegenüber gebundener, gerade ausgefallener Quelle. |
 
 **Startinhalt.** Für jede Zeile mindestens eine gebrauchsfertige, kopierbare Vorlage mit erfundenen Daten, gutem und schlechtem Fall sowie einer verständlichen Erklärung. Dazu kombinierte Rezepte für Dunkelheit, Kalender, Mehrheitsentscheid, Verbrauch, Taste, Schlaf, Gerätewechsel und Ausfall. Suche auch über Tätigkeiten wie „warten“, „umrechnen“ und „ersetzen“. Varianten teilen denselben Anschluss. Eine andere Formel, Geste, Kennlinie oder Feldgruppe darf kein neuer fest programmierter Menüpunkt sein.
 
-**Vollständigkeitsprüfung für jede der 17 Zeilen.** Je Zeile dieselben sieben Nachweise, also mindestens 119 belegte Kombinationen. Ein grüner Nachweis für eine Formel ersetzt keinen für den Umzug.
+**Vollständigkeitsprüfung.** 22 Werkzeugarten × 7 Nachweise ergeben **154 Kombinationen**. Für den vollständigen Vertragsbauplan kommen dieselben sieben Nachweise hinzu, insgesamt **161**. Der Bauplan ist keine 23. Werkzeugart. Das Paketformat bündelt Inhalte für den Transport.
 
-1. In einer Vorlage einbinden und an einem realen Vertragstyp mit Testdaten benutzen. Eine Ansicht gehört zur Diagnose des Vertrags, eine Migration zu dessen Wechselplan.
+1. Werkzeug im Bauplan und über eine Vorlage im Vertrag einsetzen. Aus dem Bauplan selbst einen Vertrag mit Testdaten bilden. Eine Ansicht gehört zur Diagnose des Vertrags, eine Migration zu dessen Wechselplan.
 2. Version, aufgelöste Eingänge, gewählten Weg, Ergebnis und Ablehnungsgrund nachvollziehen. Bei einer Vorlage ist das Ergebnis der erzeugte Aufbau, bei einer Abfrage die Trefferliste, beim Umzug die Änderungsliste.
 3. In der App aus dem Schema anlegen, bearbeiten, probieren und wechseln. Ohne Hilfetexte und passende Maske keine Freigabe.
 4. Über CLI **und** MCP finden, lesen, anlegen, ändern, prüfen, aktivieren und zurücknehmen. Gleiche Prüfungen und gleiche Wirkung.
 5. Mitgelieferte Beispiele vor dem Wechsel automatisch ausführen. Einen absichtlich falschen Fall sicher abweisen.
-6. Zwei Fassungen parallel nutzen, gezielt wechseln und auf die vorige Fassung zurückgehen.
-7. Eine Erweiterung exportieren und in einen leeren Testbestand sowie einen mit Namenskonflikt einlesen. Ergebnis und Bedeutung müssen erhalten bleiben.
+6. Zwei Fassungen parallel nutzen, gezielt wechseln und vorwärts wie rückwärts auf jede erhaltene Fassung springen.
+7. Bauplan oder Werkzeug exportieren und in einen leeren Testbestand sowie einen mit Namenskonflikt einlesen. Ergebnis und Bedeutung müssen erhalten bleiben.
 
 ## 4. Eine Datei, dieselbe Aufgabe in der App
 
-### Der gemeinsame Bauplan
+### Was eine einzige Datei mitbringt
 
-Jede Fassung nennt eine dauerhafte englische Kennung, Art, Version, unterstützte Schnittstellenfassung, Herkunft, deutsche Kurzbezeichnung, Erklärung, Hilfe in Du-Form und Beispiel. Dazu kommen beschriebene Ein- und Ausgänge, Parameter mit Einheit und Grenzen, Abhängigkeiten, erlaubte Bibliotheken, Zustandsbedarf, Zeitverhalten, Kostenklasse, Testfälle und gegebenenfalls Umzugsregel. Fehlende Pflichttexte, unbeschriftete Auswahlwerte und unbekannte Bedienfelder stoppen die Freigabe. Hilfetexte sind reiner Text ohne ausführbaren Inhalt.
+Eine Datei definiert einen neuen Typ vollständig. Sie nennt Eingangsrollen mit Güte und Einheiten, veränderbare Einstellungen, mindestens eine Ausgabe mit festem Typ und Wertebereich, Berechnung, Zustand, Auslöser und nächsten Fälligkeitszeitpunkt. Dazu kommen Kennung, Version, benötigte Werkzeuge, Herkunft, deutsche Bedien- und Diagnosetexte in Du-Form sowie ausführbare Prüffälle mit Erwartungen. Zustand und Zeitplan dürfen ausdrücklich leer sein. Jeder Einsatz hat eigene Bindungen und eigenen Zustand. Der Bauplan enthält keine echten Zuordnungen.
 
-**Dateibeispiel als Anforderung an das Format.** Diese ausgedachte Karte fragt, ob ein Messwert unter einer Grenze liegt. Die Texte sind die in der App sichtbaren Ausnahmen von den englischen Bezeichnern. Die endgültige Schreibweise gehört ins Design.
+### Beispiel für den neuen Vertragstyp mit 24 Phasen
+
+**Erfundene Testdaten, keine Vorgabe für die Tagesplanung.** Hier werden zwei angelieferte Zeitpunkte in 24 gleich lange Abschnitte geteilt. Die Testspanne läuft von Mitternacht bis Mitternacht in UTC. Mit anderen Grenzen ist ein Abschnitt nicht zwingend eine Stunde lang. Der bisherige Typ mit zwölf Phasen bleibt unverändert. Dieses Formatbeispiel beschreibt den geforderten Umfang. Die endgültige Schreibweise folgt im Design.
 
 ```yaml
-id: below_limit
-kind: formula
-version: "1.0.0"
-interface: "1"
+kind: contract_blueprint
+id: day_cycle_24
+version: 1
+interface: 1
 origin: local
 text:
-  name: "Ist es dunkel?"
-  description: "Du siehst, ob das Licht unter deiner Grenze liegt."
-  help: "Wähle die Helligkeit und deine Grenze."
+  name: "Tagesphase mit 24 Abschnitten"
+  description: "Du siehst den laufenden Abschnitt und wann er endet."
+  help: "Wähle Beginn und Ende des gesamten Zeitraums."
+  diagnosis: "Du bist im Abschnitt {phase} von 24. Er endet um {next_change}."
+  unavailable: "Prüfe, ob beide Zeiten vorliegen und der Zeitraum jetzt gilt."
 inputs:
-  light: {type: number, unit: lx, minimum: 0, required: true, label: "Helligkeit", help: "Wähle eine Messung."}
-parameters:
-  limit: {type: number, unit: lx, minimum: 0, default: 40, label: "Grenze", help: "Stelle deine Grenze ein."}
-output: {type: boolean, label: "Dunkel", help: "Bei genau deiner Grenze gilt noch Nein."}
-operation: {op: less_than, left: light, right: limit}
-requires: []
-state: none
-clock: none
+  start: {type: instant, required: true, quality: valid, label: "Beginn", help: "Wähle den Anfang."}
+  end: {type: instant, required: true, quality: valid, label: "Ende", help: "Wähle das Ende."}
+settings:
+  digits: {type: integer, minimum: 0, maximum: 2, default: 0, label: "Nachkommastellen", help: "Wähle die Genauigkeit der Prozentanzeige."}
+outputs:
+  phase: {type: integer, minimum: 1, maximum: 24, label: "Abschnitt", help: "Hier siehst du die Nummer."}
+  next_change: {type: instant, range: "(now,end]", label: "Nächster Wechsel", help: "Hier siehst du das Ende des Abschnitts."}
+  progress: {type: number, unit: "%", minimum: 0, maximum: 100, label: "Fortschritt", help: "Hier siehst du, wie viel Zeit schon vergangen ist."}
+requires: {formula: 1}
 cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards:
+    - {require: "start < end", otherwise: invalid_value}
+    - {require: "start <= now and now < end", otherwise: outside_interval}
+  steps:
+    fraction: "elapsed(start, now) / elapsed(start, end)"
+    phase: "1 + floor(fraction * 24)"
+    next_change: "interpolate_time(start, end, phase / 24)"
+    progress: "round(fraction * 100, digits)"
+  return: [phase, next_change, progress]
+state:
+  last_phase: {type: integer, minimum: 1, maximum: 24, initial: null, write_on_valid: phase, use: diagnosis, restore: compatible_only, reset: interval_changed}
+schedule:
+  "on": [input_change, settings_change, start_up]
+  next: "next_change"
+  before_interval: "start"
+  on_missing_or_expired: wait_for_input
+  on_invalid: wait_for_input
 tests:
-  - {case: below, input: {light: 39}, expect: {status: valid, value: true}}
-  - {case: equal, input: {light: 40}, expect: {status: valid, value: false}}
-  - {case: missing, input: {light: null}, expect: {status: unknown, reason: input_unavailable}}
+  defaults: {start: "2030-01-01T00:00:00Z", end: "2030-01-02T00:00:00Z"}
+  cases:
+    - case: start
+      now: "2030-01-01T00:00:00Z"
+      expect: {status: valid, phase: 1, next_change: "2030-01-01T01:00:00Z", progress: 0, last_phase: 1}
+    - case: middle
+      now: "2030-01-01T12:30:00Z"
+      expect: {status: valid, phase: 13, next_change: "2030-01-01T13:00:00Z", progress: 52, last_phase: 13}
+    - case: boundary
+      now: "2030-01-01T13:00:00Z"
+      expect: {status: valid, phase: 14, next_change: "2030-01-01T14:00:00Z", progress: 54, last_phase: 14}
+    - case: restart
+      restore: {last_phase: 13}
+      now: "2030-01-01T13:02:00Z"
+      expect: {status: valid, phase: 14, next_change: "2030-01-01T14:00:00Z", progress: 54, last_phase: 14}
+    - case: missing
+      now: "2030-01-01T12:30:00Z"
+      input: {end: null}
+      expect: {status: unknown, reason: input_unavailable, next_due: null}
+    - case: reversed
+      now: "2030-01-01T12:30:00Z"
+      input: {end: "2029-12-31T23:00:00Z"}
+      expect: {status: unknown, reason: invalid_value, next_due: null}
+    - case: finished
+      now: "2030-01-02T00:00:00Z"
+      expect: {status: unknown, reason: outside_interval, next_due: null}
+  sequences:
+    - {case: continuity, run: [start, middle, boundary, restart, missing, restart, finished], expect_no_duplicate_due: true}
 ```
 
-Die Probe `missing` bildet eine ausgefallene gebundene Quelle ab. Eine gar nicht zugeordnete Pflichtquelle verhindert schon das Einrichten. Die Karte ist eine einzelne Formel. Die vollständige Raumregel mit zwei Grenzen und Wartezeit steht in Kapitel 8.
+Der Kern liefert die Prüfuhr `now`. Im Beispiellauf um 12:30 Uhr ist Abschnitt 13 aktiv. Um 13 Uhr wird ohne neue Messung Abschnitt 14 fällig. Fortschritt bezieht sich auf den letzten Rechenzeitpunkt. Der gespeicherte Abschnitt erklärt den vorherigen Lauf und ersetzt nie eine fehlende Zeit. Nach einem Neustart zählt die aktuelle Uhr. Die Folgeprobe unterbricht einen Eingang und prüft nach seiner Rückkehr, dass keine Grenze doppelt zählt. Die englischen Gründe im Beispiel sind Diagnosedetails. Der Kern bildet sie auf die bestehenden Status und Fehlergründe ab. Bei geänderten Grenzen wird der alte Merker verworfen. Ein Ende vor dem Beginn liefert einen begründeten Fehler ohne neue Frist.
 
-- **YAML.** Genau ein Dokument mit sicheren Grundtypen. Doppelte Schlüssel, fremde Objekttypen, ausführbare Ausdrücke, Ankerketten, entfernte Verweise und Mehrdeutigkeiten ablehnen. Rechnen, Vergleiche, Mengen, Text, Zeit, Auswahltabellen und Zusammensetzung sind feste Operationen. Größe, Tiefe, Wiederholungen und Gesamtkosten schon vor dem Rechnen begrenzen.
-- **Python.** Eine einzelne `.py`-Datei darf den gleichen Bauplan samt Tests als abgegrenzten YAML-Kommentar am Anfang enthalten. Der Kern liest nur diesen Kopf als Daten. Quelltext wird weder zur Erkennung noch zur Erstellung der Maske importiert. Nur der getrennte Ausführer prüft und rechnet. Alternativ bündelt ein Paket Karte und zugehörigen Text mit Prüfsumme. Kein Installationsskript.
+### Gleicher Anschluss für Datei und Maske
+
+- **YAML.** Genau ein Dokument mit sicheren Grundtypen. Doppelte Schlüssel, fremde Objekttypen, ausführbare Ausdrücke, Ankerketten, entfernte Verweise und Mehrdeutigkeiten ablehnen. Rechnen, Vergleiche, Mengen, Text, Zeit, Auswahltabellen und Zusammensetzung sind feste Operationen. Größe, Tiefe, Wiederholungen und Gesamtkosten schon vor dem Rechnen begrenzen. Die Kurzform, etwa `expr: "start < end"`, wird mit einer eigenen Grammatik in denselben geprüften Operationsbaum übersetzt. Prisma speichert ihn zusammen mit dem Quellstand. Kein Jinja, kein Ausführen beliebigen Textes.
+- **Python.** Eine einzelne `.py`-Datei beschreibt den vollständigen Typ im selben Format als abgegrenzten YAML-Kommentar am Anfang und enthält die eigentliche Rechnung im Python-Teil. Der Kern liest nur diesen Kopf als Daten. Quelltext wird weder zur Erkennung noch zur Erstellung der Maske importiert. Nur der getrennte Ausführer prüft und rechnet. Alternativ bündelt ein Paket Bauplan und zugehörigen Text mit Prüfsumme. Kein Installationsskript.
 - **Sprachneutral.** [JSON Schema 2020-12](https://json-schema.org/draft/2020-12) in einem veröffentlichten, lokal auflösbaren Teilumfang. Datentypen sind Wahrheitswert, begrenzte ganze Zahl, endliche Zahl, genaue Dezimalzahl als normierter Text, Text, Auswahl, Zeitpunkt mit Bezug, Dauer, Datum, begrenzte Liste und benanntes Objekt. Präzision, Einheit, Rundung, fehlend gegenüber leer und erlaubte Felder eindeutig beschreiben. Gleiche Beispiele müssen in allen Ausführern dasselbe Ergebnis innerhalb erklärter Toleranz liefern.
-- **Aufruf.** Der Kern gibt nur erlaubte Werte, Status, Belegzeiten, eindeutige Eingangsfolge, Parameter, Auswertungszeit, Zeitzone, vereinbarte Zustandskopie und exakte Versionsliste weiter. Rückgabe ist ein Ergebniskandidat oder begrenzter Fehlergrund mit verwendeten Eingängen. Der Kern prüft Typ, Größe, Herkunft und Güte selbst. Bei undurchsichtiger Rechnung gelten alle übergebenen Werte als mögliche Beiträge. Keine vom Werkzeug erfundene Frische, Zustandsänderung oder Berechtigung.
+- **Aufruf.** Der Kern gibt nur erlaubte Werte, Status, Belegzeiten, eindeutige Eingangsfolge, Parameter, Auswertungszeit, Zeitzone, vereinbarte Zustandskopie und exakte Versionsliste weiter. Zurück kommen Kandidaten für die benannten Ausgaben, gegebenenfalls für Zustand und nächste Fälligkeit, oder ein begrenzter Fehlergrund mit verwendeten Eingängen. Der Kern prüft Typ, Größe, Herkunft und Güte selbst. Bei undurchsichtiger Rechnung gelten alle übergebenen Werte als mögliche Beiträge. Keine vom Werkzeug erfundene Frische, Zustandsänderung oder Berechtigung.
 - **Erweiterbarkeit.** Derselbe Vertrag verweist auf die fachliche Kennung und Fassung. Ein künftiger WebAssembly-Ausführer muss dieselben Ein- und Ausgaben sowie Prüfbeispiele beherrschen. Bestehende Python-Werkzeuge laufen weiter. Das Ausführen eines Python-Algorithmus in einer anderen Sprache erfordert eine passende Umsetzung, keine automatische Übersetzung. Keine Anpassung bestehender Verträge oder Werkzeugdateien für das Hinzufügen des Ausführers.
 - **Zusammenbau.** Abhängigkeiten vor dem Aktivieren auf feste Fassungen und Inhaltsprüfsummen auflösen. Unbekannte Pflichtmerkmale, Schleifen, doppelte Ziele und widersprüchliche Einheiten sperren. Rückbezüge sind nur über einen erklärten vorherigen Zustand möglich. Ein Werkzeug darf keine beliebigen anderen Werkzeuge nachladen.
 
-### Bearbeiten, prüfen und freigeben
+**Zeit und Zustand bleiben unter Kontrolle des Kerns.** Der Kern übernimmt nur deklarierte Speicherfelder und zulässige Zeitpunkte. Eine schon fällige Zeit darf keine Endlosschleife erzeugen. Das Ergebnis enthält je Ausgabe Wert, Güte, Grund und Belege. Textbausteine verwenden ausschließlich die benannten Felder. Bei fehlender Diagnose, fehlender Maske oder unvollständigen Tests ist der Typ noch nicht einsatzbereit.
 
-| Schritt | Benni sieht | Verbindliches Verhalten |
+### Vom Einlesen bis zur ersten Antwort
+
+| Schritt | Was du siehst | Was Prisma macht |
 |---|---|---|
-| 1. Anlegen | „Vorlage verwenden“, „Selbst zusammenstellen“ oder „Datei auswählen“. | Auch CLI und MCP erzeugen einen ruhenden Entwurf. Keine Ausführung beim Hochladen. Mitgeliefertes für eigene Änderungen kopieren. |
-| 2. Speichern | „Entwurf gespeichert. Deine Räume bleiben wie bisher.“ | Eigene Zeile mit Ausgangsversion und Bearbeitungszähler. Gleichzeitige Bearbeitung nie überschreiben. Unvollständige Entwürfe dürfen bleiben. |
-| 3. Prüfen | „Drei Beispiele passen“ oder Unterschiede zwischen erwartet und erhalten. | Erst Form, Rechte, Abhängigkeiten und Grenzen prüfen, dann alle eingebetteten Fälle isoliert laufen lassen. Mindestens Normalfall, Grenze und Fehler. Bei Zustand zusätzlich Reihenfolge, Zeitablauf, Neustart und Lücke. Kein Überspringen. |
-| 4. Ausprobieren | „Was wäre, wenn …?“ mit frei einstellbaren Werten und Uhr. | Getrennter Zustand und künstliche Zeit. Auch kaputte Eingänge, schnelle Folgen und Zeitwechsel testen. Kein Schreiben in laufende Werte, Katalog, Meldungen, Zeitplan, HA oder Geräte. |
-| 5. Vergleichen | „So war es gestern mit beiden Regeln.“ | Echte aufgezeichnete Fälle in einer Kopie abspielen. Beide Fassungen zeigen Ergebnis, Güte, Grund, Frist und Zustandsfolge. Keine Aufzeichnung heißt „Kein Vergleich möglich“. |
-| 6. Folgen ansehen | „8 Verträge verwenden das Werkzeug. Du änderst 2 direkt und 1 weiteren über eine Verbindung.“ | Alle direkten und indirekten Nutzer getrennt zählen, Überschneidungen einmal. Alte und neue Werte, verlorene Felder, Ausgabeänderungen, Kosten, weiterlaufende, neu bewertete und gelöschte Zustände zeigen. Ungeklärte Folgen sperren. |
-| 7. Aktivieren | „Für diese zwei übernehmen“ nach bewusster Auswahl oder „Nur bereitstellen“. | Prüfung und Freigabe an genau diesen Inhalt binden. Die reine Bereitstellung ändert keinen Verbraucher. Für die erste Nutzung kann die Vorlage samt erstem Vertrag gemeinsam wechseln. |
-| 8. Nachsehen | „Seit wann gilt das?“ und „Warum?“ | Gespeicherte Änderung mit Auslöser, Stand, betroffenen Objekten und erster gültiger oder begründet fehlender Antwort. Fehler nach Aktivierung lösen keinen heimlichen Regelwechsel aus. |
-| 9. Rückgängig | „Diesen Wechsel zurücknehmen“ mit neuer Vorschau. | Eigener geprüfter Wechsel. Spätere Änderungen anderer Räume bleiben erhalten. Konflikte der betroffenen Objekte einzeln lösen. |
-| 10. Mitnehmen | „Als Datei sichern“ und „Datei einlesen“. | Abhängigkeiten, Texte, Tests, Fassungen, benötigte Bibliotheken und Umzugsregeln mitnehmen. Neu zuordnen und erneut prüfen. Kein automatischer Start. |
+| 1. Anlegen | „Datei wählen“, „Vorlage verwenden“ oder „Selbst zusammenstellen“. | Baut dieselbe Beschreibung aus Datei, Maske, CLI oder MCP. Kein Ausführen beim Einlesen. |
+| 2. Speichern | „Dein Entwurf ist gespeichert. Die bisherigen Antworten bleiben gleich.“ | Eigene Entwurfszeile mit Ausgangsversion und Bearbeitungszähler. Unfertige Arbeit bleibt erhalten. Kein Überschreiben paralleler Änderungen. |
+| 3. Prüfen | Beispiele mit erwarteter und erhaltener Antwort. | Prüft Form, Rollen, Rechte, Abhängigkeiten und Grenzen, führt alle Tests isoliert aus. Pflicht sind Normalfall, Grenze und Fehler, bei Zustand zusätzlich Reihenfolge, Frist, Neustart und Lücke. |
+| 4. Ausprobieren | „Was wäre, wenn es 13 Uhr wäre?“ | Nur eine Kopie mit eigener Uhr rechnet. Du kannst Zeit, Werte und Ausfälle durchspielen. Keine echten Zustände, Fristen, Zähler oder Meldungen ändern sich. |
+| 5. Auswirkungen zeigen | „0 Verträge betroffen“ für den neuen Bauplan allein. | Zeigt die gesamte Kette aus Werkzeugen, Bauplänen, Verträgen und Lesern sowie einen Vergleich mit jetzt und dem vorhandenen Verlauf. |
+| 6. Typ aktivieren | „Du kannst jetzt einen Vertrag mit 24 Abschnitten anlegen.“ | Stellt die geprüfte Fassung wie einen eingebauten Vertragstyp in der Auswahl bereit. Der Vertrag mit zwölf Phasen bleibt erhalten. |
+| 7. Vertrag anlegen | „Wähle Beginn und Ende.“ | Ordnet nur passende vorhandene Quellen zu. Eine nicht zugeordnete Pflichtrolle sperrt den Vertrag. Eine zugeordnete, ausgefallene Quelle wird als Ausfall erklärt. |
+| 8. Vertrag aktivieren | „Du legst einen neuen Vertrag an. Der bisherige bleibt gleich.“ | Führt den Probelauf für den konkreten Einsatz aus und übernimmt ihn bei Freigabe. Bauplan und erster Einsatz können auch zusammen geprüft und übernommen werden. |
+| 9. Nachsehen | „Du bist im Abschnitt 13 von 24. Er endet um 13 Uhr.“ | „Warum?“ zeigt verwendete Fassung, Eingänge, Rechenweg, Zustand und nächste Prüfung. |
+| 10. Wechseln oder mitnehmen | „Andere Version verwenden“, „Zurücknehmen“ und „Als Datei sichern“. | Prüft den konkreten Wechsel einschließlich Rückweg. Ein Export lässt sich mit anderen Zuordnungen erneut einlesen. |
 
-**Wiederholbarkeit.** Aufzeichnung umfasst nur freigegebene Eingänge der gewählten Verträge, Anfangszustand mit Belegen, Zeitverlauf, Ereignisnummern, Lücken, Parameter, Zeitzonen- und Bibliotheksstand. Werte einmal geschützt ablegen und per Verweis verwenden. Aufbewahrung und Platz vorher zeigen. Einzelne Fälle löschbar, keine Bilder, Schlüssel oder Rohprotokolle. Fehlende Historie, anderer Bibliotheksstand oder fehlender Anfang werden markiert. Keinen identischen Vergleich behaupten. Wiederholungen sind bei vorhandenen passenden Fällen Teil der Prüfung. Beabsichtigte Abweichungen einzeln begründen, unerklärte sperren. Ohne echte Fälle bleiben die Pflichtbeispiele verbindlich. Für das Ablösen eingebauter Regeln gilt zusätzlich Kapitel 8.
+### Auswirkungen zeigen
 
-**Wechsel und Rückweg.** Eine veröffentlichte Fassung bleibt unverändert. Gleiche Kennung und Version mit anderem Inhalt sind ein Konflikt. Dieselbe Datei erneut einzulesen ist folgenlos. Nur Hilfe geändert, kompatible Ergänzung und Bruch der Bedeutung bekommen unterscheidbare Versionsschritte. Auch eine kleinere Versionsänderung löst keinen stillen Wechsel aus. Einheiten, Wertebereiche, Pflichtfelder, Zustand und Bedeutungen gegen alle benutzten Vorgänger testen. Bei Bruch vollständiger Umzugspfad oder bewusst neue Einrichtung. Vorherige betroffene Einstellungen und Verweise als Rückweg festhalten. Kein Rückrechnen aus gerundeten Ergebnissen. Bei fehlender sicherer Umkehr die genaue Lücke vor dem Wechsel benennen und den normalen Wechsel sperren. Erstanlage rückgängig macht nur die neue Bindung nach Prüfung der Folgen.
+**Ein Knopf, ein Probelauf.** Im Editor stehen „Speichern“, „Auswirkungen zeigen“ und „Aktivieren“ zusammen. Die Vorschau verändert weder Entwurf noch aktive Daten. Auch ohne gespeicherten Entwurf funktioniert sie. Derselbe vollständige Probelauf ist über CLI und MCP jederzeit als `--dry-run` abrufbar. Kapitel 7 beschreibt, wann der Helfer danach selbst wechseln darf.
 
-**Aufbewahren.** Aktive, entworfene, für offene Vergleiche und für den letzten Rückweg benötigte Fassungen sind geschützt. Weitere Rückwege zunächst 30 Tage mit sichtbarem Ablauf. Löschen nur nach Prüfung aller Verweise. Bei Platzmangel zuerst entbehrliche Probeaufzeichnungen nach deren Frist entfernen, dann neue Aufzeichnungen stoppen und warnen. Keine stillen Löschungen geschützter Fassungen. Im Export fehlen echte Zuordnungen, Beobachtungen, Protokolle, Geheimnisse, Zustände und ausführbare Binärdateien. Auch Quelltext und Beispiele vor Weitergabe auf private Inhalte prüfen. Unbekannte Absender zeigen, Pakete mit widersprüchlichem Inhalt oder ungültigem Herkunftsnachweis ablehnen. Eine Prüfsumme allein belegt keinen vertrauenswürdigen Autor.
+1. Alle direkten und indirekten Verwendungen auflösen. Jedes Werkzeug, jeden Bauplan und jeden Vertrag einmal zählen, die einzelnen Wege aufklappbar lassen. Ein bloßes Hinzufügen und das Umstellen der Nutzer getrennt zeigen. Bei einem Wechsel sind **alle betroffenen Verträge vorausgewählt**. Abwählen ist möglich, untrennbare Mengen nur zusammen. Jede andere Auswahl erzeugt eine neue Vorschau.
+2. Aktive und vorgeschlagene Fassung mit denselben jetzigen Eingängen und demselben Zeitpunkt prüfen. Bei unbenutzten Objekten gibt es keine Live-Bindung. Dann die mitgelieferten Beispiele durchspielen und ausdrücklich „0 Verträge betroffen“ ausweisen. Bei einem neuen Vertrag „Bisher keine Antwort“ zeigen. Keine erfundenen vorherigen Werte.
+3. Über den vorhandenen Verlauf, zum Beispiel die letzten 24 Stunden, dieselben Beobachtungen in derselben Reihenfolge mit beiden Fassungen wiederholen. Werte, Ausgaben, Qualität, Gründe, Zustandswechsel, Fristen und fehlende Zeiträume nebeneinander zeigen. Hinzugefügte, umbenannte oder entfernte Felder, veränderte Einheiten, Wertebereiche, Last und konkrete Zustandsfolgen hervorheben. Ein Vergleich allein des aktuellen Wertes reicht nicht.
+4. **Jede Ausgabe hat einen festen Typ und Wertebereich.** Der Bauplan nennt mögliche Auswahlwerte, Grenzen, Einheit, Umgang mit leeren Werten und Bedeutung. Kaleido-Plugins melden über das SDK, welche Verträge und Felder sie lesen und welche Typen und Werte sie verstehen. HA-Sensoren melden dies über ihr Ausgabeprofil. Die Meldung nennt auch die Fassung des Lesers und die dazugehörige Vertragsversion. Prisma kennt heute diese Erwartungen noch nicht vollständig.
+5. Die Vorschau vergleicht den **gesamten zulässigen Bereich** mit den Erwartungen. Beispiel für die technische Meldung „Luma liest diesen Vertrag und kennt den Wert `late_dusk` nicht.“ In der App steht der lesbare Name „Späte Dämmerung“. Das gilt auch, wenn der neue Wert heute noch gar nicht aufgetreten ist. Veraltete oder fehlende Angaben als ungeklärt zeigen. Unbekannte externe Leser hinter einem HA-Sensor nicht als geprüft ausgeben. Keine gemeldeten Leser sind kein Nachweis für null tatsächliche Leser.
+6. **Jede Änderung des Typ- oder Wertebereichs einer bestehenden Ausgabe ist ein geschützter Bedeutungsbruch**, auch bei Erweiterung und vollständigem Umzug. Ein inkompatibler Leser braucht einen geprüften Umstieg oder bleibt am bisherigen Vertrag. Der sichere Standard ist ein neuer Vertrag daneben. Bei ungeklärten Folgen gibt es keinen automatischen Wechsel. Änderungen an Lesererwartungen zwischen Prüfung und Wechsel machen den Plan ungültig.
+
+**Wiederholung aus vorhandenen Daten.** Der [vorhandene Verlauf](../src/core_contracts/retention.py) ist die Quelle. `raw_days` reicht von 1 bis 3.650 Tagen. Die vorhandene Einstellung bleibt maßgeblich. Keine zweite Rohaufzeichnung und keine Änderung der Aufbewahrung für eine Probe. Nur fehlende Zusatzangaben wie Anfangszustand je Speicherplatz, Ereignisfolge, Versionsbezüge und Zeitkontext ergänzen, soweit belegbar. Fehlen sie rückwirkend, den betroffenen Bereich als Lücke markieren. Zusammenfassungen sind keine einzelnen Ereignisse. Eine fehlende Ausgangslage ergibt „Kein vollständiger Vergleich möglich“. Beabsichtigte Abweichungen begründen. Fehlende Vergleichsdaten und ungeklärte Folgen getrennt zeigen. Können die Folgen für einen benutzten Vertrag dadurch nicht beurteilt werden, bleibt der Wechsel bereitgestellt. Für die Gleichheitsprüfung in Kapitel 8 sind echte Fälle erforderlich.
+
+### Versionen und Rückweg
+
+- **Getrennte Zählung.** „Konfiguration 30, 31, 32“ nennt den gemeinsamen Stand. Daneben haben Werkzeug, Bauplan und Vertrag je eine eigene Folge `v1`, `v2`, `v3`. Jede inhaltliche Änderung erzeugt eine neue unveränderliche Version. Der bearbeitbare Entwurf ist davon getrennt. Ein Vertrag zeigt seine eigene Version, den benutzten Bauplan und alle aufgelösten Werkzeugversionen. Eine bloße Auswahl einer erhaltenen Fassung überschreibt sie nicht. Die Auswahl wird als neuer Wechsel protokolliert.
+- **Freie Wahl.** Neue Version importieren, Auswirkungen zeigen, aktivieren. Von v3 auf v1 und anschließend auf v2 springen ist per Klick oder Befehl möglich. Nur die gewählten Einsätze ändern sich. Die abgewählte v3 bleibt als unveränderliche Fassung erhalten. Ein daraus erzeugter Entwurf steht zur weiteren Bearbeitung bereit. Aus einer Änderung daran entsteht die nächste freie Nummer. Gleiche Kennung und Version mit anderem Inhalt sind ein Konflikt. Derselbe Inhalt unter derselben Version kann gefahrlos erneut eingelesen werden.
+- **Alle Versionen bleiben erhalten, bis Benni sie ausdrücklich löscht.** Es gibt keine automatische 30-Tage-Löschung für Versionen oder ihre benötigten Rückwege. Aufbewahrungsfristen für Probedaten, bestehenden Rohverlauf und Betriebsprotokolle sind davon getrennt. Bei knappem Platz warnen und entbehrliche Probedaten nach ihrer Frist entfernen. Keine automatische Entfernung alter Fassungen. Die KI löscht keine Fassung. Vor dem Löschen alle Verweise und verlorenen Rückwege zeigen. Eine benutzte Fassung erst nach vollständiger sicherer Umstellung ihrer Nutzer entfernen.
+- **Zustand.** Gegen alle verwendeten Vorgänger prüfen. Umzüge halten alte Einstellungen, Speicherform und nötige Rückabbildung fest. Der Rücksprung verwendet den festgehaltenen Rückweg auf dem heutigen Zustand. Keine Rückrechnung aus gerundeten Ergebnissen und kein Zurückdrehen der Uhr. Fehlt der Rückweg, die Lücke und betroffenen Plätze vor dem Wechsel zeigen. Der normale Rücksprung bleibt gesperrt. Eine ausdrücklich gewählte Neueinrichtung mit erklärtem Zustandsverlust ist ein eigener geschützter Vorgang. Vergangene Antworten bleiben unverändert.
+- **Export und Import.** Bauplan, Werkzeugtexte, genaue Versionen, Abhängigkeiten, Beispiele, Hilfen und Umzugsbeschreibungen mitnehmen. Echte Bindungen, Beobachtungen, Protokolle, Schlüssel, persönliche Zustände und Binärdaten bleiben draußen. Vor Weitergabe auch Quelltext und Beispiele prüfen. Herkunft „lokal“ oder „eingelesen von …“ und Prüfsumme genügen zur Zuordnung. Sie garantieren kein Vertrauen. Bei widersprüchlichem Inhalt stoppen. Auf einer zweiten Installation dasselbe Paket einlesen, andere Quellen zuordnen und mit denselben Tests prüfen. Keine automatische Aktivierung.
 
 ### Was beim Umschalten wirklich passiert
 
-1. Der Kern verwaltet pro Entwurf, unveränderlicher Fassung, konkretem Einsatz, gespeicherter Probe und Wechselbeleg eigene Datensätze. Der Einsatz bindet Vertrag, Anschluss, Fassung und Parameter. Rückverweise finden alle Nutzer. Programmtext und unbenutzte Bibliotheken werden beim Öffnen einer Liste nicht geladen.
+1. Der Kern verwaltet pro Entwurf, unveränderlicher Fassung, konkretem Einsatz, gespeicherter Probe und Wechselbeleg eigene Datensätze. PostgreSQL hält den vollständigen YAML- oder Python-Text der Fassung. Der Einsatz bindet Vertrag, Anschluss, Fassung und Parameter. Rückverweise finden alle Nutzer. Programmtext und unbenutzte Bibliotheken werden beim Öffnen einer Liste nicht geladen.
 2. Die Vorbereitung läuft außerhalb des einzigen geordneten Schreibers. Sie nimmt einen konsistenten Ausschnitt, bildet die abhängigen Verträge, prüft die Beispiele und baut einen begrenzten Plan. In der Vorschau stehen Inhalt, Ausgangsrevision, Objektversionen, aufgelöste Abhängigkeiten, Auswahl und Auswirkungen auf konkrete Speicherplätze. Auch „keine“ ist eine bestätigte Menge.
-3. Der Plan gehört 15 Minuten lang zum selben Zugang. Beim Abschluss prüft der Schreiber Berechtigung, Plan, erwarteten Stand und alle tatsächlichen Folgen nochmals. Schon ein anderer betroffener Speicherplatz bei gleicher Anzahl führt zu `activation_effects_conflict` und neuer Vorschau. Bewegliche Zähler und laufende Messwerte allein sind keine Änderung der Struktur. Neueste Messung für die erste Auswertung verwenden. Bei geänderter Basis erneut prüfen, nie still neu bestätigen.
-4. Eine Datenbanktransaktion schreibt die betroffenen Zeilen, Zeit- und Zustandsfolgen, Rückweg, neue gemeinsame Revision, Änderungsprotokoll und Quittung. Erst danach wird der neue Aufbau als Einheit sichtbar. Keine Mischung zweier Fassungen in einem Durchlauf. Alte Antworten zur alten Generation verwerfen. Ein ausstehendes neues Ergebnis bleibt erkennbar ausstehend.
+3. Der Plan gehört 15 Minuten lang zum selben Zugang. Beim Abschluss prüft der Schreiber Berechtigung, aktuelle Schutzmarkierungen, Lesererwartungen, Plan, erwarteten Stand und alle tatsächlichen Folgen nochmals. Schon ein anderer betroffener Speicherplatz bei gleicher Anzahl führt zu `activation_effects_conflict` und neuer Vorschau. Bewegliche Zähler und laufende Messwerte allein sind keine Änderung der Struktur. Neueste Messung für die erste Auswertung verwenden. Bei geänderter Basis erneut prüfen, nie still neu bestätigen.
+4. Eine Datenbanktransaktion schreibt die betroffenen Zeilen, Zeit- und Zustandsfolgen, Rückweg, neue gemeinsame Revision, Änderungsprotokoll, gegebenenfalls KI-Zähler und Quittung. Erst danach wird der neue Aufbau als Einheit sichtbar. Keine Mischung zweier Fassungen in einem Durchlauf. Alte Antworten zur alten Generation verwerfen. Ein ausstehendes neues Ergebnis bleibt erkennbar ausstehend.
 5. Abbruch vor dem Abschluss lässt die alte Auswahl stehen. Bei verlorenem Antwortpaket die Quittung über `request_id` nachsehen. Dieselbe Anfrage mit gleichem Inhalt liefert denselben Beleg, anderer Inhalt unter derselben Nummer wird abgewiesen. Nach Absturz zwischen Abschluss und Anzeige aus dem dauerhaften Stand aufbauen. Keine doppelte Taste oder Emission. Der gemeinsame Stand wird pro erfolgreichem Wechsel genau einmal erhöht.
 
 ## 5. So bedienst du die Werkzeuge
 
-Die Startseite fragt „Was möchtest du herausfinden?“. Sie zeigt eigene und mitgelieferte Beispiele mit einem Satz, einer Beispielantwort und „Wird in … verwendet“. Filter nach Aufgabe, Quelle, Raum und Verwendung. Vom Vertrag führt „Wie entsteht das?“ zum selben Werkzeug und wieder an dieselbe Stelle. Bestehende Vorlagen, Dateien, Verlauf und Zugänge bleiben an ihren bekannten Orten erreichbar und verwenden denselben Bestand.
+### Ein gemeinsamer Einstieg in Prisma und Kaleido
 
-- **Das erste Mal.** Du suchst „dunkel“, tippst auf „Ist es dunkel?“ und siehst „Bei 39 ist es dunkel. Bei 40 ist es hell.“ Mit „Ausprobieren“ verschiebst du die Grenze. Erst „Für einen Raum verwenden“ fragt nach einer passenden Messung. Vor dem Wechsel steht dort „Hier ändert sich nur die Antwort. Eine Lichtregel kann darauf reagieren.“
-- **Etwas Eigenes.** Du wählst „Vergleichen“, ziehst oder wählst zwei Werte und setzt „kleiner als“. „Beispiel hinzufügen“ lässt dich die erwartete Antwort wählen. Aus der Maske entsteht genau dieselbe Karte wie bei der Datei. Alternativ mit Tastatur und ohne Ziehen. Tabellen, Reihenfolgen, Wartezeiten, Zustandswechsel und Umzüge haben beschriftete Zeilen und eine Vorschau in Worten.
-- **Rechenwerkzeug ändern.** Du kannst die Vorlage kopieren, Anschlüsse, Grenzwerte, Texte und Fälle bearbeiten, fertige Rechenschritte kombinieren oder das Rechenverfahren durch eine andere angebotene Fassung ersetzen. Bei einer eigenen Python-Datei bleibt der innere Algorithmus ein benannter Schritt. Austausch per Dateiauswahl in der App. Kein Verlust des alten Textes beim Speichern anderer Teile. Kein Zwang zu Terminal oder Quelltext für Einrichtung, Test, Benutzung und Rückweg.
-- **Fehler beheben.** „Die Helligkeit fehlt, wähle eine Messung aus.“ Der Hinweis bleibt direkt am Feld. „Du hast Minuten gewählt, hier brauchst du Sekunden.“ Dazu „Umrechnen“. „Die Rechnung dauert zu lange, probiere weniger Messwerte.“ Die Arbeit bleibt erhalten. Bei einem Konflikt beide Entscheidungen nebeneinander und nur echte Unterschiede zeigen.
-- **Zurück.** Du öffnest „Änderungen“, wählst den Wechsel und siehst „Ein Raum kehrt zur alten Regel zurück. Eine abgelaufene Wartezeit bleibt beendet.“ Nach der Bestätigung führt der Rückweg zum Vertrag mit der neuen Erklärung.
+Das [UX-Lastenheft](ux/lastenheft-prisma-ux.md) einschließlich #250, #294, #295 und #151 gehört in ein eigenes frühes Paket von 2.0. Es liefert Navigation, mobile Ansicht, Erscheinungsbild und Grundbausteine vor den endgültigen Werkzeugseiten. Kein eigenes UX-Release 1.4.0. Der erste Nachweis in Paket 1 darf mit einer schlichten Übergangsmaske beginnen. Aufbauend auf [Kaleido #16](https://github.com/Levtos/kaleido/issues/16) und UX §11 erzeugt ein gemeinsamer Formularbaustein aus dem Kaleido UI Kit die Masken beider Einstiege. Beide lesen dieselbe Version, zeigen dieselben Folgen und verwenden dieselben Rechte.
 
-**Automatische Maske.** Zahl ergibt Zahlenfeld mit Einheit und Bereich, Wahrheitswert eine ausdrückliche Ja/Nein-Wahl, Auswahl eine beschriftete Liste, Zeitraum eine Dauer, Datum eine lokale Auswahl, Quelle eine nach Fähigkeit gefilterte Suche. Gruppen, wiederholbare Zeilen, optionale Angaben, abhängige Felder, Reihenfolge und verständliche Vorschläge stammen aus dem Schema. Kein vorausgewählter gefährlicher Wechsel. Auch Leerzustand, Laden, gesperrter Zugriff, fehlende Verbindung und „noch keine Messung“ haben einen nächsten Schritt. Ein unbekannter Feldtyp erzeugt eine erklärbare Sperre.
+| Bildschirm | Was du tust | Was du direkt erkennst |
+|---|---|---|
+| Einstellungen › Werkzeuge | Suche „Tagesphase“ oder wähle „Datei wählen“. | Baupläne, Hilfen und Beispiele mit einem Satz, einer Beispielantwort und der Zahl der Verwendungen. |
+| Editor | Öffne „Tagesphase mit 24 Abschnitten“. Speichere den Entwurf oder wähle „Auswirkungen zeigen“. | „Der bisherige Vertrag mit zwölf Abschnitten bleibt erhalten.“ Du kannst vor dem Aktivieren die Antworten ausprobieren. |
+| Automatische Eingabemaske | Wähle Beginn, Ende und Genauigkeit. Stelle für die Probe 12:30 Uhr ein. | „Du bist im Abschnitt 13 von 24.“ Eine weitere Probe zeigt dir den nächsten Wechsel um 13 Uhr. |
+| Auswirkungen zeigen | Vergleiche „Jetzt“ und „Bisheriger Verlauf“ und prüfe die Leser. | Bei einer neuen Vertragsart „0 Verträge betroffen“, bei einem Wechsel die ganze Kette mit Auswahl und verständlichen Warnungen. |
+| Vertrag › Warum? | Öffne die Erklärung der ersten Antwort. | Die tatsächlich verwendeten Zeiten, der nächste Wechsel und die Fassungen von Vertrag, Bauplan und Werkzeugen. |
+| Änderungen › Versionen | Wähle „Gesamtstände“ zum Vergleichen oder „Werkzeuge“, „Baupläne“ und „Verträge“ zum Wechseln. | Aktive Fassung, alle erhaltenen Versionen, Unterschiede und „Zu dieser Version wechseln“. Vor jedem Wechsel kommt die Vorschau. |
+| Wartet auf dich | Öffne einen geschützten oder fehlgeschlagenen Vorgang. | Grund, Absender, Auswirkungen und genau ein nächster Schritt. Bei grüner geschützter Änderung genügt dein Klick. Ein Fehler führt zum betroffenen Feld. |
+| Änderungen › KI-Aktivierungen | Öffne „durch KI-Zugang“ und dann „Zurücknehmen“. | Schlüsselname, Zeitpunkt, Begründung, betroffene Verträge und geprüfter Rückweg. |
+| Einstellungen › Zugänge | Wähle den Schlüssel und seine Notbremse. | „Sofort sperren“ und „Nur bereitstellen“ wirken auch auf noch offene Aufträge. |
 
-**Bedienprobe.** Zehnjährige Testperson ohne Vorwissen oder gleichwertiger moderierter Verständnistest mit synthetischen Daten. Ohne Vorsagen finden, in eigenen Worten erklären, Grenze testen, fehlende Quelle korrigieren, einen Raum auswählen und den Wechsel zurücknehmen. Getrennt nachweisen, dass die Person Probe und echten Wechsel unterscheiden kann. Wo jemand raten muss, Text und Weg nacharbeiten. Keine echten Hausdaten im Test.
+**Ausprobieren ohne Fachwissen.** Beschriftete Wenn-dann-Zeilen, Auswahlhilfen, Tabellen und eine Vorschau in ganzen Sätzen erklären den Ablauf. Beispiel „Wenn es 13 Uhr wird, beginnt Abschnitt 14.“ Du kannst Eingänge, Einstellungen, Schritte und Tests ändern, ein Werkzeug ersetzen oder eine Datei für ein neues Rechenverfahren einlesen. Ein eigener Python-Algorithmus bleibt ein benannter Schritt mit Ein- und Ausgaben. Die App bewahrt seinen Text auch bei Änderungen anderer Felder. Für die Benutzung brauchst du weder Programmtext noch Terminal.
+
+**Hilfe am richtigen Ort.** „Das Ende liegt vor dem Beginn, wähle eine spätere Zeit.“ Der Satz bleibt beim Feld und führt dorthin. „Deine Quelle liefert gerade keine Zeit, probiere ein Beispiel aus.“ Deine Eingaben bleiben erhalten. Bei einem Konflikt nur die abweichenden Entscheidungen zeigen.
+
+**Automatische Maske.** Zahl ergibt Zahlenfeld mit Einheit und Bereich, Wahrheitswert eine ausdrückliche Ja/Nein-Wahl, Auswahl eine beschriftete Liste, Zeitraum eine Dauer, Datum eine lokale Auswahl, Quelle eine nach Fähigkeit gefilterte Suche. Gruppen, wiederholbare Zeilen, optionale Angaben, abhängige Felder, Reihenfolge und verständliche Vorschläge stammen aus dem Schema. Die Vorauswahl der Nutzer ist noch keine Freigabe. Auch Leerzustand, Laden, gesperrter Zugriff, fehlende Verbindung und „noch keine Messung“ haben einen nächsten Schritt. Ein unbekannter Feldtyp erzeugt eine erklärbare Sperre.
+
+**Bedienprobe.** Zehnjährige Testperson ohne Vorwissen oder gleichwertiger moderierter Browser-Test aus Sicht eines zehnjährigen Menschen mit synthetischen Daten. Ohne Vorsagen finden, in eigenen Worten erklären, einen Phasenwechsel testen, eine fehlende Quelle korrigieren, die beiden Verträge unterscheiden und den Wechsel zurücknehmen. Getrennt nachweisen, dass die Person Probe und echten Wechsel unterscheiden kann. Wo jemand raten muss, Text und Weg nacharbeiten. Keine echten Hausdaten im Test.
 
 **Gleiche Oberfläche überall.** Direkt in Prisma und vollständig in Kaleido gespiegelt, samt Rückweg, Dialogen und Rechten. Kein bloßer Link. Bei fehlender Spiegelung bleibt der direkte Zugang. 360 und 768 Pixel sowie 1280 × 720 prüfen. Unter 901 Pixeln kompaktes Menü, mindestens 44 Pixel große Bedienziele, kein seitliches Seitenscrollen. Poppy One und Graphit, hell, dunkel und System, reduzierte Bewegung, Tastatur, sichtbarer Fokus, Vorlesen und Bedeutung ohne Farbe. Eine Hauptaktion pro Schritt. Auch im Expertenbereich keine Rohdaten, internen Kennungen oder Programmtexte. Das externe Dateiformat und die Befehle bleiben der Fachweg.
+
+**Bewusst später.** Ein grafischer Editor mit Kästchen und Pfeilen kommt in den Backlog. Node-RED gehört nicht zu 2.0. Verwaltungs-API und Schema werden stabil versioniert und mit Beispielen, Fehlern, Berechtigungen und Kompatibilitätsangaben dokumentiert. Ein späterer externer Editor kann damit lesen, Entwürfe anlegen und prüfen. Er hat denselben Prüfweg wie CLI und MCP. Außerhalb von Prisma berechnete Logik ist keine Prisma-Wahrheit.
 
 ## 6. Was als Wahrheit zählt
 
@@ -278,8 +391,9 @@ Der Kern behält die Regeln aus [quality](../src/core_contracts/quality.py). „
 
 - Nur entscheidende Eingänge bestimmen die Antwort. Bei „alle an“ genügt ein belegtes Aus für Nein. Bei „mindestens eine an“ genügt ein belegtes An für Ja. Reichen die Belege nicht, bleibt die Antwort offen. Lücken als `partial_evidence` erklären, keinen vollständigen Nachweis vortäuschen. Bei Vorrangregeln zählt ein echtes Nein. Ein unbekannter vorrangiger Fall blockiert, sofern keine ausdrücklich erlaubte Ausweichregel greift. Gleichstand ohne Entscheidung liefert `conflict`. Keine ungefragte Null, kein alter Wert nach Rechenfehler.
 - Namen, Version, Quelle und Empfangsweg, alter und neuer Zustand, verwendete Eingänge samt Wert, Einheit, Messzeit, Alter und Güte, abgelehnte Alternativen, Parameter, Zwischenschritte des Bauplans, entscheidender Zweig, Frist, Ausgang, Grund, Dauer und Durchlauf gehören zur Diagnose. Bei Python ist die innere Rechnung über eindeutigen Quellstand und reproduzierbare Eingabe prüfbar. Fachliche Zwischenergebnisse als benannte Teilergebnisse ausgeben. Keine unkontrollierten Programmprotokolle.
-- Beispiel der ersten Ebene. „Es ist dunkel, weil 39 unter deiner Grenze von 40 liegt.“ Darunter „Vor 2 Minuten gemessen“, „Welche Regel?“ und „Was fehlte?“. Bei einem Fehler „Die Rechnung wurde gestoppt. Für diesen Raum fehlt die Antwort.“ Vollständige fachliche Werte nur im dafür berechtigten lokalen Detail, sensible Teile geschützt. Externe Protokolle enthalten keine privaten Rohwerte. Für jeden aktuellen Wert bleibt die letzte Herleitung verfügbar. Alte Läufe haben eine sichtbare Aufbewahrungsfrist. Probe und echter Betrieb sind getrennt markiert.
+- Beispiel der ersten Ebene. „Du bist im Abschnitt 13 von 24, weil seit dem Beginn zwölf ganze Abschnitte vergangen sind.“ Darunter „Wann wechselt der Abschnitt?“, „Welcher Bauplan?“ und „Was fehlte?“. Bei einem Fehler „Die Rechnung wurde gestoppt, prüfe die Eingaben.“ Vollständige fachliche Werte nur im dafür berechtigten lokalen Detail, sensible Teile geschützt. Externe Protokolle enthalten keine privaten Rohwerte. Für jeden aktuellen Wert bleibt die letzte Herleitung verfügbar. Alte Läufe haben eine sichtbare Aufbewahrungsfrist. Probe und echter Betrieb sind getrennt markiert.
 - Ein Werkzeug darf keine Quelle erfinden, manuelle Herkunft unterstellen oder eine fehlende Messung durch die aktuelle Uhrzeit ersetzen. Der Kern setzt Herkunft und Qualität aus den Belegen zusammen. Problemregeln teilen einen stabilen Schlüssel je Ursache, kennen Beginn, Ende und Wiederkehr. Ihre eigene Meldung darf sie nicht erneut auslösen.
+- Jede Lücke ist sofort am Wert sichtbar. Ein Befund nennt Beginn, Ende und Ursache. Wann er als Störung gilt, ist je Problemregel einstellbar. Standard sind drei aufeinanderfolgende Fehlschläge oder fünf Minuten ununterbrochener Ausfall, je nachdem, was zuerst eintritt. Eine belegte Erholung beendet den Befund und die Serie. Ein Neustart beginnt die Frist nicht neu. Über eine Benachrichtigung entscheiden HA oder Kaleido.
 
 ### Was über einen Wechsel oder Neustart hinweg gilt
 
@@ -287,7 +401,7 @@ Ein Speicherplatz gehört zu Vertrag, Einsatz, benanntem Schritt und gegebenenfa
 
 | Fall | Behalten, neu bewerten oder zurücksetzen |
 |---|---|
-| Nur Beschreibung oder gleich wirksame Regel | Beleg, Ausgangslage, Beginn, laufende Übergangszeit und absolute Frist bleiben gleich. Keine neue Flanke oder Zählung. |
+| Nur Beschreibung oder unveränderte Wirkung | Beleg, Ausgangslage, Beginn, laufende Übergangszeit und absolute Frist bleiben gleich. Keine neue Flanke oder Zählung. |
 | Kürzere Gültigkeit | Vom ursprünglichen Beleg rechnen. Ist er zu alt, sofort unbrauchbar, zusammenhängende Dauer endet. Kein neu erzeugtes Nachhalten. |
 | Längere Gültigkeit | Ein alter echter Beleg kann wieder reichen. Die vergangene Lücke bleibt. Dauer frühestens ab wieder belegter Kontinuität. Keine verlängerte laufende Übergangsfrist. |
 | Neue Quelle, Deutung, Überwachung oder Ablaufparameter | Verträglichkeit nach ADR 0006 und 0030 einzeln belegen. Ohne Nachweis betroffene Ausgangslage verwerfen und neu aufbauen. Eine bereits hohe erste Messung ist kein neuer Tastendruck. |
@@ -306,11 +420,19 @@ Zeitpunkte absolut in UTC, Kalender und Betriebstag in der benannten Ortszeit. B
 ### Getrennte Rechnung
 
 1. **Eingang begrenzen.** Nur freigegebene, lokal vorhandene Bibliotheken und benötigte Werte. Unvertrauenswürdigen Text nie im Hauptprozess ausführen. Keine installierbaren Module, freien Shell-Befehle, fremden Binärdateien, Objektarchive oder nachgeladenen Modelle. Auch Tests, Importe, Tabellen, reguläre Ausdrücke und Dateientpacken haben Größen- und Zeitgrenzen.
-2. **Prozess tatsächlich isolieren.** Eigene unprivilegierte Identität, keine zusätzlichen Rechte, leere bereinigte Umgebung, alle geerbten Verbindungen geschlossen, nur begrenzte Ein- und Ausgabe über eigene Kanäle. Kein Netzwerk einschließlich lokaler Dienste, kein HA, keine Datenbank, kein Gerätezutritt, keine App-Ordner, Schlüssel oder fremden Prozessdaten. Nur lesbare benötigte Laufzeitdateien, begrenzter flüchtiger Arbeitsbereich, kein eigener dauerhafter Zustand. Frischer Prozess je Auftrag mit sauberer Startvorlage, keine Übernahme fremder Daten.
+2. **Prozess tatsächlich isolieren.** Eigene unprivilegierte Identität, keine zusätzlichen Rechte, leere bereinigte Umgebung, alle geerbten Verbindungen geschlossen, nur begrenzte Ein- und Ausgabe über eigene Kanäle. Kein Netzwerk einschließlich lokaler Dienste, kein HA, keine Datenbank, kein Gerätezutritt, keine App-Ordner, Schlüssel oder fremden Prozessdaten. Nur lesbare benötigte Laufzeitdateien, begrenzter flüchtiger Arbeitsbereich, kein eigener dauerhafter Zustand. Vorgewärmte Arbeiter laden die zu ihrem Profil gehörenden geprüften Bibliotheken einmal. Für jeden Auftrag gilt ein sauberer Anfangszustand.
 3. **Schutz im Zielsystem belegen.** [HA-App-Konfiguration](https://developers.home-assistant.io/docs/apps/configuration/) und AppArmor beibehalten. Dateizugriff durch [Landlock](https://docs.kernel.org/userspace-api/landlock.html) oder nachweislich gleichwertige Isolierung begrenzen, Systemaufrufe und Prozessstart durch [seccomp](https://docs.kernel.org/userspace-api/seccomp_filter.html) ergänzend beschränken. Kein einzelner Filter und keine Python-Importliste reichen allein. Keine Abschwächung des HA-Schutzes. Falls das auf einem Host nicht durchsetzbar ist, Python dort gesperrt mit verständlicher Diagnose. YAML und übrige Verträge arbeiten weiter. Ohne funktionierenden Nachweis für das freigegebene Ziel ist 2.0 unvollständig.
 4. **Ressourcen durchsetzen.** Externer Wächter für verstrichene Zeit, Rechenzeit, gesamten Arbeitsspeicher, Anzahl der Prozesse und Threads, Datenmenge und Arbeitsdateien. [Prozessgrenzen](https://docs.python.org/3.14/library/resource.html) und [Gruppenlimits](https://docs.docker.com/engine/containers/resource_constraints/) nach tatsächlicher Verfügbarkeit prüfen. Virtueller Adressraum allein belegt keine RAM-Grenze. Eine einzelne Rechnung darf niemals die ganze App durch Speichermangel beenden. Ganze Arbeitsgruppe bei Überschreitung beenden, aufräumen und die betroffene Ausgabe erklären.
-5. **Last steuern.** Zunächst ein aktiver Python-Auftrag je Gerät, ein Rechenthread. Startwerte für Versuche mit kleinen Aufgaben sind 1 Sekunde Rechenzeit, 3 Sekunden Gesamtzeit, 128 MiB je Prozess und 256 KiB Antwort. Für große Rechnungen getrennt vorab getestete Klasse mit höherem Budget und seltenerem Takt, etwa 512 MiB und 10 Sekunden Gesamtzeit. Nur bei belegter Reserve zulassen. Das Werkzeug selbst kann diese Werte nicht erhöhen. Kalter Start zählt mit. Keine Reserven aus unbekannten Messwerten erfinden.
+5. **Last steuern.** Zunächst ein aktiver Python-Auftrag je Prisma-Installation, ein Rechenthread. Startwerte für Versuche mit kleinen Aufgaben sind 1 Sekunde Rechenzeit, 3 Sekunden Gesamtzeit, 128 MiB je Prozess und 256 KiB Antwort. Für große Rechnungen getrennt vorab getestete Klasse mit höherem Budget und seltenerem Takt, etwa 512 MiB und 10 Sekunden Gesamtzeit. Nur bei belegter Reserve zulassen. Das Werkzeug selbst kann diese Werte nicht erhöhen. Profilaufbau und warme Rechnung getrennt messen. Die tatsächlich verstrichene Gesamtzeit einschließlich Warten und eines nötigen Kaltstarts bleibt begrenzt. Keine Reserven aus unbekannten Messwerten erfinden.
 6. **Nachweis im Betrieb.** Beim Start und nach Imagewechsel die Grenzen mit harmlosen Gegenproben auf fehlenden Zugriff, Zeitstopp, Speicherstopp und Aufräumen belegen. Fällt ein Schutz aus, keine neue Python-Arbeit starten. Begrenztes Rechnen ist kein Beweis, dass beliebiger Python-Text immer dieselbe Zahl liefert. Systemuhr, Zufall und wechselnde externe Daten gehören nicht in die Rechnung. Gleiche Eingabe mehrfach mit gleicher Umgebung prüfen, unerklärte Unterschiede sperren.
+
+### Warme Arbeiter und wiederverwendeter Schutz
+
+**Gemeinsame Grundlage mit [Kaleido #12](https://github.com/Levtos/kaleido/issues/12).** In [Beta 5](https://github.com/Levtos/kaleido/releases/tag/v0.1.0-beta.5) sind Prozessgrenzen, Überwachung der Antwortkanäle, unabhängiger Wächter, Ressourcenmessung und gezielter Wiederanlauf enthalten. Diese Bausteine einmal als gemeinsam gepflegte, versionierte Schicht nutzen und in beide Apps fest einbauen. Jede Installation betreibt ihre eigenen Prozesse. Prisma benötigt zum Rechnen keinen laufenden Kaleido-Dienst. Prisma ergänzt die engere Abschottung für eingelesenen Text, saubere Aufrufzustände und Bibliotheksprofile. Die vorhandenen synthetischen Versuche mit 0, 1, 13 und 30 Modulen als Vergleichsmethode übernehmen. Sie ersetzen weder eigene Lastfälle noch den Nachweis auf dem HA-Host.
+
+**Was warm bleiben darf.** Ein Profil umfasst nur benötigte, unveränderliche Bibliotheken eines bestimmten Image- und Paketstands. Häufig genutzte Profile nach Bedarf vorwärmen. Eingaben, Werkzeugtexte, globale Änderungen, Zufallszustände, offene Dateien und Zwischenergebnisse dürfen nie in den nächsten Auftrag gelangen. Die vorgewärmte Basis bleibt sauber. Für nicht zuverlässig rücksetzbare native Module einen isolierten Ausführungskontext aus dieser Basis verwenden. Ein bloßes Leeren einiger Variablen reicht nicht. Zwei aufeinanderfolgende Aufträge mit widersprüchlichen Testdaten müssen die Trennung beweisen.
+
+**Austausch.** Den Arbeiter nach einer festgelegten Anzahl Aufträge (Startwert 500), bei anhaltendem Speicherwachstum gegenüber dem warmen Ausgangswert, nach Grenzverletzung, bei unklarem Aufräumergebnis oder bei Imagewechsel austauschen. Alte Generationen dürfen keine Ergebnisse mehr einreichen. Bei knappem Speicher ungenutzte Profile zuerst freigeben. Aufwärmen unterliegt denselben Schutzgrenzen. Nur gesunde Arbeiter nehmen neue Arbeit an. Zustand und Fristen liegen ausschließlich in Prisma.
 
 ### Vorrang und Ausfall
 
@@ -318,7 +440,15 @@ Der einzige Schreiber ordnet Ereignisse und speichert Ergebnisse. Er wartet nie 
 
 Späte Antworten mit überholtem Stand verwerfen. Ein neuer Messwert darf einen älteren offenen Rechenauftrag nur bei ausdrücklich ersetzbaren Messungen ablösen. Gesten, Befehle und Fristen bleiben geordnet. Begrenzte Warteschlangen mit sichtbarem Überlauf und unterbrochenem Zusammenhang. Kein endloser Neuversuch. Zuerst Wiederholungen und Vorschauen pausieren, dann aufwendige Hintergrundwerte begrenzen. Keine Flut unveränderter HA-Meldungen. Laufende Wahrheiten, Quittungen und Fristen behalten Vorrang.
 
-Ein Absturz, falsches Format, nicht endliche Zahl oder Zeitablauf macht nur das betroffene Ergebnis unbekannt. Abhängige Werte entscheiden nach ihrer Belegregel weiter, unabhängige Geschwister bleiben verfügbar. Drei gleichartige Ausfälle einer Verwendung innerhalb von fünf Minuten pausieren sie zunächst für eine Minute. Dann genau eine Probe. Bei erneutem Fehler Wartezeit bis höchstens 30 Minuten verdoppeln. Erfolg oder geprüfter Versionswechsel setzt die Serie zurück. Sperre und Restzeit über Neustart wahren. Gezielte Wiederprüfung möglich, nie unter Umgehung der Schutzgrenzen. Bei defektem Ausführer separat alle betroffenen Verwendungen benennen.
+**Rechentakt.** Der Bauplan nennt relevante Änderungen einschließlich Güte und Ablauf, fällige Zeitpunkte sowie bei Bedarf einen Mindestabstand und die längste erlaubte Wartezeit. In einem Lastversuch kommen austauschbare Messwerte alle zwei Sekunden an, zwischen zwei Rechnungen liegen mindestens zehn Sekunden. Der erste Wert startet die Arbeit. Bis zum nächsten erlaubten Termin bleibt nur der jüngste Auftrag vorgemerkt. Dauernd neue Werte verschieben diesen Termin nicht. Überholte Ergebnisse verwerfen, vorhandene Gültigkeitsgrenzen und feste Fälligkeiten nie nach hinten schieben. Zähler, Summen, Ereignisse und Schritte mit relevanter Reihenfolge dürfen keine Beiträge verlieren. Bei Überlast Lücke statt erfundener Vollständigkeit melden.
+
+Ein Absturz, falsches Format, nicht endliche Zahl oder Zeitablauf macht nur das betroffene Ergebnis unbekannt. Abhängige Werte entscheiden nach ihrer Belegregel weiter, unabhängige Geschwister bleiben verfügbar. Unabhängig von der fachlichen Störungsmeldung schützt eine technische Pause vor Endlosschleifen. Drei gleichartige Ausfälle einer Verwendung innerhalb von fünf Minuten pausieren sie zunächst für eine Minute. Dann genau eine Probe. Bei erneutem Fehler Wartezeit bis höchstens 30 Minuten verdoppeln. Erfolg oder geprüfter Versionswechsel setzt die Serie zurück. Sperre und Restzeit über Neustart wahren. Gezielte Wiederprüfung möglich, nie unter Umgehung der Schutzgrenzen. Bei defektem Ausführer separat alle betroffenen Verwendungen benennen.
+
+### Lokaler Bild- und Binäreingang
+
+Ein gemeinsamer Eingang für [#273](https://github.com/Levtos/prisma/issues/273) und [#274](https://github.com/Levtos/prisma/issues/274) gehört zum 2.0-Kern. HA oder Traber liefern auf einem berechtigten lokalen Weg begrenzte Daten mit Quellenbezug, Beobachtungszeit, Format, Größe, eindeutiger Beobachtungsnummer und kurzer Ablaufzeit. Der Kern prüft Berechtigung, Format, Grenzen für Größe und entpackte Daten, Frische und Kapazität. Er übergibt eine kurzlebige Referenz oder einen begrenzten Speicherpuffer nur an berechtigte Empfänger. Kein freier Dateipfad, keine Internetadresse und kein eigener Abruf durch Python.
+
+Ablauf, Neustart oder Widerruf entwerten die Referenz. Eine erneute Verwendung derselben Adresse belegt keine neue Beobachtung. Diagnose zeigt Herkunft, Alter, Größe und Ablehnungsgrund. Keine Bildinhalte in Verlauf, Export oder Protokoll. Ist eine alte Probe dadurch nicht wiederholbar, wird die Lücke erklärt. Zu große, beschädigte, doppelte, veraltete und unberechtigt angeforderte Daten getrennt testen. Die Plattform liefert den Eingang. Fachliche Auswertung bleibt bei Bauplänen, Werkzeugen oder dem zuständigen Plugin.
 
 ### Ein gemeinsamer Prüfweg für App, CLI und MCP
 
@@ -329,12 +459,39 @@ Die Verwaltungs-API bleibt die einzige Schreibstelle. Das bestehende Schreibprot
 | Finden, lesen, Verwendung und Herleitung | `list`, `show`, `uses`, `explain` | `list`, `show`, `uses`, `explain` |
 | Anlegen, ändern und übertragen | `create`, `edit`, `import`, `export` | `create`, `edit`, `import`, `export` |
 | Prüfen und vergleichen | `check`, `test`, `simulate`, `replay`, `preview` | `check`, `test`, `simulate`, `replay`, `preview` |
-| Freigeben und zurücknehmen | `activate`, `rollback`, `receipt` | `activate`, `rollback`, `receipt` |
+| Freigeben und zurücknehmen | `stage`, `activate`, `rollback`, `receipt` | `stage`, `activate`, `rollback`, `receipt` |
 | Gespeicherte Sicht öffnen | `query` | `query` |
 
 - CLI und MCP erhalten je einen eigenen rotierbaren, auf Aufgaben begrenzten Schlüssel. Schreibzugang zunächst aus. Leseschlüssel bleiben lesend. Schlüssel nur einmal offen zeigen, geschützt speichern, einzeln widerrufen, beim Wechsel kurzen ausdrücklich begrenzten Übergang erlauben. Widerruf entwertet auch offene Freigaben. Kein Schlüssel in Dateipaket, Argumentliste, Verlauf, Ausgabe oder Fehlermeldung. Geschützter lokaler Transport, keine Weitergabe fremder Zugangsdaten. Siehe [MCP-Sicherheit](https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices).
-- Der Mensch bestätigt den konkreten Wechsel im aufrufenden Client oder in der App. Der KI-Helfer darf danach selbst aktivieren. Freigabe an Zugang, Plan, Inhalt, Empfänger, Folgen und Ablauf binden, einmalig verbrauchen. Keine Selbstfreigabe durch den Text einer Datei, eine Modellantwort oder einen allgemeinen Schalter. Nur Berechtigte dürfen exportieren oder echte Fälle sehen.
-- Alle Wege liefern dieselben Feldfehler, Folgen und Belege. Schreibprotokoll nennt Zugang, Aktion, Zeit, Ergebnis und betroffene Fassungen. Kein vollständiger Programmtext. Pflichtproben umfassen falsche Rolle, abgelaufenen Plan, ausgetauschten Inhalt, Wiederholung nach Verbindungsverlust und Schlüsselwechsel zwischen Vorschau und Bestätigung.
+
+**Eigenständiger KI-Zugang.** Ein dafür freigegebener KI-Schlüssel darf über CLI und MCP selbst aktivieren und zurücknehmen. Ein normaler erfolgreicher Auftrag benötigt keine zweite menschliche Bestätigung. Schutzrechte, Markierungen, Notbremse und Obergrenze kann die KI nicht selbst ändern. Der Kern ermittelt die Wirkung aus der tatsächlichen Änderung einschließlich indirekter Umzüge. Ein anderer Befehlsname, eine Kopie oder ein Import unter gleichem Ziel umgehen den Schutz nicht.
+
+**Automatischer Probelauf vor jedem Wechsel, auch vor der Rücknahme**
+
+1. Form, Rechte, Typen und vollständige Beschreibung prüfen.
+2. Abhängigkeiten, feste Versionen, Verweise und Unterstützung des Ausführers prüfen.
+3. Sämtliche Tests und Beispiele der betroffenen Fassungen laufen lassen.
+4. Was-wäre-wenn mit den aktuellen Werten und getrenntem Zustand durchspielen. Für den noch unbenutzten Typ ohne tatsächliche Eingänge die fehlende Verwendung anzeigen und seine vollständigen Testeingaben verwenden.
+5. Die vollständige Folgenvorschau aus Kapitel 4 einschließlich Verlauf, Nutzerwahl, Rückweg und Lesererwartungen erstellen. Ergebnis an Schlüssel, Inhalt, Stand und genau diesen Plan binden.
+
+`prisma extension activate day_cycle_24 --dry-run` zeigt nur das Ergebnis. Dasselbe gilt für `rollback --dry-run` und den gleichwertigen MCP-Parameter `dry_run: true`. Es gibt keine Aktivierung, Bereitstellung, Änderung der Versionen oder Belastung des Aktivierungslimits durch eine reine Probe. Eine frühere grüne Vorschau ersetzt den automatischen Probelauf beim tatsächlichen Wechsel nicht.
+
+| Ergebnis des Prüfwegs | Verbindliche Folge |
+|---|---|
+| Alles grün, keine ungeklärten Folgen, ungeschützt, Schlüssel freigegeben und Limit frei | Die KI darf mit einem Befehl übernehmen oder zurückspringen. Kein zusätzlicher Klick. |
+| Eingebauter Vertragstyp, mitgeliefertes Werkzeug oder deren Umzug wird geändert | Höchstens bereitstellen. Nur Benni kann nach derselben grünen Vorschau mit einem Klick aktivieren. Die unveränderte Benutzung eines mitgelieferten Werkzeugs ändert dieses nicht. |
+| In der App von Benni als „geschützt“ markiertes Objekt ist betroffen | Dieselbe Klickpflicht. Das gilt auch beim Rückweg und bei indirekten Änderungen. |
+| Zerstörende Änderung | Höchstens bereitstellen. Dazu gehören das Entfernen von Ausgaben oder Feldern, jede Änderung von Typ oder Wertebereich, sonstige Bedeutungsbrüche ohne vollständigen Umzug, ein Umzug ohne sicheren Rückweg und das Löschen einer benutzten Fassung. |
+| Prüfung fehlgeschlagen oder Wirkung ungeklärt | Der Auftrag bleibt „bereitgestellt“ mit Grund in „Wartet auf dich“. Kein aktiver Wechsel. Fehler zuerst beheben und neu prüfen. Auch ein Klick darf eine fehlgeschlagene Prüfung nicht übergehen. |
+| Gemischter Plan | Sobald ein zu ändernder Bestandteil geschützt ist, wartet der gesamte Plan. Keine heimliche Teilaktivierung. Eine andere Auswahl benötigt einen eigenen Probelauf. |
+
+**Protokoll und Rückweg.** Jede KI-Aktivierung und jede KI-Rücknahme trägt „durch KI-Zugang“, Schlüsselname, Zeitpunkt, betroffene Verträge, alte und neue Fassungen, kurze Begründung und Quittung. Für geschützte Fälle Vorbereitung durch die KI und tatsächliche Freigabe durch Benni getrennt ausweisen. Keine Schlüsselwerte, vollständigen Programme oder privaten Eingaben im Protokoll. Ein Klick oder Befehl startet die Rücknahme mit denselben Prüfungen. Die frühere Pflicht zur Bestätigung jedes KI-Auftrags ist aufgehoben.
+
+**Notbremse und Schleifenschutz.** Benni kann jeden Schlüssel sofort sperren oder auf „nur bereitstellen“ setzen. Bei Sperre alle weiteren Zugriffe dieses Schlüssels abweisen. Herabgestufte Schlüssel dürfen vorbereiten und prüfen. Offene Aufträge dürfen nicht mehr selbst übernehmen. Unmittelbar beim Abschluss Rechte, Schutz, Empfänger und verfügbare Plätze erneut prüfen. Bereits abgeschlossene Aktionen bleiben sichtbar und rücknehmbar.
+
+Standardmäßig höchstens **20 KI-Aktivierungen pro Stunde**, durch Benni einstellbar. Als technische Auslegung zählt je Prisma-Installation ein gemeinsames gleitendes Fenster der letzten 60 Minuten über CLI, MCP und alle KI-Schlüssel. Erfolgreiche KI-Rücknahmen zählen mit. Ein unteilbarer Wechsel zählt einmal. Doppelte Anfragen mit derselben Quittung zählen nicht erneut. Parallelität, Schlüsselrotation und Neustart setzen das Fenster nicht zurück. Der nächste Auftrag bleibt mit Grund und nächstmöglichem Zeitpunkt bereitgestellt. Kein automatischer späterer Start. Benni kann weiterhin selbst eingreifen.
+
+**Gegenproben.** Falsche Rolle, gesperrter oder gewechselter Schlüssel, abgelaufener Plan, geänderter Empfänger, nachträglich gesetzter Schutz, 20. und 21. Wechsel, parallele Anfragen am Limit, Rücknahme, Neustart und Verbindungsabbruch nach dem Speichern. Zusätzlich prüfen, dass ein reiner Probelauf bei vollem Limit weiter funktioniert, ein gemischter Plan ganz wartet und der Klick nach einer geänderten Vorschau nicht mehr gilt.
 
 ### Risiken nach praktischer Bedeutung
 
@@ -348,41 +505,25 @@ Einschätzung für einen Haushalt vor den Maßnahmen, keine gemessenen Ausfallqu
 | Rechenlast, Ereignisschwall oder voller Speicher | mittel | HA stockt, Werte fehlen | Lastversuch mit Reserven und wirksamer Drosselung |
 | Bibliothek wechselt Verhalten | mittel | andere Ergebnisse nach App-Update | festgeschriebene Versionen, Vergleich vor Auslieferung |
 | Absturz beim Speichern | gering | gemischter Stand oder Doppelaktion | Abbruch vor und nach dem dauerhaften Abschluss |
-| Fremde Datei oder missbrauchter Schlüssel | geringer bei eigenen Dateien, höher beim Import | private Daten oder Änderungen gefährdet | getrennte Ausführung, minimale Rechte, Widerruf und bewusste Freigabe |
+| Fremde Datei oder missbrauchter Schlüssel | geringer bei eigenen Dateien, höher beim Import | private Daten oder Änderungen gefährdet | getrennte Ausführung, minimale Rechte, Widerruf, Probelauf und Schutzmarkierung |
 
 ## 8. Bestehende Sonderfälle herauslösen
 
-Die fachlichen Entscheidungen wandern in auswechselbare Pakete. Geordnete Beobachtung, geschützte Zielauflösung, dauerhafte Zeitplanung und verlässliche Veröffentlichung bleiben gemeinsame Dienste. Keine Hintertür in Form eines neuen fest programmierten Sonderbefehls je Beispiel.
+**Einzige fachliche Anforderung an die Übernahme ist exakte Gleichheit mit [1.3.0](prisma-1.3.0.md).** Alle dort fest eingebauten Sonderfälle ziehen in 2.0 vollständig in Baupläne und Werkzeuge um. Das umfasst auch die bisherigen Zweige für Rechner, Ressourcen, Gruppen, Raumhelligkeit, Flur, Arbeitslicht, Medien, Tagesphase, Kalender und Schlaf. Fachliche Vorgaben bleiben in den verlinkten Aufgaben aus Kapitel 10. Das Beispiel mit 24 Phasen ist ein zusätzlicher Vertragstyp.
 
-| Referenz | Herauszulösender Teil | Vergleich, der den Wechsel stoppen kann |
-|---|---|---|
-| Rechner, [Neustarttests](../tests/test_pc_restart.py), #290 | Profil für Erreichbarkeit und Leistung, Auswahl, Übergangsregel und Vorlage. | Ein brauchbares ausdrückliches Nein des ersten Eingangs gewinnt auch gegen hohe Leistung. Bei Verlust nur die vorgesehene Haltezeit nutzen, danach erlaubten Leistungszweig prüfen. Wiederhergestelltes Startbild erzeugt keine neue Haltezeit. Diagnose unterscheidet `host`, `grace` und `watts`. |
-| Leuchten und Abdeckungen, [Ressourcen](../src/core_contracts/resource_facts.py), #276–277 | Geräteprofile, Fähigkeitsfelder, Gruppen und Ausgabeprofile. | Bis 32 verschiedene Leuchten je heutiger Gruppenvorlage, Mehrfachmitgliedschaft über Gruppen erlaubt. Zustand getrennt von Erreichbarkeit. Zustand, Zielbezug, Fähigkeiten und Herkunft aus derselben Beobachtung. Beim Tausch alle Bindungen gemeinsam, veraltete `binding_revision` führt zu erneutem Lesen nach 409. Unklare Herkunft ist keine Handbedienung. |
-| Raumhelligkeit, #275 | Kennlinien je Messquelle, Korrektur der Lichtanteile, Quellenwahl und Zeitregel. | Erste Innenmessung, zweite, dann zulässiger saisonaler Außenwert. Keine Hochrechnung außerhalb gemessener Punkte. Fehlende Einmessung als Befund. Unter 40 Lux sofort dunkel, über 90 Lux fünf Minuten durchgehend bis hell. Dazwischen keine Umschaltung. Genau 40 und 90 sowie unterbrochene fünf Minuten eigens prüfen. Andere Raumregeln wie 100 Lux oder immer dunkel sind Parameter beziehungsweise Varianten. 15 Minuten Mindestbrenndauer bleiben bei Luma. |
-| Flur, [Bewegung](../src/core_contracts/motion.py), #278 | Erst Bewegung, dann Tür auf und zu, anschließend zwei Minuten ohne Bewegung. Bleibt die Tür angelehnt, beginnt keine Frist. | Bewegung innerhalb der Frist unterbricht den Nachweis. Weder Ereignislücke noch alter Tasterstand belegen Weggang. Rückkehr beendet die Episode. Der ermittelte Weggang ersetzt keine Ortsmessung. |
-| Homeoffice und Arbeitslicht, #283 | Quellenentscheidung und Ablauf. | Homeoffice braucht Signal, Zuhause und Arbeitstag. Zustandslose Taste schaltet Arbeitslicht um. Langes An im Wachzustand setzt es. Aus Schlaf oder während des Aufwachens dient der Druck zunächst dem Wecken, danach braucht es eine neue Geste. Ende durch Taste, Schlaf, zweiten Abwesenheitsort oder Wegsein. Raum-Aus beendet den Modus nicht. Fehlende nötige Orts- oder Schlafdaten bleiben unbekannt. Die frühere Idee „Haushalt, höchstens drei Stunden“ ist überholt. |
-| Öffnungszone, #288 als neue Anforderung | Zusätzliches Feld für einen frischen positiven Nachweis je Mitglied. | Ein frisches ganz offenes Mitglied genügt auch neben gehaltenen oder unklaren. Nur gehalten offen liefert niemals ein positives Frischesignal. Bei fehlender entscheidender Abdeckung offenlassen. Belegtes vollständiges Nein getrennt prüfen. Leere und unvollständige Zone ausweisen. Vorhandene Sammelfelder unverändert. |
-| Medien, #259, #268, #279, #285 | Profile, führende Quelle, Sitzung und Schlüssel. | Bild und Ton können auseinanderfallen. Pause, Menü, Stopp, Fortsetzen und Titelwechsel unterscheiden. Kein erfundener Titel bei unbekannter Quelle, keine gezählte Wiedergabe durch bloße Katalogaufnahme. |
-| Tagesphase, [M9.2](https://github.com/Levtos/prisma/issues/266#issuecomment-7740721768) | Formel und Zeitplan mit zwölf Abschnitten in vier Gruppen (3, 4, 4, 1) und den drei saisonalen Gewichtssätzen je Instanz. | Auf- und Untergang für gestern, heute und morgen auf das örtliche Datum prüfen. Betriebstag vom Frühmorgen bis zum nächsten Frühmorgen. Fehlende nötige Anker lassen die Phase unbekannt. Nur die Weckgrenze darf vorläufig lokal, danach mit 05:35 Uhr geplant werden. Alle 365 Tage der [Jahrestabelle 2027](../tests/fixtures/m92-2027.csv) mit höchstens einer Minute Abweichung prüfen. Zusätzlich ein Schaltjahr mit 366 Tagen und eigener Vergleichsrechnung prüfen. Kein pauschales Abbilden auf neun alte Phasen. |
-| Tagesart und Wecken, #286, #297 | Kalender, drei Musterlisten, Vorrangtabelle, Ablauf und Umzug. | Abwesend vor Krank vor Urlaub vor Feiertag vor Wochenende vor Arbeitstag. Nur einschlägige ganztägige Termine, Ende ausschließlich. Fehlende Abdeckung ist nicht frei. Eigene alte uneindeutige Suchwörter bleiben laut #297 mit einmaligem Hinweis bei Urlaub. Abwesend sperrt automatisches Wecken und automatischen Vor-Schlaf. Handzeit hat Vorrang. Wecken nur aus Schlaf zu Hause. Vor-Schlaf-Fenster endet mit Morgen. Aufwachfrist von 60 Minuten ab ursprünglichem Beginn prüfen. Innerhalb des Fensters nur die Restzeit nachholen, danach als verpasst kennzeichnen. Tagesart ist kein Ort. |
-
-**Zusätzliche Gegenproben für den Schlaf.** Die vier Zustände `awake`, `pre_sleep`, `sleep` und `waking` sowie der Beginn einer Episode bleiben erhalten. Automatischer Vor-Schlaf bei laufendem Fernseher, ausgeschaltetem Rechner und belegtem Zuhause standardmäßig ab 23:00 Uhr vor Arbeitstagen, sonst ab 00:00 Uhr. Maßgeblich ist der Folgetag des Betriebstags. Beide Uhrzeiten sind änderbar. Manuelle Tasten bleiben unabhängig vom Fenster. Eine Handzeit um 03:00 Uhr umgeht Untergrenze und Mindestschlaf. Sonst zählt der Mindestschlaf an freien Tagen ab tatsächlichem Schlafbeginn. Nur frische Wecksignale nach Zustandsbeginn zählen. Ein schon beim Start vorhandener Zustand und das Einschalten eines zeitgesteuerten Ruhemodus zählen nicht. Kurze Tastendrücke ändern den Schlafzustand nicht.
-
-**Übernahme je Paket.** Bestehende Nutzer und ihre abweichenden Einstellungen erfassen. Alte Installation unverändert lassen. Kandidat zunächst ohne Veröffentlichung aus denselben Eingängen rechnen lassen. Exakte Gleichheit für Status, Gründe, Übergänge, Zuordnung und Reihenfolge fordern. Numerische Toleranz nur pro Feld mit Begründung. Winter, Sommer, Übergang, Mitternacht, Ausfall und Neustart einschließen. Für mehrjährige Kalendervergleiche mindestens drei Kalenderjahre einschließlich Schaltjahr verwenden.
-
-Erst nach Referenzfällen und Vergleich mit aufgezeichneten passenden echten Abläufen einen ausgewählten Einsatz umstellen. Fehlende Aufzeichnungen als fehlenden Nachweis nennen. Alter und neuer Erzeuger dürfen nie gleichzeitig dieselbe Wahrheit veröffentlichen. Vor dem Ausbau des festen Zweigs Rückweg einmal wirklich erproben und alle Verbraucher einschließlich Exporten, Ansichten und Altvorlagen prüfen. Für nicht umgestellte Verbraucher bleibt der bisherige Weg erhalten.
+Vorhandene Tests und aufgezeichnete echte Fälle mit denselben Eingängen, Zeiten und Ausgangszuständen vergleichen. Werte, Qualität, Gründe, Herkunft, Zustände, Fristen, Reihenfolge und Wiederanlauf müssen exakt übereinstimmen. Fehlende Vergleichsdaten oder jede Abweichung verhindern die Ablösung. Nur ein Erzeuger veröffentlicht. Nach grünem Vergleich und geschütztem Wechsel wird der feste Zweig abgeschaltet und im nächsten regulären Kern-Release entfernt. Kein dauerhafter Parallelbetrieb. Der geprüfte Rückweg bleibt über die gleichwertige Bauplanfassung erhalten.
 
 ## 9. Python-Bibliotheken für den Haushalt
 
 ### Auswahl und Leseschlüssel
 
-**80 geprüfte Kandidaten in acht Gruppen**, zusätzlich die Standardbibliothek. Die Auswahl zielt auf viele verschiedene Aufgaben im Haus. Sie ist keine Rangfolge nach Downloads. **52 A** als feste Erstauswahl, **26 B** ebenfalls für die Auslieferung vorgesehen, sobald die genannte Zusatzprüfung gelingt, **2 C** in der untersuchten Version unvereinbar. Auch A durchläuft den gemeinsamen Bau- und Schutztest. Kein Paket wird beim Aktivieren aus dem Internet geholt. Ein fehlendes Paket wird vor dem Wechsel mit dem Grund genannt. Keinen Algorithmus still durch einen anderen ersetzen.
+**78 Kandidaten in acht Gruppen nach der Prüfung von 80 Paketen**, zusätzlich die Standardbibliothek. Die Auswahl zielt auf viele verschiedene Aufgaben im Haus. Sie ist keine Rangfolge nach Downloads. **52 A** als feste Erstauswahl, **24 B** ebenfalls für die Auslieferung vorgesehen, sobald die genannte Zusatzprüfung gelingt, **2 C** in der untersuchten Version unvereinbar. Auch A durchläuft den gemeinsamen Bau- und Schutztest. Kein Paket wird beim Aktivieren aus dem Internet geholt. Ein fehlendes Paket wird vor dem Wechsel mit dem Grund genannt. Keinen Algorithmus still durch einen anderen ersetzen.
 
 **Tatsächliche Basis.** Das [Laufzeitimage](../wuschel/Dockerfile) ist `python:3.14.5-slim-bookworm`, also Debian mit [glibc 2.36](https://packages.debian.org/bookworm/libc6). Die [App-Konfiguration](../wuschel/config.yaml) nennt aktuell ausschließlich amd64. Die frühere ARM-Planung in ADR 0022 ist keine Freigabe. Die zweite Spalte innerhalb der Architekturangabe bewertet daher eine mögliche aarch64-Ausgabe. Sie belegt keine heute installierbare ARM-App.
 
 **Quellenstand 20.12.2026.** Jeder Paketname führt auf die geprüfte Fassung bei PyPI. Grundlage sind dort Python-Anforderung, Lizenzangabe bzw. Klassifizierung, Veröffentlichungsdatum und Dateiliste mit [Plattformkennzeichen](https://packaging.python.org/en/latest/specifications/platform-compatibility-tags/). Die Fassung ist ein Prüfbeispiel, keine Zusicherung der jeweils neuesten Version. Für das Design zusätzlich die tatsächlichen Lizenzdateien, eingebetteten Daten, mitgelieferten nativen Bibliotheken und alle indirekten Abhängigkeiten prüfen. BSD-2 und BSD-3 bezeichnen die jeweilige Klauselzahl, Plus bedeutet „oder später“. Unpräzise Angaben wie BSD oder GPL vor Auslieferung klären. AND verlangt alle genannten Bedingungen, OR erlaubt eine der genannten Alternativen.
 
-- **Datei für amd64 / aarch64.** U ist ein plattformunabhängiges Python-Paket, N eine passende fertige Linux-Datei für CPython 3.14 oder eine dazu passende stabile Schnittstelle. Für beide nur die normale Python-Variante und passende glibc-Untergrenze ansetzen. Q bedeutet vorerst nur Quellarchiv nachgewiesen, ? bedeutet passendes Paket nicht belegt, – bedeutet unpassende Python-Anforderung. 54 U/U und 20 N/N ergeben 74 passende Direktpakete für beide. Drei Quellbauten, ein offener ARM-Nachweis und zwei Versionskonflikte bleiben. Ein U beweist nichts über native Unterpakete.
+- **Datei für amd64 / aarch64.** U ist ein plattformunabhängiges Python-Paket, N eine passende fertige Linux-Datei für CPython 3.14 oder eine dazu passende stabile Schnittstelle. Für beide nur die normale Python-Variante und passende glibc-Untergrenze ansetzen. Q bedeutet vorerst nur Quellarchiv nachgewiesen, ? bedeutet passendes Paket nicht belegt, – bedeutet unpassende Python-Anforderung. 53 U/U und 20 N/N ergeben 73 passende Direktpakete für beide. Zwei Quellbauten, ein offener ARM-Nachweis und zwei Versionskonflikte bleiben. Ein U beweist nichts über native Unterpakete.
 - **Platz.** Angegeben ist die veröffentlichte komprimierte Dateigröße, bei zwei Werten wieder amd64 vor aarch64. Q hinter der Größe bezeichnet ein Quellarchiv. Größe auch bei C nur zum Vergleich. Die installierte Zusatzgröße kann wegen Entpacken, Daten und gemeinsamen Unterpaketen erheblich abweichen. Größen nicht einfach addieren.
 - **Last je Zeile.** S, M und L sind vorsichtige Planungsbudgets für zusätzlichen installierten Platz, zusätzlichen Arbeitsspeicher beim Import und kalten Start. S plant bis 20 MiB, 32 MiB und 0,2 Sekunden ein. M plant bis 150 MiB, 128 MiB und 1 Sekunde ein. L braucht einen eigenen Versuch auch oberhalb dieser Werte. Ein MiB sind 1.048.576 Byte. Die Klasse beschreibt eine kleine typische Aufgabe einschließlich wichtiger Abhängigkeiten. Sie ist keine Messung oder Sicherheitsgarantie. Gerade Bild-, Tabellen- und Bahndaten können den Bedarf bestimmen.
 - **Pflege.** Monat der betrachteten Veröffentlichung als grobes Aktivitätssignal. „Frisch“ steht für 2026, „ruhig“ für 2024–2025, „alt“ für früher. Ein altes stabiles Paket kann gut funktionieren. Vor Festlegung zusätzlich offene Fehler, unterstützte Python-Versionen, Sicherheitsmeldungen und Ersatzweg prüfen.
@@ -461,7 +602,6 @@ Erst nach Referenzfällen und Vergleich mit aufgezeichneten passenden echten Abl
 | [shapely 2.2.0](https://pypi.org/project/shapely/2.2.0/) | Punkte in Flächen prüfen | BSD-3 | N/N | 2,3 MB / 2,2 MB | M | 2026-10 frisch | A |
 | [pyproj 3.8.0](https://pypi.org/project/pyproj/3.8.0/) | Koordinatensysteme wechseln | MIT | N/N | 9,9 MB / 10,0 MB | M | 2026-09 frisch | B · lokale Gitter |
 | [haversine 2.9.0](https://pypi.org/project/haversine/2.9.0/) | Luftlinie auf der Kugel | MIT | U/U | 7,7 kB | S | 2024-11 ruhig | A |
-| [geohash2 1.1](https://pypi.org/project/geohash2/1.1/) | Gebiet als Kurzcode | AGPL-3.0+ | Q/Q | 15,4 kB Q | S | 2017-07 alt | B · Quellbau und Lizenzprüfung |
 | [pycountry 26.2.16](https://pypi.org/project/pycountry/26.2.16/) | Länder und Regionen | LGPL-2.1-only | U/U | 8,0 MB | M | 2026-02 frisch | A |
 | [timezonefinder 8.2.5](https://pypi.org/project/timezonefinder/8.2.5/) | Zeitzone zu Koordinaten | MIT | N/? | 55,0 MB / ? | L | 2026-07 frisch | B · ARM-Bau und Datenlizenz prüfen |
 
@@ -478,7 +618,6 @@ Erst nach Referenzfällen und Vergleich mit aufgezeichneten passenden echten Abl
 | [rainflow 3.3.0](https://pypi.org/project/rainflow/3.3.0/) | Lastwechsel zählen | MIT | U/U | 5,0 kB | S | 2026-11 frisch | A |
 | [fluids 1.3.1](https://pypi.org/project/fluids/1.3.1/) | Strömung und Druckverlust | MIT | U/U | 608,8 kB | M | 2026-06 frisch | A |
 | [CoolProp 8.1.0](https://pypi.org/project/CoolProp/8.1.0/) | Stoffwerte für Wärmeberechnung | MIT | N/N | 11,3 MB / 11,3 MB | L | 2026-11 frisch | B · Referenzpunkte |
-| [pysolar 0.13](https://pypi.org/project/pysolar/0.13/) | Sonnenhöhe und Bestrahlung | GPL laut PyPI | U/U | 46,9 kB | M | 2025-01 ruhig | B · Lizenzfassung klären |
 
 ### 9.7 Formate und Prüfung
 
@@ -510,7 +649,31 @@ Erst nach Referenzfällen und Vergleich mit aufgezeichneten passenden echten Abl
 | [packaging 26.4](https://pypi.org/project/packaging/26.4/) | Paketversionen vergleichen | Apache-2.0 OR BSD-2 | U/U | 140,0 kB | S | 2026-11 frisch | A |
 | [referencing 0.37.0](https://pypi.org/project/referencing/0.37.0/) | Lokale Schemaverweise auflösen | MIT | U/U | 26,8 kB | S | 2025-10 ruhig | A · kein Nachladen |
 
-### 9.9 Aufnahmeprüfung vor dem Imagebau und im fertigen Image
+### 9.9 Bewusst nicht aufgenommen
+
+Diese Entscheidungen betreffen die als Werkzeug angebotenen Bibliotheken. Eine von einem anderen Paket intern benötigte Abhängigkeit ist keine Freigabe zur direkten Verwendung.
+
+| Gruppe | Begründung |
+|---|---|
+| `requests`, `httpx`, `aiohttp`, `paho-mqtt` | Netzwerk- und Nachrichtenzugänge liegen bei HA und den dafür vorgesehenen Integrationen. |
+| `torch`, `tensorflow` | Für die vereinbarten Aufgaben fehlt ein Anwendungsfall, der den zusätzlichen Umfang der Modell- und Rechenumgebungen rechtfertigt. |
+| `onnxruntime` | Ein eigener Modellbetrieb mit Modellformaten und geprüfter Herkunft gehört nicht zum vereinbarten Rechenweg. |
+| `polars`, `pyarrow` | Für begrenzte Messfenster decken die ausgewählten Tabellen- und Zahlenpakete den Bedarf ab, eine zweite Tabellenumgebung hätte derzeit keinen eigenen Prüfstein. |
+| `numexpr`, `asteval`, `simpleeval` | Der eigene geprüfte Operationsbaum soll für Formeln genau eine Bedeutung und eine Kostenprüfung liefern. |
+| `jinja2` | Eine zweite Vorlagensprache würde die Prüfung der Eingänge und die Erklärbarkeit erschweren. |
+| `matplotlib` | Die Darstellung gehört zur Oberfläche, Werkzeuge liefern strukturierte Ergebnisse. |
+| `opencv` | Für den begrenzten lokalen Eingang genügen die vorgesehenen Daten- und Bildhilfen, eine weitere große Bildverarbeitung braucht einen eigenen Anwendungsfall. |
+| `pytz`, `arrow`, `pendulum` | `zoneinfo` und `python-dateutil` decken die Zeitaufgaben bereits ab. |
+| [geohash2](https://pypi.org/project/geohash2/1.1/) | Geringer Zusatznutzen bei eigenem Quellbau, alter Veröffentlichung und zusätzlicher Lizenzprüfung. |
+| [pysolar](https://pypi.org/project/pysolar/0.13/) | Die benötigten Rechnungen decken Astral und pvlib bereits ab, die genaue Lizenzfassung wäre zusätzlich zu klären. |
+
+### 9.10 Größe und Pflege
+
+Die direkten Paketdateien der ursprünglichen Sichtung ergeben für amd64 rund 265 MB komprimiert. Die beiden gestrichenen kleinen Dateien ändern die Größenordnung kaum. Das ist eine grobe Summe der Vergleichsdateien ohne Unterpakete und keine Downloadmessung. Für den zusätzlichen installierten Platz zunächst mit **0,7 bis 1 GB** planen. Tatsächliche Imagegröße, Platz nach Installation, Speicher im Betrieb und übertragene Daten bei Erstinstallation und Update in Paket 4 messen. Das Update trägt die Bibliotheken im Image mit. Wiederverwendete Schichten können den tatsächlichen Download verkleinern.
+
+Direkte und indirekte Bibliotheksversionen sowie benötigte Datenstände festschreiben. Keine Aktualisierung zur Laufzeit. Neue Pakete und Sicherheitskorrekturen kommen mit einem Kern-Release. Gemeinsam einmal pro Quartal prüfen und passende Updates für das nächste reguläre Release bündeln. Keine Pflicht zu einem vierteljährlichen Release. Sicherheitsmeldungen laufend bewerten. Eine außerplanmäßige Bibliotheksaktualisierung ist vorgesehen, wenn eine Sicherheitslücke über die in der Abschottung tatsächlich möglichen Eingaben erreichbar ist. Bis zur Korrektur bei Bedarf die betroffene Fähigkeit sperren und den Grund zeigen. Jede Entscheidung mit geprüfter Version, Erreichbarkeit und nächstem Prüftermin festhalten.
+
+### 9.11 Aufnahmeprüfung vor dem Imagebau und im fertigen Image
 
 1. Für jede Architektur in einer sauberen Kopie der wirklichen Basis die vollständige gemeinsame Abhängigkeitsliste samt Prüfsummen erstellen. Direkte und indirekte Pakete, Daten, Lizenzen und Hinweise als Stückliste festhalten. Quellbauten nur in getrennter Bauumgebung. Keine Bauwerkzeuge im Ausführer. Bei einem Konflikt zuerst kompatible Fassungen oder zwei fest mitgelieferte, getrennte Umgebungen untersuchen.
 2. Jedes Paket isoliert und in Kombination mit seinem Fachgebiet prüfen. Beispiele sind Zeitzonenwechsel, Polartag, Temperatur in zwei Einheiten, kurze und lückenhafte Messreihe, fehlerhaftes Dokument und leere Geometrie. Kein Netz auch beim ersten Import, keine stillen Datenupdates. Datensätze für Bahnen, Feiertage und Zeitzonen mit Geltungsbereich und Stand ausweisen. Statische Tabellen ersetzen keinen aktuellen Wetter- oder Kalenderabruf.
@@ -536,80 +699,81 @@ Stichtag 20.12.2026. Abfrage der offenen Issues ohne Pull Requests in [Prisma](h
 
 **Aussage für das Ziel.** 17 der 30 fachlich oder technisch zu bewertenden Prisma-Aufgaben können ihre Fachlogik künftig über Dateien erhalten. Die übrigen 13 zeigen vor allem Grenzen bei Bedienung, sicheren Datenwegen und der gemeinsamen Speicherung. Die gesonderten 23 Aufgaben anderer Anwendungen würden durch mehr Python-Bibliotheken allein nicht verschwinden. Der entscheidende Nachweis ist eine neue, bisher unbekannte Variante aller 17 E-Fälle auf demselben unveränderten Image.
 
+Die Tabellen ordnen ausschließlich Fähigkeiten und Zuständigkeiten zu. Fachliche Entscheidungen stehen in den verlinkten Aufgaben. Jeder der 13 technischen Prisma-Fälle hat einen Ort. Es gibt dafür keine neuen 1.x-Funktionspakete.
+
 ### Prisma
 
 | Issue | Bedarf | Weg | Was genügt oder noch fehlt |
 |---|---|---|---|
-| [#74](https://github.com/Levtos/prisma/issues/74) | Arbeitsbasis | K∗ | Rollen, Freigaben und Betriebsregeln sind Projektarbeit. Die historische Ausführerplanung ist überholt. |
-| [#106](https://github.com/Levtos/prisma/issues/106) | KI-Zugang | K | Lesen seit 1.1.0. Schreibrolle, Bestätigung und Transport müssen einmal im Kern entstehen. Danach tragen sie alle Arten. |
-| [#137](https://github.com/Levtos/prisma/issues/137) | Zurückgestellte Architektur | K | Steckplätze, Abschalten fester Module, Tests und Betriebsform ändern die App. Auslöser einzeln beachten, Teile des Arbeitswegs existieren schon. |
-| [#151](https://github.com/Levtos/prisma/issues/151) | Bedienprüfung | K | Die Befunde F01–23, K01–07 und L01–06 betreffen Navigation, Formulare, Status und Schutz vor Verlust. Hilfetexte allein genügen nicht. |
-| [#250](https://github.com/Levtos/prisma/issues/250) | Kennung ändern | K | Historie, alle Verweise und die HA-Identität müssen zusammen umziehen. Eine Versionsabbildung darf das nicht. |
-| [#258](https://github.com/Levtos/prisma/issues/258) | Stockende Übernahme | K | Kopien im Schreiber und Kosten der Statusabfrage im Kern beheben und messen. Prüfstein für Paket 2. |
-| [#259](https://github.com/Levtos/prisma/issues/259) | Titelschlüssel | E | Nach R38b genügt ein stabiles Merkmal aus Geräteprofil und Umwandler. Der alte Abgleich von Lichtstilen ist entfallen. |
-| [#263](https://github.com/Levtos/prisma/issues/263) | Wirkungsbeleg | K | Kaleido, Prisma und Traber müssen Versuch und echte Beobachtung sicher verbinden. Weder ein gleicher Wert noch eine Quittung genügt. Kein Pflichtpunkt für Luma 1.0. |
-| [#266](https://github.com/Levtos/prisma/issues/266) | Sonnenmodell | E | Datumsregel, Rechenwerkzeug, Zeitplan und Vorlage für 3–4–4–1 mit vorhandenen Sonnenzeiten. 1.3.0. Der allgemeine Handyumbau liegt inzwischen bei #295. |
-| [#268](https://github.com/Levtos/prisma/issues/268) | Zusätzliche Titelquelle | E | Geräteprofil, Auswahl vor Katalogzugriff, getrennte Schlüssel für Serie und Folge, Aufnahme ohne Zählen über die vorhandene Katalogfunktion aus 1.1.0. Kein Netzabruf. |
-| [#269](https://github.com/Levtos/prisma/issues/269) | Folgen bis zum Speichern | K | Nur der Schreiber kann die bestätigte Menge bis zum Abschluss schützen. Seit 1.1.0 für Vorlagen, auf alle Arten ausdehnen. |
-| [#273](https://github.com/Levtos/prisma/issues/273) | Cover und Bildarchiv | K | Lokale Trefferwertung ist möglich. Geschützter Abruf, Bildspeicher, Rechte und Pflege brauchen eigenen Code. Externe Suche aus dem alten Bild ist keine erlaubte Werkzeugfunktion. |
-| [#274](https://github.com/Levtos/prisma/issues/274) | Bildschirmreferenz | K | Bedarf, autorisierter Einzelabruf, Traber-Antwort und private kurzlebige Übergabe fehlen als allgemeine Eingänge. Gleiche Adresse beweist kein frisches Bild. |
-| [#275](https://github.com/Levtos/prisma/issues/275) | Raum dunkel | E | Kennlinie, Quellenwahl, Zeitregel und Vorlage ziehen Lichtbeiträge ab. 1.3.0, Einmessen vor Ort bleibt nötig. |
-| [#276](https://github.com/Levtos/prisma/issues/276) | Lichtgruppen | E | Vorlage mit Mitgliederliste und Aggregat für Schaltzustand, Erreichbarkeit und Qualität. 1.3.0. |
-| [#277](https://github.com/Levtos/prisma/issues/277) | Licht und Rollo | E | Geräteprofil und Vorlage nutzen die seit 1.3.0 vorhandene gemeinsame Zuordnung von Ziel, Ist, Fähigkeiten und Herkunft. Ein neuer Transport wäre K. |
-| [#278](https://github.com/Levtos/prisma/issues/278) | Flur und Tür | E | Ereignisfolge, Zeitregel und neue Rückkehr unterscheiden Weggang und Ort. 1.3.0. |
-| [#279](https://github.com/Levtos/prisma/issues/279) | Pause | E | Umwandler und Auswahl pro Quelle und für die führende Quelle. Pause bleibt von Stopp und Aus getrennt. 1.3.0, Geräteprüfung offen. |
-| [#280](https://github.com/Levtos/prisma/issues/280) | Anlässe | E | Datumsregeln, parallele Treffer und Ablauf für eine zustandslose Taste bis zum nächsten Betriebstag oder erneuten Druck. |
-| [#281](https://github.com/Levtos/prisma/issues/281) | Tasten | E | Geräteprofil und Ereignismuster für bereits erkannte Gesten auf dem geordneten Eingang aus 1.2.0. Neue Ereignisübertragung selbst wäre K. |
-| [#282](https://github.com/Levtos/prisma/issues/282) | Simulationsrahmen | E | Ortsauswahl und Zeitregel liefern Abwesenheit einschließlich zweitem Ort, Beginn der Dunkelheit und Betriebstag. Ende bei Ankunft, spätestens Frühmorgen. Aufzeichnung in Luma. |
-| [#283](https://github.com/Levtos/prisma/issues/283) | Homeoffice und Arbeitslicht | E | Entscheidung und Ablauf mit Taste, langer Geste und Endbedingungen. 1.3.0. Kein zusätzlicher Drei-Stunden-Timer. |
-| [#284](https://github.com/Levtos/prisma/issues/284) | Sammlung für Luma | K | Viele Einzelwerte sind E. Der gesamte Umfang verlangt mindestens Cover und Bildschirmzugang sowie deren Nachweis. #263 ist dafür kein Freigabekriterium. |
-| [#285](https://github.com/Levtos/prisma/issues/285) | Führendes Medium | E | Quellenwahl, Sitzungsregel und Titelschlüssel einschließlich Menü. Bildquelle kann trotz separatem Ton führen. 1.3.0, Nachweis über einen Abend bleibt offen. |
-| [#286](https://github.com/Levtos/prisma/issues/286) | Schlaf und Wecken | E | Ablauf, Ereignisse, Datumsregel und Planwerkzeug auf vorhandenem Befehlsweg. Grundlagen 1.2.0, Präzisierungen 1.3.0. Weckregie bleibt außerhalb. |
-| [#287](https://github.com/Levtos/prisma/issues/287) | Somnus-Prüfung | K∗ | Gegenprüfung und Entscheidungen sind Projektarbeit. Die ausführbaren Fälle gehören zu #286. |
-| [#288](https://github.com/Levtos/prisma/issues/288) | Frisch ganz offen | E | Zusätzliches Vorlagenfeld mit Nachweis je Mitglied. Alte Sammelwerte reichen nicht aus. Bestehende Felder unverändert lassen. |
-| [#289](https://github.com/Levtos/prisma/issues/289) | Sammlung für Umbra | K | Geräteprofile, frischer Öffnungsbeleg und Gesten sind E. Die gesamte Liste umfasst auch den Rückkanal für Status und Anforderungen in Kaleido. |
-| [#290](https://github.com/Levtos/prisma/issues/290) | Rechner und Schlaf nach Neustart | E | Nach dem Befund vom 19.12. Verknüpfung und Haltezeit ändern, Zweig erklären, Wiederanlauf prüfen. Kein belegter allgemeiner Stillstand des Kerns. Diagnose in 1.3.0. |
-| [#294](https://github.com/Levtos/prisma/issues/294) | Import, Vorschau, Verlauf | K | Ort der Aktion, verständliche Listenunterschiede und Standardansicht des Verlaufs sind gemeinsame Bedienfunktionen. |
-| [#295](https://github.com/Levtos/prisma/issues/295) | Handybedienung | K | Alle Seiten und Dialoge im gemeinsamen Rahmen anpassen und auf drei Breiten prüfen. Aus dem Umfang von 1.3.0 herausgelöst. |
-| [#297](https://github.com/Levtos/prisma/issues/297) | Sechs Tagesarten | E | Datumsregel, Reihenfolge, drei Musterlisten und Migrationsregel für eigene Wörter. 1.3.0. |
+| [#74](https://github.com/Levtos/prisma/issues/74) | Arbeitsbasis | K∗ | Projektarbeit zu Rollen, Freigaben und Betriebsregeln. |
+| [#106](https://github.com/Levtos/prisma/issues/106) | KI-Zugang | K | 2.0, Pakete 1 und 6. Schreibzugriff über CLI und MCP, gemeinsamer Prüfweg, Schutz und Notbremse. |
+| [#137](https://github.com/Levtos/prisma/issues/137) | Zurückgestellte Architektur | K | 2.0, Pakete 0 und 7. Offene Architekturpunkte gegen ihre Auslöser prüfen, erfüllte Punkte abschließen und den Rest mit begründetem Abschlussvorschlag zur Schließung vorlegen. |
+| [#151](https://github.com/Levtos/prisma/issues/151) | Bedienprüfung | K | 2.0, UX-Grundpaket und Paket 6. Gemeinsame Bedienprüfung für Navigation, Formulare und Schutz vor Verlust. |
+| [#250](https://github.com/Levtos/prisma/issues/250) | Kennung ändern | K | 2.0, UX-Grundpaket mit Paket 2. Identität, Historie und alle Verweise beim Umbenennen konsistent halten. |
+| [#258](https://github.com/Levtos/prisma/issues/258) | Stockende Übernahme | K | 2.0, Voraussetzung für Paket 2. Kopien im Schreiber, Statusabruf und Verzögerung messen und beheben. |
+| [#259](https://github.com/Levtos/prisma/issues/259) | Titelschlüssel | E | Geräteprofil und Umwandler für einen stabilen Schlüssel. |
+| [#263](https://github.com/Levtos/prisma/issues/263) | Wirkungsbeleg | K | Gemeinsamer Sendeweg von Kaleido und Traber gemäß [Zuständigkeitsentscheidung](https://github.com/levtos/cosmo/issues/2#issuecomment-7477859002). Der Wirkungsbeleg braucht dort den Bezug zur echten Ausführung. |
+| [#266](https://github.com/Levtos/prisma/issues/266) | Sonnenmodell | E | Vertragsbauplan mit Zeitplan, Formel, Datumsregel und Tabelle. Bedienrahmen unter #295. |
+| [#268](https://github.com/Levtos/prisma/issues/268) | Zusätzliche Titelquelle | E | Geräteprofil und Quellenwahl mit vorhandenem Katalogdienst. |
+| [#269](https://github.com/Levtos/prisma/issues/269) | Folgen bis zum Speichern | K | 2.0, Voraussetzung für Paket 2. Bestätigte Zustandsfolgen bis zum Abschluss für sämtliche Arten sichern. |
+| [#273](https://github.com/Levtos/prisma/issues/273) | Cover und Bildarchiv | K | 2.0, Paket 2. Gemeinsamer lokaler Binäreingang. Dauerhafte Bildablage und Beschaffung bleiben außerhalb der Werkzeuge bei den zuständigen Medien- und Quelldiensten. |
+| [#274](https://github.com/Levtos/prisma/issues/274) | Bildschirmreferenz | K | 2.0, Paket 2. Begrenzter Eingang über HA oder Traber, Berechtigung und kurzlebige Referenz. |
+| [#275](https://github.com/Levtos/prisma/issues/275) | Raum dunkel | E | Quellenwahl, Kennlinie, Zeitregel und Vorlage. |
+| [#276](https://github.com/Levtos/prisma/issues/276) | Lichtgruppen | E | Gruppenauswertung mit Güte je Mitglied und Vertragsvorlage. |
+| [#277](https://github.com/Levtos/prisma/issues/277) | Licht und Rollo | E | Geräteprofil und Bauplan mit bestehender Ziel- und Beobachtungszuordnung. |
+| [#278](https://github.com/Levtos/prisma/issues/278) | Flur und Tür | E | Ereignismuster, Ablauf und Zeitregel. |
+| [#279](https://github.com/Levtos/prisma/issues/279) | Pause | E | Umwandler und Quellenwahl. |
+| [#280](https://github.com/Levtos/prisma/issues/280) | Anlässe | E | Datumsregel, manuelle Eingabe und Ablauf. |
+| [#281](https://github.com/Levtos/prisma/issues/281) | Tasten | E | Geräteprofil und Ereignismuster auf dem vorhandenen geordneten Eingang. |
+| [#282](https://github.com/Levtos/prisma/issues/282) | Simulationsrahmen | E | Zeitregel, Datumsregel und Auswahl. Die weitere Nutzung liegt bei Luma. |
+| [#283](https://github.com/Levtos/prisma/issues/283) | Homeoffice und Arbeitslicht | E | Ablauf, manuelle Eingabe, Quellenwahl und Ereignismuster. |
+| [#284](https://github.com/Levtos/prisma/issues/284) | Sammlung für Luma | K | 2.0, Pakete 2 und 5. Sammelbedarf mit Binäreingang aus #273 und #274 sowie mehreren Bauplänen. Plugin-Anteile bleiben bei Luma. |
+| [#285](https://github.com/Levtos/prisma/issues/285) | Führendes Medium | E | Quellenwahl, Ablauf und Profil. |
+| [#286](https://github.com/Levtos/prisma/issues/286) | Schlaf und Wecken | E | Ablauf, Ereignismuster, Zeitplan und Datumsregel mit vorhandenem Befehlsweg. |
+| [#287](https://github.com/Levtos/prisma/issues/287) | Somnus-Prüfung | K∗ | Projektarbeit zur Gegenprüfung. Der zugehörige Vertragsbedarf steht unter #286. |
+| [#288](https://github.com/Levtos/prisma/issues/288) | Frisch ganz offen | E | Gruppenauswertung mit Güte je Mitglied und zusätzlichem Ausgabefeld. |
+| [#289](https://github.com/Levtos/prisma/issues/289) | Sammlung für Umbra | K | 2.0, Paket 5 für die Prisma-Anschlüsse. Der projektübergreifende Rückkanal gehört zu [Kaleido #24](https://github.com/Levtos/kaleido/issues/24). |
+| [#290](https://github.com/Levtos/prisma/issues/290) | Rechner und Schlaf nach Neustart | E | Geräteprofil, Auswahl, Zeitregel und Diagnose mit dem vorhandenen Wiederanlauf. |
+| [#294](https://github.com/Levtos/prisma/issues/294) | Import, Vorschau, Verlauf | K | 2.0, UX-Grundpaket und Paket 6. Gemeinsame Datei-, Vorschau- und Verlaufsansichten. |
+| [#295](https://github.com/Levtos/prisma/issues/295) | Handybedienung | K | 2.0, UX-Grundpaket. Mobile Navigation, Dialoge und Abnahme auf drei Breiten. |
+| [#297](https://github.com/Levtos/prisma/issues/297) | Sechs Tagesarten | E | Datumsregel, Datenlisten, Tabelle und Umzugsregel. |
 
 ### Luma
 
 | Issue | Bedarf | Weg | Was genügt oder noch fehlt |
 |---|---|---|---|
-| [#1](https://github.com/Levtos/luma/issues/1) | Aufbau | K | Entwurf des Plugins mit eigenem Zustand, Datenmodell und Übernahmeplan. Design bereits abgenommen. |
-| [#3](https://github.com/Levtos/luma/issues/3) | Qualität und Einrichtung | K | Luma entscheidet den Umgang mit fehlenden Fakten und sperrt Aktionen vor der Einrichtung. Ein örtlicher Ersatz für Anwesenheit ändert Prisma nicht. |
-| [#4](https://github.com/Levtos/luma/issues/4) | Lichtwunsch | K | Aus Gruppen und Tagesphase je Lampe den Gewinner, Kelvin und Helligkeit bestimmen. |
-| [#5](https://github.com/Levtos/luma/issues/5) | Vorrang und Sperren | K | Nachleuchten und Mindestbrenndauer sind Lichtentscheidungen. Unbekannte Anwesenheit hebt die Weggangssperre nicht auf. |
-| [#6](https://github.com/Levtos/luma/issues/6) | Senden und Ausnahmen | K | Zielvergleich, Überblendung, Wiederholung und Schutz manueller Eingriffe sind Ausführungszustand. |
-| [#7](https://github.com/Levtos/luma/issues/7) | Einmessen | K | Lampen gezielt schalten und Messreihe exportieren. Prisma kann die geprüften Kennlinien danach als Parameter nutzen. |
-| [#8](https://github.com/Levtos/luma/issues/8) | Raumtaster | K | Prisma liefert Gesten. Die Überstimmung und ihre Aufhebung gelten je Lichtgruppe in Luma. |
-| [#9](https://github.com/Levtos/luma/issues/9) | Modi | K | Arbeitslicht und Anwesenheit sind Fakten. Aufhellung, Farbtemperatur und Rangfolge sind Lichtwünsche. |
-| [#10](https://github.com/Levtos/luma/issues/10) | Flur und Bad | K | Lichtende und 3.600 Sekunden Vergessensschutz ohne Verlängerung sind Luma-Fristen. |
-| [#11](https://github.com/Levtos/luma/issues/11) | Medien | K | Theater, Pause, Musik und Menü steuern Licht anhand des führenden Mediums. |
-| [#12](https://github.com/Levtos/luma/issues/12) | Umschalten und Merken | K | Sitzungswahl und bewusste Titelwahl brauchen Bedienung und Fachdaten in Luma, dazu Kaleido #27. |
-| [#13](https://github.com/Levtos/luma/issues/13) | Farben | K | Gerätefähigkeiten kommen aus Prisma. Farbkorrektur, Sperrfarben und Weißersatz bestimmen den Wunsch. |
-| [#14](https://github.com/Levtos/luma/issues/14) | Bildberechnung | K | Messflächen, Farbauswahl und Übergänge gehören zur Bildaufbereitung und Lichtausgabe. |
-| [#15](https://github.com/Levtos/luma/issues/15) | Ordner und Anlässe | K | Prisma liefert die Anlässe. Reihenfolge, Bildablage, Diashow und Coverersatz gehören zu Luma und Kaleido. |
-| [#16](https://github.com/Levtos/luma/issues/16) | Fernsehbild | K | Abrufbedarf, Messbereiche und Rückfall beim zweiten schwarzen Bild brauchen den geschützten Bildweg. |
-| [#17](https://github.com/Levtos/luma/issues/17) | Rechnerbild | K | Weitere lokale Bildquelle und Übergabe reiner Farben erfordern einen eigenen Eingang. |
-| [#18](https://github.com/Levtos/luma/issues/18) | Nachtweg | K | Hinweg, Rückweg und Nachlauf führen Licht anhand frischer Bewegungen und Tasten. |
-| [#19](https://github.com/Levtos/luma/issues/19) | Wecklicht | K | Somnus führt Regie. Luma setzt die Rampe ab dem bestätigten Beginn fort, ohne Helligkeitssperre. |
-| [#20](https://github.com/Levtos/luma/issues/20) | Simulation | K | Luma zeichnet bis zu 60 Abende auf und spielt sie ab. Prisma liefert den Rahmen aus #282. |
-| [#21](https://github.com/Levtos/luma/issues/21) | Probelauf | K | Luma simuliert Wünsche und kennzeichnet eigene Testaktionen. Eine Prisma-Probe schaltet nie. |
-| [#22](https://github.com/Levtos/luma/issues/22) | Übernahme | K | Alte Lichteinstellungen, Fehlerkorrektur und Zuordnung im Zielsystem liegen außerhalb der Prisma-Migration. |
-| [#23](https://github.com/Levtos/luma/issues/23) | Beta und Rückweg | K | Freigabe, Wechsel der Gerätehoheit und Rückkehr zu den alten Integrationen sind Betriebsaufgaben des Plugins. |
+| [#1](https://github.com/Levtos/luma/issues/1) | Aufbau | K | Aufbau des Plugins und eigener Zustand. |
+| [#3](https://github.com/Levtos/luma/issues/3) | Qualität und Einrichtung | K | Einrichtung und Umgang mit gelieferten Qualitäten. |
+| [#4](https://github.com/Levtos/luma/issues/4) | Lichtwunsch | K | Bildung der Lichtwünsche. |
+| [#5](https://github.com/Levtos/luma/issues/5) | Vorrang und Sperren | K | Vorrang und Sperren im Plugin. |
+| [#6](https://github.com/Levtos/luma/issues/6) | Senden und Ausnahmen | K | Sendeweg und Ausführungszustand. |
+| [#7](https://github.com/Levtos/luma/issues/7) | Einmessen | K | Durchführung der Messung. Prisma kann Datensätze aufnehmen. |
+| [#8](https://github.com/Levtos/luma/issues/8) | Raumtaster | K | Bedienung und lokale Zustandsführung. |
+| [#9](https://github.com/Levtos/luma/issues/9) | Modi | K | Umsetzung der Modi in Lichtwünsche. |
+| [#10](https://github.com/Levtos/luma/issues/10) | Flur und Bad | K | Verarbeitung der gelieferten Fakten im Plugin. |
+| [#11](https://github.com/Levtos/luma/issues/11) | Medien | K | Verwendung von Medienzuständen im Plugin. |
+| [#12](https://github.com/Levtos/luma/issues/12) | Umschalten und Merken | K | Bedienung und eigene Fachdaten mit Kaleido #27. |
+| [#13](https://github.com/Levtos/luma/issues/13) | Farben | K | Farbverarbeitung des Plugins. |
+| [#14](https://github.com/Levtos/luma/issues/14) | Bildberechnung | K | Bildauswertung in Luma auf dem Eingang aus Prisma-Paket 2. |
+| [#15](https://github.com/Levtos/luma/issues/15) | Ordner und Anlässe | K | Ablage und Bedienung durch Luma und Kaleido. |
+| [#16](https://github.com/Levtos/luma/issues/16) | Fernsehbild | K | Weiterverarbeitung des lokalen Eingangs aus Prisma-Paket 2. |
+| [#17](https://github.com/Levtos/luma/issues/17) | Rechnerbild | K | Anbindung der Bildquelle und Nutzung des Eingangs aus Prisma-Paket 2. |
+| [#18](https://github.com/Levtos/luma/issues/18) | Nachtweg | K | Ablauf im Licht-Plugin. |
+| [#19](https://github.com/Levtos/luma/issues/19) | Wecklicht | K | Zusammenspiel von Luma und Somnus. |
+| [#20](https://github.com/Levtos/luma/issues/20) | Simulation | K | Aufzeichnung und Wiedergabe durch Luma. |
+| [#21](https://github.com/Levtos/luma/issues/21) | Probelauf | K | Probelauf der eigenen Plugin-Ausgaben. |
+| [#22](https://github.com/Levtos/luma/issues/22) | Übernahme | K | Umzug in das Datenmodell des Plugins. |
+| [#23](https://github.com/Levtos/luma/issues/23) | Beta und Rückweg | K | Betriebsfreigabe und Rückweg des Plugins. |
 
 ### Somnus
 
 Zum Stichtag keine offenen Issues. Der UX-Pull-Request ist keine weitere Aufgabe dieser Abfrage. Die Bedarfe zum Wecken und ihrer Gegenprüfung stehen oben unter Prisma #286 und #287.
 
-
 ### Kaleido
 
 | Issue | Bedarf | Weg | Was genügt oder noch fehlt |
 |---|---|---|---|
-| [#27](https://github.com/Levtos/kaleido/issues/27) | Fachdaten | K | Eigene Tabellen, gemeinsamer Abschluss mit Plugin-Zustand, sparsames Journal und Wechsel des Speicherstands gehören zu Kaleido. Voraussetzung für Luma #12. |
+| [#27](https://github.com/Levtos/kaleido/issues/27) | Fachdaten | K | Eigene Tabellen, gemeinsamer Abschluss mit Plugin-Zustand und Speicherwechsel gehören in Kaleido. |
 
 ## 11. Kernarbeit, Reihenfolge und Abnahme
 
@@ -624,45 +788,34 @@ Größe als grobe Zahl zusammenhängender, einzeln prüfbarer Änderungen einsch
 | Folge | Größe | Ergebnis, das sich getrennt prüfen lässt |
 |---|---|---|
 | 0. Entscheidungen und Nachweise | M | Neues ADR, sprachneutraler Anschluss, Referenzfälle, Bedrohungsgrenzen, Messaufbau und Beleg für durchsetzbare Prozessgrenzen auf dem HA-Ziel. Vor großem Ausbau klären. |
-| 1. Verzeichnis und einfachster Weg | L | Formel aus Kapitel 4 vollständig über Maske, Datei, CLI und MCP im Testsystem führen. Versionszeilen, Verwendung, Rechte, Diagnose, Tests, Export und Rückweg. Alle sieben Nachweise zuerst an diesem Fall. |
-| 2. Speicherung und Wechsel | L | Rückverweise, begrenzte Vorbereitung, gemeinsame Übernahme, Konflikt- und Wiederanlaufbeleg. Messung gegen #258 und #269. Keine vollständige Kopie im Schreiber für einen lokalen Wechsel. |
-| 3. Geordnete Auswertung | XL | Qualitätsfortpflanzung, Ereignisse, Uhr, Fenster, Zustand, Kosten, Wiederholung, Drosselung und getrennte Ergebnisannahme. Alte Auswertung als Vergleich. |
-| 4. Python und Paketbasis | XL | Getrennter Ausführer, feste offline nutzbare Umgebungen, Prüfung aller 80 Kandidaten, dokumentierte Messwerte je Ziel, Schutzprüfung und gezielte Abschaltung. |
-| 5. Alle Anschlüsse | XL | Übrige Arten in Gruppen für Eingänge, Rechnen, Zeit, Einrichtung, Diagnose und Umzug. Jede Gruppe mit Vorlagen und sieben Nachweisen liefern. |
-| 6. Bedienung und Zugang | L | Alle automatisch erzeugten Masken, verständliche Hilfe, Suchwege, Kaleido-Spiegelung, Befehlsparität, Schlüsselwechsel und moderierte Bedienprobe über alle Gruppen. |
-| 7. Ablösung der Sonderfälle | XL | Zuerst Rechner und Lichtgruppen, dann Dunkelheit, Flur und Arbeitslicht, danach Medien, Kalender und Schlaf. Vergleich und Rückweg jeweils vor dem nächsten Wechsel. |
-| 8. Betriebsnachweis | L plus Beobachtungszeit | Belastung, Fehler, Versionswechsel, Wiederherstellung, Nachweisliste je Issue, sechs Monate Beobachtung nach gesonderter Betriebsfreigabe. |
+| 1. Ein vollständiger Vertragsbauplan | XL | Den Typ mit 24 Phasen aus einer Datei neben dem mit zwölf einlesen, als eigenen Typ finden und mit Quellen verbinden. Durchgängiger Weg über Datei, Maske, CLI und MCP mit automatischem Probelauf, Lesererwartungen, Schutz, Aktivierung, erster erklärter Antwort, Tests, Rücksprung, Export und erneutem Import. Zunächst genügt eine schlichte Übergangsmaske. Alle sieben Nachweise zuerst an diesem Bauplan. |
+| UX-Grundpaket für 2.0 | XL | Eigenes frühes Paket nach dem ersten vollständigen Weg und vor den endgültigen Werkzeugseiten. [UX-Lastenheft](ux/lastenheft-prisma-ux.md) mit #151, #250, #294 und #295. Navigation, mobile Ansichten, Theme, Grundbausteine, gemeinsamer Formularbaustein, Vergleich und Versionsansicht. Die Übergangsmaske wird ersetzt. |
+| 2. Speicherung, Wechsel und Eingänge | L | Vorab #258 und #269 nachweisen. Rückverweise, begrenzte Vorbereitung, gemeinsame Übernahme, Identitätswechsel, Konflikt- und Wiederanlaufbeleg. Keine Gesamtkopie im Schreiber für einen lokalen Wechsel. Lokaler, kurzlebiger Bild- und Binäreingang für #273 und #274. |
+| 3. Bestehende Auswertung erweitern | XL | [runtime.py](../src/core_contracts/runtime.py) und [declarative.py](../src/core_contracts/declarative.py) gezielt um neue Baupläne, geordnete Ergebnisannahme, Zeit, Zustand, Kosten und Wiederholung ergänzen. Ein Neubau erfordert zuerst einen reproduzierbar gemessenen Grund und den Nachweis, warum eine Erweiterung nicht genügt. |
+| 4. Python und Paketbasis | XL | Gemeinsame Isolation mit Kaleido #12, warme Arbeiter, Neustart und Grenztests. Alle 78 Kandidaten je Ziel prüfen. Image, Download, Installation, RAM sowie Kalt- und Warmstart messen. |
+| 5. Breite des Werkzeugkastens | XL | Die übrigen Werkzeugarten in Gruppen für Eingänge, Rechnen, Zeit, Einrichtung, Diagnose und Umzug ergänzen. Vorlagen, sieben Nachweise je Art, Profile und Erwartungen der Leser sowie die Prisma-Anteile aus #284 und #289. |
+| 6. Werkzeugseiten und Zugang | L | Sämtliche Bildschirme aus Kapitel 5 auf dem UX-Grundpaket. Parität zwischen App, CLI und MCP, „Wartet auf dich“, KI-Protokoll, Notbremse, Schlüsselwechsel und moderierte Bedienprobe. |
+| 7. Ablösung der Sonderfälle | XL | Alle festen 1.3.0-Zweige nach Kapitel 8 vergleichen und nach erfolgreichem Wechsel abschalten. Entfernung im nächsten regulären Kern-Release vormerken. Architekturprüfung #137 abschließen. |
+| 8. Betriebsnachweis | L plus Beobachtungszeit | Belastung, Fehler, Versionswechsel, Wiederherstellung, Nachweisliste je Issue und sechs Monate Beobachtung nach gesonderter Betriebsfreigabe. |
 
 ### Wann das Ziel nachgewiesen ist
 
-**Schnell einsetzbar.** Zehn Durchläufe von der Auswahl einer vorbereiteten Vorlage oder Datei bis zur ersten erklärten Antwort an einem Vertrag. Je fünf mit YAML und Python, davon mindestens die Hälfte ohne technische Hilfsmittel in der App. Zeit für Zuordnung, Beispiele und Bestätigung zählt mit. Keine vorab angelegten Einsätze, kein neues Image, kein Oberflächenbau. Ziel in wenigstens neun Fällen höchstens zehn Minuten, bei einfachen Vorlagen fünf. Jeden Ausreißer einschließlich Wartezeit und Ursache berichten. Entwicklungszeit eines neuen Algorithmus getrennt nennen.
+**Drei verpflichtende Abnahmefälle.** Jeweils auf demselben unveränderten Image ohne Prisma-Release, Neubau der Oberfläche oder Bearbeitung des Kerncodes. Die Uhr läuft für jeden Fall von „Datei wählen“ bis zur ersten erklärten Antwort am konkreten Vertrag. Ziel **höchstens zehn Minuten pro Fall**. Die vorbereitete Datei, passende vorhandene Quellen und die mitgelieferten Bibliotheken sind der Ausgangspunkt. Zuordnung, Prüfzeit, Vorschau, nötige Freigabe und Aktivierung zählen mit. Es darf keinen vorab eingerichteten Zieleinsatz geben.
+
+| Fall | Was neu hinzukommt | Nachweis an der ersten Antwort |
+|---|---|---|
+| 1. Tagesphase mit 24 statt 12 Phasen | Ein vollständiger Bauplan aus einer Datei wird ein neuer auswählbarer Typ. | Beide Verträge liefern nebeneinander erklärte Antworten. Der bisherige Leser erhält unverändert den alten Wertebereich. Die nächste Grenze wird ohne neue Messung ausgewertet. Das Überschreiben des alten Bereichs als Gegenprobe ist geschützt. |
+| 2. Zusätzlicher Medienzustand | Eine Datei definiert einen weiteren Vertrag, der aus vorhandenen Quellen einen neuen Medienzustand ableitet. | Der neue Zustand, die entscheidenden Quellen, Güte und Version sind erklärt. Bestehende Verträge bleiben unverändert. Ein fehlender entscheidender Eingang ist nachvollziehbar. |
+| 3. Eigenes Python-Werkzeug | Eine Datei ergänzt etwa eine Taupunktrechnung. Ein Bauplan kann sie sofort aus der Auswahl verwenden. | Vor der Verwendung „0 Verträge betroffen“. Danach zeigt der Vertrag Eingänge, Einheit, Werkzeugfassung und Ergebnis. Eine absichtlich fehlerhafte Probe lässt den Kern und unabhängige Werte weiterlaufen. |
+
+**Wiederholbarkeit der Bedienung.** Alle drei Fälle einzeln protokollieren. Zusätzlich zehn Durchläufe mit vorbereiteten Dateien, je fünf mit YAML und Python, davon mindestens die Hälfte ohne technische Hilfsmittel in der App. Ziel in wenigstens neun Fällen höchstens zehn Minuten, bei einfachen Vorlagen fünf. Jeden Ausreißer einschließlich Wartezeit und Ursache berichten. Entwicklungszeit eines neuen Algorithmus getrennt nennen.
 
 **Größe und Reaktionszeit.** Kleinen Referenzbestand, 1.000 Fassungen mit 500 Verträgen sowie das Doppelte mit identischer lokaler Änderung vergleichen. Ausweisen, wie viele Verträge direkt und über andere betroffen sind. Kleine Änderung bedeutet ein Werkzeug, ein Verbraucher, höchstens zehn Folgewerte und kleine Beispiele. Je 100 Vorgänge messen, 95 von 100 sollen die Ziele der Eingangstabelle erreichen. Listenöffnung bis zur ersten bedienbaren Auswahl, Speichern bis zur Quittung, Vorschau bis zur vollständigen Folgenliste und Wechsel ab Bestätigung messen. Längere Wiederholungen getrennt mit Fortschritt und Abbruch. Bei gleichem betroffenen Ausschnitt darf der Aufwand im Schreiber nicht mit dem ganzen Bestand wachsen. Eine Änderung an allen Nutzern darf entsprechend länger dauern.
 
 **Schutz geht vor Tempo.** Gegen denselben Haushalt ohne laufende Probe vergleichen. Kalter Start, Ereignisschwall, langsame Datenbank, verlorene Verbindung, volles Laufwerk, klemmendes Werkzeug, gleichzeitiger Import und Fristablauf gehören in den Versuch. Schreiberwartezeit, Rückstand, längste Fristverspätung, Prozessspitzen, HA-Reaktionszeiten und tatsächliche Ausfälle offenlegen. Ein verfehltes Zeitziel führt zur Untersuchung. Ein durch Prisma blockiertes HA, unkontrolliertes Speicherwachstum, eine verlorene bestätigte Änderung, eine doppelte Aktion oder ein fälschlich als frisch ausgegebener Wert sperrt die Betriebsfreigabe.
 
+**Was die Freigabe sperrt.** Nur Fehler bei Korrektheit oder Stabilität sperren die Freigabe. Dazu zählen fehlende Pflichtfunktionen, verletzte Zugriffs- und Isolationsgrenzen sowie die oben genannten Ausfälle. Ein verfehltes Zeit- oder Größenziel allein löst eine Untersuchung aus und sperrt kein Release. Das gilt ausdrücklich für zehn Minuten je Beispiel, Sekundenwerte, 9 von 10 und 95 von 100 Versuchen. Die drei Beispiele müssen funktional bestehen. Die sechsmonatige Beobachtung misst das Ziel im Betrieb und ist keine Wartefrist für die Veröffentlichung.
+
 **Langer Betrieb.** Zuerst mindestens sieben Tage Dauerlast und ein beschleunigtes Kalenderjahr mit Zeitwechseln, Lücken und wiederholten Neustarts. Anschließend auf der freigegebenen Version sechs echte Kalendermonate beobachten. Täglich Bereitschaft, Fehler je Ausführer, unerwartete Neustarts, Datenlücken, Speichertrend, Warteschlangen, Fristen, Wiederholungen und Rückwege zusammenfassen. Kein ausuferndes Dauerprotokoll privater Werte. Fehlende Beobachtungszeit ist kein grüner Nachweis.
 
 Ein absichtlich fehlerhafter Testfall mit korrekt isolierter Ausgabe ist ein bestandener Schutztest. Echte Werkzeugfehler, fehlerhafte Eingangsdaten, HA-Ausfälle und Prisma-Fehler getrennt zählen und sichtbar lassen. Jede unerwartete Fehlfunktion im abgenommenen Umfang bricht den Nachweis „fehlerfrei“ für den betroffenen Stand ab. Nach Korrektur beginnt dessen Zeitraum neu. Kernwechsel beginnen einen neuen Versionsnachweis. Ein regulärer Werkzeugwechsel ohne Fehler unterbricht die Beobachtung des Kerns nicht. Sicherheitskorrekturen haben Vorrang vor einer langen Statistik.
-
-## 12. Offene Alltagsfragen an Benni
-
-Die Empfehlungen sind Vorschläge. Sie sind noch nicht entschieden.
-
-### 1. Möchtest du beim Ausprobieren automatisch die letzten 24 Stunden der von dir ausgewählten Werte zum Vergleichen haben?
-
-- **Dafür spricht** der schnelle Vergleich mit einer echten Nacht oder einem typischen Morgen, auch wenn gestern noch niemand an einen Fehler gedacht hat.
-- **Dagegen spricht** die zusätzliche Aufzeichnung, aus der sich Gewohnheiten erkennen lassen.
-- **Empfehlung.** Zunächst nur erfundene Beispiele. Beim ersten echten Vergleich gezielt anbieten, die ausgewählten Werte ab jetzt für 24 Stunden zu merken. Vorher anzeigen, welche das sind, und jederzeit löschen lassen.
-
-### 2. Möchtest du eine neue Fassung zuerst in einem einzigen Raum ausprobieren, wenn mehrere Räume dieselbe Regel verwenden?
-
-- **Dafür spricht** ein überschaubarer erster Wechsel mit leichtem Rückweg.
-- **Dagegen spricht** ein zweiter Schritt für die übrigen Räume. Vorübergehend können zwei Räume verschieden antworten.
-- **Empfehlung.** „Zuerst in einem Raum“ als ersten Weg anbieten. „Alle gemeinsam“ nach sichtbarer Auswahl zulassen. Fachlich untrennbare Gruppen bleiben zusammen.
-
-### 3. Möchtest du sofort eine Meldung bekommen, wenn ein Werkzeug einmal ausfällt, oder erst, wenn die Störung anhält?
-
-- **Für sofort spricht** die frühe Warnung, wenn eine wichtige Antwort fehlt.
-- **Für später spricht** mehr Ruhe bei einer einzelnen kurzen Störung.
-- **Empfehlung.** Jede Lücke sofort am Wert zeigen. Bei zeitkritischen Aufgaben wie dem nächsten Wecken sofort zusätzlich melden, sonst nach drei Fehlschlägen oder fünf Minuten anhaltendem Ausfall, je nachdem, was zuerst eintritt. Pro Ursache einmal melden und die Erholung sichtbar machen.
