@@ -3,6 +3,7 @@ WORKDIR /build
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
+COPY examples/*-templates-v*.json /examples/
 RUN npm run check && npm run build
 
 FROM ghcr.io/astral-sh/uv:0.10.12 AS uv
