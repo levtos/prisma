@@ -61,9 +61,9 @@ class ParameterDefinition(DeclarativeModel):
     display: Literal["plain", "time_of_day", "duration", "weekday"] | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
-    structured_schema: Literal["wake_planning_v1", "wake_planning_v2", "room_lux_v1"] | None = (
-        Field(default=None, exclude_if=lambda value: value is None)
-    )
+    structured_schema: (
+        Literal["wake_planning_v1", "wake_planning_v2", "wake_planning_v3", "room_lux_v1"] | None
+    ) = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def coherent(self) -> Self:

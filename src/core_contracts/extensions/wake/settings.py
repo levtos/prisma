@@ -5,6 +5,7 @@ from datetime import date
 from typing import Any, Literal, Self
 
 from pydantic import Field, field_validator, model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from core_contracts.extensions.wake import wake_config as config
 from core_contracts.extensions.wake import wake_planning as planning
@@ -208,3 +209,7 @@ class WakeSettings(PlanningSettings):
                 raise ValueError("invalid_pattern")
             unique.setdefault(item.strip().casefold(), item.strip())
         return list(unique.values())
+
+
+class PhaseWakeSettings(WakeSettings):
+    wake_floor: SkipJsonSchema[str] = Field(default="05:35", exclude=True)

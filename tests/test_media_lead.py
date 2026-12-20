@@ -79,4 +79,5 @@ def test_v2_requires_power_even_with_audio():
         },
         NOW,
     )
-    assert ev.evaluate(definition.outputs["value"]).status == "unknown"
+    old = ev.evaluate(definition.outputs["value"])
+    assert old.status == "unresolved" and old.value is None

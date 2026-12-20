@@ -2210,7 +2210,7 @@
           "required": true,
           "physical_state": false
         },
-        "structured_schema": "wake_planning_v2",
+        "structured_schema": "wake_planning_v3",
         "label": "Weckplanung"
       }
     }

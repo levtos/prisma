@@ -155,6 +155,7 @@ def group(ev: Any) -> dict[str, FieldValue]:
         if v.usable(ev.now) and isinstance(v.value, dict)
         else None
         for k, v in ev.inputs.items()
+        if ev.context is None or k in refs
     }
     on = sum(v is True for v in members.values())
     off = sum(v is False for v in members.values())
@@ -196,7 +197,11 @@ def darkness(ev: Any) -> dict[str, FieldValue]:
             active = {}
             if name != "outdoor":
                 for slot, v in ev.inputs.items():
-                    if not slot.startswith("lamp_"):
+                    if not slot.startswith("lamp_") or (
+                        ev.context
+                        and hasattr(ev.context, "contract")
+                        and not any(i.name == slot for i in ev.context.contract.inputs)
+                    ):
                         continue
                     if (
                         not v.usable(now)
@@ -206,7 +211,9 @@ def darkness(ev: Any) -> dict[str, FieldValue]:
                         raise ValueError("lamp_unknown")
                     lamp = v.value
                     if lamp["power"]:
-                        active[lamp["resource"]] = lamp.get("brightness", 255)
+                        active[lamp["resource"]] = (
+                            255 if lamp.get("color_mode") == "onoff" else lamp["brightness"]
+                        )
             lux = meter.daylight(signal.value, active)
         except KeyError, ValueError, TypeError:
             failures.append(name + "_calibration")
