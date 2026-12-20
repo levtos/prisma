@@ -6,7 +6,6 @@ from math import isfinite
 from typing import Any, NamedTuple
 
 from astral import Observer
-from astral.julian import julianday, julianday_to_juliancentury
 from astral.sun import sun_declination, sunrise, sunset
 
 from .clock import berlin_zone
@@ -60,8 +59,10 @@ class Floor(NamedTuple):
 
 @lru_cache(maxsize=1024)
 def season(day: date) -> float:
-    noon = datetime.combine(day, time(12), UTC)
-    return max(-1.0, min(1.0, sun_declination(julianday_to_juliancentury(julianday(noon))) / 23.44))
+    # At 12:00 UTC the interval from J2000.0 is a whole number of days.
+    # HA pins Astral 2.2, which has no astral.julian module.
+    centuries = (day - date(2000, 1, 1)).days / 36525
+    return max(-1.0, min(1.0, sun_declination(centuries) / 23.44))
 
 
 def anchor(times: Times, day: date) -> datetime:
