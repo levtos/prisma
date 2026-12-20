@@ -37,6 +37,11 @@
           "required": true,
           "physical_state": false
         },
+        "workday": {
+          "type": "bool",
+          "physical_state": false,
+          "required": false
+        },
         "reasons": {
           "type": "text",
           "physical_state": false,
@@ -52,6 +57,16 @@
       "value": {
         "op": "sleep_parameter",
         "field": "kind"
+      },
+      "workday": {
+        "op": "compare",
+        "comparison": "eq",
+        "left": {"op": "sleep_parameter", "field": "kind"},
+        "right": {
+          "op": "literal",
+          "schema": {"type": "text", "required": true, "physical_state": false},
+          "value": "workday"
+        }
       },
       "reasons": {
         "op": "sleep_parameter",

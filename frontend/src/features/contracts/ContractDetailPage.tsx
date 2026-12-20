@@ -154,7 +154,7 @@ export default function ContractDetailPage() {
         }
       />
       {rowsMode && <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div>{activation}</div><div className="flex flex-wrap gap-2">{secondary}</div></div>}
-      {wakeBase && typeEntry?.parameterSchema && <WakePlanningDialog base={wakeBase} contractId={contractId} parameterSchema={typeEntry.parameterSchema} onClose={() => setWakeBase(null)} />}
+      {wakeBase && typeEntry?.parameterSchema && <WakePlanningDialog envelope={envelope} base={wakeBase} contractId={contractId} parameterSchema={typeEntry.parameterSchema} onClose={() => setWakeBase(null)} />}
       <ReadOnlyNotice what={uiText("features.contracts.ContractDetailPage.contract_konfiguration_d1e14f")} />
       <EditorialPanel object={{ kind: 'contract', id: contractId }} />
       <Tabs

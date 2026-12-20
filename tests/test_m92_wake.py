@@ -44,6 +44,14 @@ def test_limit_and_hand_time(monkeypatch):
         {"2027-01-04": {"source": "sun2", "at": "2027-01-04T05:30:00Z", "provisional": False}}
     )
     assert plan(sun)["next_wake_start"].value.startswith("2027-01-04T05:30")
+    cache.value["window_end"] = (now + timedelta(days=1)).isoformat()
+    cfg = settings(
+        rules=[
+            dict(id="first", name="Z", priority=200, wake_time="07:00", day_kinds=["workday"]),
+            dict(id="second", name="A", priority=1, wake_time="09:00", day_kinds=["workday"]),
+        ]
+    )
+    assert plan(sun)["next_wake_start"].value.startswith("2027-01-04T06:00")
     assert plan(sun, valid({"date": "2027-01-04", "wake_time": "03:00"}))[
         "next_wake_start"
     ].value.startswith("2027-01-04T02:00")

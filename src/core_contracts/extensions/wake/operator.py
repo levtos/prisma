@@ -192,6 +192,16 @@ def automatic_plan(
         if today != now.astimezone(ZONE).date():
             raise ValueError("local_calendar_date_mismatch")
         end = today + timedelta(days=31)
+        if limits is not None:
+            for feed in (calendar, holidays):
+                through = utc(datetime.fromisoformat(feed.value["window_end"]))
+                if feed.calendar_coverage:
+                    if feed.calendar_coverage.expires_at <= now:
+                        raise ValueError("coverage_expired")
+                    through = min(through, feed.calendar_coverage.before)
+                end = min(end, through.astimezone(ZONE).date())
+            if end <= today:
+                raise ValueError("calendar_not_covered")
         appointments = calendar_events(calendar.value, now, today, end)
         holiday_events = calendar_events(holidays.value, now, today, end)
     except ValueError, TypeError, KeyError, OverflowError:
@@ -216,6 +226,14 @@ def automatic_plan(
     )
     original = settings.original()
     rules = config.planning_rules(original)
+    if limits is not None or any(rule.day_kinds for rule in settings.rules):
+        from dataclasses import replace
+
+        order = {rule.id: i for i, rule in enumerate(settings.rules)}
+        rules = tuple(
+            replace(rule, priority=order.get(rule.id, len(order) + i))
+            for i, rule in enumerate(rules)
+        )
     override = (
         WakeException.model_validate(exception.value)
         if exception and exception.usable(now)
@@ -224,7 +242,7 @@ def automatic_plan(
     candidates: list[tuple[datetime, datetime, datetime, str, str, str, bool]] = []
     current = None
     floors: dict[str, dict[str, Any]] = {}
-    for offset in range(31):
+    for offset in range((end - today).days):
         day = today + timedelta(days=offset)
         kind = next(iter(day_reasons(settings, appointments, holiday_events, day)))
         excluded = {
@@ -351,6 +369,8 @@ def automatic_plan(
         )
     assert current is not None
     selected = min(candidates, key=lambda row: (row[0], row[4])) if candidates else None
+    if not selected and end < today + timedelta(days=31) and current.reason != "absent":
+        return {"all": unknown(ReasonCode.INPUT_UNKNOWN, "wake_calendar", now)}
     # The first missing day invalidates the whole run of dates up to the candidate.
     if coverage and selected and local_start(date.fromisoformat(selected[3])) >= coverage.before:
         return {
