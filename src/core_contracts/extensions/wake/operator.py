@@ -116,6 +116,7 @@ def build_plan(
     exception: FieldValue | None,
     consumed: tuple[str, ...] = (),
     *,
+    limits: FieldValue | None = None,
     catch_up: bool = False,
     legacy_settings: dict[str, Any] | None = None,
 ) -> dict[str, FieldValue]:
@@ -129,6 +130,7 @@ def build_plan(
         exception,
         consumed,
         catch_up=catch_up,
+        limits=limits,
         legacy_settings=legacy_settings,
     )
     if legacy_settings is not None or not exception or not exception.usable(now):
@@ -168,6 +170,7 @@ def automatic_plan(
     exception: FieldValue | None,
     consumed: tuple[str, ...] = (),
     *,
+    limits: FieldValue | None = None,
     catch_up: bool = False,
     legacy_settings: dict[str, Any] | None = None,
 ) -> dict[str, FieldValue]:
@@ -220,6 +223,7 @@ def automatic_plan(
     )
     candidates: list[tuple[datetime, datetime, datetime, str, str, str, bool]] = []
     current = None
+    floors: dict[str, dict[str, Any]] = {}
     for offset in range(31):
         day = today + timedelta(days=offset)
         kind = next(iter(day_reasons(settings, appointments, holiday_events, day)))
@@ -228,13 +232,38 @@ def automatic_plan(
         }
         profile_id = config.profile_id_for_date(day, days)
         profile = original.profile_for(profile_id)
+        floor_time = planning.parse_time(settings.wake_floor)
+        if limits is not None:
+            from core_contracts import solar
+
+            raw = (
+                limits.value.get(day.isoformat())
+                if limits.usable(now) and isinstance(limits.value, dict)
+                else None
+            )
+            try:
+                if not isinstance(raw, dict):
+                    raise ValueError("missing_limit")
+                at = utc(datetime.fromisoformat(raw["at"]))
+                if (
+                    at.astimezone(ZONE).date() != day
+                    or raw["source"] not in ("sun2", "astronomy", "fallback")
+                    or type(raw["provisional"]) is not bool
+                ):
+                    raise ValueError("invalid_limit")
+            except KeyError, TypeError, ValueError:
+                fallback = solar.wake_limit(day, solar.SolarTimes({}, {}), solar.SITE)
+                at = fallback.at
+                raw = {"at": at.isoformat(), "source": fallback.source, "provisional": True}
+            floors[day.isoformat()] = raw
+            floor_time = at.astimezone(ZONE).time()
         params = planning.WakePlanningInputs(
             now=now.astimezone(ZONE),
             day_state=None,
             rules=tuple(rule for rule in rules if rule.id not in excluded),
             holidays=days,
             calendar_decisions=decisions,
-            floor_time=planning.parse_time(settings.wake_floor),
+            floor_time=floor_time,
             wake_window_minutes=profile.wake_window_minutes,
             minimum_sleep_minutes=profile.minimum_sleep_minutes,
             routine_duration_minutes=settings.routine_duration_minutes,
@@ -347,6 +376,13 @@ def automatic_plan(
         "decision": selected[5] if selected else current.reason,
         "minimum_sleep_applied": bool(selected and selected[6]),
     }
+    if limits is not None:
+        chosen = floors.get(selected[3], {}) if selected and selected[5] != "manual_time" else {}
+        values.update(
+            floor_at=chosen.get("at"),
+            floor_source=chosen.get("source"),
+            floor_provisional=chosen.get("provisional"),
+        )
     result = {}
     for name, value in values.items():
         if value is None:

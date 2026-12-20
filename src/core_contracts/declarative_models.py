@@ -398,6 +398,9 @@ class WakePlanRule(Model):
         "candidate_key",
         "decision",
         "minimum_sleep_applied",
+        "floor_at",
+        "floor_source",
+        "floor_provisional",
     ]
 
 

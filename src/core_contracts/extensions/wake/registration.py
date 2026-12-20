@@ -40,9 +40,9 @@ def check(
     require(args[0], scalar("timestamp"))
     return scalar(
         "timestamp"
-        if rule.field in {"next_wake_start", "window_start", "window_end"}
+        if rule.field in {"next_wake_start", "window_start", "window_end", "floor_at"}
         else "bool"
-        if rule.field == "minimum_sleep_applied"
+        if rule.field in ("minimum_sleep_applied", "floor_provisional")
         else "text"
     )
 
@@ -69,6 +69,7 @@ def evaluate(evaluation: Any, rule: dm.WakePlanRule) -> Any:
             evaluation.inputs.get(rule.exception_input) if rule.exception_input else None,
             state.consumed_absolute if state else (),
             legacy_settings=previous,
+            limits=evaluation.inputs.get("wake_limits"),
             catch_up=bool(not legacy and state and state.state in ("pre_sleep", "sleep")),
         )
         if state and evaluation.context and state.state in ("pre_sleep", "sleep"):

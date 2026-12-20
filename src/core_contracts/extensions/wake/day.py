@@ -118,14 +118,27 @@ def evaluate_day(ev: Any, rule: dm.SleepParameterRule) -> FieldValue:
         start = start_at(
             target, settings.before_workday if work.value else settings.before_free_day
         )
+        extra = []
+        if "today_kind" in inputs:
+            kind: FieldValue = inputs["today_kind" if morning else "tomorrow_kind"]
+            if not kind.usable(now):
+                return kind
+            extra.append(kind)
+            if kind.value == "absent":
+                return derive(False, [kind], now)
         if ev.context:
             for stamp in (start, utc(datetime.combine(target, time(), ZONE))):
                 if stamp > now:
                     ev.context.node.setdefault("clock_due", []).append(stamp.isoformat())
         active = now >= start and (
             not morning
-            or phase.value in {"early_night", "late_night", "early_morning", "late_evening"}
+            or phase.value
+            in (
+                {"early_night", "night", "early_morning", "late_evening"}
+                if extra
+                else {"early_night", "late_night", "early_morning", "late_evening"}
+            )
         )
-        return derive(active, [phase, work], now)
+        return derive(active, [phase, work, *extra], now)
     except ValueError, TypeError, KeyError, OverflowError:
         return unknown(ReasonCode.INVALID_VALUE, rule.field, now)
