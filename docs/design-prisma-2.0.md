@@ -265,3 +265,60 @@ Unter derselben Installationssperre erfolgreiche KI-Belege der letzten 60 Minute
 Beim Start und nach Imagewechsel harmlose Testdatei außerhalb der Freigabe, Schreibversuch, lokale Verbindung, zweiter Thread, CPU-Schleife, Wartefall, RAM- und Ausgabeüberschreitung getrennt prüfen. Erwartete Verweigerung bzw. Stopp samt Gruppenzähler, unversehrtem Wächter, laufender YAML-Antwort und anschließend sauberem Folgeauftrag belegen. Zwei widersprüchliche Eingaben und eine veränderte Modulvariable dürfen einander nicht beeinflussen. Bei Ausfall sofort Annahme schließen, Generation verwerfen, betroffene Verwendungen auflisten. „Python ist gesperrt. Du kannst deine anderen Verträge weiter nutzen.“ Fehlender Zielnachweis lässt 2.0 unvollständig.
 
 Einzelfehler ergeben nur dort unbekannt. Drei gleichartige Fehler je Verwendung in fünf Minuten pausieren eine Minute. Danach eine Probe, bei Fehler Pause bis höchstens 30 Minuten verdoppeln. Erfolg oder geprüfter Wechsel löscht die Serie. Sperre und Restzeit dauerhaft halten. Gezielte Wiederprüfung unter denselben Grenzen. Unter Last zuerst Wiederholungen und Vorschauen pausieren, dann teure Hintergrundwerte begrenzen. Keine Flut unveränderter Meldungen. Quittungen, laufende Antworten und Fristen haben Vorrang.
+
+## 6. Baufolge nach dem Design-Go
+
+Alle Pfade relativ zu `src/core_contracts/`, außer `frontend/`, `tests/`, `docs/` und `wuschel/`. Neue Dateinamen sind Vorschläge für den Bau. Reihenfolge verbindlich von oben nach unten. Die b25-Importgrenzen gelten. Nur die Verdrahtung kennt konkrete Ausführer, Erweiterungen kennen weder Kernimporte noch einander. Nach jedem Paket gezielte Modul- und Vertragstests, Importgrenzen und CI mit Zuordnung zur Revision festhalten. Keine eigene Zwischenversion 1.4.0.
+
+### 0 · Entscheidungen und Nachweise (M)
+
+Nach Review und Go ADR-Status klären, `docs/architecture/extensions-v1.md`, `tests/fixtures/extensions/` und `tests/isolation/` anlegen. Schema, Fehlerkatalog, Bedrohungsmodell, Prüfuhr und gemeinsame Vektoren aus §3 festschreiben. Auf freigegebenem Testziel §5 einschließlich Ressourcenentzug belegen, Messbasis ohne Probe sichern. Mit Kaleido #33 Paketgrenze abstimmen. Fertig mit reproduzierbarem Zielprotokoll und negativen Kontrollen. Fehlender Schutz bleibt ein offener Befund vor großem Ausbau.
+
+### 1 · Durchgängiger Bauplan (XL)
+
+Nach 0. Erst die senkrechte Strecke für `contract_blueprint` und das erforderliche Formelprofil. Keine hart codierte Sonderbehandlung für 24. Änderungen in dieser Reihenfolge jeweils mit dem genannten Test einführen.
+
+| Schritt und Dateien | Schnittstelle und Aufgabe | Nachweis in tests/ |
+|---|---|---|
+| 1a · `rules/blueprint.py`, `declarative_models.py` | `parse_blueprint(bytes) → source, model`, `compile_blueprint(model, registry) → tree, manifest`. Beispiel §3 als `fixtures/extensions/day_cycle_24.yaml`. Maskendaten durch denselben Compiler | `test_blueprint.py` prüft Baumgleichheit, Mehrfachschlüssel, Alias, ungültige Einheit, Kreis, Tiefe, fehlende Hilfe, nicht gebundene Namen |
+| 1b · `schema.py`, `persistence.py`, `object_migration.py` | Tabellen §3 additiv, `save_draft(expected_edit_no)`, `freeze(manifest)`, `find_users(version_id)`. Getrennte Listenspalten ohne Quelltext | `test_extension_store.py` mit PostgreSQL aus leerem und 1.3.0-Stand, abgebrochenem Backfill, parallelem Bearbeiten, identischer und widersprüchlicher Wiedereinfuhr |
+| 1c · `declarative.py`, `runtime.py`, `wiring.py` | generischen Typ registrieren, `evaluate(tree, call)` rein aufrufen, Kandidat über bestehenden Qualitätsweg. Eigene Bindungen für Beginn und Ende, Vorgabe für Stellen, Platz für letzte Phase, Frist an Generation binden | `test_blueprint_runtime.py` führt alle Fälle und Folge aus §3, zusätzlich vor Beginn, ungerade Dauer, geänderte Grenzen, unabhängige zwölf Phasen und verspätete Antwort aus |
+| 1d · `management.py`, `authoring.py`, `security.py` | `prepare_change(snapshot, selection)`, `commit_change(plan, principal, request_id)` mit vollständigem §4 für diesen Typ. Leseradapter aus #33 an Testmeldung und echter SDK-Meldung prüfen | `test_blueprint_switch.py` prüft 0 Nutzer, gemeinsamen Erstwechsel, teilbare Auswahl, fehlende Meldung, Bereichsbruch, Platztausch bei gleicher Anzahl, Ablauf, Widerruf, verlorene Antwort und Rücksprung |
+| 1e · `api.py`, `mcp_tools.py`, `tooling/extension_cli.py`, `portable.py` | Aktionen §4 auf denselben Dienst abbilden. Eigenes `extension_bundle` mit interface, manifest und entries aus Originaltexten, Prüfsummen, Hilfen, Beispielen, Abhängigkeiten und Umzügen. Keine Beobachtungen, Bindungen, Zustände, Protokolle, Binärdaten oder Schlüssel. Alte Paketart weist Code ab | `test_extension_transports.py` vergleicht normalisierte Ergebnisse und Rechte aller Wege. Paket in leerem Bestand mit anderen Quellen wiederholen, Konflikt und manipulierte Prüfsumme abweisen |
+| 1f · `frontend/src/features/extensions/`, `frontend/src/App.tsx` | Übergangsmaske für Datei, Vorlagen und Felder, getrennte Tasten für Speichern, Auswirkungen und Aktivieren. Nach Freigabe Typ auswählbar, „Warum?“ mit Herkunft, Zwischenschritt, Fassung, Frist, Fehlerhilfe und Rückweg | `frontend/src/features/extensions/blueprint.test.tsx` plus Browserlauf von Datei bis Export, Abbruch lässt bisherige Antwort unverändert |
+
+**Abschlussprobe.** Leere Registry neben bestehendem Zwölfertyp. Einlesen → „0 Verträge betroffen“ → als Typ freigeben → neuen Vertrag mit zwei Rollen anlegen → erneut prüfen → aktivieren. Bei 12:30 UTC Abschnitt 13 und 52 %, um 13 Uhr ohne Eingang Abschnitt 14. Den alten Leser ausdrücklich am alten Bereich prüfen. Zweite und dritte Fassung an getrennten Einsätzen testen und v3 → v1 → v2 vorführen. Dieselbe Belegfolge über App, CLI und MCP. Fertig mit sieben grünen Zellen der Bauplanzeile aus §7. Bis zur echten SDK-Meldung bleibt der Integrationsnachweis offen, bekannte Plugins ohne Meldung bleiben unvollständig beurteilbar.
+
+### UX-Grundpaket · nach 1, vor den endgültigen Werkzeugseiten (XL)
+
+`frontend/src/App.tsx`, `Workbench.tsx`, `index.css`, `components/` und `features/` integrieren den Formularbaustein aus Kaleido #33 mit zentralen Tokens gemäß control#17 und ADR 0001. Gemeinsames Feldmodell aus §3 für Hilfe, Einheit, Fehler am Feld und Fokus. Übergangsmaske ersetzen. Übersicht, Verträge, Quellen, Mailbox, Tagesphase, Änderungen und Einstellungen nach UX §§3–10 einschließlich Expertenbereich, Weckplanung und Jahresvorschau umsetzen. Unter 901 px Menüdialog, Überlauf unter „Mehr“, Zurück stellt Filter, Position und Fokus wieder her. Einzel- und Gruppenvergleich, Entwürfe, Gesamtstände und einzelne Fassungen trennen. Alte mehrdeutige Kalenderwörter lösen bis zu deiner Zuordnung weiter nur „frei“ aus. Keine Abwesenheit ableiten.
+
+#250 über eigene Aktion „Kennung ändern“ mit Folgenliste, unveränderlicher interner Identität, kollisionsgeprüftem Alias, Historie, Verweisen und Übergang in `ha_projection.py`. Alte Projektion für bestehende Leser erhalten, keine doppelte Wahrheitsquelle. Interne Schlüssel und Rohdaten bleiben verborgen. UI und Testvertrag hier, gemeinsamer dauerhafter Identitätswechsel in 2. Browsermatrix aus UX §12 für #151 F01–F23, K01–K07, L01–L06, #294 U1–U3 und #295. Abschluss mit nachgewiesenen Dialogen, Abbruch, lokaler Rücknahme, Hell/Dunkel, Tastatur und wiederhergestelltem Fokus. Echten Umbenennungsdurchlauf in 2 erneut belegen.
+
+### 2 · Speicherung, Wechsel und Eingänge (L)
+
+Nach UX zuerst #258 durch Messung von Kopien, Statusabruf und Verzögerung sowie #269 durch Platztausch unmittelbar vor Commit für sämtliche Arten nachweisen. `persistence.py`, `object_migration.py`, `management.py`, `ha_projection.py` auf alle Rückkanten, Aliaswechsel und atomare Quittungen erweitern. `adapters/binary_input.py` nimmt für #273, #274 und #284 von HA oder Traber lokal autorisierte Quelle, Beobachtungsnummer, Zeit, Format, Größe und Ablauf an. Vor Übergabe komprimierte und entpackte Grenzen, Frische und Kapazität prüfen. Nur kurzlebige empfängergebundene Puffer, kein Pfad oder URL. Ablauf, Neustart und Widerruf entwerten sie. Keine Bilddaten in Historie, Export oder Log. Abschluss mit Konflikt-, Wiederanlauf-, Umbenennungs- und Lasttest ohne Gesamtkopie sowie Ablehnung beschädigter, doppelter, zu großer, alter und unberechtigter Eingänge.
+
+### 3 · Auswertung (XL)
+
+Nach 2 `runtime.py`, `declarative.py`, `quality.py` und Fristverwaltung erweitern. Kein Neubau ohne reproduzierbaren Grund. Platzschlüssel aus Vertrag, Einsatz, Schritt und Mitglied. Belegzeit, Beginn, Zustandsfassung, Semantik und Generation getrennt führen. Unveränderte Wirkung erhält absolute Fristen. Kürzung ab ursprünglichem Beleg, Verlängerung heilt keine Lücke. Bei neuer Deutung ohne Verträglichkeitsbeleg gezielt zurücksetzen. Eingänge gleicher Zeit vor Frist, Annahmefolge und Ereignis-ID dauerhaft sichern. Gruppen nur vollständig unter gemeinsamer Endfrist veröffentlichen. Abschluss mit Wiederanlauf- und Zeitvektoren §7, unabhängigen Zweigen und belegter Ablehnung später Ergebnisse.
+
+### 4 · Python und Paketbasis (XL)
+
+Nach 3 und versionierter Isolation aus Kaleido #33. `wuschel/Dockerfile`, Architektur-Locks, `adapters/python_worker.py`, `wiring.py` verbinden §3 mit §5. Profilwechsel, Kaltstart, warme Basis, Absturz und Grenzentzug im fertigen Image testen. Abschluss mit Zielbeleg, allen 78 Entscheidungen aus §8, Reserve-, Download- und Installationsbericht. Ohne Schicht bleibt Python gesperrt.
+
+### 5 · Breite (XL)
+
+Nach 4. `rules/`, `slots.py`, `validation.py`, `authoring.py`, `portable.py` und `tests/fixtures/extensions/` pro Gruppe aus §7 erweitern. Vorlagen, Ausgabeprofile, Erwartungen aller Leser über #33, Prisma-Anschlüsse #284 und #289. Pluginlogik bei Luma, Rückkanal bei Kaleido #24. Abschluss mit vollständiger Matrix einschließlich realer Leserprofile und Umzugstests.
+
+### 6 · Werkzeugseiten und Zugang (L)
+
+Nach 5 und UX. `frontend/src/features/extensions/`, `security.py`, `api.py`, `mcp_tools.py` und CLI vervollständigen. Werkzeuge, Editor, automatische Maske, Folgen, Warum, Versionen, „Wartet auf dich“, KI-Aktivierungen und Zugänge aus Lastenheft §5. Formularbaustein und vollständige Spiegelung einschließlich Dialogen, Rechten und Rückweg aus #33. Direkte Nutzung bleibt möglich. Abschluss mit Rechteparität, Notbremse, Rotation und moderierter Bedienprobe beider Einstiege. Kein bloßer Link als Spiegelnachweis.
+
+### 7 · Ablösung (XL)
+
+Nach 6. `extensions/`, `declarative.py`, `wiring.py`, `tests/equivalence/` und `docs/architecture/b25/grenzen.md` je Zweig nach §7 umstellen. Abschluss mit exakter Gleichheit, einem Erzeuger, geprüfter Rückrichtung und Architekturprüfung #137. Entfernung abgeschalteter Zweige im nächsten regulären Kern-Release vormerken.
+
+### 8 · Betrieb (L plus Beobachtung)
+
+Nach 7. `tests/load/` und `docs/operations.md` um Messläufe, Wiederherstellung, Versionswechsel und datensparsame Tagesberichte erweitern. Je Issue aus Lastenheft §10 Zuständigkeit, Fall, Commit, Lauf, Ergebnis und offene Fremdanteile festhalten. Technischer Abschluss nach Stabilitäts- und Korrektheitsnachweisen aus §7. Sechs Monate erst nach gesonderter Betriebsfreigabe beobachten.
