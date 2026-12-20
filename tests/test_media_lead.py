@@ -44,6 +44,9 @@ def test_independent_player_when_tv_power_unknown():
     assert pause["title_key"] == playing["title_key"] and pause["title_key"]
     assert pause["session_id"] == playing["session_id"] and pause["session_id"]
     assert "synthetic-a" not in str(playing)
+    assert playing["appletv_title_key"] == playing["title_key"]
+    assert playing["homepods_session_id"] != playing["session_id"]
+    assert evaluate({}, appletv="playing", **base)["title_key"] != playing["title_key"]
     other = evaluate(node, appletv="playing", **{**base, "appletv_title": "synthetic-b"})
     assert other["title_key"] != playing["title_key"]
     assert evaluate(node, appletv="off", **base)["value"] is None

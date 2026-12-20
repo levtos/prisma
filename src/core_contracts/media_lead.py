@@ -13,6 +13,7 @@ ACTIVE = {"playing", "paused", "menu"}
 def lead(ev: Any) -> dict[str, FieldValue]:
     now = ev.now
     memory = ev.context.node.setdefault("media_sessions", {}) if ev.context else {}
+    catalog = ev.context.node.setdefault("media_title_refs", {}) if ev.context else {}
     result: dict[str, FieldValue] = {}
 
     def read(key: str) -> Any:
@@ -31,7 +32,21 @@ def lead(ev: Any) -> dict[str, FieldValue]:
         states[name] = state
         result[name] = derive(state, [ev.inputs[name]], now)
         if state in ACTIVE:
-            memory.setdefault(name, str(uuid4()))
+            if name not in memory:
+                memory[name] = str(uuid4())
+            result[name + "_session_id"] = derive(memory[name], [ev.inputs[name]], now)
+            title = read(name + "_title")
+            if state == "menu" or isinstance(title, str) and title.strip():
+                fingerprint = checksum(
+                    [name, "menu"] if state == "menu" else [name, "title", title.strip()]
+                )
+                if fingerprint not in catalog and len(catalog) < 4096:
+                    catalog[fingerprint] = str(uuid4())
+                if fingerprint in catalog:
+                    evidence = [ev.inputs[name]]
+                    if state != "menu":
+                        evidence.append(ev.inputs[name + "_title"])
+                    result[name + "_title_key"] = derive(catalog[fingerprint], evidence, now)
         else:
             memory.pop(name, None)
     power = read("tv_power")
@@ -42,7 +57,7 @@ def lead(ev: Any) -> dict[str, FieldValue]:
     if "tv" in picture and len(picture) > 1:
         picture.remove("tv")
     deps = []
-    if power is True and device in SOURCES[:-2]:
+    if power is True and device in SOURCES[:-1]:
         selected = device
         deps = [ev.inputs["device"], ev.inputs["tv_power"]]
     elif power is not False and len(picture) == 1 and device in (None, "none", "other", picture[0]):
@@ -71,12 +86,6 @@ def lead(ev: Any) -> dict[str, FieldValue]:
     result["paused"] = derive(state == "paused", deps, now)
     if state in ACTIVE:
         result["session_id"] = derive(memory[selected], deps, now)
-        title = read(selected + "_title")
-        if state == "menu" or title and title.strip():
-            if state != "menu":
-                deps.append(ev.inputs[selected + "_title"])
-            key = checksum(
-                [selected, "menu"] if state == "menu" else [selected, "title", title.strip()]
-            )
-            result["title_key"] = derive(key, deps, now)
+        if key := result.get(selected + "_title_key"):
+            result["title_key"] = derive(key.value, [*deps, key], now)
     return result
