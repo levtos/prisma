@@ -17,12 +17,25 @@ COPY src/ src/
 COPY examples/sleep-templates-v1.json examples/sleep-templates-v1.json
 RUN uv sync --frozen --no-dev
 
+# Separate tool environment: it never mixes with the packages of the application.
+FROM python:3.14.5-slim-bookworm AS libraries
+COPY --from=uv /uv /usr/local/bin/uv
+COPY wuschel/libraries/ /build/
+RUN uv pip install --no-cache --compile-bytecode --require-hashes --no-deps \
+      --build-constraints /build/build.lock --python /usr/local/bin/python3.14 \
+      --target /opt/prisma-libraries -r /build/amd64.lock \
+    && rm -rf /opt/prisma-libraries/bin
+
 FROM python:3.14.5-slim-bookworm
 RUN apt-get update && apt-get install -y --no-install-recommends util-linux ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 corecontracts \
-    && useradd --uid 10001 --gid 10001 --no-create-home corecontracts
+    && useradd --uid 10001 --gid 10001 --no-create-home corecontracts \
+    && groupadd --gid 10002 prismaworker \
+    && useradd --uid 10002 --gid 10002 --no-create-home prismaworker
 WORKDIR /app
+COPY --from=libraries /opt/prisma-libraries /opt/prisma-libraries
+COPY wuschel/libraries/amd64.lock /opt/prisma-libraries.lock
 COPY --from=build /app /app
 COPY --from=frontend /build/dist /app/frontend
 COPY migrations/ /app/migrations/

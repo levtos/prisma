@@ -847,6 +847,11 @@ class API:
             result = {
                 **runtime.system_state(),
                 "isolation_probe": await asyncio.to_thread(self_check),
+                **(
+                    {"python_worker": await slots.EXECUTORS["python"].status()}
+                    if "python" in slots.EXECUTORS
+                    else {}
+                ),
                 "version": __version__,
                 "operations_notice": self.operations.notice,
             }

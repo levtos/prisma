@@ -21,7 +21,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/core_contracts"]
+packages = ["src/core_contracts", "src/prisma_worker"]
 
 [dependency-groups]
 dev = [
@@ -50,6 +50,7 @@ markers = ["postgres: requires TEST_DATABASE_DSN", "ha: requires Home Assistant 
 
 [tool.mypy]
 python_version = "3.14"
+platform = "linux"
 strict = true
 files = ["src", "client/core_contracts_client"]
 mypy_path = "client"
@@ -75,6 +76,8 @@ select = ["E4", "E7", "E9", "F", "I", "UP", "DTZ", "TID251"]
 
 [tool.ruff.lint.per-file-ignores]
 "src/core_contracts/clock.py" = ["TID251"]
+# A separate process package without access to the application clock.
+"src/prisma_worker/*.py" = ["TID251"]
 
 [tool.ruff.per-file-target-version]
 "client/**/*.py" = "py312"
@@ -82,7 +85,7 @@ select = ["E4", "E7", "E9", "F", "I", "UP", "DTZ", "TID251"]
 "dev/ci_scope.py" = "py312"
 
 [tool.importlinter]
-root_package = "core_contracts"
+root_packages = ["core_contracts", "prisma_worker"]
 exclude_type_checking_imports = true
 
 [[tool.importlinter.contracts]]
@@ -93,7 +96,7 @@ layers = [
     "core_contracts.wiring : core_contracts.app : core_contracts.apple_tv_package : core_contracts.contract_types : core_contracts.fact_package : core_contracts.stash_package",
     "core_contracts.api : core_contracts.security : core_contracts.mcp : core_contracts.mcp_tools",
     "core_contracts.extensions.catalog : core_contracts.extensions.openings : core_contracts.testing : core_contracts.extensions.tc_migration : core_contracts.extensions.wake",
-    "core_contracts.adapters.ha : core_contracts.adapters.mqtt : core_contracts.authoring : core_contracts.capabilities : core_contracts.editorial : core_contracts.ha_projection : core_contracts.management : core_contracts.manual_restart : core_contracts.mqtt_restore : core_contracts.portable : core_contracts.provision : core_contracts.reconfiguration : core_contracts.revision_plan : core_contracts.service_jobs : core_contracts.setup : core_contracts.validation",
+    "core_contracts.adapters.ha : core_contracts.adapters.mqtt : core_contracts.adapters.python_worker : core_contracts.authoring : core_contracts.capabilities : core_contracts.editorial : core_contracts.ha_projection : core_contracts.management : core_contracts.manual_restart : core_contracts.mqtt_restore : core_contracts.portable : core_contracts.provision : core_contracts.reconfiguration : core_contracts.revision_plan : core_contracts.service_jobs : core_contracts.setup : core_contracts.validation",
     "core_contracts.evaluation_deadlines : core_contracts.load_guard : core_contracts.manual_entry : core_contracts.observation_block : core_contracts.retention_ops : core_contracts.runtime",
     "core_contracts.rules : core_contracts.adapter_config : core_contracts.calendar_cache : core_contracts.calendar_coverage : core_contracts.calendar_inputs : core_contracts.calendar_rules : core_contracts.dated_rules : core_contracts.declarative : core_contracts.engines : core_contracts.environment_formulas : core_contracts.instance_parameters : core_contracts.notifications : core_contracts.manual_change : core_contracts.producer : core_contracts.refresh_plan : core_contracts.source_values : core_contracts.registry : core_contracts.slots : core_contracts.validation_cache",
     "core_contracts.history : core_contracts.persistence : core_contracts.retention",
@@ -109,6 +112,7 @@ source_modules = [
     "core_contracts.adapter_config",
     "core_contracts.adapters.ha",
     "core_contracts.adapters.mqtt",
+    "core_contracts.adapters.python_worker",
     "core_contracts.api",
     "core_contracts.authoring",
     "core_contracts.calendar_cache",
@@ -250,6 +254,7 @@ source_modules = [
 forbidden_modules = [
     "core_contracts.adapters.ha",
     "core_contracts.adapters.mqtt",
+    "core_contracts.adapters.python_worker",
     "core_contracts.api",
     "core_contracts.ha_projection",
     "core_contracts.mqtt_restore",
@@ -271,6 +276,7 @@ source_modules = [
     "core_contracts.adapter_config",
     "core_contracts.adapters.ha",
     "core_contracts.adapters.mqtt",
+    "core_contracts.adapters.python_worker",
     "core_contracts.api",
     "core_contracts.authoring",
     "core_contracts.calendar_cache",
@@ -346,3 +352,24 @@ source_modules = [
 forbidden_modules = [
     "core_contracts.testing",
 ]
+
+[[tool.importlinter.contracts]]
+# Replaceable process package (Levtos/kaleido#33): only its two entry points may read
+# the passive self check, and the application only knows the socket.
+name = "Rechenprozess und Prisma kennen einander nicht"
+type = "forbidden"
+source_modules = ["core_contracts"]
+forbidden_modules = ["prisma_worker"]
+
+[[tool.importlinter.contracts]]
+name = "Rechenprozess nutzt nur die Selbstprüfung"
+type = "forbidden"
+source_modules = [
+    "prisma_worker.base",
+    "prisma_worker.cgroup",
+    "prisma_worker.kernel",
+    "prisma_worker.probes",
+    "prisma_worker.supervisor",
+    "prisma_worker.wire",
+]
+forbidden_modules = ["core_contracts"]

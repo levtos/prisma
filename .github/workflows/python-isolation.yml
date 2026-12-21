@@ -1,0 +1,99 @@
+name: Python isolation
+
+on:
+  pull_request:
+    paths: &paths
+      - 'src/prisma_worker/**'
+      - 'src/core_contracts/isolation_probe.py'
+      - 'src/core_contracts/adapters/python_worker.py'
+      - 'src/core_contracts/rules/python_tool.py'
+      - 'tests/isolation/**'
+      - 'dev/python_worker_smoke.py'
+      - 'wuschel/**'
+      - '.github/workflows/python-isolation.yml'
+  push:
+    branches: [main, claude/prisma-2.0-p4]
+    paths: *paths
+  workflow_dispatch:
+    inputs:
+      repeat:
+        description: Cold and warm runs per library (30 for the documented measurement)
+        type: string
+        default: '30'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: isolation-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  levels:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        level: [basic, full]
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          python-version: '3.14.5'
+      - run: uv sync --frozen
+      - name: Real escape attempts with basic protection
+        if: matrix.level == 'basic'
+        env:
+          PRISMA_EXPECT_LEVEL: basic
+        run: .venv/bin/python -m pytest -q --timeout=120 tests/isolation
+      - name: Real escape attempts inside a delegated cgroup
+        if: matrix.level == 'full'
+        run: |
+          sudo systemd-run --quiet --pipe --wait --collect --uid="$(id -u)" --gid="$(id -g)" \
+            -p Delegate=yes --working-directory="$PWD" --setenv=PRISMA_EXPECT_LEVEL=full \
+            --setenv=PATH="$PATH" --setenv=HOME="$HOME" \
+            "$PWD/.venv/bin/python" -m pytest -q --timeout=120 tests/isolation
+
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          python-version: '3.14.5'
+      - name: Known vulnerabilities in the library set
+        run: uvx pip-audit==2.9.0 --strict --no-deps --disable-pip -r wuschel/libraries/amd64.lock
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: wuschel/Dockerfile
+          platforms: linux/amd64
+          build-args: |
+            BUILD_VERSION=0.0.0
+            BUILD_ARCH=amd64
+          cache-from: type=gha,scope=wuschel-amd64
+          load: true
+          tags: prisma:isolation
+      - name: Guard, level and calculation in the finished image
+        run: uv run --frozen python dev/python_worker_smoke.py prisma:isolation
+      - name: Admission of every library in the finished image
+        env:
+          REPEAT: ${{ inputs.repeat || '1' }}
+        run: |
+          status=0
+          docker run --rm --network none --user 10002:10002 --cap-drop ALL \
+            --security-opt no-new-privileges --read-only --tmpfs /tmp:mode=1777 \
+            --entrypoint python prisma:isolation -m prisma_worker.admission \
+            --libraries /opt/prisma-libraries --lock /opt/prisma-libraries.lock \
+            --repeat "$REPEAT" --level basic > admission.json || status=$?
+          head -c 6000 admission.json
+          exit "$status"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: library-admission-amd64
+          path: admission.json
+          retention-days: 14
