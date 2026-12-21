@@ -117,14 +117,14 @@ def calculate(order: dict[str, Any]) -> dict[str, Any]:
         # Encode here so that an unusable value is reported instead of a broken frame.
         try:
             wire.encode({"result": result}, wire.REPLY_LIMIT)
+        except wire.WireError:
+            return _failure("output")
         except TypeError, ValueError:  # for example a number type of NumPy
             return _failure("invalid_result")
         return {"result": result}
     except MemoryError:
         space.clear()
         return _failure("memory")
-    except wire.WireError:
-        return _failure("output")
     except BaseException as error:  # SystemExit must not skip the answer
         # Texts of errors may contain household values and stay inside.
         return _failure("raised", **_place(error))

@@ -83,6 +83,23 @@ echo "+cpu +memory +pids" > /sys/fs/cgroup/cgroup.subtree_control
 chown 10002 "$own" "$own/cgroup.procs" "$own/cgroup.subtree_control"
 exec "$0"
 """
+# Tools use the pinned package, the application its own source. Both must tell the same time.
+ZONES = """
+import json, zoneinfo
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+folder = Path("/opt/prisma-libraries/tzdata/zoneinfo")
+moments = [datetime(2020, 1, 1, tzinfo=UTC) + timedelta(days=7 * n) for n in range(1000)]
+names = sorted(zoneinfo.available_timezones())
+differing = []
+for name in names:
+    with (folder / name).open("rb") as stream:
+        tool = zoneinfo.ZoneInfo.from_file(stream)
+    core = zoneinfo.ZoneInfo(name)
+    if any(m.astimezone(tool).utcoffset() != m.astimezone(core).utcoffset() for m in moments):
+        differing.append(name)
+print(json.dumps([len(names), differing]))
+"""
 # The application starts and stays alive without its database.
 OPTIONS = {
     "postgres_host": "absent.invalid",
@@ -166,6 +183,8 @@ def main() -> None:
             assert status["separate_identity"] is True, status
             assert status["probes"] and all(status["probes"].values()), status
             assert ask(name, [TOOL, HOSTILE])[1:] == [6, 0]
+            count, differing = json.loads(docker("exec", name, "python", "-c", ZONES))
+            assert count > 400 and not differing, (count, differing)
             seen = processes(name)
             assert {row["uid"] for row in seen["core_contracts.app"]} == {"10001"}, seen
             for part in ("prisma_worker.guard", "prisma_worker/base.py"):
