@@ -15,7 +15,7 @@ from .history import HistoryQuery
 from .model import canonical, checksum
 from .persistence import State
 from .reconfiguration import context_effects
-from .registry import Contract, RegistryConfig, resolve_indexed_ref, storage_document
+from .registry import Contract, RegistryConfig, storage_document
 from .rules.blueprint import Data, Program, checked, compile_blueprint, instant, wire
 from .runtime import Runtime
 from .validation import validate_document
@@ -150,23 +150,26 @@ def impact(
     runtime: Runtime, state: State, old: RegistryConfig, new: RegistryConfig, ids: list[str]
 ) -> Data:
     affected = set(ids)
-    sources = {s.source_id for s in new.sources}
-    contracts = {c.contract_id for c in new.contracts}
-    reverse: dict[str, set[str]] = {}
-    for c in new.contracts:
-        for i in c.inputs:
-            upstream, _ = resolve_indexed_ref(i.ref, source_ids=sources, contract_ids=contracts)
-            reverse.setdefault(upstream, set()).add(c.contract_id)
+    structure = runtime._structure(old)
+    # A candidate edits only selected contracts. Changes to incoming edges of
+    # selected contracts cannot add a reachable reader outside their closure.
     frontier = list(affected)
     while frontier:
-        for child in reverse.get(frontier.pop(), set()):
+        owner = frontier.pop()
+        for child in structure.contract_dependents.get(
+            owner, set()
+        ) | structure.refresh_readers.get(owner, set()):
             if child not in affected:
                 affected.add(child)
                 frontier.append(child)
     require(len(affected) <= 65536, "plan_limit")
     places = context_effects(state, old, new, runtime.types, runtime.latches)
-    previous = {c.contract_id: c for c in old.contracts}
-    from_versions = {k: previous[k].type_version if k in previous else None for k in ids}
+    from_versions = {
+        key: old.contracts[position].type_version
+        if (position := structure.contract_positions.get(key)) is not None
+        else None
+        for key in ids
+    }
     readers = state.tables["extension_policy"].get("readers", {})
     protected = state.tables["extension_policy"].get("protected", {}).get("ids", [])
     return {
@@ -433,14 +436,6 @@ def read(runtime: Runtime, action: str, body: Data, actor: str) -> Data:
             "trace": node.get("rules", {}).get("blueprint", {}),
             "answer": state.peek("contract_state_current", key),
         }
-    if action == "uses":
-        return {
-            "contracts": [
-                d["owner"]
-                for d in state.tables["extension_dependency"].values()
-                if d["target"] == key
-            ]
-        }
     if action == "show" and body.get("draft_id"):
         draft = by_id(state, "draft", body["draft_id"])
         require(draft["actor"] == actor, "access_denied")
@@ -458,7 +453,14 @@ def read(runtime: Runtime, action: str, body: Data, actor: str) -> Data:
 async def execute(runtime: Runtime, action: str, body: Data, actor: str) -> Data:
     require(action in ACTIONS, "unknown_action")
     key_role(runtime.state, actor)
-    if action in ("list", "receipt", "show", "uses", "explain", "export"):
+    if action == "uses":
+        target = body.get("target")
+        return {
+            "contracts": await runtime.store.extension_owners(target)
+            if isinstance(target, str)
+            else []
+        }
+    if action in ("list", "receipt", "show", "explain", "export"):
         return read(runtime, action, body, actor)
     if "base_revision" in body:
         require(body["base_revision"] == runtime.state.active_revision, "revision_conflict")
@@ -725,7 +727,12 @@ async def switch(
             "generation": state.active_revision + 1,
             "since": wire(now),
         }
-        tables["extension_dependency"][owner] = {"owner": owner, "target": target}
+        tables["extension_dependency"][owner] = {
+            "owner": owner,
+            "target": target,
+            "inputs": item["inputs"],
+            "state_ref": owner,
+        }
     receipt = {
         "request_id": request,
         "request_digest": checksum(body),
@@ -755,4 +762,4 @@ async def switch(
     return receipt
 
 
-slots.OPERATIONS["extension_write"] = slots.Operation(write)
+slots.OPERATIONS["extension_write"] = slots.Operation(write, state="prepared_activation")

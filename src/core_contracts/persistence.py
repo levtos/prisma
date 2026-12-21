@@ -643,6 +643,7 @@ class Store(Protocol):
     async def probe(self) -> None: ...
     async def close(self) -> None: ...
     async def get(self, table: str, key: str) -> dict[str, Any] | None: ...
+    async def extension_owners(self, target: str) -> list[str]: ...
     async def observation_history_keys(self, keys: list[str]) -> set[str]: ...
     async def work_plan(self, kind: str, key: str, owner: str) -> dict[str, Any] | None: ...
     async def work_title_progress(self, key: str, owner: str) -> dict[str, Any] | None: ...
@@ -1241,6 +1242,16 @@ class PostgresStore:
             raise PersistenceUnavailable("persistence_unavailable")
         return await read_object(self.pool, target)
 
+    async def extension_owners(self, target: str) -> list[str]:
+        if not self.object_storage or self.pool is None:
+            return []
+        rows = await self.pool.fetch(
+            "SELECT payload->>'owner' AS owner FROM extension_dependency "
+            "WHERE payload->>'target'=$1 ORDER BY owner",
+            target,
+        )
+        return [row["owner"] for row in rows]
+
     async def object_rows(self, targets: list[ObjectKey]) -> dict[ObjectKey, ObjectRow]:
         """Exactly these rows with their versions; one query per touched table."""
         if not self.object_storage or self.pool is None:
@@ -1616,6 +1627,13 @@ class PostgresStore:
 
 
 class MemoryStore:
+    async def extension_owners(self, target: str) -> list[str]:
+        return sorted(
+            row["owner"]
+            for row in self.state.tables["extension_dependency"].values()
+            if row["target"] == target
+        )
+
     async def sensor_profile(self, profile_id: str, version: int) -> dict[str, Any] | None:
         await self.probe()
         for _, revision in sorted(
