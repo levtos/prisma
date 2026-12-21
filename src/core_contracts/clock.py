@@ -109,6 +109,24 @@ def berlin_zone() -> ZoneInfo:
         return ZoneInfo.from_file(data, key="Europe/Berlin")
 
 
+def manual_berlin_utc(local: datetime, *, fold: int | None = None) -> datetime:
+    """Resolve a user-entered civil time only with an unambiguous UTC mapping."""
+    if local.tzinfo is not None or fold not in (None, 0, 1):
+        raise ValueError("invalid_local_time")
+    zone = berlin_zone()
+    choices = {}
+    for occurrence in (0, 1):
+        candidate = local.replace(tzinfo=zone, fold=occurrence).astimezone(UTC)
+        back = candidate.astimezone(zone)
+        if back.replace(tzinfo=None) == local and back.fold == occurrence:
+            choices[occurrence] = candidate
+    if not choices or (fold is not None and fold not in choices):
+        raise ValueError("invalid_local_time")
+    if len(choices) > 1 and fold is None:
+        raise ValueError("ambiguous_local_time")
+    return choices[fold or 0]
+
+
 def berlin_utc(local: datetime) -> datetime:
     """Naive civil time: fold zero; a DST gap advances to the first real second."""
     if local.tzinfo is not None:
