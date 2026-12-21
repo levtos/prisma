@@ -1,5 +1,5 @@
 import { t as uiText } from '@/i18n';
-import { createColumnHelper } from '@tanstack/react-table';
+import { createColumnHelper, type CellContext } from '@tanstack/react-table';
 import { Plus, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -39,6 +39,7 @@ export function ContractsTabs() {
 
 interface Row {
   id: string;
+  contract: JsonObject;
   name: string;
   type: string;
   template: string;
@@ -55,6 +56,14 @@ interface Row {
 }
 
 const col = createColumnHelper<Row>();
+
+function ContractActionCell({ row }: CellContext<Row, unknown>) {
+  const navigate = useNavigate();
+  const { id, contract } = row.original;
+  return <div onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
+    <ObjectActions collection="contracts" idKey="contract_id" value={contract} editing={false} toggle menu identity onEdit={() => navigate(`/contracts/view/${encodeURIComponent(id)}?edit=1`)} />
+  </div>;
+}
 
 export function NewContractDialog({ open, onOpenChange, onCreated, initialManual = false }: { open: boolean; onOpenChange: (o: boolean) => void; onCreated: (id: string, needsInputs: boolean) => void; initialManual?: boolean }) {
   const [manual, setManual] = useState(initialManual);
@@ -167,6 +176,7 @@ export default function ContractsPage() {
     const envelope = activeContract ? currentContractEnvelope(candidate, active.data?.revision, live.registryRevision, rowsMode) : null;
     return {
       id,
+      contract: c,
       category: metadata.item({ kind: 'contract', id }).category,
       room: metadata.item({ kind: 'contract', id }).room,
       name: contractTitle(c),
@@ -230,13 +240,7 @@ export default function ContractsPage() {
     legacyColumns[5]!,
     legacyColumns[3]!,
     col.display({
-      id: 'actions', header: uiText('b22.object.actions'), cell: ({ row }) => {
-        const id = row.original.id;
-        const value = configured.find(object => object.contract_id === id)!;
-        return <div onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
-          <ObjectActions collection="contracts" idKey="contract_id" value={value} editing={false} toggle menu identity onEdit={() => navigate(`/contracts/view/${encodeURIComponent(id)}?edit=1`)} />
-        </div>;
-      },
+      id: 'actions', header: uiText('b22.object.actions'), cell: ContractActionCell,
     }),
   ] : legacyColumns;
   const healthSelect = <Field label={uiText('alpha7.contract.state')}>{props => <Select {...props} className="w-full max-w-48" value={healthFilter === 'draft' && rowsMode ? 'all' : healthFilter} onChange={(e) => setHealthFilter(e.target.value as typeof healthFilter)}>

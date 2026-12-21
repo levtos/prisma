@@ -32,6 +32,7 @@ export function IdentityDialog({ open, onClose, collection, idKey, id }: { open:
     setNext(''); setTouched(false); setPreview(null); setFailed(false); onClose();
   };
   const apply = async () => {
+    if (busy || effects.problem || !current.data) return;
     setBusy(true); setFailed(false);
     try {
       if (!preview) {
@@ -53,7 +54,7 @@ export function IdentityDialog({ open, onClose, collection, idKey, id }: { open:
   };
   const users = preview?.users ?? effects.users;
   return <Dialog open={open} onOpenChange={value => !value && !busy && close()} title={t('identity.title')} description={t('identity.intro')}
-    footer={<><Button disabled={busy} onClick={close}>{t('common.cancel')}</Button><Button variant="primary" disabled={busy || Boolean(effects.problem) || !current.data} onClick={() => void apply()}>{t(preview ? 'identity.action' : 'identity.preview')}</Button></>}>
+    footer={<><Button disabled={busy} onClick={close}>{t('common.cancel')}</Button><Button variant="primary" aria-disabled={busy} disabled={Boolean(effects.problem) || !current.data} onClick={() => void apply()}>{t(preview ? 'identity.action' : 'identity.preview')}</Button></>}>
     <div className="space-y-4">
       <FieldControl model={{ name: 'identity', kind: 'text', label: t('identity.field'), help: `${t('identity.field.current', { identifier: old })} ${ID_HINT}`, required: true }} value={next} errors={errors} disabled={busy} onChange={value => { setNext(String(value)); setTouched(true); setPreview(null); setFailed(false); }} />
       {!effects.problem && <section aria-labelledby="identity-effects" className="space-y-2 text-sm">

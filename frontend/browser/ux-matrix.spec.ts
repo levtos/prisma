@@ -140,22 +140,58 @@ test.describe('phone 360px · controls, dialogs and focus', () => {
     await expect(page.getByText(/Das Jahr 2032 ist mit diesen Werten geprüft/)).toBeVisible();
   });
 
-  test('"Kennung ändern" is a full-screen dialog with a follow-up list, abort and restored focus', async ({ page }) => {
+  test('"Kennung ändern" previews and saves in a full-screen dialog and restores focus', async ({ page }) => {
     await synthetic(page);
+    let identifier = 'synthetic.001';
+    let proposed = '';
+    await page.route('**/registry/objects/contract/synthetic.001/identity**', async route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/preview')) {
+        proposed = route.request().postDataJSON().identifier;
+        await route.fulfill({ json: { preview_id: 'synthetic-preview', old: identifier, new: proposed, users: [], keeps_projection: true } });
+      } else if (path.endsWith('/save')) {
+        expect(route.request().postDataJSON().preview_id).toBe('synthetic-preview');
+        identifier = proposed;
+        await route.fulfill({ json: { identifier } });
+      } else {
+        await route.fulfill({ json: { identifier } });
+      }
+    });
     await page.goto('/#/contracts/list/all');
     const trigger = page.getByRole('button', { name: /^Aktionen für Synthetic entry 001/ });
-    await trigger.press('ArrowDown');
-    await page.getByRole('menuitem', { name: 'Kennung ändern' }).click();
+    const openIdentity = async () => {
+      await expect(trigger).toBeEnabled();
+      await trigger.focus();
+      await expect(trigger).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await page.getByRole('menuitem', { name: 'Kennung ändern' }).click();
+    };
+    await openIdentity();
     const dialog = page.getByRole('dialog', { name: 'Kennung ändern' });
     await expect(dialog).toBeVisible();
     await expect(async () => { const box = await dialog.boundingBox(); expect(box!.x).toBeLessThanOrEqual(0.5); expect(box!.width).toBeGreaterThanOrEqual(359.5); }).toPass();
     await dialog.getByRole('textbox', { name: /^Neue Kennung/ }).fill('synthetic.new');
     await expect(dialog.getByText('Im Änderungsprotokoll steht: synthetic.001 → synthetic.new.')).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Kennung ändern' })).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Folgen prüfen' }).click();
+    await expect(dialog.getByRole('button', { name: 'Kennung ändern' })).toBeEnabled();
+    expect(identifier).toBe('synthetic.001');
     await page.screenshot({ path: `${SHOTS}/phone-identity-dialog.png` });
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(trigger).toBeFocused();
+    expect(identifier).toBe('synthetic.001');
+    await openIdentity();
+    await dialog.getByRole('textbox', { name: /^Neue Kennung/ }).fill('synthetic.new');
+    await dialog.getByRole('button', { name: 'Folgen prüfen' }).click();
+    const confirm = dialog.getByRole('button', { name: 'Kennung ändern' });
+    await expect(confirm).toBeEnabled();
+    await confirm.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await openIdentity();
+    await dialog.getByRole('textbox', { name: /^Neue Kennung/ }).fill('synthetic.new');
+    await expect(dialog.getByText(/Das ist schon die jetzige Kennung/)).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Folgen prüfen' })).toBeDisabled();
   });
 });
 
