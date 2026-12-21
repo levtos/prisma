@@ -10,6 +10,7 @@ row versions in the writer transaction and re-evaluates only affected contracts.
 from __future__ import annotations
 
 import copy
+import re
 from collections import Counter
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
@@ -22,6 +23,7 @@ from pydantic import Field
 from . import slots
 from .editorial import EditorialWrite, put_current_contract
 from .errors import AuthoringError, RegistryValidationError
+from .ha_projection import retains_legacy_projection
 from .model import Model, checksum
 from .numeric_equivalence import preserve_numbers
 from .object_storage import (
@@ -758,3 +760,165 @@ async def save(
 
 
 slots.OPERATIONS["registry_object_save"] = slots.Operation(save, state="live")
+
+
+IDENTITY_COLLECTIONS = {
+    "contract": ("contracts", "contract_id"),
+    "source": ("sources", "source_id"),
+    "binding": ("bindings", "binding_id"),
+    "dependency": ("dependencies", "dependency_id"),
+    "definition": ("definitions", "type_id"),
+}
+IDENTIFIER = re.compile(r"[a-zA-Z][a-zA-Z0-9_-]*(?:\.[a-zA-Z0-9_-]+)*")
+
+
+class IdentityRequest(Model):
+    identifier: str = Field(min_length=1, max_length=128)
+
+
+class IdentitySave(Model):
+    preview_id: UUID
+    request_id: UUID
+
+
+@dataclass(frozen=True)
+class IdentityPreview:
+    owner: str
+    kind: str
+    key: str
+    old: str
+    new: str
+    revision: int
+    expires: float
+
+
+def identity_key(kind: str, key: str) -> str:
+    return kind + ":" + key
+
+
+def current_identifier(state: State, kind: str, key: str) -> str:
+    row = state.peek("registry_identity", identity_key(kind, key))
+    return cast(str, row["identifier"]) if row else key
+
+
+def resolve_identifier(state: State, kind: str, key: str) -> str:
+    alias = state.peek("registry_alias", key.casefold())
+    if alias is None:
+        return key
+    stored_kind, _, stable_key = alias["identity"].partition(":")
+    return cast(str, stable_key) if stored_kind == kind else key
+
+
+def check_identifier(
+    state: State, config: RegistryConfig, kind: str, key: str, requested: str
+) -> None:
+    if not IDENTIFIER.fullmatch(requested):
+        raise AuthoringError("identity_invalid")
+    field, attribute = IDENTITY_COLLECTIONS[kind]
+    if not any(getattr(row, attribute) == key for row in getattr(config, field)):
+        raise AuthoringError("identity_missing")
+    alias = state.peek("registry_alias", requested.casefold())
+    if alias is not None and alias["identity"] != identity_key(kind, key):
+        raise AuthoringError("identity_taken")
+    if any(
+        getattr(row, attr).casefold() == requested.casefold()
+        and (group != field or getattr(row, attr) != key)
+        for group, attr in IDENTITY_COLLECTIONS.values()
+        for row in getattr(config, group)
+    ):
+        raise AuthoringError("identity_taken")
+
+
+class IdentityPreviews:
+    def __init__(self) -> None:
+        self.plans: dict[UUID, IdentityPreview] = {}
+
+    def preview(
+        self, runtime: Runtime, actor: dict[str, Any], kind: str, key: str, requested: str
+    ) -> dict[str, Any]:
+        state, config = runtime.state, runtime.config
+        if config is None:
+            raise AuthoringError("identity_missing")
+        old = current_identifier(state, kind, key)
+        if old == requested:
+            raise AuthoringError("identity_same")
+        check_identifier(state, config, kind, key, requested)
+        now = runtime.clock.monotonic()
+        self.plans = {key: plan for key, plan in self.plans.items() if plan.expires > now}
+        if len(self.plans) >= PREVIEW_LIMIT:
+            raise AuthoringError("object_preview_limit")
+        preview_id = uuid4()
+        self.plans[preview_id] = IdentityPreview(
+            checksum(actor), kind, key, old, requested, state.active_revision, now + PREVIEW_SECONDS
+        )
+        plan = runtime._structure(config)
+        users: set[str] = set()
+        if kind in {"contract", "source"}:
+            users.update(
+                plan.contract_names.get(reader, reader)
+                for reader in plan.dependents.get(key, set())
+                | plan.contract_dependents.get(key, set())
+                | plan.refresh_readers.get(key, set())
+            )
+        if kind == "source":
+            users.update(
+                current_identifier(state, "binding", binding.binding_id)
+                for binding in plan.source_bindings.get(key, ())
+            )
+            users.update(plan.monitor_dependencies.get(key, ()))
+        if kind == "dependency":
+            users.update(plan.dependency_users.get(key, ()))
+        if kind == "definition":
+            users.update(
+                c.display_name or c.contract_id for c in config.contracts if c.type_id == key
+            )
+        return {
+            "preview_id": str(preview_id),
+            "old": old,
+            "new": requested,
+            "users": sorted(users),
+            "keeps_projection": kind == "contract"
+            and retains_legacy_projection(config.contracts[plan.contract_positions[key]]),
+        }
+
+
+async def save_identity(
+    runtime: Runtime,
+    state: State,
+    operation: str,
+    payload: tuple[str, str, IdentitySave, dict[str, Any], IdentityPreview | None],
+    now: datetime,
+    config: RegistryConfig | None,
+) -> dict[str, Any]:
+    kind, key, request, actor, preview = payload
+    owner = checksum(actor)
+    digest = checksum([kind, key, str(request.preview_id), owner])
+    receipt_key = "identity:" + str(request.request_id)
+    if previous := await runtime.store.get("activation_receipt", receipt_key):
+        if previous["request_digest"] != digest:
+            raise AuthoringError("request_identity_conflict")
+        return cast(dict[str, Any], previous["result"])
+    if (
+        config is None
+        or preview is None
+        or preview.owner != owner
+        or (preview.kind, preview.key) != (kind, key)
+        or preview.expires <= runtime.clock.monotonic()
+        or preview.revision != state.active_revision
+        or preview.old != current_identifier(state, kind, key)
+    ):
+        raise AuthoringError("identity_preview_conflict")
+    check_identifier(state, config, kind, key, preview.new)
+    target = identity_key(kind, key)
+    state.tables["registry_identity"][target] = {"identifier": preview.new}
+    state.tables["registry_alias"][preview.new.casefold()] = {"identity": target}
+    result = {"identifier": preview.new, "previous_identifier": preview.old}
+    state.tables["activation_receipt"][receipt_key] = {"request_digest": digest, "result": result}
+    runtime._audit(
+        state, "registry_identity_changed", {"_actor": actor}, object_kind=kind, **result
+    )
+    await runtime._commit(state)
+    return result
+
+
+slots.OPERATIONS["registry_identity_save"] = slots.Operation(save_identity, state="live")

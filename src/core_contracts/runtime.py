@@ -1345,6 +1345,8 @@ class Runtime:
             if self._block_active and operation == "observation"
             else self.state.catalog_clone()
             if entry is not None and entry.state == "catalog"
+            else self.state.prepared_activation_clone()
+            if entry is not None and entry.state == "prepared_activation"
             else self.state.live_clone()
             if (entry is not None and entry.state == "live")
             or operation in {"observation", "snapshot", "tick"}
@@ -2580,6 +2582,8 @@ class Runtime:
             }
         try:
             if object_write is not None:
+                if self.state.collides_with_alias(object_write):
+                    raise AuthoringError("identity_taken")
                 await self.store.commit(
                     state, object_versions=object_versions, object_write=object_write
                 )
@@ -2590,7 +2594,7 @@ class Runtime:
         except Exception as error:
             self.pending_latches = None
             self.pending_refresh.clear()
-            if not isinstance(error, (ConfigurationConflict, ObjectConflict)):
+            if not isinstance(error, (AuthoringError, ConfigurationConflict, ObjectConflict)):
                 self._unavailable()
             raise
         with phase("commit_after_store"):

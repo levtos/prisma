@@ -135,6 +135,15 @@ async def test_real_clock_due(runtime, config):
     plan = await execute(runtime, "preview", {"source": SOURCE, "bindings": [binding]}, HUMAN)
     assert plan["comparison"]["demo.phases"]["after"]["phase"] == 13
     await execute(runtime, "activate", commit(plan), HUMAN)
+    assert runtime.state.peek("extension_dependency", "demo.phases") == {
+        "owner": "demo.phases",
+        "target": "day_cycle_24@1",
+        "inputs": binding["inputs"],
+        "state_ref": "demo.phases",
+    }
+    assert await execute(runtime, "uses", {"target": "day_cycle_24@1"}, HUMAN) == {
+        "contracts": ["demo.phases"]
+    }
 
     def answer():
         contracts = runtime.snapshot()["contracts"]

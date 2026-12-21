@@ -65,8 +65,10 @@ EXTENSION_TABLES = (
     "extension_pending",
     "extension_policy",
 )
+IDENTITY_TABLES = ("registry_identity", "registry_alias")
 TABLES = (
     *EXTENSION_TABLES,
+    *IDENTITY_TABLES,
     "runtime_epoch",
     "registry_revision",
     "registry_activation",
@@ -294,6 +296,24 @@ class State(BaseModel):
         """Read without taking a writable row lease."""
         return dict.get(dict.__getitem__(self.tables, table), key)
 
+    def collides_with_alias(self, write: ObjectWrite) -> bool:
+        identifiers = {
+            ObjectKind.CONTRACT: "contract_id",
+            ObjectKind.SOURCE: "source_id",
+            ObjectKind.BINDING: "binding_id",
+            ObjectKind.DEPENDENCY: "dependency_id",
+            ObjectKind.DEFINITION: "type_id",
+        }
+        for change in write.changes:
+            field = identifiers.get(change.target.kind)
+            if not field or change.delete:
+                continue
+            key = change.payload[field]
+            alias = self.peek("registry_alias", key.casefold())
+            if alias is not None and alias["identity"] != f"{change.target.kind}:{key}":
+                return True
+        return False
+
     def projected_config(self) -> Any:
         projection = self._projected_config
         return (
@@ -445,6 +465,12 @@ class State(BaseModel):
 
     def clone(self) -> State:
         return self._fork(set())
+
+    def prepared_activation_clone(self) -> State:
+        """Keep untouched sightings shared until the checked plan needs them."""
+        result = self._fork(set(), defer_sightings=True)
+        result._catalog_base = self
+        return result
 
     def _fork(self, readonly: set[str], *, defer_sightings: bool = False) -> State:
         result = State.model_construct(
@@ -617,6 +643,7 @@ class Store(Protocol):
     async def probe(self) -> None: ...
     async def close(self) -> None: ...
     async def get(self, table: str, key: str) -> dict[str, Any] | None: ...
+    async def extension_owners(self, target: str) -> list[str]: ...
     async def observation_history_keys(self, keys: list[str]) -> set[str]: ...
     async def work_plan(self, kind: str, key: str, owner: str) -> dict[str, Any] | None: ...
     async def work_title_progress(self, key: str, owner: str) -> dict[str, Any] | None: ...
@@ -977,6 +1004,7 @@ class PostgresStore:
         if self.object_storage:
             known[B38_OBJECT_MIGRATION] = self.migrations / "b38" / "012_object_storage.sql"
             known[13] = self.migrations / "b38" / "013_extensions.sql"
+            known[14] = self.migrations / "b38" / "014_registry_identity.sql"
         if not known or sorted(known) != list(range(1, max(known) + 1)):
             raise ValueError("invalid migration sequence")
         applied = {
@@ -1047,7 +1075,7 @@ class PostgresStore:
             if version != state.active_revision:
                 raise ValueError("object_storage_registry_version_mismatch")
         for table in TABLES:
-            if not object_storage and table in EXTENSION_TABLES:
+            if not object_storage and table in (*EXTENSION_TABLES, *IDENTITY_TABLES):
                 continue
             if tables is not None and table not in tables:
                 continue
@@ -1213,6 +1241,16 @@ class PostgresStore:
         if not self.object_storage or self.pool is None:
             raise PersistenceUnavailable("persistence_unavailable")
         return await read_object(self.pool, target)
+
+    async def extension_owners(self, target: str) -> list[str]:
+        if not self.object_storage or self.pool is None:
+            return []
+        rows = await self.pool.fetch(
+            "SELECT payload->>'owner' AS owner FROM extension_dependency "
+            "WHERE payload->>'target'=$1 ORDER BY owner",
+            target,
+        )
+        return [row["owner"] for row in rows]
 
     async def object_rows(self, targets: list[ObjectKey]) -> dict[ObjectKey, ObjectRow]:
         """Exactly these rows with their versions; one query per touched table."""
@@ -1589,6 +1627,13 @@ class PostgresStore:
 
 
 class MemoryStore:
+    async def extension_owners(self, target: str) -> list[str]:
+        return sorted(
+            row["owner"]
+            for row in self.state.tables["extension_dependency"].values()
+            if row["target"] == target
+        )
+
     async def sensor_profile(self, profile_id: str, version: int) -> dict[str, Any] | None:
         await self.probe()
         for _, revision in sorted(

@@ -3,6 +3,7 @@
 import asyncio
 import copy
 import sys
+from contextvars import ContextVar
 from dataclasses import replace
 from time import perf_counter
 from uuid import uuid4
@@ -21,7 +22,7 @@ from core_contracts.extensions.catalog.named_class_migration import seal
 from core_contracts.freshness_templates import upgrade_document
 from core_contracts.model import canonical
 from core_contracts.operations import OperationsSettings
-from core_contracts.persistence import PostgresStore
+from core_contracts.persistence import PostgresStore, State
 from core_contracts.portable import export
 from core_contracts.rules.catalog_models import CatalogWrite, EntryChange
 from core_contracts.runtime import Runtime
@@ -314,6 +315,30 @@ async def test_live_activation_receipt(
             lags.append(max(0, perf_counter() - now - 0.02))
 
     real_apply = slots.OPERATIONS["activation_prepared"].handler
+    real_process = runtime.process
+    real_clone = State.clone
+    in_activation = ContextVar("in_activation", default=False)
+    full_clones = []
+
+    def measured_clone(state):
+        if not in_activation.get():
+            return real_clone(state)
+        started = perf_counter()
+        fork = real_clone(state)
+        full_clones.append(perf_counter() - started)
+        return fork
+
+    async def measured_process(operation, payload=None):
+        if operation != "activation_prepared":
+            return await real_process(operation, payload)
+        token = in_activation.set(True)
+        try:
+            return await real_process(operation, payload)
+        finally:
+            in_activation.reset(token)
+
+    monkeypatch.setattr(State, "clone", measured_clone)
+    monkeypatch.setattr(runtime, "process", measured_process)
 
     async def observed_apply(rt, state, operation, plan, now, config):
         before = copy.deepcopy(rt.state.peek("source_observation_current", "binding.a"))
@@ -396,6 +421,7 @@ async def test_live_activation_receipt(
         body["request_id"] = id_ = str(uuid4())
         sql_times.clear()
         lags.clear()
+        full_clones.clear()
         queued_generation = runtime.state.generation
         started = perf_counter()
         # The client abandons the response after acceptance. A new request knows only the ID.
@@ -453,15 +479,22 @@ async def test_live_activation_receipt(
             assert (await repeated.json())["id"] == id_
         assert await outcome(id_) == result
         assert len(observations) == 1
+        status_started = perf_counter()
         async with client.get(f"/api/v1/work/jobs/{id_}", headers=HEADERS) as response:
             job = await response.json()
             assert job["phase"] == "finished" and job["preparation_ms"] > 0
+            assert "revision" not in job
+            status_bytes = len(await response.read())
+        status_ms = 1000 * (perf_counter() - status_started)
         assert sql_times and max(sql_times) < settings.database_command_timeout_s / 2
+        assert not full_clones
         total = perf_counter() - started
         print(
             f"{route}: review_s={review_seconds:.3f} worker_ms={job['preparation_ms']} save_s={total:.3f} "
             f"writer_s={observations[0][3]:.3f} sql_max_s={max(sql_times):.3f} "
-            f"loop_max_ms={1000 * max(lags):.2f}"
+            f"loop_max_ms={1000 * max(lags):.2f} full_clones={len(full_clones)} "
+            f"full_clone_ms={1000 * sum(full_clones):.2f} "
+            f"status_ms={status_ms:.2f} status_bytes={status_bytes}"
         )
     finally:
         for task in tasks:

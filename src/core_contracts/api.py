@@ -26,7 +26,17 @@ from .persistence import State
 from .registry import RegistryConfig
 from .registry_batch import BatchPreviews, BatchRequest, BatchSave
 from .registry_metadata import MetadataPreviews, MetadataRequest, MetadataSave, SaveMetadata
-from .registry_objects import ObjectPreviews, ObjectRequest, ObjectSave, SaveObject
+from .registry_objects import (
+    IdentityPreviews,
+    IdentityRequest,
+    IdentitySave,
+    ObjectPreviews,
+    ObjectRequest,
+    ObjectSave,
+    SaveObject,
+    current_identifier,
+    resolve_identifier,
+)
 from .retention import EvidenceOutsideRetention
 from .runtime import Runtime
 from .security import RateLimiter, Tokens
@@ -163,6 +173,7 @@ class API:
         ] = {}
         self._metadata_previews = MetadataPreviews()
         self._object_previews = ObjectPreviews()
+        self._identity_previews = IdentityPreviews()
         self._batch_previews = BatchPreviews()
         self.sockets: set[web.WebSocketResponse] = set()
         self.title_reader: Callable[[], Awaitable[dict[str, Any]]] | None = None
@@ -665,6 +676,45 @@ class API:
             )
         self.authorize(request, path, method)
         runtime = self.runtime
+        if match := re.fullmatch(
+            r"registry/objects/(contract|source|binding|dependency|definition)/([^/]+)/identity(?:/(preview|save))?",
+            path,
+        ):
+            if getattr(runtime.store, "object_storage", False) is not True:
+                raise web.HTTPNotFound()
+            kind, key, action = match.groups()
+            key = resolve_identifier(runtime.state, kind, key)
+            if action is None and method == "GET":
+                return web.json_response(
+                    {"identifier": current_identifier(runtime.state, kind, key)}
+                )
+            if action is None or method != "POST":
+                raise web.HTTPNotFound()
+            if request.headers.get("X-Authoring-Protocol") != "2":
+                raise AuthoringError("authoring_upgrade_required")
+            body = await self.object_body(request)
+            if action == "preview":
+                identity_result = self._identity_previews.preview(
+                    runtime,
+                    request["actor"],
+                    kind,
+                    key,
+                    IdentityRequest.model_validate(body).identifier,
+                )
+            else:
+                command = IdentitySave.model_validate(body)
+                identity_result = await runtime.submit(
+                    "registry_identity_save",
+                    (
+                        kind,
+                        key,
+                        command,
+                        request["actor"],
+                        self._identity_previews.plans.get(command.preview_id),
+                    ),
+                )
+                self._identity_previews.plans.pop(command.preview_id, None)
+            return web.json_response(identity_result)
         if path.startswith("registry/objects/") and method == "GET":
             return await self.read_registry_object(request, path)
         if path.startswith("registry/objects/") and method == "POST":
@@ -932,7 +982,7 @@ class API:
         elif path == "contracts" and method == "GET":
             result = runtime.snapshot()["contracts"]
         elif path.startswith("contracts/") and method == "GET":
-            key = path.removeprefix("contracts/")
+            key = resolve_identifier(state, "contract", path.removeprefix("contracts/"))
             if config:
                 structure = runtime._structure(config)
                 position = structure.contract_rank.get(key)
@@ -1138,6 +1188,10 @@ class API:
                 raise web.HTTPNotFound()
             options = dict(request.query)
             compact = kind == "observations" and options.pop("compact", None) == "true"
+            for identity_kind in ("contract", "source"):
+                field = f"{identity_kind}_id"
+                if field in options:
+                    options[field] = resolve_identifier(state, identity_kind, options[field])
             result = await runtime.store.history(
                 HISTORY_TABLES[kind], HistoryQuery.model_validate(options)
             )
@@ -1191,7 +1245,7 @@ class API:
                 if v["source_id"] == source_id
             ]
         elif path.startswith("history/") and method == "GET":
-            key = path.removeprefix("history/")
+            key = resolve_identifier(state, "contract", path.removeprefix("history/"))
             result = await runtime.store.rows("contract_state_history", contract_id=key)
         elif path in {"registry/active", "registry/active/export"} and method == "GET":
             if path.endswith("export") and config is None:
@@ -1411,7 +1465,7 @@ class API:
                 object_type=request.query.get("type", ""),
             )
             return web.Response(text=canonical(result), content_type="application/json")
-        key = parts[3]
+        key = resolve_identifier(self.runtime.state, kind, parts[3])
         scope = ""
         if kind in {ObjectKind.CATALOG, ObjectKind.DEFINITION, ObjectKind.CATALOG_ENTRY}:
             try:

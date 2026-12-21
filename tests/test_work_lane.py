@@ -466,6 +466,7 @@ def test_registered_operations_have_a_closed_classification():
         "manual_restart_preview",
         "registry_metadata_save",
         "registry_object_save",
+        "registry_identity_save",
         "catalog_rows_save",
         "catalog_class_save",
         "service_claim",

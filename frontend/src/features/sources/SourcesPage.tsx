@@ -160,7 +160,7 @@ function Collection({ name, idKey, singular, make, render, subtitle, usage, onMo
           <div className="flex flex-col gap-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">{str(current.display_name) || str(current[idKey]) || uiText("features.sources.SourcesPage.neu_391955")}</h2>
-              <ObjectActions key={`${name}:${str(current[idKey])}`} collection={name} idKey={idKey} value={current} editing={false} onEdit={beginEdit} />
+              <ObjectActions key={`${name}:${str(current[idKey])}`} collection={name} idKey={idKey} value={current} editing={false} onEdit={beginEdit} identity={rowsMode && name !== 'catalogs'} />
               {onEntity && (name === 'bindings' ? str(asObject(current.adapter).kind).startsWith('ha_') : asArray(config.bindings).filter(isObject).some(row => row.source_id === current.source_id && str(asObject(row.adapter).kind).startsWith('ha_'))) && <Button onClick={() => onEntity(name === 'bindings' ? str(current.source_id) : str(current[idKey]), name === 'bindings' ? str(current.binding_id) : undefined)}>{uiText('b22.entity.change')}</Button>}
               {onMove && <Button size="sm" onClick={() => onMove(str(current[idKey]))}>{uiText('alpha7.move.action')}</Button>}
             </div>

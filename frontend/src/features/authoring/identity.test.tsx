@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { identityEffects } from './identity';
@@ -29,7 +29,7 @@ it('lists what follows from a new Kennung and detects collisions without touchin
   expect(config).toEqual(before);
 });
 
-it('explains the follow-up list at the field, offers abort and sends nothing to the server', async () => {
+it('explains the follow-up list at the field and allows abort without a write', async () => {
   const fake = installFakeApi({ revisions: [{ revision: 1, checksum: 'synthetic', config, created_at: '2032-04-05T12:00:00Z' }] });
   const user = userEvent.setup();
   let closed = 0;
@@ -43,10 +43,37 @@ it('explains the follow-up list at the field, offers abort and sends nothing to 
   expect(await within(dialog).findByText(/Raum zwei/)).toBeVisible();
   expect(within(dialog).getByText(/Home-Assistant-Entität bleibt unter der alten Kennung/)).toBeVisible();
   expect(within(dialog).getByText('Im Änderungsprotokoll steht: room.one → room.new.')).toBeVisible();
-  const apply = within(dialog).getByRole('button', { name: 'Kennung ändern' });
-  expect(apply).toBeDisabled();
-  expect(apply).toHaveAccessibleDescription(/Paket 2/);
   await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
   expect(closed).toBe(1);
   expect(fake.calls.filter(call => call.method !== 'GET')).toEqual([]);
+});
+
+it('saves only after the server preview and shows the saved identifier when reopened', async () => {
+  const fake = installFakeApi({ revisions: [{ revision: 1, checksum: 'synthetic', config, created_at: '2032-04-05T12:00:00Z' }] });
+  let identifier = 'room.one';
+  fake.routes.push(
+    { match: /\/identity$/, method: 'GET', respond: () => Response.json({ identifier }) },
+    { match: /\/identity\/preview$/, method: 'POST', respond: (_path, body) => Response.json({ preview_id: 'preview', old: identifier, new: body.identifier, users: ['Raum zwei'], keeps_projection: true }) },
+    { match: /\/identity\/save$/, method: 'POST', respond: (_path, body) => {
+      expect(body.preview_id).toBe('preview');
+      expect(body.request_id).toMatch(/^[a-f0-9-]{36}$/);
+      identifier = 'room.new';
+      return Response.json({ identifier });
+    } },
+  );
+  const user = userEvent.setup();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const element = (open: boolean) => <QueryClientProvider client={client}><IdentityDialog open={open} onClose={() => view.rerender(element(false))} collection="contracts" idKey="contract_id" id="room.one" /></QueryClientProvider>;
+  const view = render(element(true));
+  const dialog = await screen.findByRole('dialog', { name: 'Kennung ändern' });
+  await user.type(within(dialog).getByRole('textbox', { name: /^Neue Kennung/ }), 'room.new');
+  await user.click(within(dialog).getByRole('button', { name: 'Folgen prüfen' }));
+  const confirm = await within(dialog).findByRole('button', { name: 'Kennung ändern' });
+  expect(identifier).toBe('room.one');
+  await user.click(confirm);
+  await waitFor(() => expect(dialog).not.toBeVisible());
+  view.rerender(element(true));
+  expect(identifier).toBe('room.new');
+  await user.type(screen.getByRole('textbox', { name: /^Neue Kennung/ }), 'room.next');
+  expect(await screen.findByText('Im Änderungsprotokoll steht: room.new → room.next.')).toBeVisible();
 });
