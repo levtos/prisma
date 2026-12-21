@@ -124,6 +124,7 @@ async function request(path: string, options: RequestOptions, reserved = false):
         method,
         headers: {
           'X-Authoring-Protocol': '2',
+          ...(path.startsWith('management/extensions/v1/') ? { 'X-Prisma-Features': 'extensions.v1' } : {}),
           Prefer: 'respond-async',
           ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
           ...(options.interactive ? { 'X-Wuschel-Interactive': '1' } : {}),

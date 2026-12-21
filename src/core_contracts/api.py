@@ -202,6 +202,23 @@ class API:
                 )
                 if job_poll and role != "admin" and not self.auth_limiter.allow(auth_key):
                     raise web.HTTPTooManyRequests()
+                if (
+                    not role
+                    and request.method == "POST"
+                    and request.path.startswith("/api/v1/management/extensions/v1/")
+                ):
+                    header = request.headers.get("Authorization", "")
+                    if header.startswith("Bearer ") and len(header) == 50:
+                        key_hash = checksum(header[7:])
+                        for kind in ("cli", "mcp"):
+                            entry = self.runtime.state.peek("extension_policy", kind)
+                            if (
+                                entry
+                                and entry["mode"] != "off"
+                                and secrets.compare_digest(entry["fingerprint"], key_hash)
+                            ):
+                                request["extension_actor"] = kind + ":" + checksum(key_hash)
+                                role = "extension"
                 if not role:
                     raise web.HTTPUnauthorized()
             limiter = self.job_poll_limiter if job_poll and role == "admin" else self.limiter
@@ -231,7 +248,7 @@ class API:
             if not self.installation_id and role != "health" and not (setup_path or static_path):
                 raise web.HTTPServiceUnavailable()
             if request.method not in {"GET", "HEAD"} and request.path != "/api/v1/commands":
-                if role != "admin":
+                if role not in ("admin", "extension"):
                     raise web.HTTPForbidden()
                 # Ingress does not expose bearer credentials to JS; reject cross-origin writes.
                 if ingress and request.headers.get("Sec-Fetch-Site") == "cross-site":
@@ -604,6 +621,47 @@ class API:
 
     async def dispatch(self, request: web.Request) -> web.StreamResponse:
         path, method = request.match_info["path"], request.method
+        if path.startswith("management/extensions/v1/") and method == "POST":
+            from .blueprint_changes import HUMAN, execute
+
+            actor = request.get("extension_actor")
+            if request["actor"]["kind"] == "ingress" and request["role"] == "admin":
+                actor = HUMAN
+            if not actor:
+                raise web.HTTPForbidden()
+            if (
+                request.headers.get("X-Authoring-Protocol") != "2"
+                or request.headers.get("X-Prisma-Features") != "extensions.v1"
+            ):
+                raise web.HTTPPreconditionRequired()
+            if request.content_type != "application/json":
+                raise web.HTTPUnsupportedMediaType()
+            try:
+                extension_result = await execute(
+                    self.runtime,
+                    path.removeprefix("management/extensions/v1/"),
+                    await self.object_body(request),
+                    actor,
+                )
+            except (TypeError, KeyError, ValueError, RecursionError, OverflowError) as error:
+                code = (
+                    str(error)
+                    if type(error) is ValueError and re.fullmatch("[a-z_]{1,60}", str(error))
+                    else "invalid_definition"
+                )
+                status = (
+                    403
+                    if code == "access_denied"
+                    else 409
+                    if code.endswith(("_expired", "_conflict"))
+                    else 422
+                )
+                return web.json_response({"verdict": "failed", "error": code}, status=status)
+            return web.Response(
+                text=canonical(extension_result),
+                content_type="application/json",
+                headers={"Cache-Control": "no-store"},
+            )
         self.authorize(request, path, method)
         runtime = self.runtime
         if path.startswith("registry/objects/") and method == "GET":
