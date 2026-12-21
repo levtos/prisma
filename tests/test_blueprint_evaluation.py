@@ -70,6 +70,31 @@ async def test_switch_and_restore_keep_absolute_due(runtime, config):
         await restarted.stop()
 
 
+async def test_shorter_and_longer_ttl_reassess_the_original_measurement(runtime, config):
+    from core_contracts.registry import storage_document
+
+    await installed(runtime, config)
+    initial = dict(slot(runtime))
+    runtime.clock.advance(30)
+    for seconds in (10, 60):
+        document = storage_document(runtime.config)
+        source = next(s for s in document["sources"] if s["source_id"] == "source.end")
+        source["freshness"] = {
+            "mode": "periodic_ttl",
+            "interval_s": seconds,
+            "future_tolerance_s": 1,
+        }
+        await activate(runtime, document)
+        current = slot(runtime)
+        if seconds == 10:
+            assert current["value"] is None and current["since"] is None
+        else:
+            assert current["measured_at"] == initial["measured_at"]
+            assert current["value"] == 13 and current["since"] == "2026-01-01T12:00:30Z"
+            assert current["deadline"] == initial["deadline"]
+            assert current["valid_until"] == "2026-01-01T12:01:00.000001Z"
+
+
 def test_expiry_gap_and_independent_slot_compatibility():
     program = compile_blueprint(SOURCE)
     observed = instant("2026-01-01T12:00:00Z")

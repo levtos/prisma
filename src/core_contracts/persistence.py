@@ -648,7 +648,9 @@ class Store(Protocol):
     async def replay_page(
         self, owner: str, since: datetime, after: int, through: int
     ) -> list[dict[str, Any]]: ...
-    async def replay_evidence(self, keys: list[str]) -> dict[str, dict[str, Any]]: ...
+    async def replay_evidence(
+        self, keys: list[str], *, contracts: bool = False
+    ) -> dict[str, dict[str, Any]]: ...
     async def work_plan(self, kind: str, key: str, owner: str) -> dict[str, Any] | None: ...
     async def work_title_progress(self, key: str, owner: str) -> dict[str, Any] | None: ...
     async def rows(
@@ -1423,11 +1425,14 @@ class PostgresStore:
         )
         return [json.loads(row["payload"]) for row in rows]
 
-    async def replay_evidence(self, keys: list[str]) -> dict[str, dict[str, Any]]:
+    async def replay_evidence(
+        self, keys: list[str], *, contracts: bool = False
+    ) -> dict[str, dict[str, Any]]:
         if self.pool is None:
             raise PersistenceUnavailable("persistence_unavailable")
+        table = "contract_state_history" if contracts else "source_observation_history"
         rows = await self.pool.fetch(
-            "SELECT key,payload FROM source_observation_history WHERE key=ANY($1::text[])", keys
+            f"SELECT key,payload FROM {table} WHERE key=ANY($1::text[])", keys
         )
         return {row["key"]: json.loads(row["payload"]) for row in rows}
 
@@ -1835,9 +1840,13 @@ class MemoryStore:
 
         return copy.deepcopy(nsmallest(256, rows, key=lambda row: row["publication_seq"]))
 
-    async def replay_evidence(self, keys: list[str]) -> dict[str, dict[str, Any]]:
+    async def replay_evidence(
+        self, keys: list[str], *, contracts: bool = False
+    ) -> dict[str, dict[str, Any]]:
         await self.probe()
-        raw = self.state.tables["source_observation_history"]
+        raw = self.state.tables[
+            "contract_state_history" if contracts else "source_observation_history"
+        ]
         return {key: copy.deepcopy(raw[key]) for key in keys if key in raw}
 
     async def observation_history_keys(self, keys: list[str]) -> set[str]:

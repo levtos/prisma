@@ -2021,6 +2021,7 @@ class Runtime:
             for key in removed:
                 del current_contracts[key]
         self.evaluation_copies = {"nodes": 0, "latches": 0}
+        chain_ends: dict[str, float] = {}
         for contract in selected:
             key = contract.contract_id
             lifecycle = state.peek("contract_lifecycle", key)
@@ -2051,9 +2052,20 @@ class Runtime:
                 contract_origin = "input"
             original_node = state.peek("node_state", key)
             blueprint = contract.type_id.startswith("blueprint.")
-            anchor = (
-                (original_node or {}).get("rules", {}).get("blueprint", {}) if blueprint else {}
-            )
+            replay_inputs: dict[str, Any] = {}
+            if blueprint:
+                # A child inherits the earliest parent end. Independent roots
+                # each start their own small-class budget.
+                end = self.clock.monotonic() + 3
+                for port in contract.inputs:
+                    ref, field = self._resolve(port.ref, config)
+                    context = inputs[port.name].replay_context(port.ref)
+                    if field is not None:
+                        end = min(end, chain_ends.get(ref, end))
+                        if parent := state.peek("contract_state_current", ref):
+                            context.update(parent=f"{parent['publication_seq']}:{ref}", field=field)
+                    replay_inputs[port.name] = context
+                chain_ends[key] = end
             node = original_node
             case = start_case(
                 ever_active=bool(lifecycle and lifecycle.get("ever_active")),
@@ -2085,6 +2097,9 @@ class Runtime:
                             ]
                         )
                     node["input_lineage"] = lineage
+            anchor = (
+                node.get("rules", {}).get("blueprint", {}).get("slots", {}) if blueprint else {}
+            )
             owner = Owner(Changes(), "node_state", key)
             node = (
                 RowDict(node, owner)
@@ -2114,6 +2129,7 @@ class Runtime:
                                 "event": input_event,
                                 "registry": config,
                                 "evidence_lookup": observations.evidence,
+                                "group_end": chain_ends.get(key),
                             }
                             if isinstance(declaration.evaluate, Producer)
                             else {}
@@ -2237,15 +2253,11 @@ class Runtime:
                             "event": input_event.reference if triggered and input_event else None,
                             "generation": binding.get("generation"),
                             "origin": contract_origin,
+                            "at": node.get("rules", {}).get("blueprint", {}).get("evaluated_at"),
                             "previous": (previous_envelope or {}).get("publication_seq"),
                             "lineage": node.get("input_lineage", {}),
-                            "start": anchor.get(
-                                "slots", (original_node or {}).get("slot_candidates", {})
-                            ),
-                            "inputs": {
-                                port.name: inputs[port.name].replay_context(port.ref)
-                                for port in contract.inputs
-                            },
+                            "start": anchor,
+                            "inputs": replay_inputs,
                         },
                     }
                 state.tables["contract_state_history"][f"{seq}:{key}"] = history_row

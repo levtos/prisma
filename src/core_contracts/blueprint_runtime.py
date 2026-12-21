@@ -119,7 +119,7 @@ def advance_slots(
 def compute(ev: Any) -> dict[str, FieldValue]:
     program = compile_blueprint(ev.definition.blueprint)
     spec = program.spec
-    inputs = {k: v.value for k, v in ev.inputs.items() if v.fresh_evidence(ev.now)}
+    inputs = {k: wire(v.value) for k, v in ev.inputs.items() if v.fresh_evidence(ev.now)}
     try:
         answer = program.evaluate(inputs, ev.parameters, ev.now)
     except ValueError:
@@ -148,6 +148,7 @@ def compute(ev: Any) -> dict[str, FieldValue]:
         node.setdefault("clock_due", []).extend(sorted(deadlines))
         node["rules"]["blueprint"] = {
             "version": spec.version,
+            "evaluated_at": wire(ev.now),
             "inputs": inputs,
             "previous": {
                 k: v["previous"]

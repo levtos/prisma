@@ -642,7 +642,7 @@ class EvaluationGroup:
             ctx.state.publication_seq,
             ctx.state.epoch_id,
             ctx.event.reference if ctx.event else None,
-            ctx.clock.monotonic() + 3,
+            ctx.group_end if ctx.group_end is not None else ctx.clock.monotonic() + 3,
         )
 
     def validate(self, ctx: Context, values: dict[str, FieldValue], expected: set[str]) -> None:

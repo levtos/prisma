@@ -3,7 +3,7 @@
 from copy import deepcopy
 
 from core_contracts.blueprint_changes import HUMAN, execute
-from tests.test_blueprint import SOURCE
+from tests.test_blueprint import SOURCE, commit
 from tests.test_blueprint_evaluation import END, KEY, event, installed
 
 
@@ -39,6 +39,35 @@ async def test_multiple_pages_have_a_fixed_upper_bound_and_no_effects(runtime, c
     assert [s["before"]["phase"] for s in result["samples"]] == [13, 7] * 4
     assert runtime.state.publication_seq == result["through"] == prefix
     assert not runtime.state.tables["extension_probe"]
+
+
+async def test_linked_inputs_share_end_and_replay_the_published_field(runtime, config, monkeypatch):
+    from core_contracts.declarative import EvaluationGroup
+
+    binding = await installed(runtime, config)
+    child = {
+        "contract_id": "demo.child",
+        "inputs": {"start": "source.start", "end": KEY + ".next_change"},
+    }
+    plan = await execute(runtime, "preview", {"source": SOURCE, "bindings": [child]}, HUMAN)
+    await execute(runtime, "activate", commit(plan), HUMAN)
+    ends = {}
+    original = EvaluationGroup.validate
+
+    def record(group, ctx, values, expected):
+        ends[group.owner] = group.end
+        original(group, ctx, values, expected)
+        if group.owner == KEY:
+            runtime.clock.advance(0.1)
+
+    monkeypatch.setattr(EvaluationGroup, "validate", record)
+    await runtime.submit("observation", event(runtime, "end", "2026-01-03T00:00:00Z", 5))
+    assert ends[KEY] == ends["demo.child"]
+    result = await execute(
+        runtime, "replay", {"source": SOURCE, "bindings": [child, binding]}, HUMAN
+    )
+    history = result["comparison"]["demo.child"]["history"]
+    assert history["complete"] and history["compared"] == 2 and history["changed"] == 0
 
 
 async def test_overflow_is_visible_even_with_comparable_rows(runtime, config):

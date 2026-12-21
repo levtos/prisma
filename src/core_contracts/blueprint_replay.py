@@ -110,10 +110,10 @@ class Comparison:
                 }
             )
 
-    def compare(self, rows: list[Data], raw: Data) -> None:
+    def compare(self, rows: list[Data], raw: Data, parents: Data) -> None:
         for row in rows:
-            at = instant(row["computed_at"])
             context = row.get("evaluation")
+            at = instant((context or {}).get("at") or row["computed_at"])
             if self.last and self.last > at:
                 self.gap("clock_reversal", at, self.last)
             self.first = self.first or at
@@ -139,6 +139,17 @@ class Comparison:
                 if port["status"] != "valid":
                     continue
                 evidence = port["evidence"]
+                if "parent" in port:
+                    parent = parents.get(port["parent"], {}).get("fields", {}).get(port["field"])
+                    if (
+                        not parent
+                        or parent["status"] != "valid"
+                        or parent["evidence"] != evidence
+                        or any(ref not in raw for ref in evidence)
+                    ):
+                        break
+                    values[port["ref"]] = parent["value"]
+                    continue
                 if len(evidence) != 1 or evidence[0] not in raw:
                     break
                 obs = Observation.model_validate(raw[evidence[0]])
@@ -211,7 +222,16 @@ async def replay(
             for key in value["evidence"]
         )
         raw = await runtime.store.replay_evidence(sorted(keys))
-        await asyncio.to_thread(result.compare, rows, raw)
+        parents = {
+            port["parent"]
+            for row in rows
+            for port in row.get("evaluation", {}).get("inputs", {}).values()
+            if "parent" in port
+        }
+        published = (
+            await runtime.store.replay_evidence(sorted(parents), contracts=True) if parents else {}
+        )
+        await asyncio.to_thread(result.compare, rows, raw, published)
         cursor = rows[-1]["publication_seq"]
         if len(rows) < 256:
             break
