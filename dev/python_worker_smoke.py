@@ -75,7 +75,10 @@ DELEGATED = """
 set -eu
 own=/sys/fs/cgroup/delegated
 mkdir "$own"
-for pid in $(cat /sys/fs/cgroup/cgroup.procs); do echo "$pid" > "$own/cgroup.procs"; done
+# The reading process itself is listed too and has already ended.
+for pid in $(cat /sys/fs/cgroup/cgroup.procs); do
+  echo "$pid" > "$own/cgroup.procs" || true
+done
 echo "+cpu +memory +pids" > /sys/fs/cgroup/cgroup.subtree_control
 chown 10002 "$own" "$own/cgroup.procs" "$own/cgroup.subtree_control"
 exec "$0"

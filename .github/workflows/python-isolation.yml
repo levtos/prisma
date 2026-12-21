@@ -80,6 +80,7 @@ jobs:
       - name: Guard, level and calculation in the finished image
         run: uv run --frozen python dev/python_worker_smoke.py prisma:isolation
       - name: Admission of every library in the finished image
+        if: ${{ !cancelled() }}
         env:
           REPEAT: ${{ inputs.repeat || '1' }}
         run: |
