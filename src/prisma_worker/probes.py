@@ -378,7 +378,9 @@ def establish(
             attempts.append({"level": level, "reason": "proven"})
             return Report(level, "proven", profile, results, attempts), supervisor
         failed = next(name for name, passed in results.items() if not passed)
-        attempts.append({"level": level, "reason": "probe_failed", "probe": failed})
+        # Error numbers, limits and measurements of a built-in text, never household data.
+        finding = {"probe": failed, "finding": probes.details.get(failed)}
+        attempts.append({"level": level, "reason": "probe_failed", **finding})
         last = results
         try:
             supervisor.close()

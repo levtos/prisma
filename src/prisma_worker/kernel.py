@@ -67,7 +67,8 @@ def _libc() -> ctypes.CDLL:
 
 def _call(name: str, *arguments: int) -> int:
     function = getattr(_libc(), name)
-    function.restype = ctypes.c_long
+    # prctl returns an int: read as a long, its -1 would look like a success.
+    function.restype = ctypes.c_long if name == "syscall" else ctypes.c_int
     result = int(function(*(ctypes.c_ulong(argument) for argument in arguments)))
     if result < 0:
         code = ctypes.get_errno()

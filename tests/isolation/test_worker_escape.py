@@ -40,7 +40,7 @@ WITHOUT = frozenset({"cgroup"}) if EXPECTED == "basic" else frozenset()
 @pytest.fixture(scope="module")
 def established():
     report, running = probes.establish(self_check(), without=WITHOUT)
-    assert running is not None, report.public()
+    assert running is not None, json.dumps(report.public())
     yield report, running
     running.close()
 

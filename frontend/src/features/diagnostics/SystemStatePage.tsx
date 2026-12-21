@@ -9,6 +9,7 @@ import { formatNumber, formatTime } from '@/lib/format';
 import { connectionLabel } from '@/lib/status';
 import { ProjectionControl } from '@/features/admin/ProjectionControl';
 import { InlineHelp } from '@/components/ui/inline-help';
+import { PythonProtection } from './PythonProtection';
 
 const measurement = (value: number | null | undefined) => value == null ? t('b26.system.unmeasured') : `${formatNumber(value)} ms`;
 const name = (kind: string, key: string) => hasTranslation(`b26.system.${kind}.${key}`) ? t(`b26.system.${kind}.${key}`) : key;
@@ -34,7 +35,7 @@ export default function SystemStatePage() {
         <ProjectionControl paused={state.projection_paused} disabled={query.isError || query.isFetching} onChanged={() => { void query.refetch(); }} />
       </div></Panel>
       {probe && <Panel><PanelHeader title={t('isolation.title')} /><div className="space-y-3 p-4">
-        <p>{t('isolation.notice')}</p>
+        <PythonProtection worker={state.python_worker} />
         <KeyValue items={[
           { label: t('isolation.arch'), value: probe.architecture ?? t('b26.system.unknown') },
           { label: t('isolation.kernel'), value: probe.kernel ?? t('b26.system.unknown') },
