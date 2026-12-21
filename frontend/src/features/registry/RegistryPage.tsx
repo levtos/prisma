@@ -12,7 +12,6 @@ import { Empty, Notice, PageHeader, Panel, Spinner } from '@/components/ui/layou
 import { CreateDraftDialog } from '@/features/authoring/CreateDraftDialog';
 import { draftLabel } from '@/features/authoring/DraftBar';
 import { downloadDraft, downloadText, exportRegistry } from '@/features/authoring/importExport';
-import { changedPaths } from '@/features/authoring/locate';
 import { useWorkingDocument } from '@/features/authoring/WorkingDocument';
 import { describeError } from '@/lib/api';
 import { formatTime } from '@/lib/format';
@@ -22,6 +21,7 @@ import { useLive } from '@/lib/live-context';
 import { fetchDraft, useActiveRevision, useDraftMutations, useDrafts, useHistory, useObjectStorage, useRevisions } from '@/lib/queries';
 import type { Draft, DraftSummary, RevisionRow } from '@/lib/types';
 import { RollbackDialog } from './ActivationDialogs';
+import { Comparison } from './Comparison';
 
 function DraftsTab() {
   const templatesOnly = useObjectStorage();
@@ -83,6 +83,7 @@ function DraftsTab() {
   return (
     <>
     <PageHeader title={uiText(templatesOnly ? 'b38.drafts.templates' : 'alpha7.nav.drafts')} description={uiText('alpha9.pages.drafts')} actions={<Button variant="primary" disabled={openCount >= 100} disabledReason={uiText('alpha7.import.limit')} onClick={() => setCreating(true)}><FilePlus2 size={15} />{uiText(templatesOnly ? 'b38.drafts.newTemplateDraft' : 'features.registry.RegistryPage.neuer_draft_610fb2')}</Button>} />
+    <p className="mb-3 text-sm text-muted">{uiText('diff.drafts.hint')}</p>
     <div className="flex flex-wrap gap-2"><Button aria-pressed={!completed} onClick={() => setCompleted(false)}>{uiText('beta3.6bdbd1fb5da3')}</Button><Button aria-pressed={completed} onClick={() => setCompleted(true)}>{uiText('beta3.467e01ba533e')}</Button>{!completed && <Button aria-pressed={staleOnly} onClick={() => setStaleOnly(!staleOnly)}>{staleOnly ? uiText('beta3.fe1a5c4bbaa7') : uiText('beta3.d9075b29ee27')}</Button>}</div>
     {!completed && <Button disabled={!obsolete.length || cleaning} onClick={() => setCleanup(obsolete)}><Trash2 size={15} />{uiText('b26.drafts.cleanup')}</Button>}
     <ConfirmDialog open={cleanup !== null} onOpenChange={open => !open && !cleaning && setCleanup(null)} title={uiText('b26.drafts.cleanup')} description={uiText('b26.drafts.preview')} confirmLabel={uiText("features.registry.RegistryPage.endgultig_loschen_6c1fd3")} tone="danger" busy={cleaning} onConfirm={async () => {
@@ -187,7 +188,7 @@ function RevisionsTab() {
     <>{header}
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted">{uiText("features.registry.RegistryPage.revisionen_sind_unveranderlich_aktivierung_und_r_45199a")}</p>
+        <p className="text-sm text-muted">{uiText('diff.drafts.page', { intro: uiText("features.registry.RegistryPage.revisionen_sind_unveranderlich_aktivierung_und_r_45199a"), hint: uiText('diff.versions.hint') })}</p>
         <div className="space-y-1"><Button disabled={selected.length !== 2} onClick={() => setComparing(true)}><GitCompare size={14} /> {uiText("features.registry.RegistryPage.zwei_revisionen_vergleichen_ebd968")}{selected.length}/2)</Button>{selected.length !== 2 && <p className="text-xs text-muted">{uiText('alpha7.versions.selectTwo')}</p>}</div>
       </div>
       {!activeKnown && rows.length > 0 && <p role="status" className="text-sm text-muted">{uiText(active.isError ? 'alpha7.versions.activeFailed' : 'alpha7.versions.activePending')}</p>}
@@ -237,16 +238,7 @@ function RevisionsTab() {
       {copyOf && <CreateDraftDialog open onOpenChange={(o) => !o && setCopyOf(null)} copyOf={{ config: copyOf.config, name: uiText('alpha7.versions.name', { n: copyOf.revision }) }} onCreated={(d) => navigate(`/changes/drafts/${encodeURIComponent(d.draft_id)}`)} />}
       {comparing && pair && (
         <Dialog open onOpenChange={(o) => !o && setComparing(false)} size="lg" title={uiText("features.registry.RegistryPage.revision_v0_v1_1a2b5a", { v0: (pair[0]!.revision), v1: (pair[1]!.revision) })} description={uiText("features.registry.RegistryPage.strukturelle_differenz_der_konfigurationsdokumen_aee6e2")}>
-          {(() => {
-            const paths = changedPaths(pair[0]!.config, pair[1]!.config);
-            return paths.length === 0 ? (
-              <Notice tone="info" title={uiText("features.registry.RegistryPage.inhaltlich_identisch_8109af")} />
-            ) : (
-              <ul className="mono max-h-[55vh] overflow-auto text-xs">
-                {paths.map((p) => <li key={p} className="border-b border-line/60 py-1">{p}</li>)}
-              </ul>
-            );
-          })()}
+          <Comparison before={pair[0]!.config} after={pair[1]!.config} />
         </Dialog>
       )}
       <Dialog open={selecting} onOpenChange={setSelecting} title={uiText('alpha9.actions.compare')} description={uiText('alpha7.versions.selectTwo')} footer={<Button variant="primary" disabled={selected.length !== 2} onClick={() => { setSelecting(false); setComparing(true); }}>{uiText('alpha9.actions.compare')}</Button>}>

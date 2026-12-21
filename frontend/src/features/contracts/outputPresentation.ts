@@ -9,6 +9,12 @@ const SLEEP_GROUPS = [
   { key: 'wake', fields: ['wake_next_wake_start', 'next_wake_start', 'wake_window_start', 'window_start', 'wake_window_end', 'window_end', 'wake_plan_date', 'plan_date', 'wake_status', 'status', 'wake_decision', 'decision', 'wake_minimum_sleep_applied', 'minimum_sleep_applied'] },
   { key: 'episode', fields: ['episode_active', 'episode_started_at', 'entry_origin', 'last_action_origin', 'sleep_started_at', 'deadline_at', 'episode_id'] },
 ];
+/** The values that answer "what was it and why": shown first in the history, more on request (#294 U3). */
+export function coreFields(typeId: string, names: string[]): string[] {
+  const wanted = ['sleep.flow', 'sleep.state_view', 'wake.plan_view'].includes(typeId) ? ['value', 'next_wake_start', 'wake_next_wake_start'] : ['value'];
+  const core = names.filter(name => wanted.includes(name));
+  return core.length ? core : names.slice(0, 1);
+}
 export const technicalValue = (name: string, field?: FieldValue) => name === 'episode_id' || typeof field?.value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(field.value);
 export function outputFields(typeId: string, fields: Record<string, FieldSchema>): Record<string, FieldSchema> {
   if (!['sleep.flow', 'sleep.state_view', 'wake.plan_view'].includes(typeId)) return fields;
