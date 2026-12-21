@@ -1,12 +1,13 @@
 """One declarative rule per output, one shared computation per evaluation."""
 
+from datetime import datetime
 from typing import Any
 
 from . import declarative_models as dm
 from . import slots
-from .model import canonical
+from .model import canonical, checksum
 from .quality import FieldValue, ReasonCode, derive, unknown
-from .rules.blueprint import Data, Port, Program, compile_blueprint
+from .rules.blueprint import Data, Port, Program, compile_blueprint, instant, wire
 from .schema import FieldSchema
 
 
@@ -69,29 +70,92 @@ def check(
     return spec.output_schema.fields[rule.field]
 
 
+def advance_slots(
+    program: Program,
+    settings: Data,
+    lineage: Data,
+    previous: Data,
+    inputs: Data,
+    answer: Data,
+    now: datetime,
+    measured_at: datetime | None,
+    generation: int,
+    valid_until: datetime | None = None,
+) -> Data:
+    """The owning node supplies the stable contract identity. No snapshot resurrection."""
+    spec = program.spec
+    result: Data = {}
+    for step in spec.state:
+        key = canonical([spec.id, step, None])  # use, named step, optional member
+        semantic = checksum([lineage, program.meaning(step, settings)])
+        old = previous.get(key, {})
+        if old.get("schema") != spec.interface or old.get("semantic") != semantic:
+            old = {}
+        complete = inputs.keys() == spec.inputs.keys()
+        if complete and old.get("interval") != checksum(inputs):
+            old = {}
+        if (expiry := old.get("valid_until")) and instant(expiry) <= now:
+            old = {**old, "since": None, "value": None}
+        valid = answer["status"] == "valid"
+        deadline = answer.get("next_due")
+        if not complete and (pending := old.get("deadline")) and instant(pending) > now:
+            deadline = pending
+        since = old.get("since") if valid and old.get("value") == answer[step] else None
+        result[key] = {
+            "schema": spec.interface,
+            "semantic": semantic,
+            "generation": generation,
+            "valid_until": wire(valid_until),
+            "measured_at": wire(measured_at) if complete else old.get("measured_at"),
+            "interval": checksum(inputs) if complete else old.get("interval"),
+            "since": (since or wire(now)) if valid else None,
+            "deadline": deadline,
+            "value": answer[step] if valid else None,
+            "previous": old.get("value"),
+        }
+    return result
+
+
 def compute(ev: Any) -> dict[str, FieldValue]:
     program = compile_blueprint(ev.definition.blueprint)
     spec = program.spec
-    inputs = {k: v.value for k, v in ev.inputs.items() if v.status == "valid" and v.usable(ev.now)}
+    inputs = {k: v.value for k, v in ev.inputs.items() if v.fresh_evidence(ev.now)}
     try:
         answer = program.evaluate(inputs, ev.parameters, ev.now)
     except ValueError:
         answer = {"status": "unknown", "reason": "evaluation_error", "next_due": None}
     if ev.context:
-        node = ev.context.node
-        if answer.get("next_due"):
-            node.setdefault("clock_due", []).append(answer["next_due"])
+        ctx = ev.context
+        node = ctx.node
         previous = node.setdefault("rules", {}).get("blueprint", {})
-        if previous.get("inputs") != inputs and len(inputs) == len(spec.inputs):
-            previous = {}
-        remembered = previous.get("state", {})
+        binding = ctx.state.peek("extension_binding", ctx.contract.contract_id) or {}
+        measured = min((v.measured_at for v in ev.inputs.values() if v.measured_at), default=None)
+        memory = advance_slots(
+            program,
+            ev.parameters,
+            node.get("input_lineage", {}),
+            previous.get("slots", {}),
+            inputs,
+            answer,
+            ev.now,
+            measured,
+            binding.get("generation", ctx.state.active_revision),
+            min((v.valid_until for v in ev.inputs.values() if v.valid_until), default=None),
+        )
+        deadlines = {slot["deadline"] for slot in memory.values() if slot["deadline"]}
+        if answer.get("next_due"):
+            deadlines.add(answer["next_due"])
+        node.setdefault("clock_due", []).extend(sorted(deadlines))
         node["rules"]["blueprint"] = {
             "version": spec.version,
-            "inputs": inputs if len(inputs) == len(spec.inputs) else previous.get("inputs", {}),
-            "previous": remembered,
-            "state": {k: answer[k] for k in spec.state}
-            if answer["status"] == "valid"
-            else remembered,
+            "inputs": inputs,
+            "previous": {
+                k: v["previous"]
+                for k, v in zip(spec.state, memory.values(), strict=True)
+                if v["previous"] is not None
+            },
+            "state": {k: answer[k] for k in spec.state} if answer["status"] == "valid" else {},
+            "slots": memory,
             "result": answer,
         }
     if answer["status"] != "valid":

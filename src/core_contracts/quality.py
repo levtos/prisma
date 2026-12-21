@@ -145,6 +145,10 @@ class FieldValue(Model):
             raise ValueError("positive_determination_required")
         return self
 
+    def fresh_evidence(self, now: datetime) -> bool:
+        """A blueprint requires a current observation, never a held substitute."""
+        return self.status == "valid" and self.usable(now)
+
     def usable(self, now: datetime) -> bool:
         return (
             (self.valid_from is None or self.valid_from <= now)

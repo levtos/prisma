@@ -354,6 +354,28 @@ class Program:
         except (ArithmeticError, KeyError, TypeError) as exc:
             raise ValueError("evaluation_error") from exc
 
+    def meaning(self, name: str, settings: Data) -> Data:
+        """Only the transitive computation of this slot can invalidate it."""
+        memory = self.spec.state[name]
+        needed = {memory.write_on_valid}
+        if self.spec.schedule.next:
+            needed.add(self.spec.schedule.next)
+        for guard, _ in self.guards:
+            needed.update(refs(guard))
+        for key in reversed(self.steps):
+            if key in needed:
+                needed.update(refs(self.steps[key]))
+        return {
+            "memory": memory.model_dump(),
+            "steps": {k: v.expr for k, v in self.spec.compute.steps.items() if k in needed},
+            "guards": [g.model_dump() for g in self.spec.compute.guards],
+            "schedule": self.spec.schedule.model_dump(),
+            "settings": {k: v for k, v in settings.items() if k in needed},
+            "inputs": {
+                k: v.model_dump(exclude={"label", "help"}) for k, v in self.spec.inputs.items()
+            },
+        }
+
     def examples(self) -> list[str]:
         b = self.spec
         tests = b.tests

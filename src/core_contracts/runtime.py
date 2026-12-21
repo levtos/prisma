@@ -1877,7 +1877,22 @@ class Runtime:
                     else unknown(ReasonCode.DEPENDENCY_UNAVAILABLE, ref, now)
                 )
             else:
-                result[item.name] = source_value(ref, set())
+                value = source_value(ref, set())
+                if contract.type_id.startswith("blueprint.") and value.status == "valid":
+                    policy = sources[ref].freshness
+                    observed = observations.get(by_source.get(ref, ""))
+                    stamp = value.measured_at
+                    if policy.mode == "liveness_source":
+                        live = observations.get(by_source.get(policy.liveness_source or "", ""))
+                        stamp = live.measurement if live else None
+                    if stamp and policy.interval_s and policy.mode != "event_stateful":
+                        expiry = stamp + timedelta(
+                            seconds=policy.interval_s,
+                            microseconds=0 if observed and observed.manual else 1,
+                        )
+                        if not value.valid_until or expiry < value.valid_until:
+                            value = value.model_copy(update={"valid_until": expiry})
+                result[item.name] = value
         return result
 
     @timed_sync
@@ -2027,7 +2042,29 @@ class Runtime:
                 stale=bool(lifecycle and not lifecycle.get("enabled")),
             )
             if node is None or node.get("fingerprint") != fps[key] or case == "stale":
+                prior = node
                 original_node = node = {"fingerprint": fps[key]}
+                if contract.type_id.startswith("blueprint."):
+                    # Carry only candidates. Each slot must prove compatibility again.
+                    if prior and case != "stale" and "slot_candidates" in prior:
+                        node["rules"] = {"blueprint": {"slots": prior["slot_candidates"]}}
+                    lineage = {}
+                    for port in contract.inputs:
+                        ref, field = self._resolve(port.ref, config)
+                        if field is not None:
+                            lineage[port.name] = fps[ref]
+                            continue
+                        source = structure.sources[ref]
+                        policy = source.freshness
+                        lineage[port.name] = checksum(
+                            [
+                                observation_fingerprints(config, source_id=ref)[ref],
+                                policy.model_dump(exclude={"interval_s"}),
+                                structure.dependencies[source.dependency_id].model_dump(),
+                                fps.get(policy.liveness_source or ""),
+                            ]
+                        )
+                    node["input_lineage"] = lineage
             owner = Owner(Changes(), "node_state", key)
             node = (
                 RowDict(node, owner)
