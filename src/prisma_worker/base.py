@@ -206,6 +206,9 @@ def main() -> None:
                 plain_numba()
             else:
                 importlib.import_module(name)
+        if parallel := sys.modules.get("sklearn.utils.parallel"):
+            # Finds its native libraries through /proc, which no child can read.
+            parallel._get_threadpool_controller()
     except Exception as error:  # any library may fail in any way
         control.send(json.dumps({"failed": stage, "module": name, **_place(error)}).encode())
         return

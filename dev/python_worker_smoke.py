@@ -91,8 +91,10 @@ from pathlib import Path
 folder = Path("/opt/prisma-libraries/tzdata/zoneinfo")
 moments = [datetime(2020, 1, 1, tzinfo=UTC) + timedelta(days=7 * n) for n in range(1000)]
 names = sorted(zoneinfo.available_timezones())
-differing = []
+differing = [name for name in names if name != "localtime" and not (folder / name).is_file()]
 for name in names:
+    if not (folder / name).is_file():
+        continue
     with (folder / name).open("rb") as stream:
         tool = zoneinfo.ZoneInfo.from_file(stream)
     core = zoneinfo.ZoneInfo(name)

@@ -118,7 +118,10 @@ def runtime_paths() -> list[str]:
 
 
 # Shared objects a library may still pull in while the base warms up. No household data.
-NATIVE_PATHS = ("/lib", "/lib64", "/usr/lib", "/usr/lib64", "/usr/local/lib", "/etc/ld.so.cache")
+# ``/proc/self`` is the base itself; the stricter lock of the child takes it away again.
+NATIVE_PATHS = (
+    "/lib", "/lib64", "/usr/lib", "/usr/lib64", "/usr/local/lib", "/etc/ld.so.cache", "/proc/self",
+)  # fmt: skip
 
 
 class Base:

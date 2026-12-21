@@ -43,7 +43,8 @@ _WRITE_FLAGS = (
 )  # access mode, creat, trunc, append, tmpfile
 _CONDITIONAL: dict[int, tuple[Condition, ...]] = {
     1: (("in", 0, (1,)),),  # write: only the reply pipe
-    9: (("clear", 2, (4,)), ("clear", 3, (1,))),  # mmap: no PROT_EXEC, nothing shared
+    # mmap: no PROT_EXEC; shared only for reading a file that is readable anyway
+    9: (("clear", 2, (4,)), ("file_view", 3, (2,))),
     10: (("clear", 2, (4,)),),  # mprotect: no PROT_EXEC
     72: (("in", 1, (1, 2, 3)),),  # fcntl: descriptor flags only
     302: (("zero", 2, ()),),  # prlimit64: read limits, never set them
@@ -145,6 +146,16 @@ def _check(condition: Condition) -> list[tuple[int, int | str, int | str, int]]:
         return checks
     if kind == "clear":
         return [(_LOAD, 0, 0, low), (_ANY_BIT, "deny", 0, values[0])]
+    if kind == "file_view":
+        # Private passes. Shared must be neither anonymous nor writable.
+        protection = 16 + 8 * values[0]
+        return [
+            (_LOAD, 0, 0, low),
+            (_ANY_BIT, 0, 3, 0x01),
+            (_ANY_BIT, "deny", 0, 0x20),
+            (_LOAD, 0, 0, protection),
+            (_ANY_BIT, "deny", 0, 0x02),
+        ]
     # A pointer has to be zero in both halves.
     return [
         (_LOAD, 0, 0, low),

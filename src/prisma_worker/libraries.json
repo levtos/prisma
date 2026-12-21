@@ -302,8 +302,11 @@
       "decision": "admitted",
       "modules": [
         "astropy",
+        "astropy.table",
         "astropy.time",
-        "astropy.utils"
+        "astropy.units",
+        "astropy.utils",
+        "astropy.utils.iers"
       ],
       "classes": [
         "small",
@@ -842,8 +845,7 @@
       "classes": [
         "small",
         "large"
-      ],
-      "note": "Use TimezoneFinder(in_memory=True); shared file mappings are refused."
+      ]
     },
     "psychrolib": {
       "name": "psychrolib",

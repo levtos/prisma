@@ -187,6 +187,19 @@ def test_nothing_of_the_surroundings_is_visible(worker, monkeypatch):
     assert result["handles"] == [0, 1, 2]
 
 
+def test_a_readable_file_may_be_viewed_but_never_changed(worker):
+    source = (
+        "import mmap, os\ndef evaluate(call):\n    with open(call['path'], 'rb') as f:\n"
+        "        view = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)\n"
+        "        try:\n            mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_WRITE); error = 0\n"
+        "        except OSError as problem:\n            error = problem.errno\n"
+        "    return {'size': len(view), 'error': error}\n"
+    )
+    path = os.path.realpath(json.__file__)
+    result = worker.run(source, {"path": path}, trusted_modules=("mmap", "os")).result
+    assert result["size"] == os.path.getsize(path) and result["error"] in probes.REFUSED
+
+
 def test_errors_name_their_place_but_never_their_text(worker):
     source = "def evaluate(call):\n    raise ValueError(call['secret'])\n"
     outcome = worker.run(source, {"secret": "household"})

@@ -372,14 +372,14 @@ def evaluate(call):
     "timezonefinder": """
 from timezonefinder import TimezoneFinder
 def evaluate(call):
-    return {"checks": [TimezoneFinder(in_memory=True).timezone_at(lng=13.4, lat=52.5) == "Europe/Berlin"]}
+    return {"checks": [TimezoneFinder().timezone_at(lng=13.4, lat=52.5) == "Europe/Berlin"]}
 """,
     # 9.6 weather, energy and fluid properties
     "psychrolib": """
 import psychrolib
 def evaluate(call):
     psychrolib.SetUnitSystem(psychrolib.SI)
-    return {"checks": [abs(psychrolib.GetTDewPointFromRelHum(20.0, 0.5) - 9.27) < 0.05]}
+    return {"checks": [bool(abs(psychrolib.GetTDewPointFromRelHum(20.0, 0.5) - 9.27) < 0.05)]}
 """,
     "metpy": """
 from metpy.calc import dewpoint_from_relative_humidity

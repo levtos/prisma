@@ -120,6 +120,7 @@ def evaluate(call):
     return {
         "map": page(7, 0x22)[1],
         "shared": page(3, 0x21)[1],
+        "shared_view": page(1, 0x21)[1],
         "protect": raw(10, address, 4096, 5)[1],
         "memfd": raw(319, b"x", 0)[1],
     }
