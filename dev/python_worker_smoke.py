@@ -149,7 +149,7 @@ def main() -> None:
     for options, level in (((), "basic"), (unfiltered, "basic"), (delegated, "full")):
         command = ("-c", DELEGATED, entrypoint) if level == "full" else ()
         name = "prisma-python-" + uuid4().hex[:8]
-        token = ("-e", "SUPERVISOR_TOKEN=synthetic")
+        token = ("-e", "SUPERVISOR_TOKEN=synthetic", "--mount", "type=volume,target=/data")
         docker("create", "--init", "--name", name, *options, *token, image, *command)
         try:
             with tempfile.TemporaryDirectory() as temporary:
@@ -178,7 +178,7 @@ def main() -> None:
             assert after["prisma_worker.guard"][0]["pid"] != seen["prisma_worker.guard"][0]["pid"]
             print(json.dumps({"options": options, "status": status}))
         finally:
-            subprocess.run(["docker", "rm", "-f", name], capture_output=True)
+            subprocess.run(["docker", "rm", "-f", "-v", name], capture_output=True)
 
 
 if __name__ == "__main__":
