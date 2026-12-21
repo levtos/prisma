@@ -129,6 +129,7 @@ class Work:
     future: asyncio.Future[Any] | None = None
     queued_at: float = dataclass_field(default_factory=perf_counter)
     observation_config: RegistryConfig | None = None
+    due_at: datetime | None = None
 
 
 @dataclass
@@ -1062,7 +1063,8 @@ class Runtime:
     def tick(self) -> None:
         self.last_heartbeat = self.clock.monotonic()
         if not self.queue.full() and not self.stopping:
-            self.queue.put_nowait(Work("tick", None))
+            due = self.next_evaluation if self.state.tables["extension_binding"] else None
+            self.queue.put_nowait(Work("tick", None, due_at=due))
 
     def _queue_operation(self, operation: str) -> None:
         if not self.queue.full() and not self.stopping:
@@ -1488,6 +1490,17 @@ class Runtime:
                 )
             ):
                 return None
+            # A retransmission can arrive after an intervening change with the
+            # same device time. Check the durable identity before staging effects.
+            extensions = state.tables["extension_binding"]
+            ordered = bool(extensions) and any(
+                owner in extensions for owner in structure.affected({obs.source_id})
+            )
+            if ordered and (
+                obs.reference in state.tables["source_observation_history"]
+                or await self.store.get("source_observation_history", obs.reference) is not None
+            ):
+                return None
             with phase("hook_remember"):
                 for order in sorted(slots.OBSERVATION):
                     hook = slots.OBSERVATION[order]
@@ -1496,7 +1509,10 @@ class Runtime:
             with phase("hook_frame"):
                 self._hooks(slots.OBSERVATION, "frame", state, obs)
             self._remember_observation(state, obs)
-            await self._record_observation(state, obs)
+            if ordered:
+                state.tables["source_observation_history"][obs.reference] = obs.storage_document()
+            else:
+                await self._record_observation(state, obs)
             changed_sources.add(structure.bindings[obs.binding_id].source_id)
         elif operation != "tick":
             raise ValueError("unknown runtime operation")
@@ -1877,7 +1893,22 @@ class Runtime:
                     else unknown(ReasonCode.DEPENDENCY_UNAVAILABLE, ref, now)
                 )
             else:
-                result[item.name] = source_value(ref, set())
+                value = source_value(ref, set())
+                if contract.type_id.startswith("blueprint.") and value.status == "valid":
+                    policy = sources[ref].freshness
+                    observed = observations.get(by_source.get(ref, ""))
+                    stamp = value.measured_at
+                    if policy.mode == "liveness_source":
+                        live = observations.get(by_source.get(policy.liveness_source or "", ""))
+                        stamp = live.measurement if live else None
+                    if stamp and policy.interval_s and policy.mode != "event_stateful":
+                        expiry = stamp + timedelta(
+                            seconds=policy.interval_s,
+                            microseconds=0 if observed and observed.manual else 1,
+                        )
+                        if not value.valid_until or expiry < value.valid_until:
+                            value = value.model_copy(update={"valid_until": expiry})
+                result[item.name] = value
         return result
 
     @timed_sync
@@ -1990,6 +2021,7 @@ class Runtime:
             for key in removed:
                 del current_contracts[key]
         self.evaluation_copies = {"nodes": 0, "latches": 0}
+        chain_ends: dict[str, float] = {}
         for contract in selected:
             key = contract.contract_id
             lifecycle = state.peek("contract_lifecycle", key)
@@ -2019,6 +2051,21 @@ class Runtime:
             ):
                 contract_origin = "input"
             original_node = state.peek("node_state", key)
+            blueprint = contract.type_id.startswith("blueprint.")
+            replay_inputs: dict[str, Any] = {}
+            if blueprint:
+                # A child inherits the earliest parent end. Independent roots
+                # each start their own small-class budget.
+                end = self.clock.monotonic() + 3
+                for port in contract.inputs:
+                    ref, field = self._resolve(port.ref, config)
+                    context = inputs[port.name].replay_context(port.ref)
+                    if field is not None:
+                        end = min(end, chain_ends.get(ref, end))
+                        if parent := state.peek("contract_state_current", ref):
+                            context.update(parent=f"{parent['publication_seq']}:{ref}", field=field)
+                    replay_inputs[port.name] = context
+                chain_ends[key] = end
             node = original_node
             case = start_case(
                 ever_active=bool(lifecycle and lifecycle.get("ever_active")),
@@ -2027,7 +2074,32 @@ class Runtime:
                 stale=bool(lifecycle and not lifecycle.get("enabled")),
             )
             if node is None or node.get("fingerprint") != fps[key] or case == "stale":
+                prior = node
                 original_node = node = {"fingerprint": fps[key]}
+                if blueprint:
+                    # Carry only candidates. Each slot must prove compatibility again.
+                    if prior and case != "stale" and "slot_candidates" in prior:
+                        node["rules"] = {"blueprint": {"slots": prior["slot_candidates"]}}
+                    lineage = {}
+                    for port in contract.inputs:
+                        ref, field = self._resolve(port.ref, config)
+                        if field is not None:
+                            lineage[port.name] = fps[ref]
+                            continue
+                        source = structure.sources[ref]
+                        policy = source.freshness
+                        lineage[port.name] = checksum(
+                            [
+                                observation_fingerprints(config, source_id=ref)[ref],
+                                policy.model_dump(exclude={"interval_s"}),
+                                structure.dependencies[source.dependency_id].model_dump(),
+                                fps.get(policy.liveness_source or ""),
+                            ]
+                        )
+                    node["input_lineage"] = lineage
+            anchor = (
+                node.get("rules", {}).get("blueprint", {}).get("slots", {}) if blueprint else {}
+            )
             owner = Owner(Changes(), "node_state", key)
             node = (
                 RowDict(node, owner)
@@ -2057,6 +2129,7 @@ class Runtime:
                                 "event": input_event,
                                 "registry": config,
                                 "evidence_lookup": observations.evidence,
+                                "group_end": chain_ends.get(key),
                             }
                             if isinstance(declaration.evaluate, Producer)
                             else {}
@@ -2168,8 +2241,26 @@ class Runtime:
                         row.copy(),
                         value.model_copy(update={"reasons": reasons}),
                     )
-            if not same:
-                state.tables["contract_state_history"][f"{seq}:{key}"] = data_envelope
+            if not same or (blueprint and triggered and input_event):
+                history_row = data_envelope
+                if blueprint and key not in evaluation_errors:
+                    # Only references and missing context. The accepted sequence,
+                    # version, epoch and clock already belong to this history row.
+                    binding = state.peek("extension_binding", key) or {}
+                    history_row = {
+                        **data_envelope,
+                        "evaluation": {
+                            "event": input_event.reference if triggered and input_event else None,
+                            "generation": binding.get("generation"),
+                            "origin": contract_origin,
+                            "at": node.get("rules", {}).get("blueprint", {}).get("evaluated_at"),
+                            "previous": (previous_envelope or {}).get("publication_seq"),
+                            "lineage": node.get("input_lineage", {}),
+                            "start": anchor,
+                            "inputs": replay_inputs,
+                        },
+                    }
+                state.tables["contract_state_history"][f"{seq}:{key}"] = history_row
             if machine_state:
                 previous_sm = state.peek("sm_instance", key)
                 data = machine_state.model_dump(mode="json")
@@ -2850,6 +2941,8 @@ class Runtime:
         now, config = self.clock.now_utc(), self.config
         through = evaluated_at if evaluated_at is not None else now
         index = self._deadlines
+        if index is not None:
+            index.cancel_alarm()
         revision = (self.state.active_revision, self.state.epoch_id)
         if config is not None:
             structure = self._structure(config)
@@ -2902,7 +2995,10 @@ class Runtime:
                 or self._clock_due_contracts
             )
         ):
-            self.evaluation_alarm = self.clock.call_at_utc(self.next_evaluation, self.tick)
+            assert index is not None
+            self.evaluation_alarm = self.clock.call_at_utc(
+                self.next_evaluation, index.alarm(self.tick)
+            )
 
     def snapshot(self, contracts: list[str] | None = None) -> dict[str, Any]:
         items = self.state.tables["contract_state_current"]

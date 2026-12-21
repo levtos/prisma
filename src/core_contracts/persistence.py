@@ -645,6 +645,12 @@ class Store(Protocol):
     async def get(self, table: str, key: str) -> dict[str, Any] | None: ...
     async def extension_owners(self, target: str) -> list[str]: ...
     async def observation_history_keys(self, keys: list[str]) -> set[str]: ...
+    async def replay_page(
+        self, owner: str, since: datetime, after: int, through: int
+    ) -> list[dict[str, Any]]: ...
+    async def replay_evidence(
+        self, keys: list[str], *, contracts: bool = False
+    ) -> dict[str, dict[str, Any]]: ...
     async def work_plan(self, kind: str, key: str, owner: str) -> dict[str, Any] | None: ...
     async def work_title_progress(self, key: str, owner: str) -> dict[str, Any] | None: ...
     async def rows(
@@ -1401,6 +1407,35 @@ class PostgresStore:
             raise PersistenceUnavailable("persistence_unavailable")
         return await read_care_page(self.pool, query)
 
+    async def replay_page(
+        self, owner: str, since: datetime, after: int, through: int
+    ) -> list[dict[str, Any]]:
+        if self.pool is None:
+            raise PersistenceUnavailable("persistence_unavailable")
+        rows = await self.pool.fetch(
+            "SELECT payload FROM contract_state_history WHERE payload->>'contract_id'=$1 "
+            "AND (payload->>'publication_seq')::bigint > $2 "
+            "AND (payload->>'publication_seq')::bigint <= $3 "
+            "AND (payload->>'computed_at')::timestamptz >= $4 "
+            "ORDER BY (payload->>'publication_seq')::bigint LIMIT 256",
+            owner,
+            after,
+            through,
+            since,
+        )
+        return [json.loads(row["payload"]) for row in rows]
+
+    async def replay_evidence(
+        self, keys: list[str], *, contracts: bool = False
+    ) -> dict[str, dict[str, Any]]:
+        if self.pool is None:
+            raise PersistenceUnavailable("persistence_unavailable")
+        table = "contract_state_history" if contracts else "source_observation_history"
+        rows = await self.pool.fetch(
+            f"SELECT key,payload FROM {table} WHERE key=ANY($1::text[])", keys
+        )
+        return {row["key"]: json.loads(row["payload"]) for row in rows}
+
     async def observation_history_keys(self, keys: list[str]) -> set[str]:
         if self.pool is None:
             raise PersistenceUnavailable("persistence_unavailable")
@@ -1789,6 +1824,30 @@ class MemoryStore:
     async def get(self, table: str, key: str) -> dict[str, Any] | None:
         await self.probe()
         return copy.deepcopy(self.state.tables[table].get(key))
+
+    async def replay_page(
+        self, owner: str, since: datetime, after: int, through: int
+    ) -> list[dict[str, Any]]:
+        await self.probe()
+        rows = (
+            row
+            for row in self.state.tables["contract_state_history"].values()
+            if row["contract_id"] == owner
+            and after < row["publication_seq"] <= through
+            and timestamp(row) >= since
+        )
+        from heapq import nsmallest
+
+        return copy.deepcopy(nsmallest(256, rows, key=lambda row: row["publication_seq"]))
+
+    async def replay_evidence(
+        self, keys: list[str], *, contracts: bool = False
+    ) -> dict[str, dict[str, Any]]:
+        await self.probe()
+        raw = self.state.tables[
+            "contract_state_history" if contracts else "source_observation_history"
+        ]
+        return {key: copy.deepcopy(raw[key]) for key in keys if key in raw}
 
     async def observation_history_keys(self, keys: list[str]) -> set[str]:
         await self.probe()

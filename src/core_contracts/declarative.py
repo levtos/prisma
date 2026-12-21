@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import Decimal
 from math import isfinite
@@ -615,6 +615,48 @@ def check_definition(definition: dm.DeclarativeDefinition) -> None:
                 issues.append(RuleValidationError("event_reset_required", "/machine/transitions"))
     if issues:
         raise DefinitionValidationErrors(issues)
+
+
+@dataclass(frozen=True)
+class EvaluationGroup:
+    """One budget and one immutable acceptance token for all sibling outputs."""
+
+    owner: str
+    version: int
+    generation: int
+    revision: int
+    sequence: int
+    epoch: str
+    event: str | None
+    end: float
+
+    @classmethod
+    def begin(cls, ctx: Context) -> EvaluationGroup:
+        key = ctx.contract.contract_id
+        binding = ctx.state.peek("extension_binding", key) or {}
+        return cls(
+            key,
+            ctx.contract.type_version,
+            binding.get("generation", 0),
+            ctx.state.active_revision,
+            ctx.state.publication_seq,
+            ctx.state.epoch_id,
+            ctx.event.reference if ctx.event else None,
+            ctx.group_end if ctx.group_end is not None else ctx.clock.monotonic() + 3,
+        )
+
+    def validate(self, ctx: Context, values: dict[str, FieldValue], expected: set[str]) -> None:
+        if replace(self.begin(ctx), end=self.end) != self:
+            raise ValueError("superseded_result")
+        if values.keys() != expected:
+            raise ValueError("incomplete_result")
+        now = ctx.now
+        if (
+            ctx.clock.monotonic() >= self.end
+            or any(datetime.fromisoformat(at) <= now for at in ctx.node.get("clock_due", ()))
+            or any(v.status == "valid" and not v.usable(now) for v in values.values())
+        ):
+            raise ValueError("late_result")
 
 
 class Evaluation:
@@ -1234,6 +1276,7 @@ def compile_definition(definition: dm.DeclarativeDefinition) -> ContractType:
             elif ctx.origin == "input" and not requested.get(name):
                 ctx.request_refresh(name)
                 requested[name] = True
+        group = EvaluationGroup.begin(ctx) if definition.blueprint else None
         evaluation = Evaluation(definition, ctx.inputs, ctx.now, ctx)
         if definition.language_version == 6 and definition.machine:
             for event_rule in all_rules(definition):
@@ -1274,6 +1317,8 @@ def compile_definition(definition: dm.DeclarativeDefinition) -> ContractType:
             key: value for key, value in previous.items() if key not in {"at", "origin"}
         }:
             ctx.node["trace"] = {"at": ctx.now.isoformat(), "origin": ctx.origin, **trace}
+        if group:
+            group.validate(ctx, values, set(definition.output_schema.fields))
         return values
 
     def next_due(

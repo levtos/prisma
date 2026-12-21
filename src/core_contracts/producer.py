@@ -45,6 +45,7 @@ class Context:
     event: Observation | None = None
     registry: RegistryConfig | None = None
     evidence_lookup: Callable[[Iterable[str]], list[Observation]] | None = None
+    group_end: float | None = None
 
     def evidence_observations(self, references: Iterable[str]) -> list[Observation]:
         return self.evidence_lookup(references) if self.evidence_lookup else []
@@ -112,6 +113,7 @@ class Producer:
         event: Observation | None = None,
         registry: RegistryConfig | None = None,
         evidence_lookup: Callable[[Iterable[str]], list[Observation]] | None = None,
+        group_end: float | None = None,
     ) -> tuple[dict[str, FieldValue], dict[str, Any], MachineState | None]:
         ctx = Context(
             clock,
@@ -127,6 +129,7 @@ class Producer:
             event,
             registry,
             evidence_lookup,
+            group_end,
         )
         if node.get("producer_epoch") != state.epoch_id:
             self.init(ctx)

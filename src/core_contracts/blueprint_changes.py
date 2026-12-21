@@ -9,14 +9,13 @@ from uuid import uuid4
 
 from . import slots
 from .authoring import finish_activation
+from .blueprint_replay import replay
 from .blueprint_runtime import definition
-from .evidence import Observation
-from .history import HistoryQuery
 from .model import canonical, checksum
 from .persistence import State
 from .reconfiguration import context_effects
-from .registry import Contract, RegistryConfig, storage_document
-from .rules.blueprint import Data, Program, checked, compile_blueprint, instant, wire
+from .registry import RegistryConfig, storage_document
+from .rules.blueprint import Data, checked, compile_blueprint, instant, wire
 from .runtime import Runtime
 from .validation import validate_document
 
@@ -187,92 +186,6 @@ def impact(
 
 def promise(spec: Any) -> Data:
     return {k: p.model_dump(exclude={"label", "help"}) for k, p in spec.outputs.items()}
-
-
-async def replay(
-    runtime: Runtime, old: Contract, new: Contract, before: Program, after: Program, now: datetime
-) -> Data:
-    """Compare actual published evidence. A missing anchor is never a successful replay."""
-    page = await runtime.store.history(
-        "contract_state_history",
-        HistoryQuery(
-            contract_id=old.contract_id, since=now - timedelta(hours=24), until=now, limit=128
-        ),
-    )
-    old_refs = {i.name: i.ref for i in old.inputs}
-    new_refs = {i.name: i.ref for i in new.inputs}
-    gaps = bool(page["next_cursor"]) or old_refs != new_refs
-    rows = sorted(page["items"], key=lambda row: row["publication_seq"])
-    if not rows:
-        return {"complete": False, "compared": 0, "changed": 0, "samples": []}
-    cache: dict[str, Observation] = {}
-    samples: list[Data] = []
-    compared = changed = 0
-    for row in rows:
-        at = instant(row["computed_at"])
-        fields = row["fields"]
-        if row["type"]["version"] != old.type_version or any(
-            f["status"] != "valid" for f in fields.values()
-        ):
-            gaps = True
-            continue
-        evidence = {r for field in fields.values() for r in field["evidence"]}
-        values: Data = {}
-        for ref in evidence:
-            if ref not in cache:
-                if len(cache) >= 256:
-                    gaps = True
-                    break
-                stored = await runtime.store.get("source_observation_history", ref)
-                if not stored:
-                    gaps = True
-                    continue
-                cache[ref] = Observation.model_validate(stored)
-            observation = cache[ref]
-            values[observation.source_id] = observation.value
-        if not (set(old_refs.values()) | set(new_refs.values())) <= values.keys():
-            gaps = True
-            continue
-        try:
-            previous = before.evaluate(
-                {k: values[v] for k, v in old_refs.items()}, old.parameters, at
-            )
-            proposed = after.evaluate(
-                {k: values[v] for k, v in new_refs.items()}, new.parameters, at
-            )
-        except ValueError:
-            gaps = True
-            continue
-        if previous["status"] != "valid" or any(
-            previous.get(k) != f["value"] for k, f in fields.items()
-        ):
-            gaps = True
-            continue
-        compared += 1
-        changed += int(previous != proposed)
-        if len(samples) < 8:
-            samples.append({"at": wire(at), "before": previous, "after": proposed})
-    # Proof is scoped to the current assignment. Older intervals need their own context.
-    binding = runtime.state.peek("extension_binding", old.contract_id)
-    if (
-        not binding
-        or not binding.get("since")
-        or instant(binding["since"]) < now - timedelta(hours=24)
-        or instant(rows[0]["computed_at"]) > instant(binding["since"])
-    ):
-        gaps = True
-    if not gaps:
-        missing = await runtime.store.history(
-            "history_gap",
-            HistoryQuery(since=instant(binding["since"]) if binding else now, until=now, limit=1),
-        )
-        gaps = bool(missing["items"])
-    return {
-        "complete": compared > 0 and not gaps,
-        "compared": compared,
-        "changed": changed,
-        "samples": samples,
-    }
 
 
 async def preview(runtime: Runtime, body: Data, actor: str) -> tuple[Data, RegistryConfig]:

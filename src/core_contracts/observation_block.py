@@ -19,6 +19,7 @@ LOGGER = logging.getLogger(__name__)
 class IngestQueue(asyncio.Queue[Work]):
     """A soft bound for coalescible state; protected events keep FIFO order."""
 
+    _queue: deque[Work]
     ordered_put = False
     TRUTH_OPERATIONS = frozenset(
         {
@@ -56,9 +57,21 @@ class IngestQueue(asyncio.Queue[Work]):
         )
 
     def _put(self, item: Work) -> None:
-        super()._put(item)
-        if item.operation in self.TRUTH_OPERATIONS:
-            self.truth_queued.append(item.queued_at)
+        # A queued alarm is a barrier for later instants only. Never move an
+        # input across a command, activation or another input.
+        tail = self._queue[-1] if self._queue else None
+        if (
+            tail
+            and tail.due_at
+            and item.operation == "observation"
+            and item.payload.received_at == tail.due_at
+        ):
+            self._queue.insert(len(self._queue) - 1, item)
+            self.truth_queued.insert(len(self.truth_queued) - 1, item.queued_at)
+        else:
+            super()._put(item)
+            if item.operation in self.TRUTH_OPERATIONS:
+                self.truth_queued.append(item.queued_at)
         if self.ha_truth(item):
             self.ha_queued.append(item.queued_at)
 

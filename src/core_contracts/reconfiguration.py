@@ -256,7 +256,16 @@ def apply_context_effects(
         if storage == "latch" and latches is not None:
             latches.pop(f"{key}:{slot}" if slot else key, None)
         elif storage in {"rules", "events"}:
-            node.get(storage, {}).pop(slot, None)
+            discarded = node.get(storage, {}).pop(slot, None)
+            if (
+                storage == "rules"
+                and slot == "blueprint"
+                and discarded
+                and effect["reason"] != "stored_context_unproven"
+                and "slots" in discarded
+            ):
+                # Keep only individually verifiable candidates until evaluation.
+                node["slot_candidates"] = discarded["slots"]
         elif storage == "temporal":
             for field in ("temporal", "restore_pending", "age_input", "age_value", "edge_active"):
                 node.pop(field, None)
