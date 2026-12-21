@@ -12,6 +12,8 @@ const settings: OperationSettings = { notice: null, settings: [
   { key: 'ingest_queue_size', name: 'Eingangs-Warteschlange', explanation: 'Hier warten Eingänge.', value: 256, active_value: 256, default: 256, minimum: 1, maximum: 16384, unit: 'Einträge', integer: true, restart_required: true, pending_restart: false },
 ] };
 const state: SystemState = {
+  isolation_probe: { architecture: 'x86_64', kernel: null, apparmor_enforced: true,
+    cgroup_writable: false, landlock_abi: 5, seccomp_mode: 2, python_enabled: false },
   load: { state: 'normal', reasons: [], metrics: {} }, projection_paused: false, retry_notices: [],
   ready: true, publication_confirmed: true, publication_seq: 42, version: '1.0.0b25', persistence: 'available', ha: 'not_needed', bridge: 'not_needed', mqtt: 'disabled', traber_version: null,
   operations_notice: 'operations_invalid', startup_attempts: 2, startup: { total: 500 },
@@ -76,6 +78,8 @@ it('shows actual diagnostics, unknown measurements and a stale warning after ref
   mount(<SystemStatePage />);
   await screen.findByText('Bereit');
   expect(screen.getByText('42')).toBeInTheDocument();
+  expect(screen.getByText(/Python ist gesperrt/)).toBeInTheDocument();
+  expect(screen.getByText('x86_64')).toBeInTheDocument();
   expect(screen.getByText('3 / 256')).toBeInTheDocument();
   expect(screen.getByText('5 Messungen in den letzten 60 s')).toBeInTheDocument();
   expect(screen.getByText(/Die Datei mit den Betriebswerten ist nicht lesbar/)).toBeInTheDocument();
@@ -85,6 +89,8 @@ it('shows actual diagnostics, unknown measurements and a stale warning after ref
   await user.click(screen.getByRole('button', { name: 'Jetzt aktualisieren' }));
   await screen.findByText(/Du siehst den letzten gelesenen Stand/);
   expect(screen.getByText('42')).toBeInTheDocument();
+  expect(screen.getByText(/Python ist gesperrt/)).toBeInTheDocument();
+  expect(screen.getByText('x86_64')).toBeInTheDocument();
 });
 
 it('polls again after five seconds and stops when the page unmounts', async () => {

@@ -18,6 +18,7 @@ from . import __version__, slots
 from .authoring import AuthoringError
 from .capabilities import capabilities, configuration_schema, describe_types, reasons
 from .history import HISTORY_TABLES, HistoryQuery
+from .isolation_probe import self_check
 from .model import canonical, checksum
 from .object_storage import ObjectKey, ObjectKind
 from .operations import OperationsFile
@@ -736,6 +737,7 @@ class API:
         elif path == "system/state" and method == "GET":
             result = {
                 **runtime.system_state(),
+                "isolation_probe": await asyncio.to_thread(self_check),
                 "version": __version__,
                 "operations_notice": self.operations.notice,
             }

@@ -1,0 +1,108 @@
+{
+  "valid": [
+    {
+      "interface": 1,
+      "run_id": "sample",
+      "generation": 1,
+      "sequence": 1,
+      "now": "2030-01-01T12:30:00Z",
+      "zone": "UTC",
+      "inputs": {
+        "value": {
+          "status": "valid",
+          "quality": "healthy",
+          "reason": null,
+          "value": 3,
+          "observed_at": "2030-01-01T12:30:00Z",
+          "received_at": "2030-01-01T12:30:00Z",
+          "evidence_ids": [
+            "sample"
+          ],
+          "sequence": 1
+        }
+      },
+      "settings": {},
+      "state": {},
+      "versions": [
+        {
+          "id": "double_value",
+          "version": 1,
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "budget": {
+        "steps": 100,
+        "output_bytes": 1024
+      }
+    },
+    {
+      "outputs": {
+        "result": 6
+      },
+      "used": [
+        "value"
+      ]
+    },
+    {
+      "error": {
+        "code": "evaluation_error",
+        "used": [
+          "value"
+        ]
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "interface": 2,
+      "run_id": "sample",
+      "generation": 1,
+      "sequence": 1,
+      "now": "2030-01-01T12:30:00Z",
+      "zone": "UTC",
+      "inputs": {
+        "value": {
+          "status": "valid",
+          "quality": "healthy",
+          "reason": null,
+          "value": 3,
+          "observed_at": "2030-01-01T12:30:00Z",
+          "received_at": "2030-01-01T12:30:00Z",
+          "evidence_ids": [
+            "sample"
+          ],
+          "sequence": 1
+        }
+      },
+      "settings": {},
+      "state": {},
+      "versions": [
+        {
+          "id": "double_value",
+          "version": 1,
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "budget": {
+        "steps": 100,
+        "output_bytes": 1024
+      }
+    },
+    {
+      "outputs": {
+        "result": 6
+      },
+      "used": [
+        "value"
+      ],
+      "privileges": true
+    },
+    {
+      "error": {
+        "code": "invalid_value",
+        "used": []
+      },
+      "outputs": {}
+    }
+  ]
+}

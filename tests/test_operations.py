@@ -165,6 +165,7 @@ async def test_operations_api_roles_validation_reset_and_system_state(
     runtime.commit_samples.extend((runtime.clock.monotonic(), value) for value in [1, 3, 2, 100, 4])
     response = await client.get("/api/v1/system/state", headers=admin)
     result = await response.json()
+    assert result["isolation_probe"]["python_enabled"] is False
     assert result["commits"]["median_ms"] == 3 and result["commits"]["p95_ms"] == 100
     assert result["commits"]["count"] == 5 and result["commits"]["window_s"] == 60
     assert result["event_loop"]["lag_ms"] is None

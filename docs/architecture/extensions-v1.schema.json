@@ -1,0 +1,254 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Prisma executor v1",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "interface": {
+          "const": 1
+        },
+        "run_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "now": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "format": "date-time"
+        },
+        "zone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "inputs": {
+          "type": "object",
+          "maxProperties": 1024,
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "enum": [
+                  "valid",
+                  "unknown",
+                  "held",
+                  "unresolved",
+                  "not_applicable"
+                ]
+              },
+              "quality": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "value": {},
+              "unit": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "observed_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 256,
+                "format": "date-time"
+              },
+              "received_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 256,
+                "format": "date-time"
+              },
+              "evidence_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "maxItems": 1024
+              },
+              "sequence": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "status",
+              "quality",
+              "reason",
+              "observed_at",
+              "received_at",
+              "evidence_ids",
+              "sequence"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "settings": {
+          "type": "object",
+          "maxProperties": 1024
+        },
+        "state": {
+          "type": "object",
+          "maxProperties": 1024
+        },
+        "versions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "digest"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 1024,
+          "minItems": 1
+        },
+        "budget": {
+          "type": "object",
+          "properties": {
+            "steps": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "output_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 262144
+            }
+          },
+          "required": [
+            "steps",
+            "output_bytes"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "interface",
+        "run_id",
+        "generation",
+        "sequence",
+        "now",
+        "zone",
+        "inputs",
+        "settings",
+        "state",
+        "versions",
+        "budget"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "outputs": {
+          "type": "object",
+          "maxProperties": 1024
+        },
+        "used": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "maxItems": 1024
+        },
+        "state": {
+          "type": "object",
+          "maxProperties": 1024
+        },
+        "next_due": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "format": "date-time"
+        },
+        "details": {
+          "type": "object",
+          "maxProperties": 1024
+        }
+      },
+      "required": [
+        "outputs",
+        "used"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "used": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "maxItems": 1024
+            }
+          },
+          "required": [
+            "code",
+            "used"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

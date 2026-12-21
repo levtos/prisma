@@ -1,0 +1,70 @@
+kind: contract_blueprint
+id: day_cycle_24
+version: 1
+interface: 1
+origin: local
+text:
+  name: "Tagesphase mit 24 Abschnitten"
+  description: "Du siehst den laufenden Abschnitt und wann er endet."
+  help: "Wähle Beginn und Ende des gesamten Zeitraums."
+  diagnosis: "Du bist im Abschnitt {phase} von 24. Er endet um {next_change}."
+  unavailable: "Prüfe, ob beide Zeiten vorliegen und der Zeitraum jetzt gilt."
+inputs:
+  start: {type: instant, required: true, quality: valid, label: "Beginn", help: "Wähle den Anfang."}
+  end: {type: instant, required: true, quality: valid, label: "Ende", help: "Wähle das Ende."}
+settings:
+  digits: {type: integer, minimum: 0, maximum: 2, default: 0, label: "Nachkommastellen", help: "Wähle die Genauigkeit der Prozentanzeige."}
+outputs:
+  phase: {type: integer, minimum: 1, maximum: 24, label: "Abschnitt", help: "Hier siehst du die Nummer."}
+  next_change: {type: instant, range: "(now,end]", label: "Nächster Wechsel", help: "Hier siehst du das Ende des Abschnitts."}
+  progress: {type: number, unit: "%", minimum: 0, maximum: 100, label: "Fortschritt", help: "Hier siehst du, wie viel Zeit schon vergangen ist."}
+requires: {formula: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards:
+    - {require: "start < end", otherwise: invalid_value}
+    - {require: "start <= now and now < end", otherwise: outside_interval}
+  steps:
+    fraction: {expr: "elapsed(start, now) / elapsed(start, end)"}
+    phase: {expr: "1 + floor(fraction * 24)"}
+    next_change: {expr: "interpolate_time(start, end, phase / 24)"}
+    progress: {expr: "round(fraction * 100, digits)"}
+  return: [phase, next_change, progress]
+state:
+  last_phase: {type: integer, minimum: 1, maximum: 24, initial: null, write_on_valid: phase, use: diagnosis, restore: compatible_only, reset: interval_changed}
+schedule:
+  "on": [input_change, settings_change, start_up]
+  next: "next_change"
+  before_interval: "start"
+  on_missing_or_expired: wait_for_input
+  on_invalid: wait_for_input
+tests:
+  defaults: {start: "2030-01-01T00:00:00Z", end: "2030-01-02T00:00:00Z"}
+  cases:
+    - case: start
+      now: "2030-01-01T00:00:00Z"
+      expect: {status: valid, phase: 1, next_change: "2030-01-01T01:00:00Z", progress: 0, last_phase: 1}
+    - case: middle
+      now: "2030-01-01T12:30:00Z"
+      expect: {status: valid, phase: 13, next_change: "2030-01-01T13:00:00Z", progress: 52, last_phase: 13}
+    - case: boundary
+      now: "2030-01-01T13:00:00Z"
+      expect: {status: valid, phase: 14, next_change: "2030-01-01T14:00:00Z", progress: 54, last_phase: 14}
+    - case: restart
+      restore: {last_phase: 13}
+      now: "2030-01-01T13:02:00Z"
+      expect: {status: valid, phase: 14, next_change: "2030-01-01T14:00:00Z", progress: 54, last_phase: 14}
+    - case: missing
+      now: "2030-01-01T12:30:00Z"
+      input: {end: null}
+      expect: {status: unknown, reason: input_unavailable, next_due: null}
+    - case: reversed
+      now: "2030-01-01T12:30:00Z"
+      input: {end: "2029-12-31T23:00:00Z"}
+      expect: {status: unknown, reason: invalid_value, next_due: null}
+    - case: finished
+      now: "2030-01-02T00:00:00Z"
+      expect: {status: unknown, reason: outside_interval, next_due: null}
+  sequences:
+    - {case: continuity, run: [start, middle, boundary, restart, missing, restart, finished], expect_no_duplicate_due: true}

@@ -7,6 +7,11 @@ export interface OperationSetting {
 }
 export interface OperationSettings { notice: string | null; settings: OperationSetting[] }
 export interface SystemState {
+  isolation_probe?: {
+    architecture: string | null; kernel: string | null; apparmor_enforced: boolean | null;
+    landlock_abi: number | null; seccomp_mode: number | null; cgroup_writable: boolean | null;
+    python_enabled: boolean;
+  };
   work?: WorkState;
   truth_delayed?: boolean;
   load: { state: 'normal' | 'angespannt' | 'geschützt'; reasons: string[]; metrics: Record<string, number | null>; remaining_hold_ms?: number };
