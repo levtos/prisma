@@ -146,7 +146,8 @@ class Guard:
             target.chmod(0o666)
             listener.listen(8)
             self.verify()
-            print(json.dumps({"python_worker": self.report.level, "reason": self.report.reason}))
+            line = {"python_worker": self.report.level, "reason": self.report.reason}
+            print(json.dumps(line), flush=True)
             while True:
                 connection, _ = listener.accept()
                 with connection:
