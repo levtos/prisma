@@ -53,7 +53,7 @@ export function ReadinessBadge({ conditions, ready, connecting = false, revision
   const close = () => { setHovered(false); setPinned(false); trigger.current?.focus(); };
   return <div className="flex flex-wrap items-center gap-2">
     <div ref={wrapper} className="relative" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); close(); } }}>
-      <button ref={trigger} type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls={id} className="cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent" onClick={() => { setPinned(!pinned); setHovered(false); }}>
+      <button ref={trigger} type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls={id} className="inline-flex min-h-11 cursor-pointer items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent" onClick={() => { setPinned(!pinned); setHovered(false); }}>
         <Badge tone={complete ? 'ok' : waiting ? 'neutral' : conditions.some(condition => condition.tone === 'bad') ? 'bad' : 'warn'}>{label}</Badge>
       </button>
       {open && <div id={id} role="dialog" aria-label={t('alpha7.status.conditions')} className="absolute left-0 top-full z-40 w-[min(34rem,85vw)] pt-2" onFocus={() => setPinned(true)}>

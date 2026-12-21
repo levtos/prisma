@@ -12,6 +12,7 @@
   --color-canvas: var(--background);
   --color-panel: var(--surface);
   --color-raised: var(--raised);
+  --color-popover: var(--popover);
   --color-sunken: var(--sunken);
   --color-line: var(--border);
   --color-line-strong: var(--border-strong);
