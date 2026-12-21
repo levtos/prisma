@@ -4763,5 +4763,21 @@
   "dayphase.year.dayplan": "Alle zwölf Wechsel am {date}",
   "dayphase.year.toEdit": "Zur Stelle",
   "dayphase.year.draftNote": "Geprüft wird mit deinen ungespeicherten Werten.",
-  "dayphase.nth": " ({label})"
+  "dayphase.nth": " ({label})",
+  "identity.action": "Kennung ändern",
+  "identity.title": "Kennung ändern",
+  "identity.intro": "Die interne Identität bleibt unverändert. Hier siehst du, was eine neue Kennung nach sich zieht. Es wird nichts gespeichert.",
+  "identity.field": "Neue Kennung",
+  "identity.field.help": "Die Kennung steht in Verweisen und Namen. Sie darf nur einmal vorkommen.",
+  "identity.error.empty": "Gib die neue Kennung ein.",
+  "identity.error.same": "Das ist schon die jetzige Kennung – gib eine andere ein.",
+  "identity.error.invalid": "Mit dieser Schreibweise geht es nicht – nutze Buchstaben, Ziffern, Punkt, Unter- und Bindestrich und beginne mit einem Buchstaben.",
+  "identity.error.taken": "Diese Kennung ist schon vergeben – wähle eine andere.",
+  "identity.effects": "Das ändert sich",
+  "identity.effect.users": "Das verweist heute auf die Kennung und wird mit umgestellt: {names}.",
+  "identity.effect.noUsers": "Nichts anderes verweist auf diese Kennung.",
+  "identity.effect.history": "Der Verlauf bleibt unter der alten Kennung erhalten und gilt auch für die neue.",
+  "identity.effect.projection": "Die Home-Assistant-Entität bleibt unter der alten Kennung bestehen, damit Automationen weiterlaufen. Die neue Kennung wird daneben als Name vorbereitet.",
+  "identity.effect.log": "Im Änderungsprotokoll steht: {old} → {new}.",
+  "identity.deferred": "Der dauerhafte Wechsel kommt mit Paket 2 von Prisma 2.0. Bis dahin bleibt alles, wie es ist."
 }

@@ -7,6 +7,7 @@ import { EditButton } from '@/components/EditButton';
 import { ConfirmDialog, Dialog } from '@/components/ui/dialog';
 import { Field, Input } from '@/components/ui/form';
 import { describeError } from '@/lib/api';
+import { IdentityDialog } from './IdentityDialog';
 import { ObjectSaveDialog } from './ObjectSaveDialog';
 import { OBJECT_COLLECTIONS, readObjectRow, type ObjectRow, type PlannedObject } from './objectSave';
 import { isObject, type JsonObject } from '@/lib/json';
@@ -25,10 +26,10 @@ export function patchObject(config: Registry, collection: string, key: string, i
   return { ...config, [collection]: asArray(config[collection]).map(row => isObject(row) && row[key] === id ? { ...row, ...patch, [key]: id } : row) };
 }
 
-export function ObjectActions({ collection, idKey, value, editing, onEdit, onSaved, onLocalPatch, config, rename = true, toggle = false, primary = false, menu = false }: {
+export function ObjectActions({ collection, idKey, value, editing, onEdit, onSaved, onLocalPatch, config, rename = true, toggle = false, primary = false, menu = false, identity = false }: {
   collection: string; idKey: string; value: JsonObject; editing: boolean;
   onEdit?: () => void | Promise<void>; onSaved?: () => void; onLocalPatch?: (patch: JsonObject) => void; config?: Registry;
-  rename?: boolean; toggle?: boolean; primary?: boolean; menu?: boolean;
+  rename?: boolean; toggle?: boolean; primary?: boolean; menu?: boolean; identity?: boolean;
 }) {
   const doc = useWorkingDocument();
   const caps = useCapabilities();
@@ -37,6 +38,7 @@ export function ObjectActions({ collection, idKey, value, editing, onEdit, onSav
   const immediate = rows && kind !== undefined && !onLocalPatch;
   const [opened, setOpened] = useState<ObjectRow<JsonObject> | null>(null);
   const [planned, setPlanned] = useState<PlannedObject | null>(null);
+  const [changingId, setChangingId] = useState(false);
   const [renaming, setRenaming] = useState(false); const [name, setName] = useState('');
   const [confirming, setConfirming] = useState<'rename' | 'toggle' | null>(null);
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
@@ -100,6 +102,7 @@ export function ObjectActions({ collection, idKey, value, editing, onEdit, onSav
             {onEdit && <Menu.Item className={menuItem} onClick={() => void onEdit()}>{t('b22.object.edit')}</Menu.Item>}
             {(editing || immediate) && rename && <Menu.Item className={menuItem} onClick={() => void begin('rename')}>{t('b22.object.rename')}</Menu.Item>}
             {(editing || immediate) && toggle && <Menu.Item className={menuItem} onClick={() => void begin('toggle')}>{toggleLabel}</Menu.Item>}
+            {identity && <Menu.Item className={menuItem} onClick={() => setChangingId(true)}>{t('identity.action')}</Menu.Item>}
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>
@@ -107,7 +110,9 @@ export function ObjectActions({ collection, idKey, value, editing, onEdit, onSav
       {onEdit && (editing ? <Button variant={primary ? 'primary' : 'secondary'} disabled={disabled} onClick={() => void onEdit()}>{t('b22.object.finish')}</Button> : <EditButton variant={primary ? 'primary' : 'ghost'} disabled={disabled} onClick={() => void onEdit()} />)}
       {(editing || immediate) && rename && <Button disabled={disabled} aria-label={t('b22.object.rename')} onClick={() => void begin('rename')}><TextCursorInput size={16} aria-hidden="true" />{t('b22.object.rename')}</Button>}
       {(editing || immediate) && toggle && <Button disabled={disabled} aria-label={t(value.enabled === false ? 'b22.object.enable' : 'b22.object.disable')} onClick={() => void begin('toggle')}>{value.enabled === false ? <Power size={16} aria-hidden="true" /> : <PowerOff size={16} aria-hidden="true" />}{t(value.enabled === false ? 'b22.object.enable' : 'b22.object.disable')}</Button>}
+      {identity && <Button disabled={disabled} onClick={() => setChangingId(true)}>{t('identity.action')}</Button>}
     </div>}
+    {identity && <IdentityDialog open={changingId} onClose={() => setChangingId(false)} collection={collection} idKey={idKey} id={id} />}
     {error && !renaming && <p role="alert">{error}</p>}
     <Dialog open={(editing || immediate) && renaming} onOpenChange={open => !open && renameGuard.requestClose()} title={t('b22.object.rename')} description={t('b22.object.renameHelp')} footer={<><Button disabled={busy} onClick={() => renameGuard.requestClose()}>{t('common.cancel')}</Button><Button variant="primary" disabled={busy || !name.trim() || name.trim() === str(opened?.payload.display_name ?? value.display_name)} onClick={submitRename}>{t(immediate ? 'b38.objects.preview' : onLocalPatch ? 'a2.edit.apply' : 'a2.edit.save')}</Button></>}>
       <EffectStrip effect={immediate ? 'catalog' : 'draft'} />
