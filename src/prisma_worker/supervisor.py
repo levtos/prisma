@@ -27,6 +27,8 @@ BASE_START = 30.0
 BASE_JOBS = 500
 BASE_GROWTH = 16 * MIB
 WARM_BASES = 2
+# Reported by the child itself; every other failure also replaces the base.
+ORDERLY = {"raised", "invalid_source", "invalid_result", "import_not_allowed"}
 HEADROOM = 8 * MIB  # rlimit above the watched value, so the measured limit normally wins
 
 
@@ -176,10 +178,13 @@ class Base:
                     "PYTHONHASHSEED": "0",
                     "PYTHONUTF8": "1",
                     "TZ": "UTC",
+                    # Time zones come from the pinned package, not from the host image.
+                    "PYTHONTZPATH": "",
+                    # Matplotlib refuses to load without a folder it might write to.
+                    "MPLCONFIGDIR": "/tmp",
                     "OMP_NUM_THREADS": "1",
                     "OPENBLAS_NUM_THREADS": "1",
                     "MKL_NUM_THREADS": "1",
-                    "NUMBA_DISABLE_JIT": "1",
                     "PYTHON_JIT": "0",
                     "PROJ_NETWORK": "OFF",
                 },
@@ -322,7 +327,7 @@ class Supervisor:
         outcome.metrics["wall"] = time.monotonic() - begun
         if not outcome.clean:
             self.unclean = True
-        if outcome.failure and outcome.failure not in ("raised", "invalid_source"):
+        if outcome.failure and outcome.failure not in ORDERLY:
             self.retire(base.modules)
         return outcome
 

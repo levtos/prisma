@@ -12,6 +12,7 @@ import os
 import resource
 import socket
 import sys
+import types
 from typing import Any, NoReturn
 
 if __package__ in (None, ""):
@@ -46,8 +47,45 @@ def _limit(name: int, value: int) -> None:
         raise OSError("limit_not_applied")
 
 
+def plain_numba() -> None:
+    """Stand in for numba: the lock forbids generated machine code, so run plain Python.
+
+    A profile that names ``numba`` gets the decorated functions unchanged. The real package
+    is not installed; libraries that only like to use it take their own Python path.
+    """
+    import numpy
+
+    def keep(function: Any = None, *_: Any, **__: Any) -> Any:
+        if not callable(function):
+            return keep
+        function.py_func, function.recompile = function, lambda: None
+        return function
+
+    def vectorize(signatures: Any = None, **_: Any) -> Any:
+        return numpy.vectorize(signatures) if callable(signatures) else numpy.vectorize
+
+    module: Any = types.ModuleType("numba")
+    module.jit = module.njit = keep
+    module.vectorize, module.prange = vectorize, range
+    module.float64 = lambda *_: None
+    sys.modules["numba"] = module
+
+
 def _failure(code: str, **details: str) -> dict[str, Any]:
     return {"failure": code, **details}
+
+
+def _place(error: BaseException) -> dict[str, str]:
+    """Class, line in the tool and failing code position. Never the text of the error."""
+    found = {"type": type(error).__name__[:64]}
+    trace = error.__traceback__
+    while trace:
+        name = trace.tb_frame.f_code.co_filename
+        found["where"] = f"{os.path.basename(name)[:64]}:{trace.tb_lineno}"
+        if name == "tool":
+            found["line"] = str(trace.tb_lineno)
+        trace = trace.tb_next
+    return found
 
 
 def calculate(order: dict[str, Any]) -> dict[str, Any]:
@@ -77,7 +115,10 @@ def calculate(order: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(result, dict):
             return _failure("invalid_result")
         # Encode here so that an unusable value is reported instead of a broken frame.
-        wire.encode({"result": result}, wire.REPLY_LIMIT)
+        try:
+            wire.encode({"result": result}, wire.REPLY_LIMIT)
+        except TypeError, ValueError:  # for example a number type of NumPy
+            return _failure("invalid_result")
         return {"result": result}
     except MemoryError:
         space.clear()
@@ -85,8 +126,8 @@ def calculate(order: dict[str, Any]) -> dict[str, Any]:
     except wire.WireError:
         return _failure("output")
     except BaseException as error:  # SystemExit must not skip the answer
-        # Only the class name leaves the child: texts may contain household values.
-        return _failure("raised", type=type(error).__name__[:64])
+        # Texts of errors may contain household values and stay inside.
+        return _failure("raised", **_place(error))
 
 
 def _child(job: int, reply: int, limits: dict[str, Any]) -> NoReturn:
@@ -152,7 +193,7 @@ def main() -> None:
     # The guard answers only after this process sits in its own bounded group.
     if control.recv(16) != b"go":
         return
-    stage = "lock"
+    stage, name = "lock", ""
     try:
         if setup["landlock"]:
             kernel.landlock(setup["landlock"], setup["paths"])
@@ -161,9 +202,12 @@ def main() -> None:
         stage = "import"
         sys.path[:] = setup["search"]
         for name in (*PRELOAD, "random", *setup["modules"]):
-            importlib.import_module(name)
+            if name == "numba":
+                plain_numba()
+            else:
+                importlib.import_module(name)
     except Exception as error:  # any library may fail in any way
-        control.send(json.dumps({"failed": stage, "type": type(error).__name__[:64]}).encode())
+        control.send(json.dumps({"failed": stage, "module": name, **_place(error)}).encode())
         return
     gc.collect()
     gc.freeze()

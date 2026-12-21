@@ -1,4 +1,7 @@
 # Direct packages of the Python tool environment, see src/prisma_worker/libraries.json
+# Lock with: uv pip compile --generate-hashes --python-version 3.14
+#   --python-platform x86_64-manylinux_2_28 --no-emit-package numba --no-emit-package llvmlite
+# numba stays out: it generates machine code at run time, which the worker's lock forbids.
 python-dateutil==4.0.0
 tzdata==2026.6
 holidays==0.111

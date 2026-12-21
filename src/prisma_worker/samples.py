@@ -120,7 +120,7 @@ def evaluate(call):
     scale = load.timescale(builtin=True)
     moment = scale.utc(2030, 1, 1)
     place = wgs84.latlon(52.0, 13.0)
-    return {"checks": [abs(moment.tt - 2462502.5008) < 0.001, abs(place.latitude.degrees - 52) < 1e-9]}
+    return {"checks": [bool(abs(moment.tt - 2462502.5008) < 0.001), bool(abs(place.latitude.degrees - 52) < 1e-9)]}
 """,
     "sgp4": """
 from sgp4.api import Satrec
@@ -174,7 +174,7 @@ def evaluate(call):
 import erfa
 def evaluate(call):
     first, second = erfa.cal2jd(2030, 1, 1)
-    return {"checks": [first + second == 2462502.5]}
+    return {"checks": [bool(first + second == 2462502.5)]}
 """,
     "pyluach": """
 from pyluach import dates
@@ -196,7 +196,7 @@ def evaluate(call):
     smooth = signal.savgol_filter(numpy.arange(9.0), 5, 2)
     line = stats.linregress([0, 1, 2], [1, 3, 5])
     root = optimize.brentq(lambda x: x * x - 2, 0, 2)
-    return {"checks": [bool(numpy.allclose(smooth, numpy.arange(9.0))), abs(line.slope - 2) < 1e-12,
+    return {"checks": [bool(numpy.allclose(smooth, numpy.arange(9.0))), bool(abs(line.slope - 2) < 1e-12),
                        abs(root - 2 ** 0.5) < 1e-9, float(interpolate.make_interp_spline([0, 1], [0, 2], 1)(0.5)) == 1.0]}
 """,
     "pandas": """
@@ -372,7 +372,7 @@ def evaluate(call):
     "timezonefinder": """
 from timezonefinder import TimezoneFinder
 def evaluate(call):
-    return {"checks": [TimezoneFinder().timezone_at(lng=13.4, lat=52.5) == "Europe/Berlin"]}
+    return {"checks": [TimezoneFinder(in_memory=True).timezone_at(lng=13.4, lat=52.5) == "Europe/Berlin"]}
 """,
     # 9.6 weather, energy and fluid properties
     "psychrolib": """

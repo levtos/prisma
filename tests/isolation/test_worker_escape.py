@@ -187,6 +187,27 @@ def test_nothing_of_the_surroundings_is_visible(worker, monkeypatch):
     assert result["handles"] == [0, 1, 2]
 
 
+def test_errors_name_their_place_but_never_their_text(worker):
+    source = "def evaluate(call):\n    raise ValueError(call['secret'])\n"
+    outcome = worker.run(source, {"secret": "household"})
+    assert outcome.failure == "raised"
+    assert outcome.detail == {"type": "ValueError", "where": "tool:2", "line": "2"}
+    unusable = worker.run("def evaluate(call):\n    return {'x': {1}}\n", {})
+    assert unusable.failure == "invalid_result"
+
+
+def test_stand_in_for_generated_code_runs_plain_python():
+    code = (
+        "from prisma_worker.base import plain_numba\nplain_numba()\nimport numba, numpy\n"
+        "@numba.njit(cache=True)\ndef one(x):\n    return x + 1\n"
+        "@numba.jit\ndef two(x):\n    return x + 2\n"
+        "three = numba.vectorize([numba.float64(numba.float64)], cache=True)(one)\n"
+        "assert one.py_func(1) == 2 and two(1) == 3 and list(numba.prange(2)) == [0, 1]\n"
+        "assert three(numpy.array([1.0, 2.0])).tolist() == [2.0, 3.0]\n"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True, timeout=30)
+
+
 @pytest.mark.parametrize(
     ("name", "source", "budget", "lift", "failure"),
     [
