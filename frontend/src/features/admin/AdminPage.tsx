@@ -1,7 +1,7 @@
 import { codeLabel } from '@/i18n/codes';
 import { t as uiText } from '@/i18n';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { NAVIGATION } from '@/lib/navigation';
 import { Copy, Eye, EyeOff, KeyRound } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -237,7 +237,7 @@ export default function AdminPage() {
   return (
     <>
       <PageHeader title={title} description={uiText(section === 'system' ? 'alpha9.system.description' : `alpha9.pages.${section}`)} actions={<Button variant="primary" disabled={section === 'connections' && discovery.isPending} disabledReason={uiText('alpha7.copy.inProgress')} onClick={action}>{uiText(section === 'system' ? 'alpha9.readiness.open' : `alpha9.actions.${actionKey}`)}</Button>} />
-      {section === 'system' && <ReadinessPanel />}
+      {section === 'system' && <><Link className="underline" to="/settings/extensions">{uiText('extensions.title')}</Link><ReadinessPanel /></>}
       {section === 'installation' && <InstallationPanel />}
       {section === 'connections' && <div className="space-y-5">{live.service?.mqtt_mode === 'disabled' && live.service.mqtt_external_settings_present === true && <Notice tone="warn">{uiText('alpha10.mqtt.disabledHint')}</Notice>}<BridgePanel discovery={discovery} /><Panel><PanelHeader title={uiText('alpha7.settings.databaseMqtt')} /><div className="p-5"><KeyValue items={[
         { label: uiText('alpha7.settings.database'), value: connectionLabel(live.service?.persistence ?? 'unknown') },

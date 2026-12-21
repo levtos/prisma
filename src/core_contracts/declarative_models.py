@@ -541,8 +541,14 @@ class OpeningZoneRule(Model):
         return self
 
 
+class BlueprintOutput(Model):
+    op: Literal["blueprint_output"]
+    field: Identifier
+
+
 Rule = Annotated[
-    InputRule
+    BlueprintOutput
+    | InputRule
     | ParameterRule
     | ReferenceRule
     | LiteralRule
@@ -731,6 +737,9 @@ class MachineDefinition(Model):
 
 
 class DeclarativeDefinition(DeclarativeModel):
+    blueprint: str | None = Field(
+        default=None, max_length=1048576, exclude_if=lambda value: value is None
+    )
     type_id: str = Field(pattern=r"^[a-zA-Z][a-zA-Z0-9_-]*\.[a-zA-Z0-9_.-]+$", max_length=128)
     type_version: int = Field(ge=1)
     language_version: Literal[1, 2, 3, 4, 5, 6, 7, 8] = 1

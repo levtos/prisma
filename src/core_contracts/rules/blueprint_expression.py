@@ -1,0 +1,188 @@
+"""Small expression grammar. No host expression compiler or attribute access."""
+
+import json
+import math
+import re
+from datetime import datetime, timedelta
+from fractions import Fraction
+from typing import Any
+
+_TOKEN = re.compile(
+    r'[a-z][a-z0-9_]{0,63}\b|(?:0|[1-9]\d*)(?:\.\d+)?|<=|>=|==|!=|[-+*/(),<>]|"(?:[^"\\]|\\.)*"'
+)
+_PRECEDENCE = {
+    "or": 1,
+    "and": 2,
+    "<": 3,
+    "<=": 3,
+    ">": 3,
+    ">=": 3,
+    "==": 3,
+    "!=": 3,
+    "in": 3,
+    "+": 4,
+    "-": 4,
+    "*": 5,
+    "/": 5,
+}
+_FUNCTIONS = {
+    "elapsed": 2,
+    "interpolate_time": 3,
+    "floor": 1,
+    "round": 2,
+    "contains": 2,
+    "concat": 2,
+    "select": 3,
+    "lookup": 2,
+}
+
+type Tree = tuple[Any, ...]
+
+
+def parse(text: str) -> Tree:
+    if type(text) is not str or len(text) > 2048:
+        raise ValueError("expression_size")
+    parts: list[str] = []
+    pos = 0
+    while pos < len(text):
+        if text[pos].isspace():
+            pos += 1
+            continue
+        token = _TOKEN.match(text, pos)
+        if not token or len(parts) >= 128:
+            raise ValueError("expression_token")
+        parts.append(token[0])
+        pos = token.end()
+    parts.append("")
+    at = 0
+
+    def take() -> str:
+        nonlocal at
+        if at >= len(parts) - 1:
+            raise ValueError("expression_end")
+        at += 1
+        return parts[at - 1]
+
+    def read(low: int = 1, depth: int = 0) -> Tree:
+        if depth > 32:
+            raise ValueError("expression_depth")
+        word = take()
+        node: Tree
+        if word in ("not", "-"):
+            node = ("neg" if word == "-" else word, read(6, depth + 1))
+        elif word == "(":
+            node = read(1, depth + 1)
+            if take() != ")":
+                raise ValueError("expression_group")
+        elif word[0].isdigit():
+            if len(word) > 24:
+                raise ValueError("literal_size")
+            node = ("literal", Fraction(word))
+        elif word.startswith('"') or word in ("true", "false"):
+            node = ("literal", json.loads(word))
+        elif word[0].isalpha() and word not in ("and", "or", "in", "null"):
+            if parts[at] == "(":
+                take()
+                if word not in _FUNCTIONS:
+                    raise ValueError("operation_unknown")
+                args = [read(1, depth + 1)]
+                while parts[at] == ",":
+                    take()
+                    args.append(read(1, depth + 1))
+                if take() != ")" or len(args) != _FUNCTIONS[word]:
+                    raise ValueError("argument_count")
+                node = (word, *args)
+            else:
+                node = ("ref", word)
+        else:
+            raise ValueError("expression_atom")
+        compared = False
+        while (level := _PRECEDENCE.get(parts[at], 0)) >= low:
+            if level == 3 and compared:
+                raise ValueError("comparison_chain")
+            compared = level == 3
+            node = (take(), node, read(level + 1, depth + 1))
+        return node
+
+    result = read()
+    if parts[at]:
+        raise ValueError("expression_trailing")
+    return result
+
+
+def refs(node: Tree) -> set[str]:
+    if node[0] == "ref":
+        return {node[1]}
+    if node[0] == "literal":
+        return set()
+    return {ref for child in node[1:] for ref in refs(child)}
+
+
+def run(node: Tree, values: dict[str, Any]) -> Any:
+    op = node[0]
+    if op == "ref":
+        return values[node[1]]
+    if op == "literal":
+        return node[1]
+    args = [run(n, values) for n in node[1:]]
+    a = args[0]
+    b: Any = args[1] if len(args) > 1 else None
+    if op in ("and", "or", "not", "select"):
+        if type(a) is not bool or (op in ("and", "or") and type(b) is not bool):
+            raise ValueError("boolean_required")
+        if op == "select":
+            return b if a else args[2]
+        if op == "not":
+            return not a
+        return (a and b) if op == "and" else (a or b)
+    if op == "<":
+        return a < b
+    if op == "<=":
+        return a <= b
+    if op == ">":
+        return a > b
+    if op == ">=":
+        return a >= b
+    if op == "==":
+        return a == b
+    if op == "!=":
+        return a != b
+    if op == "in":
+        return a in b
+    if op == "contains":
+        return b in a
+    if op == "lookup":
+        return a[b]
+    if op == "concat" and isinstance(a, str) and isinstance(b, str) and len(a) + len(b) <= 4096:
+        return a + b
+    if op in ("elapsed", "interpolate_time"):
+        if not isinstance(a, datetime) or not isinstance(b, datetime):
+            raise ValueError("instant_required")
+        span = (b - a) // timedelta(microseconds=1)
+        if op == "elapsed":
+            return Fraction(span)
+        if not isinstance(args[2], Fraction):
+            raise ValueError("fraction_required")
+        return a + timedelta(microseconds=math.ceil(span * args[2]))
+    if not all(isinstance(arg, Fraction) for arg in args):
+        raise ValueError("number_required")
+    result: Fraction
+    if op == "neg":
+        result = -a
+    elif op == "floor":
+        result = Fraction(math.floor(a))
+    elif op == "round" and 0 <= b <= 12 and int(b) == b:
+        result = round(a, int(b))
+    elif op == "+":
+        result = a + b
+    elif op == "-":
+        result = a - b
+    elif op == "*":
+        result = a * b
+    elif op == "/":
+        result = a / b
+    else:
+        raise ValueError("invalid_arguments")
+    if max(result.numerator.bit_length(), result.denominator.bit_length()) > 256:
+        raise ValueError("numeric_limit")
+    return result

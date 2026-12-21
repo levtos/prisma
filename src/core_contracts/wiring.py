@@ -4,6 +4,8 @@ __all__ = ["Credentials", "read_titles"]
 
 from . import (  # noqa: F401
     authoring,
+    blueprint_changes,
+    blueprint_runtime,
     editorial,
     management,
     manual_restart,

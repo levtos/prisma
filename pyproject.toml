@@ -9,9 +9,11 @@ dependencies = [
     "aiomqtt>=2.5,<3",
     "tzdata==2026.2",
     "astral==3.2",
+    "pyyaml>=6,<7",
 ]
 
 [project.scripts]
+prisma = "core_contracts.extension_cli:main"
 wuschel = "core_contracts.app:main"
 
 [build-system]

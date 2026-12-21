@@ -180,7 +180,12 @@ async def restore_b37(
                     return previous
             raise ValueError("b38_restore_checkpoint_missing")
         expected = list(range(1, B38_OBJECT_MIGRATION + 1))
-        if versions != expected:
+        from .persistence import EXTENSION_TABLES
+
+        extra: tuple[str, ...] = ()
+        if versions == [*expected, 13]:
+            extra = EXTENSION_TABLES
+        elif versions != expected:
             raise ValueError("b38_restore_requires_known_schema")
         saved = await connection.fetch(
             f"SELECT version,checksum FROM {SNAPSHOT_PREFIX}cc_schema_migrations ORDER BY version"
@@ -205,7 +210,7 @@ async def restore_b37(
             ARCHIVE_PREFIX,
             timeout=MIGRATION_STATEMENT_TIMEOUT,
         )
-        await _archive_rows(connection, archive, "b38", B37_TABLES + OBJECT_TABLES)
+        await _archive_rows(connection, archive, "b38", B37_TABLES + OBJECT_TABLES + extra)
         await _archive_rows(connection, archive, "b37", B37_TABLES, SNAPSHOT_PREFIX)
         await connection.execute(
             "TRUNCATE " + ", ".join(B37_TABLES), timeout=MIGRATION_STATEMENT_TIMEOUT
@@ -235,7 +240,9 @@ async def restore_b37(
         )
         await connection.execute(
             "DROP TABLE "
-            + ", ".join((*OBJECT_TABLES, *(SNAPSHOT_PREFIX + table for table in B37_TABLES)))
+            + ", ".join(
+                (*extra, *OBJECT_TABLES, *(SNAPSHOT_PREFIX + table for table in B37_TABLES))
+            )
         )
         await connection.execute(
             "DROP FUNCTION IF EXISTS public.cc_b38_catalog_sighting_grams(jsonb)"

@@ -55,7 +55,18 @@ from .retention import (
 )
 from .state_tracking import PUBLICATIONS, Changes, Owner, RowDict, RowList, Rows, Tables, detached
 
+EXTENSION_TABLES = (
+    "extension_draft",
+    "extension_version",
+    "extension_binding",
+    "extension_probe",
+    "extension_receipt",
+    "extension_dependency",
+    "extension_pending",
+    "extension_policy",
+)
 TABLES = (
+    *EXTENSION_TABLES,
     "runtime_epoch",
     "registry_revision",
     "registry_activation",
@@ -90,6 +101,8 @@ TABLES = (
     "title_sync_mapping",
 )
 IMMUTABLE = {
+    "extension_version",
+    "extension_receipt",
     "registry_draft_version",
     "activation_receipt",
     "catalog_content_revision",
@@ -108,7 +121,12 @@ IMMUTABLE = {
 LOCK_ID = 1128484913
 LOGGER = logging.getLogger(__name__)
 # Historical rows are transaction append/upsert buffers, never a runtime cache.
-ARCHIVE = IMMUTABLE | {"command_log", "sm_episode", "deadline", "runtime_epoch"}
+ARCHIVE = (IMMUTABLE - set(EXTENSION_TABLES)) | {
+    "command_log",
+    "sm_episode",
+    "deadline",
+    "runtime_epoch",
+}
 
 
 class PersistenceUnavailable(RuntimeError):
@@ -958,6 +976,7 @@ class PostgresStore:
         known = {int(p.name.split("_")[0]): p for p in self.migrations.glob("[0-9]*.sql")}
         if self.object_storage:
             known[B38_OBJECT_MIGRATION] = self.migrations / "b38" / "012_object_storage.sql"
+            known[13] = self.migrations / "b38" / "013_extensions.sql"
         if not known or sorted(known) != list(range(1, max(known) + 1)):
             raise ValueError("invalid migration sequence")
         applied = {
@@ -1028,6 +1047,8 @@ class PostgresStore:
             if version != state.active_revision:
                 raise ValueError("object_storage_registry_version_mismatch")
         for table in TABLES:
+            if not object_storage and table in EXTENSION_TABLES:
+                continue
             if tables is not None and table not in tables:
                 continue
             if object_storage and table == "registry_revision":
