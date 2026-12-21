@@ -4597,5 +4597,22 @@
   "validation.schema.complex_type": "Hier wird eine passende Zahl benötigt. Trage eine Zahl im am Feld erlaubten Format ein.",
   "validation.parameter.complex_type": "Hier wird eine passende Zahl benötigt. Trage eine Zahl im am Feld erlaubten Format ein.",
   "validation.schema.complex_str_parsing": "Hier wird eine passende Zahl benötigt. Trage eine Zahl im am Feld erlaubten Format ein.",
-  "validation.parameter.complex_str_parsing": "Hier wird eine passende Zahl benötigt. Trage eine Zahl im am Feld erlaubten Format ein."
+  "validation.parameter.complex_str_parsing": "Hier wird eine passende Zahl benötigt. Trage eine Zahl im am Feld erlaubten Format ein.",
+  "field.error.required": "Bitte gib „{label}“ an.",
+  "field.error.choice": "Wähle für „{label}“ einen Eintrag aus der Liste.",
+  "field.error.number": "„{label}“ muss eine Zahl sein – gib zum Beispiel 12,5 ein.",
+  "field.error.integer": "„{label}“ muss eine ganze Zahl sein – lass die Nachkommastellen weg.",
+  "field.error.minimum": "„{label}“ ist zu klein – wähle mindestens {bound}.",
+  "field.error.maximum": "„{label}“ ist zu groß – wähle höchstens {bound}.",
+  "field.error.exclusiveMinimum": "„{label}“ braucht einen Wert größer als {bound}.",
+  "field.help.toggle": "Hilfe zu {label}",
+  "field.choice.empty": "Bitte wählen",
+  "field.summary.title": "{count} Angaben brauchen deine Aufmerksamkeit.",
+  "extensions.name.label": "Name des neuen Vertrags",
+  "extensions.name.help": "Lass das Feld leer, wenn du nur die Auswahl oben übernehmen willst. Mit einem Namen legst du einen neuen Vertrag an.",
+  "extensions.users": "Verträge, die diese Fassung nutzen",
+  "extensions.discard.title": "Bearbeitung abbrechen?",
+  "extensions.discard.body": "Deine Eingaben in dieser Maske gehen verloren. Gespeicherte Entwürfe und aktive Fassungen bleiben unverändert.",
+  "extensions.discard.confirm": "Eingaben verwerfen",
+  "extensions.discard.keep": "Weiter bearbeiten"
 }
