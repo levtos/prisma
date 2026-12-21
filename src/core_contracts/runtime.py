@@ -1345,6 +1345,8 @@ class Runtime:
             if self._block_active and operation == "observation"
             else self.state.catalog_clone()
             if entry is not None and entry.state == "catalog"
+            else self.state.prepared_activation_clone()
+            if entry is not None and entry.state == "prepared_activation"
             else self.state.live_clone()
             if (entry is not None and entry.state == "live")
             or operation in {"observation", "snapshot", "tick"}

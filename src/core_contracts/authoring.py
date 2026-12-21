@@ -259,7 +259,7 @@ def comparison(
     from .portable import apply
     from .reconfiguration import context_effects
 
-    probe = state.clone()
+    probe = state.prepared_activation_clone() if candidate is not None else state.clone()
     catalog_effects: list[dict[str, str]] = []
     apply_draft(probe, draft, runtime)
     latches = apply(runtime, probe, draft, config, runtime.clock.now_utc(), catalog_effects)
@@ -1971,7 +1971,7 @@ async def guarded_activation(
     except AuthoringError as error:
         # Never publish partially staged domain changes on a terminal conflict.
         key, digest = request_identity(payload)
-        clean = runtime.state.clone()
+        clean = runtime.state.prepared_activation_clone() if prepared else runtime.state.clone()
         clean.tables["activation_receipt"][key] = {
             "request_id": key,
             "request_digest": digest,
@@ -1986,7 +1986,7 @@ async def guarded_activation(
 slots.OPERATIONS["activate"] = slots.Operation(guarded_activation, state="full", early=False)
 slots.OPERATIONS["activate_batch"] = slots.Operation(operation_activate, state="full", early=False)
 slots.OPERATIONS["activation_prepared"] = slots.Operation(
-    guarded_activation, state="full", early=False
+    guarded_activation, state="prepared_activation", early=False
 )
 slots.OPERATIONS["rollback"] = slots.Operation(operation_activate, state="full", early=False)
 

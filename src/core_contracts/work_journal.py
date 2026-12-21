@@ -285,7 +285,9 @@ class WorkJournal:
     async def get(self, job_id: UUID, owner: str) -> dict[str, Any] | None:
         async with self.lock:
             row = await self.connection.fetchrow(
-                "SELECT * FROM cc_work_job WHERE id=$1 AND owner=$2 AND phase!='receiving'",
+                "SELECT id, operation, phase, created_at, updated_at, error_code, "
+                "result_status, metadata FROM cc_work_job "
+                "WHERE id=$1 AND owner=$2 AND phase!='receiving'",
                 job_id,
                 owner,
             )

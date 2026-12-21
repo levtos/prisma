@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 @dataclass(frozen=True)
 class Operation:
     handler: Callable[[Runtime, State, str, Any, datetime, RegistryConfig | None], Awaitable[Any]]
-    state: Literal["none", "live", "catalog", "full"] = "full"
+    state: Literal["none", "live", "catalog", "full", "prepared_activation"] = "full"
     early: bool = False
     drain: bool = True
     offline: bool = False

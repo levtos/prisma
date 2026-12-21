@@ -487,6 +487,7 @@ async def test_live_activation_receipt(
             status_bytes = len(await response.read())
         status_ms = 1000 * (perf_counter() - status_started)
         assert sql_times and max(sql_times) < settings.database_command_timeout_s / 2
+        assert not full_clones
         total = perf_counter() - started
         print(
             f"{route}: review_s={review_seconds:.3f} worker_ms={job['preparation_ms']} save_s={total:.3f} "

@@ -446,6 +446,12 @@ class State(BaseModel):
     def clone(self) -> State:
         return self._fork(set())
 
+    def prepared_activation_clone(self) -> State:
+        """Keep untouched sightings shared until the checked plan needs them."""
+        result = self._fork(set(), defer_sightings=True)
+        result._catalog_base = self
+        return result
+
     def _fork(self, readonly: set[str], *, defer_sightings: bool = False) -> State:
         result = State.model_construct(
             generation=self.generation,
