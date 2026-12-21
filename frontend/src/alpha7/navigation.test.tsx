@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { matchRoutes } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Workbench, workbenchRoutes } from '@/Workbench';
-import { NAVIGATION, legacyTarget } from '@/lib/navigation';
+import { EXPERT_TOOLS, NAVIGATION, legacyTarget } from '@/lib/navigation';
 import { emptyRegistry } from '@/features/authoring/model';
 import { installFakeApi, makeDraft, reply } from '../../test/fakeApi';
 import { idleLive } from '../../test/harness';
@@ -18,7 +18,7 @@ beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
 describe('P1: separate module routes and retained links', () => {
   it('assigns every sidebar subpage an explicit route rather than the fallback', () => {
     const routes = workbenchRoutes(() => {});
-    const pages = NAVIGATION.flatMap(module => module.children);
+    const pages = [...NAVIGATION.flatMap(module => module.sections), ...EXPERT_TOOLS];
     expect(new Set(pages.map(page => page.to)).size).toBe(pages.length);
     for (const page of pages) {
       expect(legacyTarget(page.to), page.to).toBe(page.to);
@@ -44,17 +44,19 @@ describe('P1: separate module routes and retained links', () => {
     ['/diagnostics', '?tab=evidence', '/settings/diagnostics?tab=evidence'],
     ['/admin', '', '/settings/system'],
   ])('redirects %s and preserves the query', (path, query, target) => expect(legacyTarget(path, query)).toBe(target));
-  it('opens modules and separates own from built-in templates without the old cross-module tabs', async () => {
+  it('opens templates in the expert area and separates own from built-in ones', async () => {
     installFakeApi(); app('#/templates/own');
     await screen.findByRole('heading', { name: 'Eigene Vorlagen', level: 1 });
-    const navigation = screen.getByRole('navigation', { name: 'Hauptnavigation' });
-    const module = within(navigation).getByRole('button', { name: 'Verträge' });
-    await waitFor(() => expect(module).toHaveAttribute('aria-expanded', 'true'));
-    await userEvent.click(within(navigation).getByRole('link', { name: 'Eingebaute Vorlagen' }));
-    await screen.findByRole('heading', { name: 'Eingebaute Vorlagen', level: 1 });
-    expect(screen.queryByRole('heading', { name: 'Eigene Vorlagen', level: 1 })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Einrichtung prüfen' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('navigation', { name: /Verträge und Vorlagen/ })).not.toBeInTheDocument();
+    const modules = screen.getByRole('navigation', { name: 'Hauptnavigation' });
+    await waitFor(() => expect(within(modules).getByRole('link', { name: 'Einstellungen' })).toHaveAttribute('aria-current', 'page'));
+    expect(within(modules).queryByRole('link', { name: 'Eingebaute Vorlagen' })).not.toBeInTheDocument();
+    const sections = screen.getByRole('navigation', { name: 'Bereiche' });
+    expect(within(sections).getByRole('link', { name: 'Expertenbereich' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Zurück zum Expertenbereich' })).toHaveAttribute('href', '#/settings/expert');
+    await userEvent.click(screen.getByRole('link', { name: 'Zurück zum Expertenbereich' }));
+    await screen.findByRole('heading', { name: 'Expertenbereich', level: 1 });
+    await userEvent.click(screen.getByRole('link', { name: 'Vorlagen: Öffnen' }));
+    await screen.findByRole('heading', { name: 'Eigene Vorlagen', level: 1 });
   });
   it('redirects a source selection to the separate binding page', async () => {
     installFakeApi(); app('#/sources?tab=bindings&item=0');
@@ -64,10 +66,9 @@ describe('P1: separate module routes and retained links', () => {
   });
   it.each(['#/contracts/select/contract', '#/contracts/view/wohnzimmer'])('keeps the contract list selected for %s without a duplicate chooser entry', async hash => {
     installFakeApi(); app(hash);
-    const navigation = screen.getByRole('navigation', { name: 'Hauptnavigation' });
-    const mine = await within(navigation).findByRole('link', { name: 'Meine Verträge' });
-    await waitFor(() => expect(mine).toHaveAttribute('aria-current', 'page'));
-    expect(within(navigation).queryByRole('link', { name: 'Vertrag' })).not.toBeInTheDocument();
+    const modules = screen.getByRole('navigation', { name: 'Hauptnavigation' });
+    await waitFor(() => expect(within(modules).getByRole('link', { name: 'Verträge' })).toHaveAttribute('aria-current', 'page'));
+    expect(within(modules).queryByRole('link', { name: 'Vertrag' })).not.toBeInTheDocument();
     if (hash.includes('select')) await waitFor(() => expect(window.location.hash).toBe('#/contracts/list/all'));
   });
   it('previews a file before staging its own draft, preserving the active configuration', async () => {

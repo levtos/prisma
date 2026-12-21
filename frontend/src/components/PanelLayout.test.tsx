@@ -135,7 +135,7 @@ it('keeps the selected source and dirty draft unchanged; layout actions send no 
   expect(JSON.stringify(api.drafts.get('a'))).not.toContain('unsaved');
 });
 
-it('keeps navigation accessible and marks definitions active while collapsed; sidebar survives reload', async () => {
+it('keeps navigation accessible and marks the module active while collapsed; sidebar survives reload', async () => {
   installFakeApi();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const ui = () => <QueryClientProvider client={client}><MemoryRouter initialEntries={['/templates/own']}><LiveProvider store={idleLive()}><WorkingDocumentProvider><Routes><Route element={<Shell onSetup={() => {}} />}><Route path="/templates/own" element={<p>Vorlagenseite</p>} /></Route></Routes></WorkingDocumentProvider></LiveProvider></MemoryRouter></QueryClientProvider>;
@@ -144,17 +144,12 @@ it('keeps navigation accessible and marks definitions active while collapsed; si
   await waitFor(() => expect(client.getQueryData(['info'])).toBeTruthy());
   await user.click(screen.getByRole('button', { name: 'Navigation einklappen' }));
   const nav = within(screen.getByRole('navigation', { name: 'Hauptnavigation' }));
-  expect(nav.getByRole('button', { name: 'Verträge' })).toHaveAttribute('aria-current', 'true');
-  expect(nav.getAllByRole('button')).toHaveLength(6);
-  expect(nav.getAllByRole('link')).toHaveLength(1);
-  const mailbox = nav.getByRole('button', { name: 'Mailbox' });
-  expect(mailbox).toHaveAttribute('title', 'Mailbox');
-  expect(mailbox).toHaveAttribute('aria-expanded', 'false');
-  mailbox.focus();
-  await user.keyboard('{Enter}');
-  expect(mailbox).toHaveAttribute('aria-expanded', 'true');
-  expect(nav.getByRole('link', { name: 'Kalender' })).toHaveAttribute('href', '/mailbox/calendar');
-  await user.click(screen.getByRole('button', { name: 'Navigation einklappen' }));
+  const settings = nav.getByRole('link', { name: 'Einstellungen' });
+  expect(settings).toHaveAttribute('aria-current', 'page');
+  expect(settings).toHaveAttribute('title', 'Einstellungen');
+  expect(nav.getAllByRole('link')).toHaveLength(7);
+  expect(nav.queryAllByRole('button')).toHaveLength(0);
+  expect(nav.getByRole('link', { name: 'Mailbox' })).toHaveAttribute('href', '/mailbox/calendar');
   view.unmount();
   render(ui());
   await screen.findByRole('button', { name: 'Navigation ausklappen' });

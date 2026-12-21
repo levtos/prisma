@@ -11,22 +11,31 @@ import { newDefinition, ruleContext } from '@/features/authoring/model';
 import { caps, Stateful, wrap } from '../../test/harness';
 
 type RGB = [number, number, number];
-const css = readFileSync('src/index.css', 'utf8');
-const tokens = Object.fromEntries([...css.matchAll(/--color-([\w-]+):\s*(#[\da-f]{6});/g)].map(match => [match[1], match[2]!])) as Record<string, string>;
+const css = readFileSync('src/tokens.css', 'utf8');
+/** Tailwind colour name -> semantic token (see @theme in index.css). */
+const alias: Record<string, string> = { canvas: 'background', panel: 'surface', raised: 'raised', sunken: 'sunken', fg: 'foreground', muted: 'muted-foreground', faint: 'faint', accent: 'primary', 'accent-strong': 'primary-strong', 'accent-fg': 'primary-foreground', ok: 'success', warn: 'warning', bad: 'error', info: 'info' };
+/** Every palette x mode set from tokens.css, keyed by its Tailwind colour name. */
+const themes = [...css.matchAll(/:root\[data-palette='(\w+)'\]\[data-mode='(\w+)'\]\s*\{([^}]*)\}/g)].map(match => {
+  const values = Object.fromEntries([...match[3]!.matchAll(/--([\w-]+):\s*(#[\da-f]{6});/g)].map(item => [item[1], item[2]!]));
+  return { name: `${match[1]}/${match[2]}`, tokens: Object.fromEntries(Object.entries(alias).map(([name, token]) => [name, values[token]!])) as Record<string, string> };
+});
 const rgb = (hex: string): RGB => [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16) / 255) as RGB;
 const blend = (foreground: RGB, background: RGB, opacity: number) => foreground.map((value, index) => value * opacity + background[index]! * (1 - opacity)) as RGB;
 const luminance = (color: RGB) => color.map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index]!, 0);
 const contrast = (a: RGB, b: RGB) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
 
-it('meets WCAG AA for small status-chip text on all used surfaces and the primary button including hover', () => {
-  for (const background of ['canvas', 'panel', 'raised', 'sunken']) {
-    for (const tone of ['ok', 'warn', 'bad', 'info']) {
-      const foreground = rgb(tokens[tone]!);
-      expect(contrast(foreground, blend(foreground, rgb(tokens[background]!), 0.1)), `${tone} on ${background}`).toBeGreaterThanOrEqual(4.5);
+it('meets WCAG AA for small status-chip text on all used surfaces and the primary button including hover, in every palette and mode', () => {
+  expect(themes.map(theme => theme.name).sort()).toEqual(['graphit/dark', 'graphit/light', 'poppy/dark', 'poppy/light']);
+  for (const { name, tokens } of themes) {
+    for (const background of ['canvas', 'panel', 'raised', 'sunken']) {
+      for (const tone of ['ok', 'warn', 'bad', 'info']) {
+        const foreground = rgb(tokens[tone]!);
+        expect(contrast(foreground, blend(foreground, rgb(tokens[background]!), 0.1)), `${name}: ${tone} on ${background}`).toBeGreaterThanOrEqual(4.5);
+      }
+      for (const label of ['fg', 'muted', 'faint']) expect(contrast(rgb(tokens[label]!), rgb(tokens[background]!)), `${name}: ${label} on ${background}`).toBeGreaterThanOrEqual(4.5);
     }
-    for (const label of ['fg', 'muted', 'faint']) expect(contrast(rgb(tokens[label]!), rgb(tokens[background]!)), `${label} on ${background}`).toBeGreaterThanOrEqual(4.5);
+    for (const background of ['accent', 'accent-strong']) expect(contrast(rgb(tokens['accent-fg']!), rgb(tokens[background]!)), `${name}: button on ${background}`).toBeGreaterThanOrEqual(4.5);
   }
-  for (const background of ['accent', 'accent-strong']) expect(contrast(rgb(tokens['accent-fg']!), rgb(tokens[background]!))).toBeGreaterThanOrEqual(4.5);
 });
 
 it('shows unknown in gray and never interprets its null as Nein', () => {

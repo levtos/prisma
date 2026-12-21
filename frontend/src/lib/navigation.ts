@@ -1,44 +1,87 @@
 import { t } from '@/i18n';
 
-export interface NavigationModule { id: string; label: string; children: { to: string; label: string }[] }
-export const NAVIGATION: NavigationModule[] = [
-  { id: 'contracts', label: t('alpha7.nav.contracts'), children: [
-    { to: '/contracts/list/all', label: t('alpha7.nav.mine') },
-    { to: '/contracts/relations/graph', label: t('alpha7.nav.relations') },
-    { to: '/templates/own', label: t('alpha7.nav.ownTemplates') },
-    { to: '/templates/built-in', label: t('alpha7.nav.builtinTemplates') },
+/**
+ * Navigation of Prisma 2.0 (UX-Lastenheft §3.1): seven modules in a collapsible
+ * rail (a dialog below 901 px), the sections of a module as horizontal tabs.
+ * Existing page addresses stay valid; only their grouping changed.
+ */
+export interface NavSection {
+  id: string;
+  to: string;
+  label: string;
+  /** More paths that keep this section active (detail pages, legacy variants). */
+  also?: string[];
+}
+export interface NavModule { id: string; label: string; to: string; sections: NavSection[] }
+export interface ExpertTool { id: string; to: string; label: string; description: string; also?: string[] }
+
+export const EXPERT_TOOLS: ExpertTool[] = [
+  { id: 'templates', to: '/templates/own', label: t('alpha7.nav.templates'), description: t('expert.templates.description'), also: ['/templates'] },
+  { id: 'relations', to: '/contracts/relations/graph', label: t('alpha7.nav.relations'), description: t('expert.relations.description') },
+  { id: 'diagnostics', to: '/settings/diagnostics', label: t('alpha7.nav.diagnostics'), description: t('expert.diagnostics.description'), also: ['/settings/diagnostics'] },
+  { id: 'log', to: '/settings/log', label: t('alpha7.nav.log'), description: t('expert.log.description') },
+  { id: 'transfer', to: '/catalog-care/title-sync', label: t('expert.transfer.label'), description: t('expert.transfer.description'), also: ['/catalog-care/classes'] },
+  { id: 'catalog-care', to: '/catalog-care', label: t('alpha10.catalog.navigation'), description: t('expert.catalogCare.description') },
+  { id: 'operations', to: '/settings/operations', label: t('b26.operations.title'), description: t('expert.operations.description') },
+  { id: 'access', to: '/settings/keys', label: t('expert.access.label'), description: t('expert.access.description') },
+  { id: 'extensions', to: '/settings/extensions', label: t('extensions.title'), description: t('expert.extensions.description') },
+];
+
+const expertPaths = EXPERT_TOOLS.flatMap(tool => [tool.to, ...(tool.also ?? [])]);
+
+export const NAVIGATION: NavModule[] = [
+  { id: 'overview', label: t('alpha7.nav.overview'), to: '/', sections: [] },
+  { id: 'contracts', label: t('alpha7.nav.contracts'), to: '/contracts/list/all', sections: [
+    { id: 'list', to: '/contracts/list/all', label: t('alpha7.nav.mine'), also: ['/contracts/view', '/contracts/select'] },
   ] },
-  { id: 'catalog-care', label: t('alpha10.catalog.navigation'), children: [
-    { to: '/catalog-care', label: t('b22.nav.allCatalogs') },
-    { to: '/catalog-care/classes', label: t('b39.nav.classes') },
-    { to: '/catalog-care/title-sync', label: t('b39.nav.titleSync') },
+  { id: 'sources', label: t('alpha7.nav.sources'), to: '/sources/devices', sections: [
+    { id: 'devices', to: '/sources/devices', label: t('alpha7.nav.devices') },
+    { id: 'freshness', to: '/sources/freshness', label: t('b4.title') },
+    { id: 'catalogs', to: '/sources/catalogs', label: t('nav.catalogsAndLists') },
+    { id: 'bindings', to: '/sources/bindings', label: t('alpha7.nav.bindings') },
+    { id: 'dependencies', to: '/sources/dependencies', label: t('alpha7.nav.dependencies') },
   ] },
-  { id: 'sources', label: t('alpha7.nav.sources'), children: [
-      { to: '/sources/devices', label: t('alpha7.nav.devices') },
-      { to: '/sources/freshness', label: t('b4.title') },
-    { to: '/sources/bindings', label: t('alpha7.nav.bindings') },
-    { to: '/sources/catalogs', label: t('alpha7.nav.catalogs') },
-    { to: '/sources/dependencies', label: t('alpha7.nav.dependencies') },
+  { id: 'mailbox', label: t('somnus.mailbox'), to: '/mailbox/calendar', sections: [
+    { id: 'calendar', to: '/mailbox/calendar', label: t('somnus.calendar') },
   ] },
-  { id: 'mailbox', label: t('somnus.mailbox'), children: [{to: '/mailbox/calendar',label:t('somnus.calendar')}] },
-  { id: 'changes', label: t('alpha7.nav.changes'), children: [
-    { to: '/changes/drafts', label: t('alpha7.nav.drafts') },
-    { to: '/changes/versions', label: t('alpha7.nav.versions') },
-    { to: '/import-export', label: t('alpha10.transfer.title') },
+  { id: 'day-phase', label: t('nav.dayPhase'), to: '/day-phase', sections: [
+    { id: 'today', to: '/day-phase', label: t('nav.today') },
+    { id: 'edit', to: '/day-phase/edit', label: t('nav.editTimes') },
+    { id: 'year', to: '/day-phase/year', label: t('nav.yearPreview') },
   ] },
-  { id: 'settings', label: t('alpha7.nav.settings'), children: [
-    { to: '/settings/system', label: t('alpha7.nav.system') },
-    { to: '/settings/installation', label: t('alpha7.nav.installation') },
-    { to: '/settings/connections', label: t('alpha7.nav.connections') },
-    { to: '/settings/notifications', label: t('alpha9.notifications.title') },
-    { to: '/settings/retention', label: t('alpha9.retention.title') },
-    { to: '/settings/operations', label: t('b26.operations.title') },
-    { to: '/settings/keys', label: t('alpha7.nav.keys') },
-    { to: '/settings/log', label: t('alpha7.nav.log') },
-    { to: '/settings/diagnostics', label: t('alpha7.nav.diagnostics') },
-    { to: '/settings/diagnostics/system-state', label: t('b26.system.title') },
+  { id: 'changes', label: t('nav.changes'), to: '/changes/drafts', sections: [
+    { id: 'drafts', to: '/changes/drafts', label: t('alpha7.nav.drafts'), also: ['/changes/drafts'] },
+    { id: 'versions', to: '/changes/versions', label: t('nav.versionsWhole') },
+    { id: 'files', to: '/import-export', label: t('nav.files') },
+    { id: 'jobs', to: '/jobs', label: t('nav.jobs') },
+  ] },
+  { id: 'settings', label: t('alpha7.nav.settings'), to: '/settings/system', sections: [
+    { id: 'system', to: '/settings/system', label: t('nav.health') },
+    { id: 'installation', to: '/settings/installation', label: t('nav.setupAndConnections'), also: ['/settings/connections'] },
+    { id: 'notifications', to: '/settings/notifications', label: t('alpha9.notifications.title') },
+    { id: 'retention', to: '/settings/retention', label: t('alpha9.retention.title') },
+    { id: 'appearance', to: '/settings/appearance', label: t('nav.appearance') },
+    { id: 'expert', to: '/settings/expert', label: t('nav.expert'), also: expertPaths },
   ] },
 ];
+
+const within = (pathname: string, base: string) => pathname === base || pathname.startsWith(base.endsWith('/') ? base : base + '/');
+/** Length of the longest base path of the section that contains the path, or -1: the most specific section wins. */
+const specificity = (section: NavSection, pathname: string) => Math.max(-1, ...[section.to, ...(section.also ?? [])].filter(path => within(pathname, path)).map(path => path.length));
+
+/** The module and section a path belongs to. Unknown paths belong to the overview. */
+export function locate(pathname: string): { module: NavModule; section?: NavSection; tool?: ExpertTool } {
+  const overview = NAVIGATION[0]!;
+  if (pathname === '/') return { module: overview };
+  // The expert tools win over a module that shares a path prefix (templates, relations, catalog care).
+  const tool = EXPERT_TOOLS.find(entry => within(pathname, entry.to) || (entry.also ?? []).some(path => within(pathname, path)));
+  if (tool) { const module = NAVIGATION.find(entry => entry.id === 'settings')!; return { module, section: module.sections.find(section => section.id === 'expert'), tool }; }
+  for (const module of NAVIGATION) {
+    const section = module.sections.reduce<NavSection | undefined>((best, entry) => specificity(entry, pathname) > (best ? specificity(best, pathname) : -1) ? entry : best, undefined);
+    if (section) return { module, section };
+  }
+  return { module: overview };
+}
 
 /** Keep saved links and validation pointers usable after the module split. */
 export function legacyTarget(path: string, search = ''): string {

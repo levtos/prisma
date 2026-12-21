@@ -1,0 +1,103 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Workbench } from '@/Workbench';
+import { locate } from '@/lib/navigation';
+import { installFakeApi } from '../../test/fakeApi';
+import { idleLive } from '../../test/harness';
+
+function app(hash: string) {
+  window.location.hash = hash;
+  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={idleLive()} /></QueryClientProvider>);
+}
+const width = (value: number) => { Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value }); window.dispatchEvent(new Event('resize')); };
+beforeEach(() => { sessionStorage.clear(); localStorage.clear(); installFakeApi(); });
+afterEach(() => width(1024));
+
+describe('locate', () => {
+  it.each([
+    ['/', 'overview', undefined],
+    ['/contracts/view/room', 'contracts', 'list'],
+    ['/sources/freshness', 'sources', 'freshness'],
+    ['/day-phase/year', 'day-phase', 'year'],
+    ['/changes/versions', 'changes', 'versions'],
+    ['/settings/appearance', 'settings', 'appearance'],
+    ['/unknown/path', 'overview', undefined],
+  ])('puts %s into module %s, section %s', (path, module, section) => {
+    const place = locate(path);
+    expect(place.module.id).toBe(module);
+    expect(place.section?.id).toBe(section);
+  });
+  it('keeps the expert tools inside Einstellungen, even where a module shares their path prefix', () => {
+    for (const path of ['/templates/own', '/catalog-care/classes', '/contracts/relations/graph', '/settings/keys']) {
+      const place = locate(path);
+      expect([place.module.id, place.section?.id, Boolean(place.tool)], path).toEqual(['settings', 'expert', true]);
+    }
+  });
+});
+
+describe('below 901 px', () => {
+  it('opens the menu in a dialog, closes it with Escape and returns the focus to the button', async () => {
+    width(600);
+    const user = userEvent.setup();
+    app('#/contracts/list/all');
+    const opener = await screen.findByRole('button', { name: 'Menü' });
+    expect(screen.queryByRole('navigation', { name: 'Hauptnavigation' })).not.toBeInTheDocument();
+    await user.click(opener);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getAllByRole('link')).toHaveLength(7);
+    expect(within(dialog).getByRole('link', { name: 'Verträge' })).toHaveAttribute('aria-current', 'page');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(opener).toHaveFocus();
+  });
+  it('closes the menu after choosing a module and shows that module', async () => {
+    width(600);
+    const user = userEvent.setup();
+    app('#/contracts/list/all');
+    await user.click(await screen.findByRole('button', { name: 'Menü' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('link', { name: 'Tagesphase' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(window.location.hash).toBe('#/day-phase');
+  });
+});
+
+describe('section tabs', () => {
+  const originals = { client: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth'), offset: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth') };
+  afterEach(() => {
+    if (originals.client) Object.defineProperty(HTMLElement.prototype, 'clientWidth', originals.client); else delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientWidth;
+    if (originals.offset) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', originals.offset); else delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetWidth;
+  });
+  it('moves what does not fit under "Mehr", keeps the active section visible and names every entry in full', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, value: 300 });
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, value: 100 });
+    const user = userEvent.setup();
+    app('#/settings/appearance');
+    const tabs = await screen.findByRole('navigation', { name: 'Bereiche' });
+    expect(within(tabs).getByRole('link', { name: 'Darstellung' })).toHaveAttribute('aria-current', 'page');
+    const more = within(tabs).getByRole('button', { name: /Mehr/ });
+    await user.click(more);
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByRole('menuitem', { name: 'Expertenbereich' })).toBeVisible();
+    expect(within(menu).queryByRole('menuitem', { name: 'Darstellung' })).not.toBeInTheDocument();
+  });
+  it('shows every section when there is room', async () => {
+    app('#/settings/appearance');
+    const tabs = await screen.findByRole('navigation', { name: 'Bereiche' });
+    expect(within(tabs).queryByRole('button', { name: /Mehr/ })).not.toBeInTheDocument();
+    expect(within(tabs).getAllByRole('link')).toHaveLength(6);
+  });
+});
+
+describe('Zurück', () => {
+  it('focuses the link that opened the page again', async () => {
+    const user = userEvent.setup();
+    app('#/settings/expert');
+    const opener = await screen.findByRole('link', { name: 'Protokoll: Öffnen' });
+    await user.click(opener);
+    await screen.findByRole('link', { name: 'Zurück zum Expertenbereich' });
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Protokoll: Öffnen' })).toHaveFocus());
+  });
+});

@@ -54,7 +54,7 @@ export default function BlueprintPage() {
   const named = String(values[NAME] ?? '').trim() !== '';
   const fields = useMemo<FieldModel[]>(() => {
     if (!form) return [];
-    const sources = library?.sources.map((entry, index) => ({ value: entry.ref, label: entry.name || `${t('extensions.source')} ${index + 1}` })) ?? [];
+    const sources = library?.sources.map((entry, index) => ({ value: entry.ref, label: entry.name || t('extensions.sourceNumbered', { label: t('extensions.source'), number: index + 1 }) })) ?? [];
     const own: FieldModel = { name: NAME, kind: 'text', label: t('extensions.name.label'), help: t('extensions.name.help') };
     if (!named) return [own];
     return [

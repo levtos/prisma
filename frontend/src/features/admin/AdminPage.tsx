@@ -2,7 +2,6 @@ import { codeLabel } from '@/i18n/codes';
 import { t as uiText } from '@/i18n';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
-import { NAVIGATION } from '@/lib/navigation';
 import { Copy, Eye, EyeOff, KeyRound } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { ConditionList } from '@/components/status-parts';
@@ -226,7 +225,7 @@ function AuditPanel() {
 export default function AdminPage() {
   const location = useLocation();
   const section = location.pathname.split('/')[2] ?? 'system';
-  const title = NAVIGATION.find(module => module.id === 'settings')?.children.find(item => item.to === location.pathname)?.label ?? uiText('alpha7.nav.system');
+  const title = uiText(`alpha7.nav.${['installation', 'connections', 'keys', 'log'].includes(section) ? section : 'system'}`);
   const live = useLive();
   const openSetup = useOpenSetup();
   const queryClient = useQueryClient();
