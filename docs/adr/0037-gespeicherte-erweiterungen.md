@@ -1,6 +1,6 @@
 # ADR 0037 · Gespeicherte Erweiterungen und getrennte Ausführung
 
-Status **Entwurf**, Prisma #303, nur für 2.0. [Design und Prüfkriterien](../design-prisma-2.0.md).
+Status **Angenommen** ([Go vom 21.12.2026](https://github.com/levtos/prisma/issues/303#issuecomment-7906440767)), Prisma #303, nur für 2.0. [Design und Prüfkriterien](../design-prisma-2.0.md).
 
 ## Anlass und Reichweite
 

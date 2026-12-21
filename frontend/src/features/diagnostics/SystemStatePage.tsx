@@ -16,6 +16,8 @@ const name = (kind: string, key: string) => hasTranslation(`b26.system.${kind}.$
 export default function SystemStatePage() {
   const query = useOperatingState();
   const state = query.data;
+  const probe = state?.isolation_probe;
+  const yesNo = (value: boolean | null) => t(value == null ? 'b26.system.unknown' : value ? 'b26.system.yes' : 'b26.system.no');
   return <>
     <PageHeader title={t('b26.system.title')} description={t('b26.system.description')} actions={<Button variant="primary" disabled={query.isFetching} onClick={() => void query.refetch()}>{t('b26.system.refresh')}</Button>} />
     {query.isPending && <Spinner />}
@@ -31,6 +33,17 @@ export default function SystemStatePage() {
         {state.work?.available && <p>{t('work.capacity', { workers: state.work.workers ?? 0, maximum: state.work.maximum ?? 0 })}</p>}
         <ProjectionControl paused={state.projection_paused} disabled={query.isError || query.isFetching} onChanged={() => { void query.refetch(); }} />
       </div></Panel>
+      {probe && <Panel><PanelHeader title={t('isolation.title')} /><div className="space-y-3 p-4">
+        <p>{t('isolation.notice')}</p>
+        <KeyValue items={[
+          { label: t('isolation.arch'), value: probe.architecture ?? t('b26.system.unknown') },
+          { label: t('isolation.kernel'), value: probe.kernel ?? t('b26.system.unknown') },
+          { label: t('isolation.apparmor'), value: yesNo(probe.apparmor_enforced) },
+          { label: t('isolation.cgroup'), value: yesNo(probe.cgroup_writable) },
+          { label: t('isolation.landlock'), value: probe.landlock_abi ?? t('b26.system.unknown') },
+          { label: t('isolation.seccomp'), value: probe.seccomp_mode ?? t('b26.system.unknown') },
+        ]} />
+      </div></Panel>}
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel><PanelHeader title={t('b26.system.connections')} /><div className="space-y-3 p-4">
           <Badge tone={state.ready ? 'ok' : 'warn'}>{t(state.ready ? 'b26.system.ready' : 'b26.system.notReady')}</Badge>
