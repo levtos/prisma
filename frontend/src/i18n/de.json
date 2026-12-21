@@ -9,6 +9,8 @@
   "wake.floor.astronomy": "Vorläufig nach den lokal berechneten Sonnenzeiten.",
   "wake.floor.fallback": "Vorläufig um 05:35 Uhr. Beide Sonnenquellen fehlen.",
   "wake.checkCalendar": "Ich kann den Tag nicht prüfen – sieh dir die Kalenderquelle an.",
+  "validation.definition.blueprint_required": "Wähle zuerst einen Bauplan für diesen Vertrag aus.",
+  "validation.definition.blueprint_manifest_mismatch": "Die Felder passen nicht zum Bauplan. Lade die gewünschte Fassung erneut und prüfe die Zuordnung.",
   "validation.definition.invalid_group": "Wähle mindestens eine Lampe und verwende ihren vollständigen Zustand.",
   "validation.definition.solar_inputs": "Wähle Sonnenaufgang und Sonnenuntergang für gestern, heute und morgen.",
   "validation.definition.unsupported_resource": "Prüfe, ob das gewählte Feld zur Vorlage gehört.",
