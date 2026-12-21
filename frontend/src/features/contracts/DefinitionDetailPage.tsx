@@ -12,6 +12,7 @@ import { EditButton } from '@/components/EditButton';
 import { Empty, Notice, PageHeader, Panel, PanelHeader } from '@/components/ui/layout';
 import { DefinitionEditor, LockBadge } from '@/editors/DefinitionEditor';
 import { ReadOnlyNotice } from '@/features/authoring/DraftBar';
+import { IdentityDialog } from '@/features/authoring/IdentityDialog';
 import { asArray, asObject, definitionKey, emptyRegistry, nextVersionOf, str, uniqueName } from '@/features/authoring/model';
 import { declarativeParameterSchema } from '@/features/authoring/catalog';
 import { TemplateParameters } from './ContractParameters';
@@ -21,7 +22,7 @@ import { useWorkingDocument } from '@/features/authoring/WorkingDocument';
 import { DraftEditor } from '@/features/authoring/DraftEditor';
 import { clone, deepEqual, isObject, setAt } from '@/lib/json';
 import type { Registry } from '@/lib/types';
-import { useCapabilities } from '@/lib/queries';
+import { useCapabilities, useObjectStorage } from '@/lib/queries';
 import { ContractsTabs } from './ContractsPage';
 import { EditorialPanel } from '@/features/editorial/Editorial';
 import { ObjectReadBack } from '@/features/authoring/ObjectReadLinks';
@@ -34,6 +35,8 @@ export default function DefinitionDetailPage() {
   const src = useAuthoringSource(true);
   const doc = useWorkingDocument();
   const caps = useCapabilities();
+  const rowsMode = useObjectStorage();
+  const [changingIdentity, setChangingIdentity] = useState(false);
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [editing, setEditing] = useState<{ base: Registry; config: Registry; index: number; lockedSince: number | null; removed: boolean } | null>(null);
@@ -110,12 +113,14 @@ export default function DefinitionDetailPage() {
             <Badge>{uiText("features.contracts.DefinitionDetailPage.v_4c9448")}{version}</Badge>
             {lockedSince !== null ? <LockBadge /> : <Badge tone="info">{uiText("features.contracts.DefinitionDetailPage.entwurf_2ba46e")}</Badge>}
             <EditButton disabled={doc.starting || doc.saving} onClick={() => { if (config) setEditing({ base: config, config: clone(config), index, lockedSince, removed: false }); }} />
+            {rowsMode && <Button onClick={() => setChangingIdentity(true)}>{uiText('identity.action')}</Button>}
             <Button variant={lockedSince !== null ? 'primary' : 'secondary'} disabled={doc.starting || doc.saving} onClick={openVersion}><GitBranchPlus size={14} />{uiText('features.contracts.DefinitionDetailPage.neue_version_e81cfe')}</Button>
           </>
         }
       />
       {doc.starting && <p role="status" className="mb-3 text-sm text-muted">{uiText('alpha7.draft.preparing')}</p>}
       <ReadOnlyNotice what={uiText("features.contracts.DefinitionDetailPage.definition_9813fa")} />
+      {rowsMode && <IdentityDialog open={changingIdentity} onClose={() => setChangingIdentity(false)} collection="definitions" idKey="type_id" id={typeId} />}
       <EditorialPanel object={{ kind: 'template', id: typeId }} />
       <PanelLayout view="definition.detail"><LayoutPanel id="editor" title={uiText("features.contracts.DefinitionDetailPage.definitionseditor_c9b1ee")}><div className="min-w-0">
         <DefinitionEditor

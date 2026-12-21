@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from .registry import RegistryConfig, registry_types
+from .registry import Contract, RegistryConfig, registry_types
 from .schema import PRIMARY_FIELDS as PRIMARY_FIELDS
 from .schema import primary_field as primary_field
 
@@ -14,6 +14,11 @@ class ProjectionFields:
     name: str
     primary: str
     units: dict[str, str | None]
+
+
+def retains_legacy_projection(contract: Contract) -> bool:
+    """The projection follows the stable contract key across a public alias change."""
+    return contract.enabled and contract.ha_projection
 
 
 class ProjectionCache:
@@ -108,7 +113,7 @@ class ProjectionCache:
 
     @staticmethod
     def _projection_fields(contract: Any, types: Any) -> ProjectionFields | None:
-        if not contract.enabled or not contract.ha_projection:
+        if not retains_legacy_projection(contract):
             return None
         schema = types.get(contract.type_id, contract.type_version).schema
         primary = primary_field(schema, contract.type_id)

@@ -65,8 +65,10 @@ EXTENSION_TABLES = (
     "extension_pending",
     "extension_policy",
 )
+IDENTITY_TABLES = ("registry_identity", "registry_alias")
 TABLES = (
     *EXTENSION_TABLES,
+    *IDENTITY_TABLES,
     "runtime_epoch",
     "registry_revision",
     "registry_activation",
@@ -293,6 +295,24 @@ class State(BaseModel):
     def peek(self, table: str, key: str) -> dict[str, Any] | None:
         """Read without taking a writable row lease."""
         return dict.get(dict.__getitem__(self.tables, table), key)
+
+    def collides_with_alias(self, write: ObjectWrite) -> bool:
+        identifiers = {
+            ObjectKind.CONTRACT: "contract_id",
+            ObjectKind.SOURCE: "source_id",
+            ObjectKind.BINDING: "binding_id",
+            ObjectKind.DEPENDENCY: "dependency_id",
+            ObjectKind.DEFINITION: "type_id",
+        }
+        for change in write.changes:
+            field = identifiers.get(change.target.kind)
+            if not field or change.delete:
+                continue
+            key = change.payload[field]
+            alias = self.peek("registry_alias", key.casefold())
+            if alias is not None and alias["identity"] != f"{change.target.kind}:{key}":
+                return True
+        return False
 
     def projected_config(self) -> Any:
         projection = self._projected_config
@@ -983,6 +1003,7 @@ class PostgresStore:
         if self.object_storage:
             known[B38_OBJECT_MIGRATION] = self.migrations / "b38" / "012_object_storage.sql"
             known[13] = self.migrations / "b38" / "013_extensions.sql"
+            known[14] = self.migrations / "b38" / "014_registry_identity.sql"
         if not known or sorted(known) != list(range(1, max(known) + 1)):
             raise ValueError("invalid migration sequence")
         applied = {
@@ -1053,7 +1074,7 @@ class PostgresStore:
             if version != state.active_revision:
                 raise ValueError("object_storage_registry_version_mismatch")
         for table in TABLES:
-            if not object_storage and table in EXTENSION_TABLES:
+            if not object_storage and table in (*EXTENSION_TABLES, *IDENTITY_TABLES):
                 continue
             if tables is not None and table not in tables:
                 continue

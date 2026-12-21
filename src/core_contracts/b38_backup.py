@@ -180,10 +180,12 @@ async def restore_b37(
                     return previous
             raise ValueError("b38_restore_checkpoint_missing")
         expected = list(range(1, B38_OBJECT_MIGRATION + 1))
-        from .persistence import EXTENSION_TABLES
+        from .persistence import EXTENSION_TABLES, IDENTITY_TABLES
 
         extra: tuple[str, ...] = ()
-        if versions == [*expected, 13]:
+        if versions == [*expected, 13, 14]:
+            extra = EXTENSION_TABLES + IDENTITY_TABLES
+        elif versions == [*expected, 13]:
             extra = EXTENSION_TABLES
         elif versions != expected:
             raise ValueError("b38_restore_requires_known_schema")
