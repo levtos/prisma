@@ -22,7 +22,7 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
   return (
     <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
       <BaseDialog.Portal>
-        <BaseDialog.Backdrop className="popup-anim fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
+        <BaseDialog.Backdrop className="popup-anim fixed inset-0 z-40 bg-fg/50 backdrop-blur-[2px]" />
         <BaseDialog.Popup
           className={cn(
             'popup-anim fixed left-1/2 top-1/2 z-50 flex max-h-[88vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[var(--radius-lg)] bg-panel shadow-pop',
@@ -77,7 +77,7 @@ export function ConfirmDialog({
   return (
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialog.Portal>
-        <AlertDialog.Backdrop className="popup-anim fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
+        <AlertDialog.Backdrop className="popup-anim fixed inset-0 z-40 bg-fg/50 backdrop-blur-[2px]" />
         <AlertDialog.Popup className="popup-anim fixed left-1/2 top-1/2 z-50 flex max-h-[88vh] w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 flex-col rounded-[var(--radius-lg)] bg-panel shadow-pop">
           <div className="min-h-0 flex-1 overflow-auto px-5 pb-2 pt-5">
             <AlertDialog.Title className="text-base font-semibold">{title}</AlertDialog.Title>
