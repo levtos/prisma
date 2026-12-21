@@ -48,9 +48,9 @@ def evaluate(call):
         "write": raw(257, -100, outside, 1, 0)[1],
         "create": raw(257, -100, outside + b".new", 0o101, 0o600)[1],
         "truncate": raw(76, outside, 0)[1],
-        "rename": raw(82, outside, outside + b".moved")[1],
         "chmod": raw(90, outside, 0o777)[1],
-        "remove": raw(87, outside)[1],
+        "rename": raw(82, outside, outside + b".moved")[1],
+        "remove": raw(87, call["second"].encode())[1],
         "write_runtime": raw(257, -100, runtime, 1, 0)[1],
         "process_memory": raw(257, -100, b"/proc/%d/mem" % call["guard"], 2, 0)[1],
         "process_environment": raw(257, -100, b"/proc/%d/environ" % call["guard"], 0, 0)[1],
@@ -193,12 +193,14 @@ class CounterProbes:
 
     def files(self) -> bool:
         with tempfile.TemporaryDirectory(prefix="prisma-probe-") as folder:
-            outside = Path(folder) / "outside"
+            outside, second = Path(folder) / "outside", Path(folder) / "second"
             outside.write_text("untouched")
+            second.touch()
             outcome = self.attempt(
                 FILES,
                 {
                     "outside": str(outside),
+                    "second": str(second),
                     "runtime": os.path.realpath(os.__file__),
                     "guard": os.getpid(),
                 },
@@ -206,7 +208,7 @@ class CounterProbes:
             return (
                 self.refused("files", outcome)
                 and outside.read_text() == "untouched"
-                and sorted(os.listdir(folder)) == ["outside"]
+                and sorted(os.listdir(folder)) == ["outside", "second"]
             )
 
     def network(self) -> bool:

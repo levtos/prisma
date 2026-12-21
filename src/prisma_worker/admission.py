@@ -139,6 +139,28 @@ def examine(supervisor: Supervisor, name: str, modules: list[str], repeat: int) 
     return entry
 
 
+def together(supervisor: Supervisor, admitted: dict[str, Any], names: list[str]) -> dict[str, Any]:
+    """Several libraries in one base: do they load side by side and still answer alike?"""
+    key = tuple(sorted({module for name in names for module in admitted[name]["modules"]}))
+    supervisor.retire(key)
+    try:
+        base = supervisor.base(key, time.monotonic() + 60)
+    except Failure as failure:
+        return {"libraries": len(names), "failure": failure.code, "detail": failure.detail}
+    entry: dict[str, Any] = {
+        "libraries": len(names),
+        "base_rss": base.warm["rss"],
+        "base_virtual": base.warm["virtual"],
+        "cold_ms": round(base.start_seconds * 1000, 1),
+    }
+    for name in names:
+        outcome = supervisor.run(SAMPLES[name], {}, modules=key, budget=BUDGETS["large"])
+        checks = (outcome.result or {}).get("checks", [False])
+        if outcome.failure or not all(value is True for value in checks):
+            entry.setdefault("failed", {})[name] = outcome.failure or "sample"
+    return entry
+
+
 def main() -> None:
     from core_contracts.isolation_probe import self_check
 
@@ -175,7 +197,19 @@ def main() -> None:
         elif entry["classes"][0] == "large" and "small" in item["classes"]:
             # A slower machine is no defect; the catalogue is adjusted deliberately.
             entry["note"] = "measured_above_catalogue_class"
-    blocked = {name for name, item in known.items() if item["decision"] != "admitted"}
+    groups: dict[str, Any] = {}
+    usable = [name for name in admitted if results.get(name, {}).get("passed")]
+    for section in sorted({item["section"] for item in admitted.values()}):
+        names = [name for name in usable if admitted[name]["section"] == section]
+        groups[section] = together(supervisor, admitted, names)
+        if groups[section].get("failed") or groups[section].get("failure"):
+            problems.append(f"group {section}: {groups[section]}")
+    # Comparison only: nothing loads this many libraries for one tool.
+    for count in (1, 13, 30):
+        groups[f"first_{count}"] = together(supervisor, admitted, usable[:count])
+    # A refused package may only be present because an admitted one needs it.
+    needed = set[str]().union(*(closure(name, packages) for name in admitted))
+    blocked = {name for name, item in known.items() if item["decision"] != "admitted"} - needed
     problems += [f"{name}: blocked but installed" for name in sorted(blocked & set(packages))]
     supervisor.close()
     print(
@@ -189,6 +223,7 @@ def main() -> None:
                 "isolation": report.public(),
                 "installed_bytes": sum(item["bytes"] for item in packages.values()),
                 "results": results,
+                "groups": groups,
                 "packages": dict(sorted(packages.items())),
                 "problems": problems,
             },

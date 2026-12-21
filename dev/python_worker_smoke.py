@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from uuid import uuid4
@@ -68,6 +69,37 @@ if sys.argv[1:] == ["kill"]:
             os.kill(row["pid"], 9)
 print(json.dumps(rows))
 """
+# Hands one subtree to the guard, as a host with real delegation would, and then runs the
+# unchanged entrypoint. Home Assistant mounts cgroups read-only, so this stays a test.
+DELEGATED = """
+set -eu
+own=/sys/fs/cgroup/delegated
+mkdir "$own"
+for pid in $(cat /sys/fs/cgroup/cgroup.procs); do echo "$pid" > "$own/cgroup.procs"; done
+echo "+cpu +memory +pids" > /sys/fs/cgroup/cgroup.subtree_control
+chown 10002 "$own" "$own/cgroup.procs" "$own/cgroup.subtree_control"
+exec "$0"
+"""
+# The application starts and stays alive without its database.
+OPTIONS = {
+    "postgres_host": "absent.invalid",
+    "postgres_port": 5432,
+    "postgres_database": "synthetic",
+    "postgres_user": "synthetic",
+    "postgres_password": "",
+    "postgres_sslmode": "disable",
+    "postgres_ca": "",
+    "installation_label": "Synthetic worker smoke",
+    "initialize_empty_database": False,
+    "adopt_installation_id": "",
+    "mqtt_mode": "disabled",
+    "mqtt_host": "",
+    "mqtt_port": 1883,
+    "mqtt_username": "",
+    "mqtt_password": "",
+    "log_level": "INFO",
+    "log_format": "json",
+}
 LIVE = (
     "import urllib.request as u;"
     "print(u.urlopen('http://127.0.0.1:8787/health/live', timeout=3).status)"
@@ -89,7 +121,10 @@ def ask(name: str, sources: list[str]) -> list:
 def eventually(name: str, level: str) -> dict:
     status: dict = {}
     for _ in range(60):
-        status = ask(name, [])[0]
+        try:
+            status = ask(name, [])[0]
+        except RuntimeError as error:
+            raise RuntimeError(f"{error}\n{docker('logs', name)}") from None
         if status["level"] == level:
             return status
         time.sleep(0.5)
@@ -107,13 +142,22 @@ def processes(name: str, *arguments: str) -> dict[str, list[dict]]:
 def main() -> None:
     image = sys.argv[1]
     # Home Assistant may start apps without Docker's own seccomp profile; prove both cases.
-    for options in ((), ("--security-opt", "seccomp=unconfined")):
+    entry = docker("image", "inspect", image, "--format", "{{json .Config.Entrypoint}}")
+    entrypoint = json.loads(entry)[-1]
+    unfiltered = ("--security-opt", "seccomp=unconfined")
+    delegated = ("--privileged", "--cgroupns", "private", "--entrypoint", "sh")
+    for options, level in (((), "basic"), (unfiltered, "basic"), (delegated, "full")):
+        command = ("-c", DELEGATED, entrypoint) if level == "full" else ()
         name = "prisma-python-" + uuid4().hex[:8]
-        docker(
-            "run", "-d", "--name", name, *options, "-e", "SUPERVISOR_TOKEN=synthetic", image
-        )  # fmt: skip
+        token = ("-e", "SUPERVISOR_TOKEN=synthetic")
+        docker("create", "--init", "--name", name, *options, *token, image, *command)
         try:
-            status = eventually(name, "basic")
+            with tempfile.TemporaryDirectory() as temporary:
+                path = Path(temporary) / "options.json"
+                path.write_text(json.dumps(OPTIONS))
+                docker("cp", str(path), name + ":/data/options.json")
+            docker("start", name)
+            status = eventually(name, level)
             assert status["separate_identity"] is True, status
             assert status["probes"] and all(status["probes"].values()), status
             assert ask(name, [TOOL, HOSTILE])[1:] == [6, 0]
@@ -127,7 +171,7 @@ def main() -> None:
             before = seen["core_contracts.app"][0]["pid"]
             processes(name, "kill")
             assert docker("exec", name, "python", "-c", LIVE).strip() == "200"
-            eventually(name, "basic")
+            eventually(name, level)
             assert ask(name, [TOOL])[1:] == [6]
             after = processes(name)
             assert after["core_contracts.app"][0]["pid"] == before

@@ -74,7 +74,10 @@ class Group:
 
     def close(self, timeout: float = 2.0) -> bool:
         """Kill everything inside, wait for ``populated 0`` and remove the group."""
-        _write(self.path / "cgroup.kill", "1")
+        try:
+            _write(self.path / "cgroup.kill", "1")
+        except FileNotFoundError:
+            return not self.path.exists()  # only an empty group can be removed
         deadline = time.monotonic() + timeout
         with (self.path / "cgroup.events").open() as events:
             poller = select.poll()

@@ -20,6 +20,8 @@ from .probes import Report, establish
 from .supervisor import BUDGETS, Outcome, Supervisor
 
 REQUEST_LIMIT = wire.ORDER_LIMIT
+# The lock itself did not come up as proven: its surroundings changed.
+_DOUBT = {"base_group", "group_not_confirmed", "limits_not_confirmed", "lock_not_confirmed"}
 _RUN_FIELDS = {"op", "source", "call", "modules", "budget", "entry", "wall"}
 
 
@@ -109,6 +111,8 @@ class Guard:
         self.jobs += 1
         if supervisor.unclean:
             self._lock("cleanup_not_confirmed")
+        elif outcome.failure in _DOUBT:
+            self.verify()
         answer: dict[str, Any] = {"metrics": outcome.metrics}
         if outcome.failure:
             return {**answer, "failure": outcome.failure, "detail": outcome.detail}

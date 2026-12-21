@@ -28,6 +28,7 @@ pytestmark = pytest.mark.skipif(
 )
 if sys.platform == "linux":
     from prisma_worker import probes, supervisor
+    from prisma_worker.guard import Guard
     from prisma_worker.supervisor import BUDGETS, MIB, Budget
 
 # CI states the level it built the surroundings for; a silent downgrade must fail there.
@@ -94,15 +95,22 @@ def test_level_and_every_probe(established):
 def test_file_attempts_work_without_the_lock_and_fail_inside(worker, tmp_path):
     outside = tmp_path / "outside"
     outside.write_text("household")
-    call = {"outside": str(outside), "runtime": os.path.realpath(os.__file__), "guard": os.getpid()}
+    second = tmp_path / "second"
+    second.touch()
+    call = {
+        "outside": str(outside),
+        "second": str(second),
+        "runtime": os.path.realpath(os.__file__),
+        "guard": os.getpid(),
+    }
     inside = worker.run(probes.FILES, call, trusted_modules=probes._TRUSTED)
     assert set(inside.result.values()) <= probes.REFUSED, inside
-    assert outside.read_text() == "household" and os.listdir(tmp_path) == ["outside"]
+    assert outside.read_text() == "household" and set(tmp_path.iterdir()) == {outside, second}
     control = unconfined(probes.FILES, call)
     # Opening another process's memory is additionally guarded by Yama on some hosts.
     control.pop("process_memory")
     assert set(control.values()) == {0}, control
-    assert not outside.exists() and (tmp_path / "outside.moved").exists()
+    assert {path.name for path in tmp_path.iterdir()} == {"outside.moved", "outside.new"}
 
 
 def test_network_attempts_reach_a_listener_only_without_the_lock(worker, tmp_path):
@@ -234,6 +242,29 @@ def test_group_limit_alone_stops_memory(worker):
     assert worker.run(probes.FOLLOW, {"value": 1}).result["double"] == 2
 
 
+def test_worn_and_violated_bases_are_replaced(worker, monkeypatch):
+    monkeypatch.setattr(supervisor, "BASE_JOBS", 3)
+    seen = []
+    for value in range(7):
+        assert worker.run(probes.FOLLOW, {"value": value}).result["double"] == 2 * value
+        seen.append(worker.bases[()].pid)
+    assert len(set(seen)) >= 2
+    before = worker.bases[()].pid
+    assert worker.run(probes.OUTPUT, {}).failure == "output"
+    assert worker.run(probes.FOLLOW, {"value": 1}).result and worker.bases[()].pid != before
+
+
+def test_killed_base_costs_one_answer(worker):
+    assert worker.run(probes.FOLLOW, {"value": 1}).result
+    os.kill(worker.bases[()].pid, signal.SIGKILL)
+    time.sleep(0.1)
+    outcomes = [worker.run(probes.FOLLOW, {"value": 1}) for _ in range(2)]
+    assert outcomes[-1].result == {"double": 2, "pi": 3.141592653589793}
+
+
+# --- Simulated surroundings. A delegated subtree has one owner: the shared worker ends here.
+
+
 def test_only_seccomp_still_passes_every_probe():
     report, running = probes.establish(self_check(), without=WITHOUT | {"landlock"})
     try:
@@ -266,24 +297,19 @@ def test_missing_delegation_falls_back_to_basic():
         running.close()
 
 
-def test_worn_and_violated_bases_are_replaced(worker, monkeypatch):
-    monkeypatch.setattr(supervisor, "BASE_JOBS", 3)
-    seen = []
-    for value in range(7):
-        assert worker.run(probes.FOLLOW, {"value": value}).result["double"] == 2 * value
-        seen.append(worker.bases[()].pid)
-    assert len(set(seen)) >= 2
-    before = worker.bases[()].pid
-    assert worker.run(probes.OUTPUT, {}).failure == "output"
-    assert worker.run(probes.FOLLOW, {"value": 1}).result and worker.bases[()].pid != before
-
-
-def test_killed_base_costs_one_answer(worker):
-    assert worker.run(probes.FOLLOW, {"value": 1}).result
-    os.kill(worker.bases[()].pid, signal.SIGKILL)
-    time.sleep(0.1)
-    outcomes = [worker.run(probes.FOLLOW, {"value": 1}) for _ in range(2)]
-    assert outcomes[-1].result == {"double": 2, "pi": 3.141592653589793}
+@pytest.mark.skipif(EXPECTED != "full", reason="Only the full level owns a group to lose")
+def test_guard_proves_its_level_again_when_the_group_vanishes():
+    own = Guard(self_check, None)
+    own.verify()
+    try:
+        assert own.report.level == "full"
+        own.supervisor.mechanisms.delegation.close()
+        request = {"source": probes.FOLLOW, "call": {"value": 4}}
+        answers = [own.run(request, lambda: False) for _ in range(2)]
+        assert "failure" in answers[0] and answers[1]["result"]["double"] == 8, answers
+        assert own.report.level == "full"
+    finally:
+        own.supervisor.close()
 
 
 # --- The application side against a real guard process ------------------------------
