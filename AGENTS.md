@@ -39,6 +39,9 @@ Repository-specific:
 - `slots.py`: Steckplätze; `wiring.py` meldet die Kartuschen ausdrücklich an.
 - Steckplätze: Vorgänge/Haken, RULES, PARAMETER_MODELS, SOURCE_PROFILES, ROUTES,
   PORTABLE, VALIDATION, AUTHORING; Kern importiert keine Kartusche.
+- `src/prisma_worker/`: isolierter Python-Ausführer, austauschbar und ohne Wissen über
+  Prisma; Anschluss nur über `adapters/python_worker.py`. Aufbau, Schutzstufen und
+  Bibliotheken in `docs/architecture/python-worker.md`.
 - `client/`: Clientvertrag. Die HA-Integration liegt in [Levtos/traber](https://github.com/Levtos/traber).
 - `frontend/`: deutsche Oberfläche; `wuschel/`: HA-App-Verpackung.
 - `tests/areas.json`: Testzuordnung; `dev/area_map.py`: manuelle CI-Neumessung.

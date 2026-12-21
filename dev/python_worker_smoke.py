@@ -132,7 +132,9 @@ def eventually(name: str, level: str) -> dict:
 
 
 def processes(name: str, *arguments: str) -> dict[str, list[dict]]:
-    rows = json.loads(docker("exec", name, "python", "-c", PROCESSES, *arguments))
+    # Only this inspector may look into foreign processes, the container itself may not.
+    inspector = ("exec", "--privileged", name, "python", "-c", PROCESSES)
+    rows = json.loads(docker(*inspector, *arguments))
     found: dict[str, list[dict]] = {}
     for row in rows:
         found.setdefault(row["part"], []).append(row)

@@ -327,6 +327,8 @@ Für die Wiederholung ordnet die Veröffentlichungsnummer die Auswertungen. Der 
 
 Nach 3 gemäß Bericht aus 0. `wuschel/Dockerfile`, Architektur-Locks, `adapters/python_worker.py` und `wiring.py` verbinden §3 mit der versionierten Schicht aus Kaleido #33. Grundschutz und bei Delegation Voll im fertigen Image prüfen. Je Bibliotheksprofil Kaltstart, warme Basis, virtuellen Speicher einschließlich nativer Reservierungen und RSS messen. Daraus Grenzen ableiten. Die Startwerte in §5 sind Messziele. Profilwechsel, Absturz und Grenzentzug testen. Abschlussbericht mit Stufe, Gegenproben, allen 78 Entscheidungen aus §8, Reserve, Download und Installation. Ohne belegte Schicht Python gesperrt ausweisen, übrige Pakete fortführen.
 
+**Umsetzung zu #315.** Die gemeinsame Schicht aus Kaleido #33 gibt es noch nicht. `prisma_worker` ist deshalb ein eigenes Paket ohne Wissen über Prisma und lässt sich hinter seinem Socket ersetzen. Der Wächter läuft unter eigener Identität neben der App. Aufbau, Gegenproben, Messwerte und alle 78 Entscheidungen stehen im [Bericht zum Python-Ausführer](architecture/python-worker.md).
+
 ### 5 · Breite (XL)
 
 Nach 4. `rules/`, `slots.py`, `validation.py`, `authoring.py`, `portable.py` und `tests/fixtures/extensions/` pro Gruppe aus §7 erweitern. Vorlagen, Ausgabeprofile, Erwartungen aller Leser über #33, Prisma-Anschlüsse #284 und #289. Pluginlogik bei Luma, Rückkanal bei Kaleido #24. Abschluss mit vollständiger Matrix einschließlich realer Leserprofile und Umzugstests.
