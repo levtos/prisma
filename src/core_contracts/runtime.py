@@ -2050,6 +2050,10 @@ class Runtime:
             ):
                 contract_origin = "input"
             original_node = state.peek("node_state", key)
+            blueprint = contract.type_id.startswith("blueprint.")
+            anchor = (
+                (original_node or {}).get("rules", {}).get("blueprint", {}) if blueprint else {}
+            )
             node = original_node
             case = start_case(
                 ever_active=bool(lifecycle and lifecycle.get("ever_active")),
@@ -2060,7 +2064,7 @@ class Runtime:
             if node is None or node.get("fingerprint") != fps[key] or case == "stale":
                 prior = node
                 original_node = node = {"fingerprint": fps[key]}
-                if contract.type_id.startswith("blueprint."):
+                if blueprint:
                     # Carry only candidates. Each slot must prove compatibility again.
                     if prior and case != "stale" and "slot_candidates" in prior:
                         node["rules"] = {"blueprint": {"slots": prior["slot_candidates"]}}
@@ -2221,8 +2225,30 @@ class Runtime:
                         row.copy(),
                         value.model_copy(update={"reasons": reasons}),
                     )
-            if not same:
-                state.tables["contract_state_history"][f"{seq}:{key}"] = data_envelope
+            if not same or (blueprint and triggered and input_event):
+                history_row = data_envelope
+                if blueprint and key not in evaluation_errors:
+                    # Only references and missing context. The accepted sequence,
+                    # version, epoch and clock already belong to this history row.
+                    binding = state.peek("extension_binding", key) or {}
+                    history_row = {
+                        **data_envelope,
+                        "evaluation": {
+                            "event": input_event.reference if triggered and input_event else None,
+                            "generation": binding.get("generation"),
+                            "origin": contract_origin,
+                            "previous": (previous_envelope or {}).get("publication_seq"),
+                            "lineage": node.get("input_lineage", {}),
+                            "start": anchor.get(
+                                "slots", (original_node or {}).get("slot_candidates", {})
+                            ),
+                            "inputs": {
+                                port.name: inputs[port.name].replay_context(port.ref)
+                                for port in contract.inputs
+                            },
+                        },
+                    }
+                state.tables["contract_state_history"][f"{seq}:{key}"] = history_row
             if machine_state:
                 previous_sm = state.peek("sm_instance", key)
                 data = machine_state.model_dump(mode="json")

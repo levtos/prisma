@@ -38,10 +38,19 @@ async def test_blueprint_restart(database, config):
 
     runtime, store = await open_runtime()
     try:
+        runtime.clock.advance(1)  # distinguish activation from the preceding restore gap
         plan = await execute(runtime, "preview", {"source": SOURCE, "bindings": [binding]}, HUMAN)
         request = commit(plan)
         receipt = await execute(runtime, "activate", request, HUMAN)
         assert await store.writer.fetchval("SELECT count(*) FROM extension_version") == 1
+        from tests.test_blueprint_evaluation import END, START, event
+        from tests.test_blueprint_replay import replay
+
+        await runtime.submit("observation", event(runtime, "start", START, 1))
+        await runtime.submit("observation", event(runtime, "end", END, 2))
+        comparison = await replay(runtime)
+        assert comparison["compared"] == 3 and comparison["complete"]
+        assert comparison["changed"] == 0
     finally:
         await runtime.stop()
         await store.close()

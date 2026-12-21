@@ -145,6 +145,18 @@ class FieldValue(Model):
             raise ValueError("positive_determination_required")
         return self
 
+    def replay_context(self, ref: str) -> dict[str, Any]:
+        """Keep the original assessment alongside a reference, never a copy of the value."""
+        return {
+            "ref": ref,
+            "evidence": list(self.evidence),
+            "status": self.status,
+            "quality": self.quality,
+            "reasons": [reason.code.value for reason in self.reasons],
+            "measured_at": self.measured_at.isoformat() if self.measured_at else None,
+            "valid_until": self.valid_until.isoformat() if self.valid_until else None,
+        }
+
     def fresh_evidence(self, now: datetime) -> bool:
         """A blueprint requires a current observation, never a held substitute."""
         return self.status == "valid" and self.usable(now)
