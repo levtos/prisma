@@ -1,0 +1,116 @@
+/*
+ * Central design tokens (control#17, ADR 0001). Semantic names follow the
+ * Kaleido kit so that both entry points look the same; no component owns a
+ * colour. Palette (poppy | graphit) and mode (light | dark) are set on <html>
+ * as data-palette and data-mode by src/lib/appearance.ts.
+ *
+ * Contrast notes: text tokens are at least 4.5:1 against --background and
+ * --surface; status colours never carry meaning alone (icon + word is rendered
+ * by the components).
+ */
+
+:root,
+:root[data-palette='poppy'][data-mode='light'] {
+  --background: #f7f7fb;
+  --foreground: #14161f;
+  --surface: #ffffff;
+  --sunken: #eef0f6;
+  --raised: #e9ebf3;
+  --popover: #ffffff;
+  --muted-foreground: #4b5266;
+  --faint: #5d6579;
+  --border: #d5d8e4;
+  --border-strong: #8d94a8;
+  --primary: #4f46e5;
+  --primary-strong: #4338ca;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e6e5fb;
+  --success: #0a6430;
+  --warning: #754d00;
+  --error: #b42323;
+  --info: #1d4fbf;
+  --ring: #14161f;
+  --shadow-popover: 0 12px 40px -8px rgb(20 22 31 / 0.25), 0 0 0 1px var(--border-strong);
+  color-scheme: light;
+}
+
+:root[data-palette='poppy'][data-mode='dark'] {
+  --background: #11121a;
+  --foreground: #eceef7;
+  --surface: #181a25;
+  --sunken: #0e0f16;
+  --raised: #232636;
+  --popover: #1e2030;
+  --muted-foreground: #b6bacd;
+  --faint: #9ba0b6;
+  --border: #2d3042;
+  --border-strong: #6b7092;
+  --primary: #818cf8;
+  --primary-strong: #6f7cf0;
+  --primary-foreground: #0c1030;
+  --primary-soft: #272a4a;
+  --success: #7cdb96;
+  --warning: #edc55c;
+  --error: #ff9191;
+  --info: #9ec4ff;
+  --ring: #eceef7;
+  --shadow-popover: 0 12px 40px -8px rgb(0 0 0 / 0.65), 0 0 0 1px var(--border-strong);
+  color-scheme: dark;
+}
+
+:root[data-palette='graphit'][data-mode='light'] {
+  --background: #f3f6f8;
+  --foreground: #101a21;
+  --surface: #ffffff;
+  --sunken: #e9eff2;
+  --raised: #e1e9ed;
+  --popover: #ffffff;
+  --muted-foreground: #3f5260;
+  --faint: #52667a;
+  --border: #cbd7de;
+  --border-strong: #7f94a3;
+  --primary: #0a6f86;
+  --primary-strong: #075a6d;
+  --primary-foreground: #ffffff;
+  --primary-soft: #d9eef3;
+  --success: #0a6430;
+  --warning: #754d00;
+  --error: #b42323;
+  --info: #075a6d;
+  --ring: #101a21;
+  --shadow-popover: 0 12px 40px -8px rgb(16 26 33 / 0.25), 0 0 0 1px var(--border-strong);
+  color-scheme: light;
+}
+
+:root[data-palette='graphit'][data-mode='dark'] {
+  --background: #0d151d;
+  --foreground: #e7edf4;
+  --surface: #121c25;
+  --sunken: #0a1118;
+  --raised: #20323d;
+  --popover: #182630;
+  --muted-foreground: #aab7c6;
+  --faint: #8d9cae;
+  --border: #2b4653;
+  --border-strong: #39758a;
+  --primary: #61d8e6;
+  --primary-strong: #2cb8d8;
+  --primary-foreground: #04222a;
+  --primary-soft: #173440;
+  --success: #7dd7ad;
+  --warning: #f4d37b;
+  --error: #ff8b8b;
+  --info: #61d8e6;
+  --ring: #a9f4fb;
+  --shadow-popover: 0 12px 40px -8px rgb(0 0 0 / 0.65), 0 0 0 1px var(--border-strong);
+  color-scheme: dark;
+}
+
+/* Shape, type and spacing share one 4 px grid in every palette. */
+:root {
+  --radius: 8px;
+  --radius-panel: 12px;
+  --space: 4px;
+  --control: 44px;
+  --text-sm: 14px;
+}

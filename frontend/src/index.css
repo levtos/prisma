@@ -2,39 +2,40 @@
 @import '@fontsource-variable/inter/wght.css';
 @import '@fontsource-variable/jetbrains-mono/wght.css';
 @import '@xyflow/react/dist/base.css';
+@import './tokens.css';
 
-/* Wuschel Workbench — ruhiges, dunkles Petrol-Design. Alle Farben als Tokens. */
+/* Prisma Workbench: every colour is a token from tokens.css (control#17, ADR 0001). */
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Mono', monospace;
 
-  --color-canvas: #111519;
-  --color-panel: #171d22;
-  --color-raised: #222a31;
-  --color-sunken: #10151b;
-  --color-line: #303b44;
-  --color-line-strong: #4a5661;
-  --color-fg: #edf0f2;
-  --color-muted: #b2bbc5;
-  --color-faint: #939fac;
-  --color-accent: #76a6a8;
-  --color-accent-strong: #628e92;
-  --color-accent-deep: #293f44;
-  --color-accent-fg: #0c2024;
-  --color-ok: #7cdb96;
-  --color-warn: #edc55c;
-  --color-bad: #ff9191;
-  --color-info: #9ec4ff;
+  --color-canvas: var(--background);
+  --color-panel: var(--surface);
+  --color-raised: var(--raised);
+  --color-popover: var(--popover);
+  --color-sunken: var(--sunken);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-fg: var(--foreground);
+  --color-muted: var(--muted-foreground);
+  --color-faint: var(--faint);
+  --color-accent: var(--primary);
+  --color-accent-strong: var(--primary-strong);
+  --color-accent-deep: var(--primary-soft);
+  --color-accent-fg: var(--primary-foreground);
+  --color-ok: var(--success);
+  --color-warn: var(--warning);
+  --color-bad: var(--error);
+  --color-info: var(--info);
 
   --radius-xs: 4px;
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --shadow-pop: 0 12px 40px -8px rgb(0 0 0 / 0.65), 0 0 0 1px var(--color-line-strong);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius-panel);
+  --shadow-pop: var(--shadow-popover);
 }
 
 :root {
-  color-scheme: dark;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -61,7 +62,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-fg);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
   border-radius: var(--radius-xs);
 }
@@ -85,7 +86,7 @@ pre,
   }
 }
 
-/* React Flow nutzt das dunkle Token-Set. */
+/* React Flow nutzt dieselben Token. */
 .react-flow {
   --xy-edge-stroke-default: var(--color-line-strong);
   --xy-edge-stroke-selected-default: var(--color-fg);

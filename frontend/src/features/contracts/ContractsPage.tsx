@@ -234,7 +234,7 @@ export default function ContractsPage() {
         const id = row.original.id;
         const value = configured.find(object => object.contract_id === id)!;
         return <div onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
-          <ObjectActions collection="contracts" idKey="contract_id" value={value} editing={false} toggle menu onEdit={() => navigate(`/contracts/view/${encodeURIComponent(id)}?edit=1`)} />
+          <ObjectActions collection="contracts" idKey="contract_id" value={value} editing={false} toggle menu identity onEdit={() => navigate(`/contracts/view/${encodeURIComponent(id)}?edit=1`)} />
         </div>;
       },
     }),

@@ -43,6 +43,7 @@ LOGICAL_ROUTES = frozenset(
         "capabilities",
         "commands",
         "contracts",
+        "day-phase/plan",
         "definitions",
         "diagnostics",
         "diagnostics/problems",
@@ -819,6 +820,12 @@ class API:
             result = reasons()
         elif path == "registry/schema" and method == "GET":
             return await self.configuration_metadata(path, None, configuration_schema)
+        elif path == "day-phase/plan" and method == "POST":
+            from .day_phase_view import answer
+
+            result = await asyncio.to_thread(
+                answer, await self.object_body(request), runtime.clock.now_utc()
+            )
         elif path == "registry/freshness" and method == "POST":
             from .freshness_templates import effective_freshness
             from .validation import validate_document as validate

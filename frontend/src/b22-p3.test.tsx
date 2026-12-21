@@ -164,19 +164,23 @@ it('keeps a new manual source read-only until its local edit action and never sh
   expect(fake.revisions[0]!.config).toEqual(active);
 });
 
-it('places templates under contracts and each catalog under its own main navigation point', async () => {
+it('keeps contracts as a main module and reaches templates and catalog care through the expert area', async () => {
   const fake = installFakeApi({ revisions: [revision()] });
   fake.routes.push({ match: /^catalogs$/, respond: () => reply(200, [{ catalog_id: 'synthetic.catalog', version: 1, display_name: 'Synthetic catalog', classification_schema: { values: ['normal'] } }]) });
   fake.routes.push({ match: /^editorial(?:\?|$)/, respond: () => reply(200, { items: [{ object: { kind: 'contract', id: contract.contract_id }, category: 'media', room: NO_ROOM, editorial_version: 1 }], draft_items: [] }) });
   fake.routes.push({ match: /^catalogs\/care\?/, respond: () => reply(200, { items: [], content_revision: 0, next_cursor: null }) });
   app('#/contracts/list/all');
-  expect(await screen.findByRole('link', { name: 'Medien (1)' })).toHaveAttribute('href', '#/contracts/list/all?category=media');
-  expect(screen.queryByRole('button', { name: 'Vorlagen' })).not.toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Eigene Vorlagen' })).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'Katalogpflege' }));
-  const target = await screen.findByRole('link', { name: 'Synthetic catalog' });
-  await userEvent.click(target);
-  await waitFor(() => expect(fake.calls.some(call => call.path.startsWith('catalogs/care?') && new URLSearchParams(call.path.split('?')[1]).get('catalog_id') === 'synthetic.catalog')).toBe(true));
+  const modules = await screen.findByRole('navigation', { name: 'Hauptnavigation' });
+  expect(within(modules).getByRole('link', { name: 'Verträge' })).toHaveAttribute('aria-current', 'page');
+  expect(within(modules).queryByRole('link', { name: 'Eigene Vorlagen' })).not.toBeInTheDocument();
+  expect(await screen.findByLabelText('Kategorie')).toBeVisible();
+  await userEvent.click(within(modules).getByRole('link', { name: 'Einstellungen' }));
+  await userEvent.click(await screen.findByRole('link', { name: 'Expertenbereich' }));
+  await userEvent.click(await screen.findByRole('link', { name: 'Vorlagen: Öffnen' }));
+  expect(await screen.findByRole('heading', { name: 'Eigene Vorlagen', level: 1 })).toBeVisible();
+  await userEvent.click(screen.getByRole('link', { name: 'Zurück zum Expertenbereich' }));
+  await userEvent.click(await screen.findByRole('link', { name: 'Katalogpflege: Öffnen' }));
+  await waitFor(() => expect(fake.calls.some(call => call.path.startsWith('catalogs/care?'))).toBe(true));
 });
 
 it('labels an evidenced source problem as a source and links to that source', () => {

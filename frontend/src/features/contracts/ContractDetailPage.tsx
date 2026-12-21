@@ -131,8 +131,9 @@ export default function ContractDetailPage() {
   const activeType = activeTypes.find(item => item.type_id === activeContract?.type_id && item.type_version === activeContract?.type_version);
 
   const secondary = <>
-    {!editor && rowsMode && <ObjectActions key={contractId} collection="contracts" idKey="contract_id" value={contract} editing={false} toggle menu />}
+    {!editor && rowsMode && <ObjectActions key={contractId} collection="contracts" idKey="contract_id" value={contract} editing={false} toggle menu identity />}
     {asObject(typeEntry?.parameterSchema?.properties).wake_settings && <Button disabled={doc.starting || doc.saving} onClick={() => setWakeBase(src.config)}>{uiText('b22.wake.edit')}</Button>}
+    {contract.type_id === 'sleep.flow' && contract.type_version === 2 && <SleepSources contractId={contractId} />}
     <ContractExport contractId={contractId} source={src.source === 'draft' ? 'draft' : 'active'} />
     <Button size="sm" onClick={() => navigate(`/settings/diagnostics?contract=${encodeURIComponent(contractId)}`)}><Stethoscope size={14} /> {uiText('features.contracts.ContractDetailPage.diagnose_64dd65')}</Button>
   </>;
@@ -141,14 +142,13 @@ export default function ContractDetailPage() {
   return (
     <>
       {contract.type_id === 'sleep.flow' && <SleepUpgrade />}
-      {contract.type_id === 'sleep.flow' && contract.type_version === 2 && <SleepSources contractId={contractId} />}
       <ObjectReadBack fallback={{ to: '/contracts/list/all', label: uiText('features.contracts.ContractDetailPage.alle_contracts_67b49f') }} />
       <PageHeader pinAction={rowsMode}
         title={<span className="block whitespace-normal [overflow-wrap:anywhere]" title={contractId}>{str(contract.display_name) || contractId}</span>}
         description={uiText('alpha9.pages.contract')}
         actions={
           <>
-            {!editor && (rowsMode ? <Button variant="primary" onClick={beginEdit}>{uiText('b22.object.edit')}</Button> : <ObjectActions key={contractId} collection="contracts" idKey="contract_id" value={contract} editing={false} onEdit={beginEdit} primary />)}
+            {!editor && (rowsMode ? <Button variant="primary" onClick={beginEdit}>{uiText('b22.object.edit')}</Button> : <ObjectActions key={contractId} collection="contracts" idKey="contract_id" value={contract} editing={false} onEdit={beginEdit} primary identity />)}
             {!rowsMode && <>{activation}{secondary}</>}
           </>
         }

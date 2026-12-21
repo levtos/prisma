@@ -6,8 +6,10 @@ import { AppErrorBoundary } from './components/AppErrorBoundary';
 import './index.css';
 import { t } from './i18n';
 import { ApiError } from './lib/api';
+import { initAppearance } from './lib/appearance';
 
 document.title = t('product.name');
+initAppearance();
 
 const queryClient = new QueryClient({
   defaultOptions: {
