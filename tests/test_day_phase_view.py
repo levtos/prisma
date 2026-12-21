@@ -95,6 +95,7 @@ def test_year_check_names_every_phase_that_is_too_short():
 def test_answer_without_a_site_says_so_and_with_a_site_defaults_to_today(site, monkeypatch):
     plan = answer({"kind": "day", "date": "2027-01-15"}, NOW)
     assert plan["available"] and plan["date"] == "2027-01-15" and len(plan["phases"]) == 12
+    assert plan["standard"] == [list(row) for row in solar.STANDARD]
     assert answer({"kind": "day"}, NOW.replace(month=5, day=5))["date"] == "2027-05-05"
     monkeypatch.setattr(solar, "SITE", None)
     assert answer({"kind": "day"}, NOW) == {"available": False, "reason": "site_missing"}

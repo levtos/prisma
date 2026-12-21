@@ -151,7 +151,13 @@ def answer(body: dict[str, Any], now: datetime) -> dict[str, Any]:
         day = reference if raw is None else date.fromisoformat(str(raw))
         if abs((day - reference).days) > 3700:
             raise ValueError("invalid_day_phase_request")
-        return {"available": True, "kind": "day", **day_plan(day, weights, site)}
+        standard = [list(row) for row in solar.STANDARD]
+        return {
+            "available": True,
+            "kind": "day",
+            "standard": standard,
+            **day_plan(day, weights, site),
+        }
     year = body.get("year", reference.year)
     if type(year) is not int:
         raise ValueError("invalid_year")
