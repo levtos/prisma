@@ -149,6 +149,10 @@ async def test_real_clock_due(runtime, config):
         source = SOURCE.replace("version: 1", f"version: {v}")
         plan = await execute(runtime, "preview", {"source": source}, HUMAN)
         assert plan["effects"]["selected"] == ["demo.phases"]
+        if v == 2 and runtime.state.active_revision == 2:
+            history = plan["comparison"]["demo.phases"]["history"]
+            assert history["compared"] == 2
+            assert history["changed"] == 0
         await execute(runtime, "rollback" if v == 1 else "activate", commit(plan), HUMAN)
         assert answer() == 14
 

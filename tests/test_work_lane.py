@@ -472,6 +472,7 @@ def test_registered_operations_have_a_closed_classification():
     }
     prepared = {
         "activation_prepared",
+        "extension_write",
         "catalog_care_write",
         "catalog_cleanup_apply",
         "catalog_cleanup_prepared",
@@ -514,6 +515,8 @@ async def test_worker_disallows_truth_write_before_dispatch(runtime):
     worker = WorkerRuntime(runtime.store, runtime.clock, runtime.types)
     with pytest.raises(RuntimeError, match="work_read_only"):
         await worker.submit("activate", {})
+    with pytest.raises(RuntimeError, match="work_read_only"):
+        await worker.submit("extension_write", {})
     with pytest.raises(RuntimeError, match="work_read_only"):
         await worker.submit("catalog_write_prepared", {})
     with pytest.raises(RuntimeError, match="work_read_only"):

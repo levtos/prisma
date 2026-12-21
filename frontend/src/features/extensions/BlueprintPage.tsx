@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { uuid } from '@/lib/uuid';
 import { api } from '@/lib/api';
 import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
@@ -8,7 +9,7 @@ type Field = { label: string; help: string; minimum?: number; maximum?: number; 
 type Form = { text: { name: string; help: string; diagnosis: string; unavailable: string }; inputs: Record<string, Field>; outputs: Record<string, Field>; settings: Record<string,Field> };
 type Binding = {contract_id: string; settings: Record<string,number>; inputs: Record<string,string>};
 type Result = Record<string,unknown>;
-type Plan = { plan_id:string; plan_digest:string; target:string; form:Form; users:Binding[]; verdict:string; effects:{ affected:string[];protected_change:boolean }; cases:string[]; comparison:Record<string,{before:Result|null;after:Result}>};
+type Plan = { plan_id:string; plan_digest:string; target:string; form:Form; users:Binding[]; verdict:string; effects:{ affected:string[];protected_change:boolean }; cases:string[]; comparison:Record<string,{before:Result|null;after:Result;history?:{compared:number;changed:number}|null}>};
 type Library = {sources:{ref:string;name:string}[]; versions:{id:string;version:number;name:string}[]; contracts:{id:string;name:string;version:number}[]; pending:(Plan & {pending_id:string; display_revision:number})[];drafts:{draft_id:string;edit_no:number}[]};
 type Draft={draft_id:string;edit_no:number};
 const call = <T,>(action:string, body:unknown = {}) => api<T>('management/extensions/v1/'+action,{method:'POST',body});
@@ -63,12 +64,12 @@ export default function BlueprintPage(){
   }
   async function preview(){
     const selected=[...bindings];
-    if(name.trim())selected.push({contract_id:'user.'+crypto.randomUUID(),inputs,settings,name:name.trim()} as Binding);
+    if(name.trim())selected.push({contract_id:'user.'+uuid(),inputs,settings,name:name.trim()} as Binding);
     setPlan(await call<Plan>('preview',{source,bindings:selected}));
   }
   async function activate(){
     if(!plan)return;
-    await call('activate',{plan_id:plan.plan_id,plan_digest:plan.plan_digest,request_id:crypto.randomUUID()});
+    await call('activate',{plan_id:plan.plan_id,plan_digest:plan.plan_digest,request_id:uuid()});
     setPlan(undefined);setSource('');setForm(undefined);setMessage(t('extensions.active'));await refresh();
   }
   async function download(target:string){
@@ -118,7 +119,8 @@ export default function BlueprintPage(){
         {plan.effects.protected_change&&<Notice tone="warn">{t('extensions.protected')}</Notice>}
         {Object.entries(plan.comparison).map(([id,c])=><div key={id}><strong>{names(id)}</strong>
           <p>{t('extensions.before')} {summary(plan.form,c.before)}</p>
-          <p>{t('extensions.after')} {summary(plan.form,c.after)}</p></div>)}
+          <p>{t('extensions.after')} {summary(plan.form,c.after)}</p>
+          {c.history&&<p>{t('extensions.history',{count:c.history.compared,changed:c.history.changed})}</p>}</div>)}
         <Button variant="primary" onClick={()=>void act(activate)}>{t('extensions.activate')}</Button>
       </div></Panel>}
       {library?.pending.map(item=><Panel key={item.pending_id}><PanelHeader title={t('extensions.waiting')}/><div className="space-y-2 p-4">
@@ -127,7 +129,7 @@ export default function BlueprintPage(){
         {item.effects.protected_change&&<Notice tone="warn">{t('extensions.protected')}</Notice>}
         {Object.entries(item.comparison).map(([id,c])=><p key={id}>{names(id)} · {summary(item.form,c.before)} → {summary(item.form,c.after)}</p>)}
         {(['accept','reject'] as const).map(action=><Button key={action} onClick={()=>void act(async()=>{
-          const result=await call<{previous_effects?:unknown}>(action,{pending_id:item.pending_id,display_revision:item.display_revision,request_id:crypto.randomUUID()});
+          const result=await call<{previous_effects?:unknown}>(action,{pending_id:item.pending_id,display_revision:item.display_revision,request_id:uuid()});
           setMessage(result.previous_effects?t('extensions.changed'):t('extensions.done'));await refresh();
         })}>{t('extensions.'+action)}</Button>)}
       </div></Panel>)}
