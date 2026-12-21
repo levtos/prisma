@@ -127,3 +127,29 @@ async def test_unknown_binding(runtime, config, version):
             "activate", await envelope(runtime, draft, activation_effects_version=version)
         )
     assert runtime.state.active_revision == 0
+
+
+@pytest.mark.parametrize("storage", ["rules", "events", "catalog_buckets"])
+@pytest.mark.parametrize("prepared", [False, True])
+async def test_whole_node_reset_rejects_replaced_slot(runtime, config, prepared, storage):
+    await activate(runtime, config)
+    await runtime.submit("observation", obs(runtime))
+    draft = await runtime.submit("draft_create", {"config": config})
+
+    def replace_slot(name):
+        # A reset of the same node still needs fresh confirmation if it would
+        # discard a different slot of the same storage kind.
+        slots(runtime)
+        node = runtime.state.tables["node_state"]["fixture.echo"]
+        node[storage] = {name: {"marker": True}}
+
+    replace_slot("before")
+    command = await envelope(runtime, draft)
+    action = ("activation_prepared", job(runtime, command)) if prepared else ("activate", command)
+    replace_slot("after")
+    with pytest.raises(AuthoringError, match="activation_effects_conflict"):
+        await runtime.submit(*action)
+    assert runtime.state.active_revision == 1
+    assert runtime.state.tables["node_state"]["fixture.echo"][storage] == {
+        "after": {"marker": True}
+    }
