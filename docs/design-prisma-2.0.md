@@ -4,23 +4,30 @@
 
 ### Das baust du
 
-Du kannst einen Tag mit 24 Phasen aus einer Datei anlegen. Dein Tag mit zwölf Phasen läuft weiter.
+Du liest Werkzeuge aus YAML- oder Python-Dateien ein, setzt sie in einem Bauplan zusammen und wählst für deinen Vertrag die passenden Quellen aus.
+Wie ein Anspitzer in der Schublade wartet ein unbenutztes Werkzeug auf seinen Einsatz – du siehst „0 Verträge betroffen“.
 
 ### So fühlt es sich für Benni an
 
-Du wählst die Quellen aus. Du siehst vor dem Wechsel, wer andere Antworten bekäme. Du kannst beide Antworten öffnen und nachlesen, warum gerade diese Phase gilt. Du kannst später eine frühere Fassung wählen.
+Du nutzt die neue Oberfläche auch auf dem Handy und kannst dieselben Schritte über CLI und MCP ausführen.
+Mit „Auswirkungen zeigen“ siehst du vor dem Wechsel, wer andere Antworten bekommt.
+Du kannst jede erhaltene Fassung wieder wählen und vor dem Rücksprung prüfen, was sich ändert.
 
 ### Das passiert im Hintergrund
 
-Prisma probiert deine Änderung getrennt aus. Speichern allein ändert noch keine Antwort. Erst beim Wechsel übernimmt Prisma die geprüfte Auswahl zusammen. Eine fehlerhafte Rechnung darf das Haus nicht ausbremsen.
+Bei Grün darf die KI selbst aktivieren, wenn die Änderung ungeschützt ist und dein Limit noch nicht erreicht ist.
+Geschützte Änderungen brauchen deinen Klick und mit der Notbremse sperrst du den Zugang sofort.
+Prisma ersetzt die festen Regeln aus 1.3.0 erst, wenn du mit denselben Eingaben genau dieselben Antworten bekommst.
+Bei der Abnahme probierst du drei Beispiele aus – einen Tag mit 24 Phasen neben deinem bisherigen Tag mit zwölf, einen neuen Medienzustand und ein eigenes Python-Werkzeug für den Taupunkt.
 
 ### Was es NICHT ist
 
-Prisma schaltet keine Geräte. Es beobachtet keinen Dateiordner. Ein Rücksprung schreibt deine Geschichte nicht um.
+Du brauchst für neue Werkzeuge kein Release und Prisma übernimmt keine Fachregeln von Plugins wie Luma, Somnus oder Fabula.
+Prisma schaltet keine Geräte, beobachtet keinen Dateiordner und ändert beim Rücksprung keine früheren Antworten.
 
 ### Abweichungen vom Lastenheft
 
-keine
+Nach deiner Entscheidung im Review sperrt ein fehlender Nachweis auf deinem Gerät nur Python und lässt 2.0 mit YAML zu (§5 und §7).
 
 ## Lesepfad
 
@@ -193,6 +200,7 @@ Neue Tabellen im bestehenden Schema, UUID als Schlüssel, Zähler bigint, Zeiten
 | `version(id)` | kind, logical_id, version_no eindeutig als Tripel, source text, tree, schema, origin, digest, manifest. Keine Updates | unveränderte Bestandsbeschreibung als interne Referenz mit Format 1.3.0 erfassen, feste Zweige weiter betreiben |
 | `binding(contract_id, port)` | version_id, settings, sources, generation, state_ref, row_version | bestehende Identitäten, Bindungen und Speicherplätze übernehmen, keine erneute Initialisierung |
 | `probe(id)` | draft_id, edit_no, snapshot, selection, effects, reader_digest, verdict, principal, expires_at, plan_digest | leer starten, keine erfundenen Verlaufsdaten |
+| `pending_change(id)` | origin, immutable_request, displayed_effects, displayed_ranges, display_revision, status, probe_id optional. Nur der Plan läuft ab | leer starten, keine alten Freigaben übernehmen |
 | `change_receipt(request_id)` | actor, request_digest, revision eindeutig, old_refs, new_refs, inverse, effects, reason, committed_at, ai. Index auf ai und Zeit | bisherigen Revisionskopf fortsetzen, alte Historie lesbar lassen, keine rückwirkenden KI-Buchungen |
 | `dependency(target_id, owner_id, port, kind)` | Rückindex auch für Leser, Zustand und Rückwege, zusätzlicher Index ab owner_id | aus vorhandenen expliziten Referenzen aufbauen, gegen Vorwärtslauf vergleichen, fehlende Meldungen offen lassen |
 
@@ -228,7 +236,13 @@ Eingang `{request_id, base_revision, edit_no?, target, source?, selection?, plan
 | Unvollständig beurteilbar | Verlauf, Zusatzangaben oder aktuelle Meldung eines bekannten Plugins fehlen. Du siehst die konkrete Lücke und kannst mit einem Klick übernehmen |
 | Grün | Ungeschützt mit freigegebenem Schlüssel und Platz selbständig möglich. Geschützt nur mit deinem Klick |
 
-Bei Übergabe an dich bindet der Dienst deine authentifizierte Bestätigung an genau die angezeigte Vorlage und ihren Urheber. Er validiert sie erneut. Keine Übertragung des Schlüssels. Änderung, Widerruf oder Ablauf entwertet die Bestätigung.
+### „Wartet auf dich“ bleibt bestehen
+
+Die Karte bleibt, bis du annimmst oder ablehnst oder die KI ihre Vorlage zurückzieht. Sie speichert die gezeigte Auswahl, den genauen Inhalt und den Vergleichsstand unabhängig vom Ablauf oder der Bereinigung einer Probe. Nur ein einzelner Plan gilt 15 Minuten. Es gibt keinen automatischen Start.
+
+Dein Klick authentifiziert dich und bindet sich an Kartennummer, angezeigte Revision und Urheber. Ist der Plan abgelaufen, plant Prisma mit demselben Inhalt und derselben Auswahl auf dem aktuellen Stand automatisch neu, einschließlich aller Tests, Rechte, Schutz- und Leserprüfungen. Kein fremder Schlüssel wird übernommen. Bei identischen Folgen und Wertebereichen aktiviert derselbe Klick den frischen Plan, sofern T14 es zulässt. Verglichen werden die vollständigen sortierten Wirkungen einschließlich betroffener Plätze, Leser, Rückwege, Schutz und Prüfbefund sowie alle Typen, Einheiten und erlaubten Werte. Neue Zeitstempel und Plan-IDs allein sind kein Unterschied.
+
+Bei einer Abweichung bleibt alles unverändert aktiv. Die Karte zeigt vorher und nachher, erhöht ihre Anzeigerevision und verlangt einen neuen Klick. Fehler sperren weiter. Widerruf entwertet die Freigabe, löscht aber keine Karte. Vor dem Commit Kartenstatus und Anzeigerevision erneut prüfen, Annahme mit Quittung atomar speichern. Gleichzeitige Ablehnung, Rückzug oder ein veralteter Klick dürfen keinen zweiten Wechsel auslösen.
 
 ### Geordneter Abschluss
 
@@ -248,30 +262,33 @@ Unter derselben Installationssperre erfolgreiche KI-Belege der letzten 60 Minute
 
 ## 5. Nachweis der Isolation auf dem HA-Ziel
 
-[Levtos/kaleido#33](https://github.com/Levtos/kaleido/issues/33) liefert aus #12 ein versioniertes Paket für Prozessgruppen, Kanalüberwachung, Messung, unabhängigen Wächter und Neustart. Im Image auf Version und Prüfsumme festlegen. Jede App betreibt ihre Prozesse selbst. Prisma ergänzt Profilwahl, restriktive Filter, Zustandsreinheit und Ergebnisprüfung. Keine Änderung in Kaleido. Das Folgende ist ein Prüfauftrag für Paket 0 und 4. Die Verfügbarkeit auf HA ist offen.
+[Kaleido #12](https://github.com/Levtos/kaleido/blob/main/docs/worker-isolation.md) beschreibt unter Linux `RLIMIT_AS` vor dem Import, RSS-Stichproben und Überwachung durch den Elternprozess für vertrauenswürdige Plugins. Die HA-Abnahme ist offen. Die Messungen belegen weder cgroup-Delegation noch eine Sandbox für fremden Text. [Kaleido #33](https://github.com/Levtos/kaleido/issues/33) soll die gemeinsame Basis als versioniertes Paket bereitstellen und um gruppenweiten Abbruch, Profilgrenzen, frische Kinder und die Schutzprüfungen für Prisma ergänzen. Beide Apps binden die geprüfte Fassung mit Prüfsumme ein und betreiben eigene Prozesse. Prisma prüft die fachlichen Ergebnisse. Dieser Entwurf ändert keinen Kaleido-Code.
 
 ### Startprotokoll
 
-1. Im unveränderten HA-App-Profil einschließlich AppArmor die tatsächliche Architektur, Image-, Kernel-, Paket- und Profilversion erfassen. Der Wächter bleibt außerhalb der Arbeitsgruppe. Vor jedem Start eine untergeordnete [cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.html) im delegierten Teilbaum anlegen. Schreibbarkeit und Rücklesewerte für `memory.max`, `memory.swap.max=0`, `memory.oom.group=1`, `pids.max`, `cpu.max` sowie Gruppenabbruch über `cgroup.kill` prüfen. Ohne wirksame Delegation keine Freigabe dieses Entwurfs. Kein privilegierter Container. Adressraumgrenze oder nachträgliche RSS-Messung allein reichen nicht.
+1. Im unveränderten HA-App-Profil mit AppArmor ohne zusätzliche Privilegien die höchste nachgewiesene Stufe wählen. Die Diagnose zeigt **Voll**, **Grundschutz** oder **Python gesperrt**, dazu Profil, getestete Mechanismen, letzten Prüfbefund und Grund für die Auswahl. Der Wächter bleibt außerhalb der Arbeitsgruppe.
+   - **Grundschutz** funktioniert ohne cgroups. Je Rechnung ein frisches Kind in eigener Prozessgruppe. `RLIMIT_CPU`, `RLIMIT_NPROC`, `RLIMIT_FSIZE` und `RLIMIT_CORE` setzen und rücklesen. Prozesslimit auf die eigene unprivilegierte Identität abstimmen. `RLIMIT_DATA` oder `RLIMIT_AS` anhand des gemessenen Bibliotheksprofils setzen. Der Elternwächter misst zusätzlich regelmäßig die RSS der ganzen Gruppe und beendet sie bei Überschreitung. Eine fehlende Messung ist kein Beleg für freie Reserve.
+   - **Voll** ergänzt den Grundschutz bei wirksamer Delegation um eine eigene [cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.html). Schreibbarkeit und Rücklesewerte für `memory.max`, `memory.swap.max=0`, `memory.oom.group=1`, `pids.max`, `cpu.max` sowie Gruppenabbruch über `cgroup.kill` prüfen. Fehlende Delegation führt zur Prüfung des Grundschutzes.
+   - Beide Stufen nutzen seccomp und Landlock, soweit auf dem Ziel verfügbar. Fehlt nur einer der beiden Mechanismen, muss das verbleibende Profil einschließlich AppArmor dieselben Gegenproben bestehen. Fehlen beide oder scheitert eine erforderliche Gegenprobe, bleibt Python gesperrt. Bis zum Zielnachweis gilt dieselbe Sperre nur für Python. YAML und die übrigen Verträge laufen weiter.
 2. Vertrauenswürdige Basis bereits begrenzt starten. Eigene unprivilegierte UID und GID, Zusatzgruppen und Fähigkeiten entfernen, leere Umgebung mit festen Einthread-Einstellungen, kein Benutzerpfad. Geerbte Handles schließen, nur eigene Rohre für den Auftrag lassen. `no_new_privs` setzen. Keine Beschreibungen, Daten oder Programme des Haushalts in der Basis. Nur das unveränderliche Bibliotheksprofil laden. Einthreadigkeit vor Erzeugen eines Kindes belegen. Bei unsicherem nativen Fork frischen isolierten Prozess verwenden.
-3. Vor fremdem Text Kind an einer Startbarriere in eigene begrenzte Gruppe übernehmen, Zugehörigkeit prüfen. [Landlock](https://docs.kernel.org/userspace-api/landlock.html) per ABI-Abfrage testen, für dieses Profil mindestens ABI 3 einschließlich Truncate. Alle vom Ziel unterstützten Dateirechte behandeln, nur Lesen und Verzeichnissuche auf benötigten unveränderlichen Laufzeitpfaden erlauben. Keine Schreibfreigabe. Arbeitsdaten ausschließlich im begrenzten RAM, Dateigröße und Core-Dumps auf null. Keine offenen Verweise auf App, Geräte, Prozessdaten oder fremde Dateien.
-4. Architekturgebundenen [seccomp](https://docs.kernel.org/userspace-api/seccomp_filter.html)-Filter im Kind laden. Standard verweigern, fremde ABI beenden. Nur geprüfte Laufzeitaufrufe für Speicher ohne neue ausführbare Seiten, Signale, Synchronisation, Ende und benötigtes Lesen zulassen. Öffnen nur lesend unter Landlock, Schreiben nur auf Antwortrohr. Kein Netz einschließlich lokaler Sockets, Prozess- oder Threadstart, exec, ptrace, Mount, Gerätezugriff oder io_uring. Erst nach bestätigtem Filter und Grenzen Auftrag freigeben. Dieselbe Grenze für Syntaxprüfung, Beispiele, Importtests und Live-Rechnung. Keine Installation oder Nachladung.
-5. Ein aktiver Auftrag je Installation. Kleine Klasse zunächst 1 CPU-Sekunde, 3 Sekunden Gesamtfrist ab Einreihung einschließlich Kaltstart, 128 MiB je Prozess, 256 KiB Ausgabe. Ein Prozess je Kindgruppe, Basis separat begrenzen und gemeinsam unter das reservierte Gesamtbudget stellen. CPU-Kontingent auf einen Kern, kumulativ per `cpu.stat` und `RLIMIT_CPU` begrenzen. Externer monotoner Timer, Bytezähler vor Dekodierung. Große Klasse nur nach Reservebeleg, versuchsweise 512 MiB und 10 Sekunden gesamt, seltener geplant. Kein Anheben durch das Werkzeug.
-6. Bei Überschreitung ganze Arbeitsgruppe stoppen, Rohre schließen, Kinder einsammeln, `populated=0` und Speicherfreigabe prüfen. Bei unklarem Aufräumen sperren. Jede Rechnung in frischem Kind. Basis nach 500 Aufträgen, anhaltendem Speicheranstieg, Grenzfehler oder Imagewechsel ersetzen. Ungenutzte Profile zuerst freigeben. Keine globale Änderung, Dateien, Eingaben oder Zufallszustände übernehmen. Systemuhr und Zufall sind keine zulässigen Fachquellen. Wiederholungen mit unerklärter Differenz sperren.
+3. Vor fremdem Text Kind an einer Startbarriere in eigene begrenzte Gruppe übernehmen, Zugehörigkeit prüfen. [Landlock](https://docs.kernel.org/userspace-api/landlock.html) per ABI-Abfrage testen, bei Nutzung mindestens ABI 3 einschließlich Truncate. Alle vom Ziel unterstützten Dateirechte behandeln, nur Lesen und Verzeichnissuche auf benötigten unveränderlichen Laufzeitpfaden erlauben. Keine Schreibfreigabe. Arbeitsdaten ausschließlich im begrenzten RAM, Dateigröße und Core-Dumps auf null. Keine offenen Verweise auf App, Geräte, Prozessdaten oder fremde Dateien.
+4. Bei verfügbarer Unterstützung architekturgebundenen [seccomp](https://docs.kernel.org/userspace-api/seccomp_filter.html)-Filter im Kind laden. Standard verweigern, fremde ABI beenden. Nur geprüfte Laufzeitaufrufe für Speicher ohne neue ausführbare Seiten, Signale, Synchronisation, Ende und benötigtes Lesen zulassen. Öffnen nur lesend unter Landlock, ohne Landlock nach dem Vorladen keine neuen Dateien öffnen, Schreiben nur auf Antwortrohr. Kein Netz einschließlich lokaler Sockets, Prozess- oder Threadstart, exec, ptrace, Mount, Gerätezugriff oder io_uring. Erst nach bestätigter Schutzwirkung und geprüften Grenzen Auftrag freigeben. Dieselbe Grenze für Syntaxprüfung, Beispiele, Importtests und Live-Rechnung. Keine Installation oder Nachladung.
+5. Ein aktiver Auftrag je Installation. Kleine Klasse zunächst 1 CPU-Sekunde, 3 Sekunden Gesamtfrist ab Einreihung einschließlich Kaltstart, 128 MiB je Prozess, 256 KiB Ausgabe. Ein Prozess je Kindgruppe, Basis separat begrenzen und gemeinsam unter das reservierte Gesamtbudget stellen. Unter Voll zusätzlich CPU-Kontingent auf einen Kern und Messung per `cpu.stat`, in beiden Stufen per `RLIMIT_CPU` begrenzen. Externer monotoner Timer, Bytezähler vor Dekodierung. Große Klasse nur nach Reservebeleg, versuchsweise 512 MiB und 10 Sekunden gesamt, seltener geplant. Kein Anheben durch das Werkzeug.
+6. Bei Überschreitung ganze Arbeitsgruppe stoppen, Rohre schließen, Kinder einsammeln, leere Prozessgruppe und unter Voll zusätzlich `populated=0` prüfen. Speicherfreigabe in beiden Stufen prüfen. Bei unklarem Aufräumen sperren. Jede Rechnung in frischem Kind. Basis nach 500 Aufträgen, anhaltendem Speicheranstieg, Grenzfehler oder Imagewechsel ersetzen. Ungenutzte Profile zuerst freigeben. Keine globale Änderung, Dateien, Eingaben oder Zufallszustände übernehmen. Systemuhr und Zufall sind keine zulässigen Fachquellen. Wiederholungen mit unerklärter Differenz sperren.
 
 ### Gegenproben und Betrieb
 
-Beim Start und nach Imagewechsel harmlose Testdatei außerhalb der Freigabe, Schreibversuch, lokale Verbindung, zweiter Thread, CPU-Schleife, Wartefall, RAM- und Ausgabeüberschreitung getrennt prüfen. Erwartete Verweigerung bzw. Stopp samt Gruppenzähler, unversehrtem Wächter, laufender YAML-Antwort und anschließend sauberem Folgeauftrag belegen. Zwei widersprüchliche Eingaben und eine veränderte Modulvariable dürfen einander nicht beeinflussen. Bei Ausfall sofort Annahme schließen, Generation verwerfen, betroffene Verwendungen auflisten. „Python ist gesperrt. Du kannst deine anderen Verträge weiter nutzen.“ Fehlender Zielnachweis lässt 2.0 unvollständig.
+Beim Start und nach Imagewechsel harmlose Testdatei außerhalb der Freigabe, Schreibversuch, lokale Verbindung, zweiter Thread, CPU-Schleife, Wartefall, RAM- und Ausgabeüberschreitung getrennt prüfen. Erwartete Verweigerung bzw. Stopp samt Prozessgruppenprüfung, unversehrtem Wächter, laufender YAML-Antwort und anschließend sauberem Folgeauftrag belegen. Zwei widersprüchliche Eingaben und eine veränderte Modulvariable dürfen einander nicht beeinflussen. Bei Ausfall sofort Annahme schließen, Generation verwerfen, betroffene Verwendungen auflisten. „Python ist gesperrt. Du kannst deine anderen Verträge weiter nutzen.“ Ein fehlender Zielnachweis sperrt ausschließlich Python.
 
 Einzelfehler ergeben nur dort unbekannt. Drei gleichartige Fehler je Verwendung in fünf Minuten pausieren eine Minute. Danach eine Probe, bei Fehler Pause bis höchstens 30 Minuten verdoppeln. Erfolg oder geprüfter Wechsel löscht die Serie. Sperre und Restzeit dauerhaft halten. Gezielte Wiederprüfung unter denselben Grenzen. Unter Last zuerst Wiederholungen und Vorschauen pausieren, dann teure Hintergrundwerte begrenzen. Keine Flut unveränderter Meldungen. Quittungen, laufende Antworten und Fristen haben Vorrang.
 
 ## 6. Baufolge nach dem Design-Go
 
-Alle Pfade relativ zu `src/core_contracts/`, außer `frontend/`, `tests/`, `docs/` und `wuschel/`. Neue Dateinamen sind Vorschläge für den Bau. Reihenfolge verbindlich von oben nach unten. Die b25-Importgrenzen gelten. Nur die Verdrahtung kennt konkrete Ausführer, Erweiterungen kennen weder Kernimporte noch einander. Nach jedem Paket gezielte Modul- und Vertragstests, Importgrenzen und CI mit Zuordnung zur Revision festhalten. Keine eigene Zwischenversion 1.4.0.
+Alle Pfade relativ zu `src/core_contracts/`, außer `frontend/`, `tests/`, `docs/` und `wuschel/`. Neue Dateinamen sind Vorschläge für den Bau. Reihenfolge verbindlich von oben nach unten. Die b25-Importgrenzen gelten. Nur die Verdrahtung kennt konkrete Ausführer, Erweiterungen kennen weder Kernimporte noch einander. Nach jedem Paket gezielte Modul- und Vertragstests, Importgrenzen und CI mit Zuordnung zur Revision festhalten. Keine eigene Zwischenversion 1.4.0. Nach jedem Paket folgt ein Checkpoint in #303.
 
 ### 0 · Entscheidungen und Nachweise (M)
 
-Nach Review und Go ADR-Status klären, `docs/architecture/extensions-v1.md`, `tests/fixtures/extensions/` und `tests/isolation/` anlegen. Schema, Fehlerkatalog, Bedrohungsmodell, Prüfuhr und gemeinsame Vektoren aus §3 festschreiben. Auf freigegebenem Testziel §5 einschließlich Ressourcenentzug belegen, Messbasis ohne Probe sichern. Mit Kaleido #33 Paketgrenze abstimmen. Fertig mit reproduzierbarem Zielprotokoll und negativen Kontrollen. Fehlender Schutz bleibt ein offener Befund vor großem Ausbau.
+Nach Review und Go ADR-Status klären, `docs/architecture/extensions-v1.md`, `tests/fixtures/extensions/` und `tests/isolation/` anlegen. Schema, Fehlerkatalog, Bedrohungsmodell, Prüfuhr und gemeinsame Vektoren aus §3 festschreiben. Paket 0 liefert eine reine Selbstprüfung im ersten 2.0-Beta-Image auf deinem HA. Sie erfasst Kernel, Architektur, AppArmor, cgroup-Schreibbarkeit, Landlock-ABI und seccomp. Nur eingebaute Prüfroutinen, kein fremder Text, keine Aktivierung und keine Änderung der HA-Konfiguration. Einziger Ausgang ist der Bericht mit verfügbaren, fehlenden und ungeklärten Fähigkeiten. Berichtsausgabe mit simulierten Profilen testen. Der Bericht bestimmt den Umfang von Paket 4 und gibt selbst kein Python frei.
 
 ### 1 · Durchgängiger Bauplan (XL)
 
@@ -304,7 +321,7 @@ Nach 2 `runtime.py`, `declarative.py`, `quality.py` und Fristverwaltung erweiter
 
 ### 4 · Python und Paketbasis (XL)
 
-Nach 3 und versionierter Isolation aus Kaleido #33. `wuschel/Dockerfile`, Architektur-Locks, `adapters/python_worker.py`, `wiring.py` verbinden §3 mit §5. Profilwechsel, Kaltstart, warme Basis, Absturz und Grenzentzug im fertigen Image testen. Abschluss mit Zielbeleg, allen 78 Entscheidungen aus §8, Reserve-, Download- und Installationsbericht. Ohne Schicht bleibt Python gesperrt.
+Nach 3 gemäß Bericht aus 0. `wuschel/Dockerfile`, Architektur-Locks, `adapters/python_worker.py` und `wiring.py` verbinden §3 mit der versionierten Schicht aus Kaleido #33. Grundschutz und bei Delegation Voll im fertigen Image prüfen. Je Bibliotheksprofil Kaltstart, warme Basis, virtuellen Speicher einschließlich nativer Reservierungen und RSS messen. Daraus Grenzen ableiten. Die Startwerte in §5 sind Messziele. Profilwechsel, Absturz und Grenzentzug testen. Abschlussbericht mit Stufe, Gegenproben, allen 78 Entscheidungen aus §8, Reserve, Download und Installation. Ohne belegte Schicht Python gesperrt ausweisen, übrige Pakete fortführen.
 
 ### 5 · Breite (XL)
 
@@ -351,7 +368,8 @@ Damit 22 × 7 plus 7 für den Bauplan. Das Transportpaket zählt nicht mit.
 
 - Fünf Status `valid`, `held`, `unknown`, `unresolved`, `not_applicable` gegen Wert, Beleg, Alter, Güte und Grund prüfen. Falsch und Zahl null bleiben Werte. Gehalten bis ausschließlich `held_until`, Höchstalter erst bei Überschreitung verletzt. Teilbeleg, Vorrang, Konflikt und fehlende Kalenderdaten gegen belegte leere Liste prüfen.
 - Prüfuhr mit Fenstern [Beginn, Ende), Ereignis vor gleichzeitiger Frist, doppelter Nachricht, überholter Generation und Neustart. Ortszeit Europe/Berlin mit Frühjahrslücke (automatisch nächster gültiger Zeitpunkt), doppelter Stunde (erstes Vorkommen), manueller Ablehnung bzw. eindeutiger Auswahl, Schaltjahr, Monats- und Jahresende.
-- T14 als Entscheidungstabelle mit unverändertem Ja/Nein-Bereich, unbekanntem HA-Leser, veralteter SDK-Meldung, Verlaufslücke und zusätzlichem Testfehler prüfen. Planwechsel, falsche Rolle, Widerruf, Rotation, Sperre, Schutz nach Vorschau, gemischte Gruppe, parallele Nummer 20 und 21, Rücknahme, Neustart, Probe bei vollem Limit und Abbruch beiderseits des Commit prüfen.
+- T14 mit gleichem Ja/Nein-Bereich, unbekanntem HA-Leser, veralteter SDK-Meldung, Verlaufslücke und zusätzlichem Testfehler prüfen. Planwechsel, falsche Rolle, Widerruf, Rotation, Sperre, Schutz nach Vorschau, gemischte Gruppe, parallele Nummer 20 und 21, Rücknahme, Neustart, Probe bei vollem Limit und Abbruch beiderseits des Commit prüfen.
+- Karte über Nacht, Neustart und Probenbereinigung erhalten. Unmittelbar vor und ab Minute 15 mit Prüfuhr klicken. Ab Ablauf alten Plan direkt abweisen, über die Karte automatisch neu planen. Gleiche Folgen und Bereiche ergeben mit einem Klick genau eine Quittung. Jeweils nur einen Platz bei gleicher Anzahl oder nur einen noch ungenutzten Auswahlwert ändern. Differenz und zweiten Klick verlangen. Neue Fehlprobe, Widerruf, Ablehnung, Rückzug und konkurrierende Klicks gegenprüfen.
 - UX an beiden Einstiegen bei 360, 768 und 1280 × 720 einschließlich schmalem HA-Rahmen. Alle Seiten und Dialoge aus UX §12 mit langen Namen und Bildschirmtastatur aufnehmen. Kein seitliches Scrollen der Seite oder Mauszwang. iPhone-Prüfung durch Benni in HA-App und Browser gesondert dokumentieren. Moderiert aus Sicht einer zehnjährigen Person ohne Vorsagen Phase erklären, Grenze testen, fehlende Quelle korrigieren, Verträge unterscheiden, Probe vom Wechsel unterscheiden und zurücknehmen.
 
 ### Drei Abnahmen auf demselben unveränderten Image
@@ -377,6 +395,8 @@ Mit und ohne Probe im gleichen Testhaushalt Kaltstart, Schwall, langsame Datenba
 Mindestens sieben Tage Dauerlast und ein beschleunigtes Kalenderjahr mit Lücken und Neustarts. Danach sechs echte Monate ab Betriebsfreigabe, keine Wartefrist für Veröffentlichung. Täglich Bereitschaft, Fehler je Ausführer, Neustarts, Datenlücken, Speichertrend, Warteschlangen, Fristen, Wiederholungen und Rückwege zusammenfassen. Werkzeug-, Eingangs-, HA- und Prisma-Fehler trennen. Korrekt isolierte Fehlerprobe zählt als Erfolg. Fehlende Zeit bleibt offen. Unerwartete Fehlfunktion beendet den Nachweis für diesen Stand. Nach Korrektur oder Kernwechsel neu beginnen, regulärer fehlerfreier Werkzeugwechsel unterbricht den Kernnachweis nicht.
 
 **Nur Korrektheit und Stabilität sperren.** Fehlende Pflichtfunktion, verletzte Isolation oder Rechte, blockiertes HA, unkontrolliertes Wachstum, verlorene Bestätigung, doppelte Aktion oder falsche Frische sperren die Freigabe. Verfehlte Zeit-, Größen- und Quotenziele untersuchen und berichten.
+
+Für beide Stufen den Schutztest aus §5 durchführen. Fehlende Delegation bei bestandenem Grundschutz, jeweils nur einen fehlenden Filter, beide fehlenden Filter und eine gescheiterte Gegenprobe getrennt simulieren. Diagnose, Gruppenabbruch und unabhängige YAML-Antwort prüfen. Ohne Zielnachweis sperrt Prisma nur Python. Das sperrt 2.0 nicht. Die dritte Abnahme und alle Python-Nachweise bleiben dann ausdrücklich offen, bis sie auf einem nachgewiesenen Profil bestehen. Eine Ausführung trotz Sperre ist ein Isolationsfehler.
 
 ## 8. Bibliotheken und Aufnahmeprüfung
 
