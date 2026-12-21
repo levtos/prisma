@@ -2,8 +2,12 @@
 
 from datetime import timedelta
 
+import pytest
+
 from core_contracts.blueprint_changes import HUMAN, execute
 from core_contracts.blueprint_runtime import advance_slots
+from core_contracts.declarative import EvaluationGroup
+from core_contracts.producer import Context
 from core_contracts.rules.blueprint import compile_blueprint, instant
 from core_contracts.runtime import Runtime
 from tests.conftest import activate
@@ -99,3 +103,68 @@ def test_expiry_gap_and_independent_slot_compatibility():
     assert step(gap, 3600, {})[key]["deadline"] is None
     assert step(gap, 20)[key]["since"] != first["since"]
     assert step(initial, 3, {**values, "end": "2026-01-01T18:00:00Z"})[key]["previous"] is None
+
+
+async def test_input_wins_tie_and_retransmission_does_not_reopen_interval(runtime, config):
+    await installed(runtime, config)
+    seq = runtime.state.publication_seq
+    runtime.clock.advance(3600)  # alarm queued first
+    changed = event(runtime, "end", "2026-01-03T00:00:00Z", 9)
+    runtime.ingest(changed)
+    await runtime.queue.join()
+    assert runtime.state.publication_seq == seq + 1
+    assert slot(runtime)["value"] == 7
+    await runtime.submit("observation", event(runtime, "end", END, 10))
+    assert slot(runtime)["value"] == 14
+    seq = runtime.state.publication_seq
+    await runtime.submit("observation", changed)
+    assert runtime.state.publication_seq == seq
+    assert slot(runtime)["value"] == 14
+
+
+async def test_group_rejects_replaced_generation_and_partial_result(runtime, config):
+    await installed(runtime, config)
+    contract = next(c for c in runtime.config.contracts if c.contract_id == KEY)
+    state = runtime.state.clone()
+    ctx = Context(runtime.clock, {}, contract, {}, {}, state, "input", "valid", None)
+    ticket = EvaluationGroup.begin(ctx)
+    with pytest.raises(ValueError, match="incomplete_result"):
+        ticket.validate(ctx, {}, {"phase"})
+    state.tables["extension_binding"][KEY]["generation"] += 1
+    with pytest.raises(ValueError, match="superseded_result"):
+        ticket.validate(ctx, {}, set())
+
+
+async def test_late_group_is_discarded_without_losing_independent_branch(
+    runtime, config, monkeypatch
+):
+    await installed(runtime, config)
+    await runtime.submit("observation", obs(runtime))
+    previous = dict(slot(runtime))
+    program = compile_blueprint(runtime.config.definitions[-1].blueprint)
+    original = program.evaluate
+
+    def slow(*args):
+        result = original(*args)
+        runtime.clock.advance(3)
+        return result
+
+    monkeypatch.setattr(program, "evaluate", slow)
+    await runtime.submit("observation", event(runtime, "end", "2026-01-03T00:00:00Z", 3))
+    contracts = runtime.snapshot()["contracts"]
+    assert {v["status"] for v in contracts[KEY]["fields"].values()} == {"unknown"}
+    assert contracts["fixture.echo"]["fields"]["value"]["value"] is True
+    assert slot(runtime) == previous
+
+
+def test_replaced_alarm_at_same_instant_only_fires_once():
+    from core_contracts.evaluation_deadlines import EvaluationDeadlines
+
+    deadlines = EvaluationDeadlines((1, "epoch"))
+    fired = []
+    replaced = deadlines.alarm(lambda: fired.append(1))
+    current = deadlines.alarm(lambda: fired.append(2))
+    replaced()
+    current()
+    current()
+    assert fired == [2]

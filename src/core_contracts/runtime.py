@@ -129,6 +129,7 @@ class Work:
     future: asyncio.Future[Any] | None = None
     queued_at: float = dataclass_field(default_factory=perf_counter)
     observation_config: RegistryConfig | None = None
+    due_at: datetime | None = None
 
 
 @dataclass
@@ -1062,7 +1063,8 @@ class Runtime:
     def tick(self) -> None:
         self.last_heartbeat = self.clock.monotonic()
         if not self.queue.full() and not self.stopping:
-            self.queue.put_nowait(Work("tick", None))
+            due = self.next_evaluation if self.state.tables["extension_binding"] else None
+            self.queue.put_nowait(Work("tick", None, due_at=due))
 
     def _queue_operation(self, operation: str) -> None:
         if not self.queue.full() and not self.stopping:
@@ -1488,6 +1490,17 @@ class Runtime:
                 )
             ):
                 return None
+            # A retransmission can arrive after an intervening change with the
+            # same device time. Check the durable identity before staging effects.
+            extensions = state.tables["extension_binding"]
+            ordered = bool(extensions) and any(
+                owner in extensions for owner in structure.affected({obs.source_id})
+            )
+            if ordered and (
+                obs.reference in state.tables["source_observation_history"]
+                or await self.store.get("source_observation_history", obs.reference) is not None
+            ):
+                return None
             with phase("hook_remember"):
                 for order in sorted(slots.OBSERVATION):
                     hook = slots.OBSERVATION[order]
@@ -1496,7 +1509,10 @@ class Runtime:
             with phase("hook_frame"):
                 self._hooks(slots.OBSERVATION, "frame", state, obs)
             self._remember_observation(state, obs)
-            await self._record_observation(state, obs)
+            if ordered:
+                state.tables["source_observation_history"][obs.reference] = obs.storage_document()
+            else:
+                await self._record_observation(state, obs)
             changed_sources.add(structure.bindings[obs.binding_id].source_id)
         elif operation != "tick":
             raise ValueError("unknown runtime operation")
@@ -2887,6 +2903,8 @@ class Runtime:
         now, config = self.clock.now_utc(), self.config
         through = evaluated_at if evaluated_at is not None else now
         index = self._deadlines
+        if index is not None:
+            index.cancel_alarm()
         revision = (self.state.active_revision, self.state.epoch_id)
         if config is not None:
             structure = self._structure(config)
@@ -2939,7 +2957,10 @@ class Runtime:
                 or self._clock_due_contracts
             )
         ):
-            self.evaluation_alarm = self.clock.call_at_utc(self.next_evaluation, self.tick)
+            assert index is not None
+            self.evaluation_alarm = self.clock.call_at_utc(
+                self.next_evaluation, index.alarm(self.tick)
+            )
 
     def snapshot(self, contracts: list[str] | None = None) -> dict[str, Any]:
         items = self.state.tables["contract_state_current"]

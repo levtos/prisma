@@ -1,6 +1,6 @@
 """Revision-local evaluation deadlines keyed by the data that owns them."""
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import datetime
 from heapq import heapify, heappop, heappush
 
@@ -10,8 +10,24 @@ DeadlineOwner = tuple[str, str]
 class EvaluationDeadlines:
     def __init__(self, revision: tuple[int, str]) -> None:
         self.revision = revision
+        self._alarm_generation = 0
         self._times: dict[DeadlineOwner, datetime] = {}
         self._heap: list[tuple[datetime, DeadlineOwner]] = []
+
+    def alarm(self, callback: Callable[[], None]) -> Callable[[], None]:
+        """A cancelled callback may already be queued, even at the same instant."""
+        self._alarm_generation += 1
+        generation = self._alarm_generation
+
+        def fire() -> None:
+            if generation == self._alarm_generation:
+                self._alarm_generation += 1
+                callback()
+
+        return fire
+
+    def cancel_alarm(self) -> None:
+        self._alarm_generation += 1
 
     def replace(
         self, owner: DeadlineOwner, candidates: Iterable[datetime], after: datetime
