@@ -50,6 +50,8 @@ async def test_invalid_images_and_capacity_do_not_consume_sequence(input_image, 
     buffers = BinaryInput({"fixture": ("producer", "reader")}, clock=lambda: stamp.observed_at)
     with pytest.raises(ValueError, match="binary_image_invalid"):
         await buffers.accept("producer", replace(stamp, size=1), b"x")
+    with pytest.raises(ValueError, match="binary_format_rejected"):
+        await buffers.accept("producer", replace(stamp, media_type="image/webp"), data)
     with pytest.raises(ValueError, match="binary_size_rejected"):
         await buffers.accept("producer", replace(stamp, size=1), data)
     with monkeypatch.context() as limits:

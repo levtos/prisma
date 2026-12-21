@@ -16,7 +16,6 @@ MAX_UNPACKED = 16 * 1024 * 1024
 MAX_BUFFER_BYTES = 16 * 1024 * 1024
 MAX_BUFFERS = 16
 MAX_AGE = timedelta(seconds=10)
-FORMATS = {"image/jpeg": "JPEG", "image/webp": "WEBP"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,15 +139,14 @@ class BinaryInput:
 
 
 def _validate_image(media_type: str, data: bytes) -> None:
-    format_name = FORMATS.get(media_type)
-    if format_name is None:
+    # This ingress accepts JPEG. Pillow's WebP opener creates its decoder
+    # before giving us the canvas size needed for the unpacked budget check.
+    if media_type != "image/jpeg":
         raise ValueError("binary_format_rejected")
     try:
-        with Image.open(BytesIO(data), formats=[format_name]) as image:
+        with Image.open(BytesIO(data), formats=["JPEG"]) as image:
             if image.width * image.height * 4 > MAX_UNPACKED:
                 raise ValueError("binary_size_rejected")
-            if getattr(image, "is_animated", False):
-                raise ValueError("binary_format_rejected")
             image.load()
     except Image.DecompressionBombError:
         raise ValueError("binary_size_rejected") from None
