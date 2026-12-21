@@ -46,7 +46,7 @@ _CONDITIONAL: dict[int, tuple[Condition, ...]] = {
     # mmap: no PROT_EXEC; shared only for reading a file that is readable anyway
     9: (("clear", 2, (4,)), ("file_view", 3, (2,))),
     10: (("clear", 2, (4,)),),  # mprotect: no PROT_EXEC
-    72: (("in", 1, (1, 2, 3)),),  # fcntl: descriptor flags only
+    72: (("in", 1, (1, 2, 3, 1030)),),  # fcntl: descriptor flags and a duplicate, no locks
     302: (("zero", 2, ()),),  # prlimit64: read limits, never set them
 }
 _OPEN: dict[int, tuple[Condition, ...]] = {257: (("clear", 2, (_WRITE_FLAGS,)),)}

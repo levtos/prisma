@@ -123,6 +123,12 @@ def test_catalogue_covers_every_decision_and_the_lock():
     assert "lunardate" not in modules_for(parse_tool(SOURCE), libraries)
 
 
+def test_tools_and_core_share_one_set_of_time_zones():
+    version = catalogue()["libraries"]["tzdata"]["version"]
+    assert f'"tzdata=={version}"' in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert 'PYTHONTZPATH=""' in (ROOT / "wuschel/Dockerfile").read_text(encoding="utf-8")
+
+
 def test_library_needs_are_checked_before_the_run():
     libraries = catalogue()["libraries"]
 

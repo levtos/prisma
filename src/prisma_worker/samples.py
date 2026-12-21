@@ -167,8 +167,8 @@ iers.conf.auto_download = False
 from astropy.time import Time
 from astropy import units
 def evaluate(call):
-    return {"checks": [abs(Time("2030-01-01", scale="utc").jd - 2462502.5) < 1e-9,
-                       (1 * units.km).to_value(units.m) == 1000]}
+    return {"checks": [bool(abs(Time("2030-01-01", scale="utc").jd - 2462502.5) < 1e-9),
+                       bool((1 * units.km).to_value(units.m) == 1000)]}
 """,
     "pyerfa": """
 import erfa

@@ -82,7 +82,8 @@ jobs:
       - name: Admission of every library in the finished image
         if: ${{ !cancelled() }}
         env:
-          REPEAT: ${{ inputs.repeat || '1' }}
+          # Measured once on the development branch before the first merge.
+          REPEAT: ${{ inputs.repeat || (github.ref == 'refs/heads/claude/prisma-2.0-p4' && '30') || '1' }}
         run: |
           status=0
           docker run --rm --network none --user 10002:10002 --cap-drop ALL \
@@ -92,6 +93,14 @@ jobs:
             --repeat "$REPEAT" --level basic > admission.json || status=$?
           head -c 6000 admission.json
           exit "$status"
+      - name: Size of the image with and without the libraries
+        if: ${{ !cancelled() && (inputs.repeat || github.ref == 'refs/heads/claude/prisma-2.0-p4') }}
+        run: |
+          unpacked=$(docker image inspect prisma:isolation --format '{{.Size}}')
+          libraries=$(docker run --rm --entrypoint sh prisma:isolation -c 'du -sb /opt/prisma-libraries | cut -f1')
+          packed=$(docker save prisma:isolation | gzip -6 | wc -c)
+          packed_libraries=$(docker run --rm --entrypoint tar prisma:isolation -C /opt -c prisma-libraries | gzip -6 | wc -c)
+          echo "SIZES {\"before\": $((unpacked - libraries)), \"after\": $unpacked, \"before_gz\": $((packed - packed_libraries)), \"after_gz\": $packed}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

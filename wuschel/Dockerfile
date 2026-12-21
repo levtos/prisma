@@ -50,7 +50,9 @@ LABEL io.hass.type="app" \
     org.opencontainers.image.source="https://github.com/levtos/prisma" \
     org.opencontainers.image.version="${BUILD_VERSION}" \
     org.opencontainers.image.revision="${SOURCE_REVISION}"
-ENV PATH="/app/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+# An empty PYTHONTZPATH selects the pinned tzdata package: Prisma and its tools share one
+# set of time zone rules instead of depending on the age of the base image.
+ENV PATH="/app/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONTZPATH=""
 EXPOSE 8787 8099
 HEALTHCHECK --interval=30s --timeout=5s CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/health/live', timeout=3)"]
 ENTRYPOINT ["/entrypoint.sh"]
