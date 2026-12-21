@@ -145,8 +145,7 @@ Die Reihenfolge der Schlüssel ist beliebig. Der Übersetzer sortiert Schritte n
 #     - {case: missing, input: {value: null}, expect: {status: unknown, reason: input_unavailable}}
 # --- end
 def evaluate(call):
-    return {"outputs": {"result": 2 * call["inputs"]["value"]["value"]},
-            "used": ["value"]}
+    return {"outputs": {"result": 2 * call["inputs"]["value"]["value"]}, "used": ["value"]}
 ```
 
 Pflichtwerte fehlen vor Eintritt in die Funktion bereits im Kern als Fehlerfall. Tests erben feste Uhr (ohne Zeitbezug Unix-Epoche), gültige Güte für gesetzte Werte und Vorgaben. `null` simuliert fehlenden Eingang. Der Testadapter vergleicht benannte Erwartungen nach Kernprüfung. Fehlende Normal-, Grenz- oder Fehlerprobe sperrt, ebenso fehlende Folge mit Frist, Neustart und Lücke bei Zustand.
