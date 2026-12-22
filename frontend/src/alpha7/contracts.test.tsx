@@ -26,6 +26,11 @@ function app(hash: string, liveEnvelope = envelope) {
   vi.spyOn(store, 'getSnapshot').mockReturnValue({ ...store.getSnapshot(), contracts: { zimmer: liveEnvelope }, registryRevision: 1, stale: false, connection: 'open' });
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={store} /></QueryClientProvider>);
 }
+/** #322: a new contract starts on its own page; this row opens the form with every setting. */
+async function createWithEverySetting(user: ReturnType<typeof userEvent.setup>) {
+  await user.click((await screen.findAllByRole('link', { name: 'Neuer Vertrag' }))[0]!);
+  await user.click(await screen.findByRole('button', { name: /^Alles selbst einstellen/ }));
+}
 function fake() {
   const api = installFakeApi({ revisions: [{ revision: 1, config, checksum: 'sum', created_at: at }] });
   api.routes.push({ match: /^ha\/entities/, respond: () => reply(200, { items: entities, next_cursor: null, read_only: true }) });
@@ -53,31 +58,32 @@ it('takes units from the supplied active configuration without mutating template
   expect(types[0]!.fields.value?.unit).toBeUndefined();
 });
 
-it('shows category and room alongside the value, a single state chip and the HA name', async () => {
+it('shows the value and the HA name and filters by category, room and state', async () => {
   fake(); app('#/contracts/list/all');
-  const table = await screen.findByRole('table', { name: 'Verträge' });
-  await within(table).findByText('21,5 °C');
-  // P3 added explicit object actions; retain the complete column assertion.
-  expect(within(table).getAllByRole('columnheader').map(cell => cell.textContent)).toEqual(['Aktionen am Objekt', 'Name', 'Kategorie', 'Bereich', 'Wert', 'Zustand', 'Quelle']);
-  expect(await within(table).findByText('Zimmerthermometer')).toBeVisible();
-  expect(within(table).getAllByText('Gesund')).toHaveLength(1);
-  expect(within(table).getByRole('link', { name: 'Temperatur im Zimmer' })).toHaveAttribute('title', 'zimmer');
-  expect(within(screen.getByRole('combobox', { name: 'Zustand' })).getAllByRole('option').map(option => option.textContent)).toEqual(['Jeder Zustand', 'Gesund', 'Eingeschränkt', 'Unbekannt', 'Ausgeschaltet', 'Entwurf']);
+  // #322: the list is a list of questions; the columns moved into the row, the answer card and the filter.
+  const row = await screen.findByRole('link', { name: /Temperatur im Zimmer/ });
+  await waitFor(() => expect(row).toHaveTextContent('21,5 °C'));
+  expect(row).toHaveAttribute('href', '#/contracts/view/zimmer');
+  expect(await screen.findByText(/Zimmerthermometer/)).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Filter' }));
+  const filter = within(await screen.findByRole('dialog', { name: 'Verträge filtern' }));
+  for (const name of ['Bereich', 'Gruppe', 'Vorlage']) expect(filter.getByRole('combobox', { name })).toBeVisible();
+  expect(within(filter.getByRole('combobox', { name: 'Zustand' })).getAllByRole('option').map(option => option.textContent)).toEqual(['Alle', 'Antwortet', 'Braucht dich', 'Noch keine Antwort', 'Ausgeschaltet', 'Nur im Entwurf']);
 });
 
 it('shows the HA identifier only once when it is also the available name', async () => {
   const api = fake();
   api.routes.unshift({ match: /^ha\/entities/, respond: () => reply(200, { items: [{ ...entities[0], display_name: 'sensor.zimmer' }], next_cursor: null, read_only: true }) });
-  app('#/contracts/view/zimmer');
+  app('#/contracts/view/zimmer/details');
   await screen.findByRole('link', { name: 'sensor.zimmer' });
   expect(screen.getAllByText('sensor.zimmer')).toHaveLength(1);
 });
 
 it('formats a timestamp contract value in the list instead of exposing its wire format', async () => {
   fake(); app('#/contracts/list/all', { ...envelope, fields: { stamp: { ...field, value: '2026-01-01T12:00:00Z' } } });
-  const table = await screen.findByRole('table', { name: 'Verträge' });
-  await waitFor(() => expect(within(table).getByText('01.01.2026, 13:00')).toBeVisible());
-  expect(within(table).queryByText('2026-01-01T12:00:00Z')).not.toBeInTheDocument();
+  const row = await screen.findByRole('link', { name: /Temperatur im Zimmer/ });
+  await waitFor(() => expect(row).toHaveTextContent('01.01.2026, 13:00'));
+  expect(screen.queryByText(/2026-01-01T12:00:00Z/)).not.toBeInTheDocument();
 });
 
 it('shows now, a sentence for why, named origin and history with gaps', async () => {
@@ -89,7 +95,7 @@ it('shows now, a sentence for why, named origin and history with gaps', async ()
     { id: '2', contract_id: 'zimmer', registry_revision: 1, published_at: new Date(chartAt + 60_000).toISOString(), fields: { value: { ...field, value: null, status: 'unknown' } } },
     { id: '3', contract_id: 'zimmer', registry_revision: 1, published_at: new Date(chartAt + 120_000).toISOString(), fields: { value: { ...field, value: 22 } } },
   ], next_cursor: null }) });
-  app('#/contracts/view/zimmer');
+  app('#/contracts/view/zimmer/details');
   expect(await screen.findByRole('heading', { name: 'Wert jetzt' })).toBeVisible();
   expect(screen.getByTestId('value-value')).toHaveTextContent('21,5 °C');
   // #97 P10 combines the cause and origin in one panel.
@@ -105,14 +111,15 @@ it('shows now, a sentence for why, named origin and history with gaps', async ()
 
 it('starts a draft-only contract with an explicit draft state and no invented live value', async () => {
   const user = userEvent.setup(); const api = installFakeApi(); app('#/contracts/list/all');
-  await user.click(await screen.findByRole('button', { name: 'Neuer Vertrag' }));
-  await user.click(await screen.findByRole('button', { name: 'Ohne Gerät anlegen' }));
+  await createWithEverySetting(user);
   await user.type(screen.getByLabelText("Vertragskennung"), 'mein.neuer');
   await user.click(screen.getByRole('button', { name: 'In Entwurf speichern' }));
   const editor = await screen.findByRole('dialog', { name: 'Vertrag bearbeiten' });
   await user.click(within(editor).getByRole('button', { name: 'Abbrechen' }));
-  await user.click(await screen.findByRole('tab', { name: 'Zustand' }));
-  expect(await screen.findByText('Dieser Vertrag gehört zum Entwurf. Prüfe ihn und wähle Übernehmen, damit er Werte liefern kann.')).toBeVisible();
+  await user.click(await screen.findByRole('link', { name: 'Zustand' }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Diese Frage gibt es erst im Entwurf' })).toBeVisible();
+  expect(screen.getByText('Erst nach der Übernahme kann ich dir antworten.')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Zum Entwurf' })).toHaveAttribute('href', '#/changes/drafts');
   expect(screen.queryByTestId('value-value')).not.toBeInTheDocument();
   expect(api.revisions).toHaveLength(0);
 });
@@ -133,15 +140,14 @@ it('lets a new contract on row storage bind a required input before preview', as
   );
   const user = userEvent.setup();
   app('#/contracts/list/all');
-  await user.click(await screen.findByRole('button', { name: 'Neuer Vertrag' }));
-  await user.click(await screen.findByRole('button', { name: 'Ohne Gerät anlegen' }));
+  await createWithEverySetting(user);
   const editor = within(await screen.findByRole('dialog', { name: 'Neuer Vertrag' }));
   await user.type(editor.getByLabelText('Vertragskennung'), 'synthetic.new');
   await user.selectOptions(editor.getByLabelText('Vorlage und Version'), 'synthetic.required@1');
   await user.selectOptions(editor.getByLabelText('Verknüpfter Wert'), 'source.synthetic');
   await user.click(editor.getByRole('button', { name: 'Prüfen' }));
-  const preview = within(await screen.findByRole('dialog', { name: 'Vertrag synthetic.new speichern' }));
-  expect(await preview.findByRole('button', { name: 'Speichern' })).toBeEnabled();
+  const preview = within(await screen.findByRole('dialog', { name: 'Neuen Vertrag prüfen' }));
+  await waitFor(() => expect(preview.getByRole('button', { name: 'Jetzt speichern' })).toBeEnabled());
   expect(api.calls.find(call => call.path.endsWith('/preview'))?.body).toMatchObject({
     payload: { inputs: [{ name: 'state', ref: 'source.synthetic' }] },
   });
@@ -160,7 +166,7 @@ it('offers declared flow commands on the detail page and requires confirmation b
   const user = userEvent.setup(); const api = fake();
   api.revisions[0]!.config = sampleConfig({ contracts: [{ contract_id: 'zimmer', type_id: 'test.state_machine', type_version: 2, enabled: true, inputs: [] }] });
   api.routes.push({ match: /^commands$/, method: 'POST', respond: (_path, body) => reply(200, { command_id: body.command_id, status: 'accepted' }) });
-  app('#/contracts/view/zimmer', { ...envelope, type: { type_id: 'test.state_machine', type_version: 2 } });
+  app('#/contracts/view/zimmer/details', { ...envelope, type: { type_id: 'test.state_machine', type_version: 2 } });
   expect(await screen.findByRole('button', { name: 'Zustand B anfordern' })).toBeVisible();
   expect(screen.queryByLabelText('Befehl')).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: /Befehl senden/ }));
@@ -220,7 +226,7 @@ it('names the affected input and the age of its measured value without treating 
   const api = fake();
   const measured = new Date(Date.now() - 300_000).toISOString();
   api.routes.push({ match: /^evidence\/source.heat/, respond: () => reply(200, [{ observation_kind: 'report', ha_last_reported: measured, received_at: new Date().toISOString() }]) });
-  app('#/contracts/view/zimmer', { ...envelope, fields: { value: { ...field, status: 'unknown', value: null, reasons: [{ code: 'input_stale', input: 'source.heat', since: at }] } } });
+  app('#/contracts/view/zimmer/details', { ...envelope, fields: { value: { ...field, status: 'unknown', value: null, reasons: [{ code: 'input_stale', input: 'source.heat', since: at }] } } });
   expect(await screen.findByText(/Eingang „Gespeicherter Sensorname“: Der zuletzt gemessene Wert ist 5 min alt/)).toBeVisible();
   expect(observationTime({ observation_kind: 'report', ha_last_changed: at, received_at: at })).toBeUndefined();
 });

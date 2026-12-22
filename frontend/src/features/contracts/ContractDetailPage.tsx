@@ -1,249 +1,84 @@
-import { SleepSources } from './SleepSources';
-import { SleepUpgrade } from '@/features/contracts/SleepUpgrade';
+import { useEffect, useState } from 'react';
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { PageLoading } from '@/components/PageLoading';
-import { t as uiText } from '@/i18n';
-import { Stethoscope, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import { LayoutPanel, PanelLayout } from '@/components/PanelLayout';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Tabs } from '@/components/ui/controls';
-import { ConfirmDialog } from '@/components/ui/dialog';
-import { Empty, PageHeader, Panel, PanelHeader } from '@/components/ui/layout';
-import { ContractEditor } from '@/editors/RegistryObjects';
-import { ReadOnlyNotice } from '@/features/authoring/DraftBar';
-import { asArray, asObject, fieldCompatible, str } from '@/features/authoring/model';
-import { refOptions, typeCatalog, typeKey } from '@/features/authoring/catalog';
-import { consumersOfContract } from '@/features/authoring/usage';
-import { contractHref, ObjectReadBack, ObjectReadLink } from '@/features/authoring/ObjectReadLinks';
-import { useAuthoringSource } from '@/features/authoring/useAuthoringSource';
-import { useWorkingDocument } from '@/features/authoring/WorkingDocument';
-import { DraftEditor, EffectStrip } from '@/features/authoring/DraftEditor';
-import { clone, deepEqual, isObject, setAt, type JsonObject } from '@/lib/json';
+import { StateCard } from '@/components/StateCard';
+import { BackLink, ButtonLink, PageHead, Segments } from '@/components/ui/blocks';
+import { Dialog } from '@/components/ui/dialog';
+import { useSave } from '@/features/authoring/useSave';
+import { WakePart, WAKE_PARTS } from '@/features/wake/WakePart';
+import { WakePlanView } from '@/features/wake/WakePlanView';
+import { t } from '@/i18n';
 import type { Registry } from '@/lib/types';
-import { useLive } from '@/lib/live-context';
-import { useActiveRevision, useCapabilities, useObjectStorage } from '@/lib/queries';
-import { contractSources, contractTitle, currentContractEnvelope, fieldsForContract } from './presentation';
-import { ContractSummary } from './ContractSummary';
-import { DeviceWizard } from '@/features/sources/DeviceWizard';
-import { EditorialPanel } from '@/features/editorial/Editorial';
-import { ContractExport } from '@/features/registry/ContractExport';
-import { OpeningHeartbeatSettings } from './OpeningHeartbeatSettings';
-import { effectiveRule, ownRule } from '@/features/sources/freshness';
-import { ObjectActions } from '@/features/authoring/ObjectActions';
-import { WakePlanningDialog } from './WakePlanningDialog';
-import { ContractTemplateLink, InputReadLinks } from './ContractReadLinks';
-import { fieldLabel } from '@/i18n/codes';
-import { ContractParameters } from './ContractParameters';
+import { ContractEditDialog } from './ContractEditDialog';
+import { BedtimePage } from './detail/BedtimePage';
+import { WhyRows } from './detail/blocks';
+import { DetailsPage } from './detail/DetailsPage';
+import { ChangeList, HistoryView } from './detail/HistoryView';
+import { IdentityPage } from './detail/IdentityPage';
+import { LimitsPage } from './detail/LimitsPage';
+import { MoreDialog, removeRequest, switchRequest } from './detail/MoreDialog';
+import { SettingsView } from './detail/SettingsView';
+import { flowContract } from './detail/sleep';
+import { StateView } from './detail/StateView';
+import { UsersPage } from './detail/UsersPage';
+import { detailHref, useDetail, type Detail } from './detail/useDetail';
+import { whyTitle } from './detail/why';
 
+/** `?tab=` of earlier versions stays valid, also inside saved links. */
+const TABS: Record<string, 'state' | 'history' | 'config'> = { state: 'state', history: 'history', config: 'config', settings: 'config' };
+
+/** A contract as question and answer: its state, what it was before and how it is set up. */
 export default function ContractDetailPage() {
   const { contractId = '' } = useParams();
-  const src = useAuthoringSource();
-  const doc = useWorkingDocument();
-  const live = useLive();
-  const active = useActiveRevision();
-  const rowsMode = useObjectStorage();
-  const caps = useCapabilities();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [params, setParams] = useSearchParams();
-  const [removing, setRemoving] = useState(false);
-  const [deviceInput, setDeviceInput] = useState<string | null>(null);
-  const [editor, setEditor] = useState<{ base: Registry; config: Registry } | null>(null);
-  const [wakeBase, setWakeBase] = useState<Registry | null>(null);
-  const requestedEdit = useRef(false);
-  const displayConfig = editor?.base ?? wakeBase ?? src.config;
-  const list = asArray(displayConfig?.contracts).filter(isObject);
-  const index = list.findIndex((c) => str(c.contract_id) === contractId);
-  const contract = index >= 0 ? list[index]! : null;
-  const activeContract = asArray(active.data?.config?.contracts).filter(isObject).find(item => item.contract_id === contractId);
-  const draftOnly = !rowsMode && src.source === 'draft' && active.data !== undefined && !activeContract;
-  const candidate = live.contracts?.[contractId];
-  const envelope = activeContract ? currentContractEnvelope(candidate, active.data?.revision, live.registryRevision, rowsMode) : null;
-
-  const beginEdit = () => {
-    if (!src.config || !contract) return;
-    setEditor({ base: src.config, config: clone(src.config) });
-    setParams(previous => { const next = new URLSearchParams(previous); next.set('tab', 'config'); next.delete('edit'); return next; }, { replace: true, state: location.state });
-  };
-  useEffect(() => { setEditor(null); setWakeBase(null); setDeviceInput(null); }, [contractId]);
-  useEffect(() => {
-    if (params.get('edit') !== '1') { requestedEdit.current = false; return; }
-    if (contract && !requestedEdit.current) { requestedEdit.current = true; void beginEdit(); }
-  }, [params, !!contract]);
-
-  if (src.loading && !contract) return <PageLoading title={uiText('alpha7.nav.contracts')} description={uiText('alpha9.pages.contract')} />;
-
-  if (!contract) {
-    return (
-      <>
-        <PageHeader title={uiText('alpha7.nav.contracts')} description={uiText('alpha9.pages.contract')} actions={<Button variant="primary" onClick={() => navigate('/contracts/list/all')}>{uiText('components.RouteError.zur_ubersicht_22bfde')}</Button>} />
-        <Empty title={uiText("features.contracts.ContractDetailPage.contract_v0_nicht_gefunden_c09b7a", { v0: (contractId) })}>
-          {src.source === 'draft' ? uiText("features.contracts.ContractDetailPage.er_existiert_im_geoffneten_draft_nicht_cb5eb3") : uiText("features.contracts.ContractDetailPage.er_existiert_in_der_aktiven_registry_nicht_25b321")}
-          {envelope && uiText("features.contracts.ContractDetailPage.der_server_liefert_dennoch_einen_zustand_dafur_0cfd01")}
-        </Empty>
-      </>
-    );
-  }
-  const pointer = `/contracts/${index}`;
-  const apply = (update: (config: Registry) => Registry) => setEditor(current => current && { ...current, config: update(current.config) });
-  const editingIndex = asArray(editor?.config.contracts).findIndex(row => isObject(row) && row.contract_id === contractId);
-  const editingPointer = `/contracts/${editingIndex}`;
-  const editingContract = editingIndex >= 0 ? asObject(asArray(editor?.config.contracts)[editingIndex]) : null;
-  const editTypes = typeCatalog(caps.data, editor?.config);
-  const refs = editor ? refOptions(editor.config, editTypes, contractId) : [];
-  const typeEntry = src.types.find((t) => t.key === typeKey(str(contract.type_id), Number(contract.type_version)));
-  const editingType = editTypes.find(t => t.key === typeKey(str(editingContract?.type_id), Number(editingContract?.type_version)));
-  const consumers = consumersOfContract(src.config, contractId);
-  const inputs = asArray(contract.inputs).filter(isObject);
-  const alternatives = !editor ? [] : editTypes.filter(candidate => candidate.key === editingType?.key || asArray(editingContract?.inputs).filter(isObject).every(input => {
-    const declared = candidate.inputs.find(slot => slot.name === input.name);
-    const schema = refs.find(ref => ref.value === input.ref)?.schema;
-    return declared && (!schema || !declared.schema || fieldCompatible(schema, declared.schema));
-  }));
-  const bound = contractSources(contractId, src.config, []);
-  const inputRows = [...new Set([...(typeEntry?.inputs.map(input => input.name) ?? []), ...inputs.map(input => str(input.name))])];
-  const readInputs = <ul className="divide-y divide-line">
-    {inputRows.length === 0 && <li className="px-4 py-3 text-sm text-muted">{uiText('features.contracts.ContractDetailPage.keine_eingange_gebunden_b03857')}</li>}
-    {inputRows.map(name => {
-      const declaration = typeEntry?.inputs.find(input => input.name === name);
-      const input = bound.find(item => item.inputName === name);
-      return <li key={name} className="space-y-1 px-4 py-3 text-sm">
-        <div className="flex flex-wrap items-center gap-x-2">
-          <span className="font-medium">{fieldLabel(name)}</span>
-          {declaration && <Badge tone={declaration.required ? 'accent' : 'neutral'}>{uiText(declaration.required ? 'editors.RegistryObjects.pflicht_6a047f' : 'editors.RegistryObjects.optional_ec91fd')}</Badge>}
-        </div>
-        {input ? <><p className="text-muted">{input.name}</p><InputReadLinks input={input} config={src.config} /></> : <p className="text-muted">{uiText('editors.RegistryObjects.nicht_gebunden_4105e9')}</p>}
-      </li>;
-    })}
-  </ul>;
-  const refreshBindings = asArray(editor?.config.bindings).filter(isObject);
-  const refreshSources = asArray(editor?.config.sources).filter(isObject).map(source => {
-    const bindingIndex = refreshBindings.findIndex(binding => binding.source_id === source.source_id);
-    const refresh = asObject(refreshBindings[bindingIndex]?.refresh);
-    return { id: str(source.source_id), name: str(source.display_name) || str(source.source_id), bindingIndex: bindingIndex >= 0 ? bindingIndex : undefined,
-      profile: refresh.profile === 'entity_poll' || refresh.profile === 'companion_location' && refresh.permission_confirmed === true ? str(refresh.profile) : undefined };
-  });
-  const enabled = contract.enabled !== false;
-  const activeTypes = typeCatalog(caps.data, active.data?.config);
-  const displayFields = activeContract ? fieldsForContract(activeContract, active.data?.config ?? null, activeTypes) : {};
-  const activeType = activeTypes.find(item => item.type_id === activeContract?.type_id && item.type_version === activeContract?.type_version);
-
-  const secondary = <>
-    {!editor && rowsMode && <ObjectActions key={contractId} collection="contracts" idKey="contract_id" value={contract} editing={false} toggle menu identity />}
-    {asObject(typeEntry?.parameterSchema?.properties).wake_settings && <Button disabled={doc.starting || doc.saving} onClick={() => setWakeBase(src.config)}>{uiText('b22.wake.edit')}</Button>}
-    {contract.type_id === 'sleep.flow' && contract.type_version === 2 && <SleepSources contractId={contractId} />}
-    <ContractExport contractId={contractId} source={src.source === 'draft' ? 'draft' : 'active'} />
-    <Button size="sm" onClick={() => navigate(`/settings/diagnostics?contract=${encodeURIComponent(contractId)}`)}><Stethoscope size={14} /> {uiText('features.contracts.ContractDetailPage.diagnose_64dd65')}</Button>
-  </>;
-  const activation = draftOnly ? <Badge tone="info">{uiText('alpha7.contract.state.draft')}</Badge> : <Badge>{uiText(enabled ? 'features.contracts.ContractDetailPage.aktiviert_acb27b' : 'features.contracts.ContractDetailPage.deaktiviert_10f33e')}</Badge>;
-
-  return (
-    <>
-      {contract.type_id === 'sleep.flow' && <SleepUpgrade />}
-      <ObjectReadBack fallback={{ to: '/contracts/list/all', label: uiText('features.contracts.ContractDetailPage.alle_contracts_67b49f') }} />
-      <PageHeader pinAction={rowsMode}
-        title={<span className="block whitespace-normal [overflow-wrap:anywhere]" title={contractId}>{str(contract.display_name) || contractId}</span>}
-        description={uiText('alpha9.pages.contract')}
-        actions={
-          <>
-            {!editor && (rowsMode ? <Button variant="primary" onClick={beginEdit}>{uiText('b22.object.edit')}</Button> : <ObjectActions key={contractId} collection="contracts" idKey="contract_id" value={contract} editing={false} onEdit={beginEdit} primary identity />)}
-            {!rowsMode && <>{activation}{secondary}</>}
-          </>
-        }
-      />
-      {rowsMode && <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div>{activation}</div><div className="flex flex-wrap gap-2">{secondary}</div></div>}
-      {wakeBase && typeEntry?.parameterSchema && <WakePlanningDialog envelope={envelope} base={wakeBase} contractId={contractId} parameterSchema={typeEntry.parameterSchema} onClose={() => setWakeBase(null)} />}
-      <ReadOnlyNotice what={uiText("features.contracts.ContractDetailPage.contract_konfiguration_d1e14f")} />
-      <EditorialPanel object={{ kind: 'contract', id: contractId }} />
-      <Tabs
-        value={params.get('tab') ?? 'state'}
-        onValueChange={(tab) => setParams(previous => {
-          const next = new URLSearchParams(previous);
-          next.set('tab', tab);
-          next.delete('focus');
-          return next;
-        }, { replace: true, state: location.state })}
-        items={[
-          {
-            value: 'state',
-            label: uiText("features.contracts.ContractDetailPage.zustand_630d1a"),
-            content: draftOnly ? <Empty title={uiText('alpha7.contract.state.draft')}>{uiText('alpha7.contract.draftHelp')}</Empty> : !enabled ? (
-              <Empty title={uiText("features.contracts.ContractDetailPage.contract_deaktiviert_f0d824")}>{uiText("features.contracts.ContractDetailPage.deaktivierte_contracts_liefern_keinen_zustand_de_a31528")}</Empty>
-            ) : envelope ? (
-              <ContractSummary envelope={envelope} stale={live.stale || live.registryRevision !== active.data?.revision} fields={displayFields} config={active.data?.config ?? null} machine={activeType?.machine ?? false} contracts={live.contracts} />
-            ) : (
-              <Empty title={uiText(rowsMode ? (live.contracts === null || live.registryRevision !== active.data?.revision ? 'b39.contracts.updating' : 'b39.contracts.noValue') : 'features.contracts.ContractDetailPage.kein_live_zustand_85efdc')}>
-                {rowsMode ? null : live.contracts === null ? uiText("features.contracts.ContractDetailPage.es_wurde_noch_kein_snapshot_empfangen_e56b2e") : uiText("features.contracts.ContractDetailPage.der_aktive_stand_enthalt_diesen_contract_nicht_e_15aef3")}
-              </Empty>
-            ),
-          },
-          {
-            value: 'config',
-            label: uiText("features.contracts.ContractDetailPage.konfiguration_8df29d"),
-            content: (
-              <div className="max-w-4xl space-y-4">
-                <Panel><PanelHeader title={uiText('a2.read.template')} aside={<ContractTemplateLink contract={contract} config={src.config} showVersion />} /></Panel>
-                <Panel><PanelHeader title={uiText('features.contracts.ContractDetailPage.eingange_53fb39')} />{readInputs}</Panel>
-                <Panel className="p-4"><h3 className="mb-3 font-medium">{uiText('a2.parameters.contractTitle')}</h3>{src.source === 'draft' && Object.keys(asObject(typeEntry?.parameterSchema?.properties)).length > 0 && <EffectStrip effect="draft" />}<ContractParameters entry={typeEntry} value={asObject(contract.parameters)} pointer={`${pointer}/parameters`} /></Panel>
-              </div>
-            ),
-          },
-          {
-            value: 'deps',
-            label: uiText("features.contracts.ContractDetailPage.abhangigkeiten_327cb1"),
-            content: (
-              <PanelLayout view="contract.dependencies"><LayoutPanel id="inputs" title={uiText("features.contracts.ContractDetailPage.eingange_53fb39")} span={2}>
-                <Panel>
-                  <PanelHeader title={uiText("features.contracts.ContractDetailPage.eingange_hangt_ab_von_24b089")} />
-                  {readInputs}
-                </Panel>
-                </LayoutPanel><LayoutPanel id="consumers" title={uiText("features.contracts.ContractDetailPage.verwendet_von_656221")} span={1}><Panel>
-                  <PanelHeader title={uiText("features.contracts.ContractDetailPage.verwendet_von_656221")} description={uiText("features.contracts.ContractDetailPage.contracts_die_diesen_contract_als_eingang_nutzen_763bf2")} />
-                  <ul className="divide-y divide-line">
-                    {consumers.length === 0 && <li className="px-4 py-3 text-sm text-muted">{uiText("features.contracts.ContractDetailPage.kein_anderer_contract_nutzt_ihn_4582b8")}</li>}
-                    {consumers.map((id) => (
-                      <li key={id} className="px-4 py-2.5 text-sm"><ObjectReadLink to={contractHref(id)}>{contractTitle(list.find(row => row.contract_id === id), id)}</ObjectReadLink></li>
-                    ))}
-                  </ul>
-                </Panel>
-                </LayoutPanel><LayoutPanel id="type" title={uiText("features.contracts.ContractDetailPage.typ_1b0241")}><Panel>
-                  <PanelHeader title={uiText('a2.read.template')} />
-                  <div className="p-4 text-sm">
-                    <ContractTemplateLink contract={contract} config={src.config} showVersion />
-                  </div>
-                </Panel>
-                </LayoutPanel></PanelLayout>
-            ),
-          },
-        ]}
-      />
-      {editor && <DraftEditor objectTarget={{ kind: 'contract', id: contractId }} base={editor.base} input={editor.config} dirty={!deepEqual(editor.base, editor.config)} plan={() => ({ config: editor.config })} onClose={() => setEditor(null)} onSaved={() => { if (!editingContract) navigate('/contracts/list/all'); }} size="xl" title={uiText('a2.read.editContract')} footer={editingContract && <>
-        <Button size="sm" variant="danger" onClick={() => setRemoving(true)}><Trash2 size={14} /> {uiText('features.contracts.ContractDetailPage.entfernen_382837')}</Button>
-        <ObjectActions key={contractId} collection="contracts" idKey="contract_id" value={editingContract} editing rename={false} onLocalPatch={patch => apply(c => setAt(c, editingPointer, { ...editingContract, ...patch }))} config={editor.config} toggle />
-      </>}>
-        {editingContract ? <>
-          <p className="text-sm text-muted">{uiText('a2.read.calculationInTemplate')}{' '}<ContractTemplateLink contract={editingContract} config={editor.config} />{' '}{uiText('a2.read.changeTemplateVersion')}</p>
-          <ContractEditor identityLocked value={editingContract} pointer={editingPointer} types={alternatives} refs={refs} refreshSources={refreshSources} onChange={next => apply(c => ({ ...setAt(c, editingPointer, next), ...(next.refresh_plan !== undefined ? { config_schema_version: Math.max(2, Number(c.config_schema_version ?? 1)) } : {}) }))} onAddDevice={setDeviceInput} />
-          <OpeningHeartbeatSettings config={editor.config} contract={editingContract} onChange={(sourceIndex, interval) => apply(c => { const source = asObject(asArray(c.sources)[sourceIndex]); return setAt(c, `/sources/${sourceIndex}`, ownRule(source, { ...effectiveRule(c, source), interval_s: interval })); })} />
-        </> : <p>{uiText('a2.edit.removalPending')}</p>}
-      </DraftEditor>}
-      {editor && deviceInput && <DeviceWizard open onOpenChange={open => !open && setDeviceInput(null)} contract={{ id: contractId, input: deviceInput }} expectedSchema={editingType?.inputs.find(input => input.name === deviceInput)?.schema} local={{ config: editor.config, onChange: config => apply(() => config) }} />}
-      <ConfirmDialog
-        open={removing}
-        onOpenChange={setRemoving}
-        title={uiText("features.contracts.ContractDetailPage.contract_entfernen_f6bc55")}
-        description={<>„{contractId}{uiText("features.contracts.ContractDetailPage.wird_aus_dem_draft_entfernt_contracts_die_ihn_al_932341")}{consumers.length > 0 && <> {uiText("features.contracts.ContractDetailPage.betroffen_c20137")}{consumers.join(', ')}.</>}</>}
-        confirmLabel={uiText("features.contracts.ContractDetailPage.entfernen_382837")}
-        tone="danger"
-        onConfirm={() => {
-          apply(c => setAt(c, editingPointer, undefined));
-          setRemoving(false);
-        }}
-      />
-    </>
-  );
+  return <ContractDetail key={contractId} id={contractId} />;
 }
 
-export type { JsonObject };
+function ContractDetail({ id }: { id: string }) {
+  const { part } = useParams(); const [params, setParams] = useSearchParams(); const navigate = useNavigate(); const { state } = useLocation(); const { detail, pending } = useDetail(id);
+  const [more, setMore] = useState(false); const [editing, setEditing] = useState<Registry | null>(null); const [removed, setRemoved] = useState(false);
+  const { review, dialog } = useSave(request => { if (request.config.contracts !== undefined && !(request.config.contracts as { contract_id?: string }[]).some(row => row.contract_id === id)) { setRemoved(true); void navigate('/contracts/list/all', { replace: true }); } });
+  const without = (name: string) => setParams(previous => { const next = new URLSearchParams(previous); next.delete(name); return next; }, { replace: true, state });
+  const wanted = params.get('edit') === '1';
+  useEffect(() => { if (wanted && detail && !editing) setEditing(detail.config); }, [wanted, !!detail]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!detail) return pending || removed ? <PageLoading title={t('alpha7.nav.contracts')} /> : <>
+    <BackLink to="/contracts/list/all">{t('ux.contract.all')}</BackLink>
+    <PageHead title={t('alpha7.nav.contracts')} />
+    <StateCard title={t('ux.contract.missing')} text={t('ux.contract.missing.text')}><ButtonLink primary to="/contracts/list/all">{t('ux.contracts.showAll')}</ButtonLink></StateCard>
+  </>;
+  const exact = () => setEditing(detail.config);
+  const editor = editing && <ContractEditDialog contractId={id} base={editing} onClose={() => { setEditing(null); if (wanted) without('edit'); }} />;
+  if (params.get('tab') === 'deps') return <Navigate replace to={detailHref(id, 'details')} />;
+  const dialogs = <>{more && <MoreDialog detail={detail} onClose={() => setMore(false)} onSwitch={() => { setMore(false); review(switchRequest(detail, detail.config)); }} onRemove={() => { setMore(false); review(removeRequest(detail, detail.config)); }} />}{dialog}{editor}</>;
+  if (part) return <><PartBack part={part} detail={detail} from={params.get('from')} /><Part part={part} detail={detail} onExact={exact} onMore={() => setMore(true)} />{dialogs}</>;
+
+  const tab = TABS[params.get('tab') ?? (params.get('view') === 'history' ? 'history' : 'state')] ?? 'state'; const wake = flowContract(id, detail.config);
+  const settings = { onMore: () => setMore(true), onExact: exact };
+  return <>
+    <BackLink to="/contracts/list/all">{t('ux.contract.all')}</BackLink>
+    <PageHead title={detail.draftOnly ? t('ux.contract.draft.title') : detail.asked.title} sub={detail.asked.question || detail.draftOnly ? t('ux.contract.named', { name: detail.asked.name }) : detail.asked.room || undefined} />
+    <Segments label={t('ux.contract.tabs')} items={([['state', 'state'], ['history', 'history'], ['config', 'settings']] as const).map(([key, label]) => ({ to: detailHref(id, undefined, key === 'state' ? '' : `?tab=${key}`), label: t(`ux.contract.${label}`), current: tab === key }))} />
+    {tab === 'state' ? <StateView detail={detail} onMore={settings.onMore} /> : tab === 'history' ? <HistoryView detail={detail} /> : wake ? <WakePlanView detail={detail} onMore={settings.onMore} /> : <SettingsView detail={detail} {...settings} />}
+    {params.get('why') === '1' && <Dialog open onOpenChange={open => !open && without('why')} title={whyTitle(detail)} footer={<ButtonLink className="w-full justify-center" to={detailHref(id)}>{t('ux.contract.backTo')}</ButtonLink>}><WhyRows detail={detail} /></Dialog>}
+    {dialogs}
+  </>;
+}
+
+/** Where a page of the contract was opened from. */
+function PartBack({ part, detail, from }: { part: string; detail: Detail; from: string | null }) {
+  const { id, asked } = detail;
+  if (part === 'changes') return <BackLink to={detailHref(id, undefined, '?tab=history')}>{t('ux.history.backTo', { name: asked.name })}</BackLink>;
+  if (part === 'order') return <BackLink to={detailHref(id, 'rules')}>{t('ux.wake.edit')}</BackLink>;
+  if (part in WAKE_PARTS) return <BackLink to={detailHref(id, undefined, '?tab=config')}>{t('ux.wake.title')}</BackLink>;
+  const origin = part === 'limits' && from ? detail.answers.find(item => item.id === from) : undefined;
+  return <BackLink to={detailHref(origin?.id ?? id)}>{origin?.title ?? asked.title}</BackLink>;
+}
+
+function Part({ part, detail, onExact, onMore }: { part: string; detail: Detail; onExact: () => void; onMore: () => void }) {
+  if (part === 'changes') return <><PageHead title={t('ux.history.changes')} sub={t('ux.contract.named', { name: detail.asked.name })} /><ChangeList detail={detail} /></>;
+  if (part === 'users') return <UsersPage detail={detail} />;
+  if (part === 'identity') return <IdentityPage detail={detail} />;
+  if (part === 'limits') return <LimitsPage detail={detail} />;
+  if (part === 'bedtime') return <BedtimePage detail={detail} />;
+  if (part in WAKE_PARTS) return <WakePart part={part as keyof typeof WAKE_PARTS} detail={detail} onMore={onMore} onExact={onExact} />;
+  return <DetailsPage detail={detail} onExact={onExact} />;
+}

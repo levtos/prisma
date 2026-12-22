@@ -14,9 +14,6 @@ beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
 afterEach(cleanup);
 const config = example as unknown as JsonObject;
 const routes = [
-  ['/', 'alpha9.pages.overview'], ['/contracts/list/all', 'alpha9.pages.contracts'],
-  [`/contracts/view/${example.contracts[0]!.contract_id}`, 'alpha9.pages.contract'],
-  ['/contracts/view/missing', 'alpha9.pages.contract'],
   ['/contracts/import/json', 'alpha10.transfer.description'], ['/contracts/relations/graph', 'alpha9.pages.graph'],
   ['/templates/own', 'alpha9.pages.templatesOwn'], ['/templates/built-in', 'alpha9.pages.templatesBuiltin'],
   [`/templates/details/${example.definitions[0]!.type_id}/1`, 'alpha9.pages.template'],
@@ -48,6 +45,22 @@ it.each(routes)('%s has a title, an everyday explanation and one primary page ac
   expect(actions).toBeInTheDocument();
   const primary = within(actions as HTMLElement).getAllByRole('button').filter(button => button.dataset.variant === 'primary');
   expect(primary).toHaveLength(1);
+  expect(api.calls.filter(call => call.method !== 'GET')).toEqual([]);
+}, 15_000);
+
+// #322: contract pages ask and answer a question instead of explaining themselves.
+it.each([
+  ['/contracts/list/all', 'Was möchtest du wissen?', 'Jeder Vertrag beantwortet eine Frage über dein Zuhause.', ['Neuer Vertrag']],
+  [`/contracts/view/${example.contracts[0]!.contract_id}`, example.contracts[0]!.contract_id, 'Zustand', []],
+  ['/contracts/view/missing', 'Verträge', 'Diesen Vertrag gibt es nicht mehr', ['Alle zeigen']],
+])('%s has a title, a plain sentence and at most one primary action', async (path, title, sentence, primary) => {
+  const api = app(path);
+  expect(await screen.findByText(sentence, {}, { timeout: 8000 })).toBeVisible();
+  await waitFor(() => expect(document.querySelector('[data-page-loading]')).toBeNull());
+  expect(screen.getAllByRole('heading', { level: 1 }).map(heading => heading.textContent)).toEqual([title]);
+  // The same action may appear twice in the markup: beside the title and, on a phone, below the search.
+  const actions = [...screen.getByRole('main').querySelectorAll('[data-variant="primary"]')].map(action => action.textContent?.trim());
+  expect([...new Set(actions)]).toEqual(primary);
   expect(api.calls.filter(call => call.method !== 'GET')).toEqual([]);
 }, 15_000);
 

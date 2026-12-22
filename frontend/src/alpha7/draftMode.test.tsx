@@ -38,11 +38,12 @@ async function review(user: UserEvent) {
 beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
 
 it.each([
-  ['#/contracts/list/all', 'Neuer Vertrag'],
-  ['#/templates/own', 'Neue Vorlage'],
-])('opens creation on %s without writing a draft or changing route', async (hash, name) => {
+  ['#/contracts/new', /^Von einem Gerät/, 'Neuer Vertrag'],
+  ['#/contracts/new', /^Alles selbst einstellen/, 'Neuer Vertrag'],
+  ['#/templates/own', 'Neue Vorlage', 'Neue Vorlage'],
+] as [string, string | RegExp, string][])('opens creation on %s without writing a draft or changing route', async (hash, action, name) => {
   const user = userEvent.setup(); const fake = installFakeApi(); app(hash);
-  await user.click(await screen.findByRole('button', { name }, { timeout: 5000 }));
+  await user.click(await screen.findByRole('button', { name: action }, { timeout: 5000 }));
   expect(await screen.findByRole('dialog', { name })).toBeVisible();
   expect(fake.drafts.size).toBe(0);
   expect(fake.calls.some(call => call.method !== 'GET')).toBe(false);

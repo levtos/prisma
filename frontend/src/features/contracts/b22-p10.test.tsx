@@ -101,11 +101,12 @@ it('renders one upstream link rather than ten duplicates in the real contract li
   installFakeApi({ revisions: [{ revision: 1, config, checksum: 'synthetic', created_at: stamp }] });
   location.hash = '#/contracts/list/all';
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench live={idleLive()} onSetup={() => {}} /></QueryClientProvider>);
-  const table = await screen.findByRole('table', { name: 'Verträge' });
-  const row = await within(table).findByRole('row', { name: /Synthetische Sicht/ });
-  expect(within(row).getAllByRole('link', { name: /Synthetischer Ablauf/ })).toHaveLength(1);
-  await userEvent.click(within(row).getByText('10 Werte'));
-  expect(within(row).getAllByRole('listitem')).toHaveLength(10);
+  // #322: the list shows one row per contract; where the value comes from stands on the contract itself.
+  expect(await screen.findAllByRole('link', { name: /Synthetische Sicht/ })).toHaveLength(1);
+  expect(screen.getAllByRole('link', { name: /Synthetischer Ablauf/ })).toHaveLength(1);
+  location.hash = '#/contracts/view/synthetic.view/details';
+  const inputs = within((await screen.findByRole('heading', { name: 'Verknüpfungen' })).closest('section')!);
+  expect(inputs.getAllByRole('listitem')).toHaveLength(10);
 });
 
 it('names the public consumers of an internal contract', () => {

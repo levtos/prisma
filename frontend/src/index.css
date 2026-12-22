@@ -1,12 +1,12 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/inter/wght.css';
 @import '@fontsource-variable/jetbrains-mono/wght.css';
 @import '@xyflow/react/dist/base.css';
 @import './tokens.css';
+@import './blocks.css';
 
 /* Prisma Workbench: every colour is a token from tokens.css (control#17, ADR 0001). */
 @theme {
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Mono', monospace;
 
   --color-canvas: var(--background);
@@ -22,6 +22,9 @@
   --color-accent: var(--primary);
   --color-accent-strong: var(--primary-strong);
   --color-accent-deep: var(--primary-soft);
+  --color-soft: var(--primary-soft);
+  --color-side: var(--side);
+  --color-button: var(--button);
   --color-accent-fg: var(--primary-foreground);
   --color-ok: var(--success);
   --color-warn: var(--warning);
@@ -52,8 +55,9 @@ body {
   background: var(--color-canvas);
   color: var(--color-fg);
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 * {
@@ -62,7 +66,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 3px solid var(--ring);
   outline-offset: 2px;
   border-radius: var(--radius-xs);
 }

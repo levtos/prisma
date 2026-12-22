@@ -53,7 +53,7 @@ it('shows neutral connection status on tab return, with a deadline and immediate
     await waitFor(() => expect(socket.onmessage).not.toBeNull());
     send(ready);
     send({ type: 'snapshot', epoch_id: 'test', registry_revision: 1, publication_seq: 1, contracts: {} });
-    await screen.findByRole('button', { name: 'Bereit' });
+    await waitFor(() => expect(screen.queryByRole('button')).not.toBeInTheDocument()); // healthy: nothing to report
 
     vi.useFakeTimers();
     act(() => showTab(false));
@@ -70,7 +70,7 @@ it('shows neutral connection status on tab return, with a deadline and immediate
     act(() => vi.advanceTimersByTime(1));
     expect(screen.getByRole('button', { name: 'Nicht bereit · 1' })).toBeVisible();
     send({ type: 'snapshot', epoch_id: 'test', registry_revision: 1, publication_seq: 2, contracts: {} });
-    expect(screen.getByRole('button', { name: 'Bereit' })).toBeVisible();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   } finally {
     view.unmount();
     showTab(true);

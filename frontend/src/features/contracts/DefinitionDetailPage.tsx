@@ -23,7 +23,6 @@ import { DraftEditor } from '@/features/authoring/DraftEditor';
 import { clone, deepEqual, isObject, setAt } from '@/lib/json';
 import type { Registry } from '@/lib/types';
 import { useCapabilities, useObjectStorage } from '@/lib/queries';
-import { ContractsTabs } from './ContractsPage';
 import { EditorialPanel } from '@/features/editorial/Editorial';
 import { ObjectReadBack } from '@/features/authoring/ObjectReadLinks';
 import { codeLabel, fieldLabel } from '@/i18n/codes';
@@ -181,7 +180,6 @@ function Back() {
   return (
     <>
       <ObjectReadBack fallback={{ to: '/templates/own', label: uiText('features.contracts.DefinitionDetailPage.alle_definitionen_bd3333') }} />
-      <ContractsTabs />
     </>
   );
 }

@@ -7,7 +7,7 @@ import re
 import subprocess
 from pathlib import Path
 
-JOBS = ("platform", "frontend", "workbench-e2e", "ha-bridge", "images", "herd-assets")
+JOBS = ("platform", "frontend", "workbench-e2e", "ha-bridge", "images")
 RELEASE_FILES = {
     "pyproject.toml",
     "uv.lock",
@@ -95,7 +95,6 @@ def select(paths: list[str], *, full: bool = False, cache_probe: bool = False) -
         elif p.startswith("frontend/"):
             for name in ("frontend", "workbench-e2e", "images"):
                 selected[name] = True
-            selected["herd-assets"] |= p.startswith("frontend/public/")
         elif p.startswith("tests/"):
             full = True  # New/unmapped tests and shared fixtures are core too.
         elif p in RELEASE_FILES or p.startswith((".github/", "dev/", "wuschel/")):

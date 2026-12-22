@@ -35,6 +35,7 @@ from .registry_objects import (
     ObjectSave,
     SaveObject,
     current_identifier,
+    earlier_identifiers,
     resolve_identifier,
 )
 from .retention import EvidenceOutsideRetention
@@ -677,7 +678,7 @@ class API:
         self.authorize(request, path, method)
         runtime = self.runtime
         if match := re.fullmatch(
-            r"registry/objects/(contract|source|binding|dependency|definition)/([^/]+)/identity(?:/(preview|save))?",
+            r"registry/objects/(contract|source|binding|dependency|definition)/([^/]+)/identity(?:/(preview|save|names))?",
             path,
         ):
             if getattr(runtime.store, "object_storage", False) is not True:
@@ -688,7 +689,9 @@ class API:
                 return web.json_response(
                     {"identifier": current_identifier(runtime.state, kind, key)}
                 )
-            if action is None or method != "POST":
+            if action == "names" and method == "GET":
+                return web.json_response({"names": earlier_identifiers(runtime.state, kind, key)})
+            if action in {None, "names"} or method != "POST":
                 raise web.HTTPNotFound()
             if request.headers.get("X-Authoring-Protocol") != "2":
                 raise AuthoringError("authoring_upgrade_required")

@@ -66,16 +66,15 @@ it('saves one object on row storage after its preview, without a draft', async (
   await waitFor(() => expect(api.calls.some(call => call.path === 'info')).toBe(true));
   await user.click(editor.getByRole('button', { name: 'Prüfen' }));
 
-  const preview = within(await screen.findByRole('dialog', { name: 'Vertrag synthetic.contract speichern' }));
+  const preview = within(await screen.findByRole('dialog', { name: 'Was ändert sich?' }));
   const fields = await preview.findByText('Synthetic → Synthetic renamed');
-  const effects = await preview.findByText('1 Verträge werden neu bewertet:');
+  const effects = await preview.findByText('Das betrifft auch: synthetic.reader.');
   expect(fields.compareDocumentPosition(effects) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(preview.getByText('synthetic.reader')).toBeInTheDocument();
   const previewCall = api.calls.find(call => call.path.endsWith('/preview'));
   expect(previewCall?.body).toMatchObject({ row_version: 3, payload: { display_name: 'Synthetic renamed' } });
   expect(api.calls.filter(call => call.path === 'registry/objects/contract/synthetic.contract')).toHaveLength(1);
 
-  await user.click(preview.getByRole('button', { name: 'Speichern' }));
+  await user.click(preview.getByRole('button', { name: 'Jetzt speichern' }));
   await waitFor(() => expect(saved).toHaveLength(1));
   expect(api.calls.find(call => call.path.endsWith('/save'))?.body).toMatchObject({ preview_id: 'preview-1' });
   expect(asArray(saved[0]!.contracts)[0]).toMatchObject({ display_name: 'Synthetic renamed' });
@@ -101,10 +100,10 @@ it('names the blocked consumer and links to the required input when preview vali
   await user.type(editor.getByLabelText('Name'), ' changed');
   await waitFor(() => expect(editor.getByRole('button', { name: 'Prüfen' })).toBeEnabled());
   await user.click(editor.getByRole('button', { name: 'Prüfen' }));
-  const preview = within(await screen.findByRole('dialog', { name: 'Vertrag synthetic.contract speichern' }));
+  const preview = within(await screen.findByRole('dialog', { name: 'Was ändert sich?' }));
   expect(await preview.findByText(/Schalte den benötigten Vertrag wieder ein/)).toBeInTheDocument();
   expect(preview.getByRole('link', { name: /Beispielverbraucher/ })).toHaveAttribute('href', '/contracts/view/synthetic.reader?tab=config&edit=1&focus=%2Fcontracts%2F1%2Finputs%2F0%2Fref');
-  expect(preview.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+  expect(preview.getByRole('button', { name: 'Jetzt speichern' })).toBeDisabled();
 });
 
 it('shows the conflict reason when the object changed since its preview', async () => {
@@ -122,7 +121,37 @@ it('shows the conflict reason when the object changed since its preview', async 
   await user.type(editor.getByLabelText('Name'), ' changed');
   await waitFor(() => expect(api.calls.some(call => call.path === 'info')).toBe(true));
   await user.click(editor.getByRole('button', { name: 'Prüfen' }));
-  const preview = within(await screen.findByRole('dialog', { name: 'Vertrag synthetic.contract speichern' }));
-  await user.click(await preview.findByRole('button', { name: 'Speichern' }));
-  expect(await preview.findByText(/inzwischen geändert/)).toBeInTheDocument();
+  const preview = within(await screen.findByRole('dialog', { name: 'Was ändert sich?' }));
+  await user.click(await preview.findByRole('button', { name: 'Jetzt speichern' }));
+  const conflict = within(await screen.findByRole('dialog', { name: 'Der Stand hat sich geändert' }));
+  expect(conflict.getByText(/inzwischen geändert – vergleiche beide Angaben/)).toBeInTheDocument();
+  expect(conflict.getByRole('button', { name: 'Übernehmen' })).toBeDisabled();
+  await user.click(conflict.getByRole('button', { name: 'Vergleichen' }));
+  expect(await screen.findByRole('dialog', { name: 'Was ändert sich?' })).toBeInTheDocument();
+  expect(api.calls.filter(call => call.path.endsWith('/preview'))).toHaveLength(2);
+});
+
+it('looks at the stored object after a lost answer and never sends the change twice', async () => {
+  const api = installFakeApi({ revisions: [revision] });
+  let stored: { payload: unknown; row_version: number } = { payload: contract, row_version: 3 };
+  api.routes.push(
+    { match: /^info$/, respond: () => new Response(JSON.stringify({ object_storage: true }), { status: 200 }) },
+    { match: /^registry\/objects\/contract\/synthetic\.contract$/, method: 'GET', respond: () => new Response(JSON.stringify(stored), { status: 200 }) },
+    { match: /\/preview$/, method: 'POST', respond: () => new Response(JSON.stringify({ preview_id: 'preview-1', object_id: 'synthetic.contract', operation: 'update', row_version: 3, changed_fields: ['display_name'], affected_contracts: [], affected_count: 0, findings: [] }), { status: 200 }) },
+    { match: /\/save$/, method: 'POST', respond: () => { stored = { payload: { ...contract, display_name: 'Synthetic name changed' }, row_version: 4 }; return new Response('', { status: 502 }); } },
+  );
+  const saved: Registry[] = []; const user = userEvent.setup();
+  mount(config => saved.push(config));
+  await user.click(screen.getByRole('button', { name: 'Open editor' }));
+  const editor = within(await screen.findByRole('dialog', { name: 'Synthetic editor' }));
+  await user.type(editor.getByLabelText('Name'), ' changed');
+  await waitFor(() => expect(editor.getByRole('button', { name: 'Prüfen' })).toBeEnabled());
+  await user.click(editor.getByRole('button', { name: 'Prüfen' }));
+  await user.click(await screen.findByRole('button', { name: 'Jetzt speichern' }));
+  const unclear = within(await screen.findByRole('dialog', { name: 'Hat das Speichern geklappt?' }));
+  expect(unclear.getByText('Noch ungeklärt')).toBeInTheDocument();
+  expect(saved).toHaveLength(0);
+  await user.click(unclear.getByRole('button', { name: 'Ergebnis prüfen' }));
+  await waitFor(() => expect(saved).toHaveLength(1));
+  expect(api.calls.filter(call => call.path.endsWith('/save'))).toHaveLength(1);
 });

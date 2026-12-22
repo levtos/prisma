@@ -13,12 +13,13 @@ import { declarativeParameterSchema } from '@/features/authoring/catalog';
 import { WakePlanningDialog } from '@/features/contracts/WakePlanningDialog';
 import { SourceMigrationDialog } from '@/features/sources/SourceMigrationDialog';
 import { planEntityChange } from '@/features/sources/sourceMigration';
-import { SourceProblems } from '@/features/contracts/SourceProblems';
+import { needItems } from '@/features/attention/attention';
+import { askContract } from '@/features/ask/ask';
 import { NO_ROOM } from '@/features/editorial/model';
 import { asArray, asObject } from '@/features/authoring/model';
 import type { Draft, Envelope } from '@/lib/types';
 import type { Json } from '@/lib/json';
-import { caps, idleLive, wrap } from '../test/harness';
+import { caps, idleLive } from '../test/harness';
 import { installFakeApi, makeDraft, reply, sampleConfig } from '../test/fakeApi';
 
 const contract = { contract_id: 'synthetic.one', display_name: 'Synthetic contract', type_id: caps.types[0]!.type_id, type_version: caps.types[0]!.type_version, enabled: true, parameters: { unrelated: 42 }, inputs: [] };
@@ -40,9 +41,9 @@ it('marks both threshold inputs and explains the failed relation with labels and
   });
   const fake = installFakeApi({ revisions: [revision(fixture)] });
   fake.issuesFor = () => ['lower_1', 'upper_1'].map(field => ({ code: 'parameter.parameter_relation_failed', path: `/contracts/0/parameters/${field}`, message: 'invalid parameter relation', parameters: { left: 'lower_1', right: 'upper_1', comparison: 'le' } }));
-  app('#/contracts/view/synthetic.one');
+  app('#/contracts/view/synthetic.one/details');
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+  await user.click(await screen.findByRole('button', { name: 'Genauer einstellen' }));
   const editor = within(await screen.findByRole('dialog', { name: 'Vertrag bearbeiten' }));
   await user.click(editor.getByRole('button', { name: 'Prüfen' }));
   const message = 'Innere Grenze 1 (1.000 m) muss kleiner oder gleich Äußere Grenze 1 (150 m) sein.';
@@ -54,14 +55,15 @@ it('marks both threshold inputs and explains the failed relation with labels and
 
 it('edits only the selected contract through its action and leaves active configuration unchanged', async () => {
   const fake = installFakeApi({ revisions: [revision()] });
-  app('#/contracts/view/synthetic.one');
+  // #322: the configuration tab became "Alle Einzelheiten".
+  app('#/contracts/view/synthetic.one/details');
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('tab', { name: 'Konfiguration' }));
-  const read = screen.getByRole('tabpanel');
+  await screen.findByRole('button', { name: 'Genauer einstellen' });
+  const read = screen.getByRole('main');
   expect(within(read).getByRole('heading', { name: 'Vorlage und Version' })).toBeVisible();
   expect(within(read).queryByLabelText('Anzeigename')).not.toBeInTheDocument();
   expect(fake.drafts.size).toBe(0);
-  await user.click(screen.getByRole('button', { name: t('b22.object.edit') }));
+  await user.click(screen.getByRole('button', { name: 'Genauer einstellen' }));
   const editor = await screen.findByRole('dialog', { name: 'Vertrag bearbeiten' });
   expect(within(editor).queryByRole('button', { name: t('b22.object.rename') })).not.toBeInTheDocument();
   expect(within(editor).getByRole('textbox', { name: 'Vertragskennung' })).toHaveAttribute('readonly');
@@ -78,9 +80,9 @@ it('edits only the selected contract through its action and leaves active config
 
 it('allows disabling only after editing and confirmation, without activating', async () => {
   const fake = installFakeApi({ revisions: [revision()] });
-  app('#/contracts/view/synthetic.one');
+  app('#/contracts/view/synthetic.one/details');
   const user = userEvent.setup();
-  const edit = await screen.findByRole('button', { name: t('b22.object.edit') });
+  const edit = await screen.findByRole('button', { name: 'Genauer einstellen' });
   expect(screen.queryByRole('button', { name: t('b22.object.disable') })).toBeNull();
   await user.click(edit);
   await user.click(await screen.findByRole('button', { name: t('b22.object.disable') }));
@@ -170,10 +172,12 @@ it('keeps contracts as a main module and reaches templates and catalog care thro
   fake.routes.push({ match: /^editorial(?:\?|$)/, respond: () => reply(200, { items: [{ object: { kind: 'contract', id: contract.contract_id }, category: 'media', room: NO_ROOM, editorial_version: 1 }], draft_items: [] }) });
   fake.routes.push({ match: /^catalogs\/care\?/, respond: () => reply(200, { items: [], content_revision: 0, next_cursor: null }) });
   app('#/contracts/list/all');
-  const modules = await screen.findByRole('navigation', { name: 'Hauptnavigation' });
+  const modules = await screen.findByRole('navigation', { name: 'Bereiche von Prisma' });
   expect(within(modules).getByRole('link', { name: 'Verträge' })).toHaveAttribute('aria-current', 'page');
   expect(within(modules).queryByRole('link', { name: 'Eigene Vorlagen' })).not.toBeInTheDocument();
-  expect(await screen.findByLabelText('Kategorie')).toBeVisible();
+  await userEvent.click(await screen.findByRole('button', { name: 'Filter' }));
+  expect(await screen.findByLabelText('Gruppe')).toBeVisible();
+  await userEvent.keyboard('{Escape}');
   await userEvent.click(within(modules).getByRole('link', { name: 'Einstellungen' }));
   await userEvent.click(await screen.findByRole('link', { name: 'Expertenbereich' }));
   await userEvent.click(await screen.findByRole('link', { name: 'Vorlagen: Öffnen' }));
@@ -185,9 +189,12 @@ it('keeps contracts as a main module and reaches templates and catalog care thro
 
 it('labels an evidenced source problem as a source and links to that source', () => {
   const envelope = { contract_health: 'degraded', fields: { value: { reasons: [{ code: 'input_stale', source_id: source.source_id }] } } } as unknown as Envelope;
-  wrap(<SourceProblems config={config()} rows={[{ stale: false, envelope }]} />);
-  expect(screen.getByText('Quelle')).toBeVisible();
-  expect(screen.getByRole('link', { name: 'Synthetic source' })).toHaveAttribute('href', '/sources/devices?source_id=source.synthetic');
+  // #322: the list under the contracts became one shared list of things that need a person.
+  const live = { [contract.contract_id]: { ...envelope, fields: { value: { reasons: [{ code: 'input_stale', source_id: source.source_id, input: 'a', since: '', detail: '' }] } } } } as unknown as Record<string, Envelope>;
+  const asked = [askContract(contract, { live, now: 0 } as unknown as Parameters<typeof askContract>[1])];
+  const [need, ...others] = needItems({ config: config(), live, asked, now: 0 });
+  expect(others).toEqual([]);
+  expect(need).toMatchObject({ title: 'Synthetic source meldet sich nicht', affects: ['Synthetic contract'], action: { to: '/sources/devices?source_id=source.synthetic' }, source: { id: 'source.synthetic', name: 'Synthetic source', calendar: false } });
 });
 
 it('shows all calendar sources and saves patterns to the existing wake parameters', async () => {

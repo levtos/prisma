@@ -33,7 +33,6 @@ def ci():
     jobs = [
         {"name": name, "status": "completed", "conclusion": "success"}
         for name in (
-            "herd-assets",
             "platform",
             "frontend",
             "workbench-e2e",

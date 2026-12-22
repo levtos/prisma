@@ -431,7 +431,6 @@ löst gemäß `dev/ci_scope.py` immer die volle CI aus.
    "tests/test_beta14_ci.py",
    "tests/test_beta5_release.py",
    "tests/test_beta5_store_offer.py",
-   "tests/test_herd_assets.py",
    "tests/test_image_distribution.py",
    "tests/test_version_lines.py",
    "tests/test_workbench_ci_lifecycle.py"

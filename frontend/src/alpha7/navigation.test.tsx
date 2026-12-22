@@ -47,7 +47,7 @@ describe('P1: separate module routes and retained links', () => {
   it('opens templates in the expert area and separates own from built-in ones', async () => {
     installFakeApi(); app('#/templates/own');
     await screen.findByRole('heading', { name: 'Eigene Vorlagen', level: 1 });
-    const modules = screen.getByRole('navigation', { name: 'Hauptnavigation' });
+    const modules = screen.getByRole('navigation', { name: 'Bereiche von Prisma' });
     await waitFor(() => expect(within(modules).getByRole('link', { name: 'Einstellungen' })).toHaveAttribute('aria-current', 'page'));
     expect(within(modules).queryByRole('link', { name: 'Eingebaute Vorlagen' })).not.toBeInTheDocument();
     const sections = screen.getByRole('navigation', { name: 'Bereiche' });
@@ -66,7 +66,7 @@ describe('P1: separate module routes and retained links', () => {
   });
   it.each(['#/contracts/select/contract', '#/contracts/view/wohnzimmer'])('keeps the contract list selected for %s without a duplicate chooser entry', async hash => {
     installFakeApi(); app(hash);
-    const modules = screen.getByRole('navigation', { name: 'Hauptnavigation' });
+    const modules = screen.getByRole('navigation', { name: 'Bereiche von Prisma' });
     await waitFor(() => expect(within(modules).getByRole('link', { name: 'Verträge' })).toHaveAttribute('aria-current', 'page'));
     expect(within(modules).queryByRole('link', { name: 'Vertrag' })).not.toBeInTheDocument();
     if (hash.includes('select')) await waitFor(() => expect(window.location.hash).toBe('#/contracts/list/all'));

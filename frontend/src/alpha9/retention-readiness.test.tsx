@@ -25,9 +25,10 @@ it('lists missing configuration and retention immediately with their own routes 
   const conditions = classifySystem({ service, connection: 'open', hasActiveRegistry: false });
   expect(conditions.map(row => row.kind)).toEqual(['empty_configuration', 'retention_missing', 'condition_unchecked', 'condition_unchecked']);
   render(<MemoryRouter><ReadinessBadge conditions={conditions} ready={false} /></MemoryRouter>);
-  expect(screen.getByText('Noch keine Konfiguration')).toBeVisible();
+  // #322: the header shows one sign; the configuration version stands in the window behind it.
   await user.click(screen.getByRole('button', { name: 'Nicht bereit · 4' }));
   const dialog = screen.getByRole('dialog');
+  expect(within(dialog).getByText('Noch keine Konfiguration')).toBeVisible();
   expect(within(dialog).getByText('Aufbewahrung fehlt')).toBeVisible();
   expect(within(dialog).getByRole('link', { name: 'Aufbewahrung festlegen' })).toHaveAttribute('href', '/settings/retention');
   expect(within(dialog).getByRole('link', { name: 'Entwurf öffnen' })).toHaveAttribute('href', '/changes/drafts');

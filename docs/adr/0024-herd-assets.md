@@ -1,10 +1,15 @@
 # ADR 0024 — Einhorn-Herde und reproduzierbare Bildableitungen
 
+**Abgelöst am 22.12.2026** durch das [UX-Lastenheft §3.1](../ux/lastenheft-prisma-ux.md)
+(Entscheidung vom 19.12.2026, [#322](https://github.com/Levtos/prisma/issues/322)): Maskottchen
+und Einhörner entfallen. Bilder, Ableitungsskripte, Prüflisten und der CI-Schritt sind entfernt;
+der Text unten bleibt als Nachweis der früheren Entscheidung.
+
 20.10.2026 · Bennis Motive/Verwendung beschlossen; Pipeline **A1 freigegeben für A2**.
 Quelle: [control#60](https://github.com/Levtos/control/issues/60) samt Kommentar
 vom 20.10.; bereitgestelltes ZIP und sein Steckbrief Version 4.
 Dateiprüfung: neun Figuren 1024×1536 und neun Icons 1254×1254, alle RGBA.
-Quell-Prüfsummen im [Inventar](../alpha10/herde-quellen.json).
+Quell-Prüfsummen standen im Inventar `docs/alpha10/herde-quellen.json`.
 Die Quelldateien wurden nur gelesen; keine Ableitungen in A1.
 
 ## Ablage und Unveränderlichkeit

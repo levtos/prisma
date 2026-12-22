@@ -34,30 +34,35 @@ async function syntheticContracts(page: Page, rowStorage: boolean) {
   return longName;
 }
 
+/** #322: a row names the question first and carries its answer, so the link name only starts with it. */
+const rowOf = (page: Page, name: string) => page.locator('#main').getByRole('link', { name: new RegExp(`^${name}`) }).first();
+
 test('Back restores filters and the main scroll position in Firefox', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const longName = await syntheticContracts(page, false);
   await page.goto('/#/contracts/list/all');
   const main = page.locator('#main');
-  const name = page.getByRole('link', { name: longName, exact: true });
+  const name = rowOf(page, longName).getByText(longName).first();
   await expect(name).toHaveCSS('white-space', 'normal');
   await expect(name).toHaveCSS('overflow-wrap', 'anywhere');
-  const collapse = page.getByRole('button', { name: 'Navigation einklappen' });
-  await expect(collapse).toBeVisible();
-  await collapse.click();
-  const expand = page.getByRole('button', { name: 'Navigation ausklappen' });
-  await expect(expand).toBeVisible();
-  await expand.click();
-  await expect(collapse).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Synthetic entry 030', exact: true })).toBeAttached();
-  await page.getByLabel('Kategorie', { exact: true }).selectOption('media');
+  const modules = page.getByRole('button', { name: 'Modulleiste umschalten' });
+  await expect(modules).toHaveAttribute('aria-expanded', 'true');
+  await modules.click();
+  await expect(modules).toHaveAttribute('aria-expanded', 'false');
+  await modules.click();
+  await expect(modules).toHaveAttribute('aria-expanded', 'true');
+  await expect(rowOf(page, 'Synthetic entry 030')).toBeAttached();
+  const group = page.getByRole('dialog', { name: 'Verträge filtern' }).getByLabel('Gruppe', { exact: true });
+  await page.getByRole('button', { name: /^Filter/ }).click();
+  await group.selectOption('media');
   await expect(page).toHaveURL(/category=media/);
-  await expect(page.getByLabel('Kategorie', { exact: true })).toHaveValue('media');
-  await page.getByLabel('Verträge suchen', { exact: true }).fill('Synthetic entry');
+  await expect(group).toHaveValue('media');
+  await page.keyboard.press('Escape');
+  await page.getByRole('searchbox').fill('Synthetic entry');
   await expect(page).toHaveURL(/category=media/);
   await expect(page).toHaveURL(/q=Synthetic(?:\+|%20)entry/);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  const target = page.getByRole('link', { name: 'Synthetic entry 030', exact: true });
+  const target = rowOf(page, 'Synthetic entry 030');
   await expect(async () => {
     await target.scrollIntoViewIfNeeded();
     expect(await main.evaluate(element => element.scrollTop)).toBeGreaterThan(100);
@@ -68,9 +73,10 @@ test('Back restores filters and the main scroll position in Firefox', async ({ p
   await expect(page).toHaveURL(/contracts\/view\/synthetic\.030/);
   await expect(main.getByRole('heading', { name: 'Synthetic entry 030', exact: true })).toBeVisible();
   await page.goBack();
-  await expect(page.getByLabel('Verträge suchen', { exact: true })).toHaveValue('Synthetic entry');
-  await expect(page.getByLabel('Kategorie', { exact: true })).toHaveValue('media');
+  await expect(page.getByRole('searchbox')).toHaveValue('Synthetic entry');
   await expect.poll(async () => Math.abs(await main.evaluate(element => element.scrollTop) - position)).toBeLessThan(2);
+  await page.getByRole('button', { name: /^Filter/ }).click();
+  await expect(group).toHaveValue('media');
 });
 
 for (const width of [915, 1440]) {
@@ -79,20 +85,19 @@ for (const width of [915, 1440]) {
     const longName = await syntheticContracts(page, true);
     await page.goto('/#/contracts/list/all');
     const main = page.locator('#main');
-    const name = page.getByRole('link', { name: longName, exact: true });
-    const row = main.getByRole('row').filter({ has: name });
-    await expect(row.getByText('Unbekannt', { exact: true })).toBeVisible();
-    await expect(row.getByText('Eingangsquellen: 0')).toBeVisible();
+    const row = rowOf(page, longName);
+    await expect(row.getByText('Noch unbekannt', { exact: true })).toBeVisible();
 
     const available = await page.locator('#route-content').evaluate(element => element.clientWidth);
     if (width === 915) {
       expect(available).toBeGreaterThan(550);
-      expect(available).toBeLessThan(620);
-      await expect(row).toHaveCSS('display', 'grid');
-    } else await expect(row).toHaveCSS('display', 'table-row');
+      expect(available).toBeLessThan(880);
+    }
     expect(await main.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
 
-    const cells = await Promise.all((await row.locator('td').all()).map(cell => cell.boundingBox()));
+    // Name, answer and neighbouring rows never cover each other.
+    const boxes = [row.getByText(longName).first(), row.getByText('Noch unbekannt', { exact: true }), rowOf(page, 'Synthetic entry 001')];
+    const cells = await Promise.all(boxes.map(box => box.boundingBox()));
     for (const [i, left] of cells.entries()) {
       if (!left) throw new Error('Missing contract cell');
       for (const right of cells.slice(i + 1)) {
@@ -103,16 +108,20 @@ for (const width of [915, 1440]) {
       }
     }
 
-    const search = page.getByRole('textbox', { name: 'Verträge suchen' });
-    await search.fill('synthetic.000');
-    await expect(row.getByText('Treffer in Kennung')).toBeVisible();
-    const menu = row.getByRole('button', { name: `Aktionen für ${longName}` });
-    await menu.press('ArrowDown');
-    const edit = page.getByRole('menuitem', { name: 'Bearbeiten' });
-    await expect(edit).toBeFocused();
+    await page.getByRole('searchbox').fill('synthetic.000');
+    await expect(row.getByText(/gefunden bei: Kennung/)).toBeVisible();
+    await expect(page.getByText('Nur im Entwurf', { exact: true })).toHaveCount(0);
+    await row.focus();
+    await expect(row).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/contracts\/view\/synthetic\.000/);
-    await expect(page.getByRole('dialog')).toBeVisible();
+    // The number of sources and the editor moved from the row to "Alle Einzelheiten".
+    await page.goto('/#/contracts/view/synthetic.000/details');
+    await expect(page.getByText('Noch keine Eingänge verknüpft.')).toBeVisible();
+    const edit = page.getByRole('button', { name: 'Genauer einstellen' });
+    await edit.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: 'Vertrag bearbeiten' })).toBeVisible();
     await expect(page.getByText('Nur im Entwurf', { exact: true })).toHaveCount(0);
   });
 }

@@ -26,7 +26,8 @@ it('creates and takes over a temperature contract through the single draft actio
   const user = userEvent.setup(); const api = fake(); app(); let clicks = 0;
   const click = async (target: HTMLElement) => { clicks++; await user.click(target); };
   // The first task page is lazy-loaded; wait for it before counting user clicks.
-  await click(await screen.findByRole('button', { name: 'Neuer Vertrag' }, { timeout: 5000 }));
+  await click((await screen.findAllByRole('link', { name: 'Neuer Vertrag' }, { timeout: 5000 }))[0]!);
+  await click(await screen.findByRole('button', { name: /^Von einem Gerät/ }, { timeout: 5000 }));
   const wizard = await screen.findByRole('dialog', { name: 'Neuer Vertrag' });
   expect(await within(wizard).findByText('21,5 °C · Zimmer')).toBeVisible();
   await click(within(wizard).getByRole('radio', { name: 'Temperatur im Zimmer' }));
@@ -46,7 +47,7 @@ it('creates and takes over a temperature contract through the single draft actio
   await click(await within(confirm).findByRole('checkbox', { name: /Auswirkungen geprüft/ }));
   await click(within(confirm).getByRole('button', { name: 'Jetzt übernehmen' }));
   await within(confirm).findByText("Konfiguration 1 ist übernommen.");
-  expect(clicks).toBe(8); expect(api.revisions).toHaveLength(1);
+  expect(clicks).toBe(9); expect(api.revisions).toHaveLength(1);
   const result = api.revisions[0]!.config;
   expect(result.dependencies).toHaveLength(1); expect(result.sources).toHaveLength(1); expect(result.bindings).toHaveLength(1); expect(result.contracts).toHaveLength(1);
   expect(result.bindings).toEqual([expect.objectContaining({ transform: { kind: 'type_cast', target: 'number' } })]);
@@ -74,8 +75,8 @@ it('adds a missing contract input through the guide and explains an incompatible
     definitions: [{ type_id: 'test.kontakt', type_version: 1, inputs: [{ name: 'geraet', schema: bool }], schema: { fields: { value: bool }, available_projection: ['value'] }, outputs: { value: { op: 'input', name: 'geraet' } } }],
     contracts: [{ contract_id: 'fenster', type_id: 'test.kontakt', type_version: 1, enabled: true, inputs: [] }],
   }) });
-  app('#/contracts/view/fenster');
-  await user.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+  app('#/contracts/view/fenster/details');
+  await user.click(await screen.findByRole('button', { name: 'Genauer einstellen' }));
   const editor = await screen.findByRole('dialog', { name: 'Vertrag bearbeiten' });
   await user.click(within(editor).getByRole('button', { name: 'Quelle fehlt? Gerät hinzufügen' }));
   const wizard = await screen.findByRole('dialog', { name: 'Gerät aus Home Assistant hinzufügen' });
@@ -87,7 +88,7 @@ it('adds a missing contract input through the guide and explains an incompatible
   expect(api.drafts.size).toBe(0);
   await user.click(await within(editor).findByRole('button', { name: 'In Entwurf speichern' }));
   await waitFor(() => expect([...api.drafts.values()][0]!.config.contracts).toEqual([expect.objectContaining({ inputs: [{ name: 'geraet', ref: 'source.device' }] })]));
-  expect(window.location.hash).toBe('#/contracts/view/fenster?tab=config');
+  expect(window.location.hash).toBe('#/contracts/view/fenster/details');
 });
 
 it('authors all wiring atomically, preserves extensions and repairs imported wiring by reusing the old source', () => {

@@ -17,10 +17,11 @@ export function DurationField({ label, value, onChange, min = 0, max = Number.MA
   const initial = (seconds: number, nextUnit: DurationUnit) => Number.isFinite(seconds) ? String(seconds / (nextUnit === 'hours' ? 3600 : 60)).replace('.', ',') : '';
   const [text, setText] = useState(initial(value, unit));
   const [precise, setPrecise] = useState(value > 0 && value < 60);
-  const [error, setError] = useState(Number.isFinite(value) ? '' : t('b4.time.required'));
+  const [error, setError] = useState('');
+  const mounted = useRef(false);
   const lastEmitted = useRef(value);
   useEffect(() => () => { invalidDurations.delete(id); }, [id]);
-  useEffect(() => { if (!Number.isFinite(value)) { invalidDurations.add(id); setError(t('b4.time.required')); } else if (!Object.is(value, lastEmitted.current)) { setText(initial(value, unit)); setError(''); invalidDurations.delete(id); lastEmitted.current = value; } }, [value, unit, id]);
+  useEffect(() => { const first = !mounted.current; mounted.current = true; if (!Number.isFinite(value)) { invalidDurations.add(id); if (!first) setError(t('b4.time.required')); } else if (!Object.is(value, lastEmitted.current)) { setText(initial(value, unit)); setError(''); invalidDurations.delete(id); lastEmitted.current = value; } }, [value, unit, id]);
   const change = (next: string) => {
     setText(next);
     const seconds = durationSeconds(next, unit);

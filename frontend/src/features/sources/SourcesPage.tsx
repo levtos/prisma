@@ -239,6 +239,12 @@ export default function SourcesPage() {
     setAddingDevice(false);
     setParams({ new: '1' }, { replace: true });
   };
+  const requestedAdd = params.get('add');
+  useEffect(() => {
+    if (requestedAdd !== 'calendar' || !active.isSuccess) return;
+    const next = new URLSearchParams(params); next.delete('add'); setParams(next, { replace: true });
+    setAddingCalendar(true);
+  }, [requestedAdd, active.isSuccess]);
   const requestedMove = params.get('move');
   useEffect(() => {
     if (!requestedMove || !active.isSuccess) return;

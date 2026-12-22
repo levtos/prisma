@@ -82,21 +82,29 @@ test.describe('phone 360px · controls, dialogs and focus', () => {
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await expect(async () => { const box = await dialog.boundingBox(); expect(box!.width).toBeGreaterThanOrEqual(359.5); }).toPass();
+    await expect(async () => { const box = await dialog.boundingBox(); expect(box!.width).toBeGreaterThanOrEqual(340); expect(box!.x).toBeGreaterThanOrEqual(0); expect(box!.x + box!.width).toBeLessThanOrEqual(360); }).toPass();
     await page.screenshot({ path: `${SHOTS}/phone-menu-dialog.png` });
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(opener).toBeFocused();
     await opener.click();
+    await dialog.getByRole('link', { name: 'Kaleido' }).click();
+    await expect(page).toHaveURL(/#\/settings\/appearance$/);
+    await expect(dialog).toHaveCount(0);
+    // #322: the seven areas of Prisma left the menu and stand on top; "Mehr" spells all of them out.
+    const areas = page.getByRole('navigation', { name: 'Bereiche von Prisma' });
+    await areas.getByRole('button', { name: 'Mehr' }).press('Enter');
+    await expect(dialog.getByRole('link')).toHaveText(['Übersicht', 'Verträge', 'Quellen', 'Mailbox', 'Tagesphase', 'Änderungen', 'Einstellungen']);
     await dialog.getByRole('link', { name: 'Tagesphase' }).click();
     await expect(page).toHaveURL(/#\/day-phase$/);
     await expect(dialog).toHaveCount(0);
+    await expect(areas.getByRole('link', { name: 'Tagesphase' })).toHaveAttribute('aria-current', 'page');
   });
 
   test('section tabs keep every section reachable under "Mehr" with the active one visible', async ({ page }) => {
     await synthetic(page);
     await page.goto('/#/settings/appearance');
-    const tabs = page.getByRole('navigation', { name: 'Bereiche' });
+    const tabs = page.getByRole('navigation', { name: 'Bereiche', exact: true });
     await expect(tabs.getByRole('link', { name: 'Darstellung' })).toBeVisible();
     const more = tabs.getByRole('button', { name: /Mehr/ });
     await expect(more).toBeVisible();
@@ -124,7 +132,7 @@ test.describe('phone 360px · controls, dialogs and focus', () => {
   test('day phase: zero is refused at the field, all three forms are reachable and the draft survives a tab change', async ({ page }) => {
     await synthetic(page);
     await page.goto('/#/day-phase/edit');
-    const first = page.getByRole('textbox', { name: /^Frühmorgen · Teile/ });
+    const first = page.getByRole('textbox', { name: 'Teile für Frühmorgen' });
     await expect(first).toHaveValue('110');
     for (const form of ['Übergang', 'Winter', 'Sommer']) { await page.getByRole('button', { name: form, exact: true }).click(); await expect(page.getByRole('textbox')).toHaveCount(12); }
     await first.fill('0');
@@ -132,18 +140,20 @@ test.describe('phone 360px · controls, dialogs and focus', () => {
     await expect(first).toHaveAttribute('aria-invalid', 'true');
     await page.screenshot({ path: `${SHOTS}/phone-day-edit-error.png` });
     await first.fill('120,5');
-    await page.getByRole('link', { name: 'Jahr prüfen' }).click();
+    // #322: the check runs as soon as the year page opens.
     await page.getByRole('button', { name: 'Jahr prüfen' }).click();
-    await expect(page.getByText(/366 Tage geprüft/)).toBeVisible();
-    await page.getByRole('link', { name: 'Zur Stelle' }).click();
-    await expect(page.getByRole('textbox', { name: /^Frühmorgen · Teile/ })).toHaveValue('120,5');
+    await expect(page.getByRole('heading', { level: 1, name: 'Jahresvorschau' })).toBeVisible();
+    await expect(page.getByText(/366 Tage/).first()).toBeVisible();
+    await page.getByRole('link', { name: 'Zeiten ändern' }).last().click();
+    await expect(page.getByRole('textbox', { name: 'Teile für Frühmorgen' })).toHaveValue('120,5');
     await expect(page.getByText(/Das Jahr 2032 ist mit diesen Werten geprüft/)).toBeVisible();
   });
 
-  test('"Kennung ändern" previews and saves in a full-screen dialog and restores focus', async ({ page }) => {
+  test('"Kennung ändern" previews and saves on its own page and restores focus', async ({ page }) => {
     await synthetic(page);
     let identifier = 'synthetic.001';
     let proposed = '';
+    const past: string[] = [];
     await page.route('**/registry/objects/contract/synthetic.001/identity**', async route => {
       const path = new URL(route.request().url()).pathname;
       if (path.endsWith('/preview')) {
@@ -151,47 +161,55 @@ test.describe('phone 360px · controls, dialogs and focus', () => {
         await route.fulfill({ json: { preview_id: 'synthetic-preview', old: identifier, new: proposed, users: [], keeps_projection: true } });
       } else if (path.endsWith('/save')) {
         expect(route.request().postDataJSON().preview_id).toBe('synthetic-preview');
+        past.unshift(identifier);
         identifier = proposed;
         await route.fulfill({ json: { identifier } });
+      } else if (path.endsWith('/names')) {
+        await route.fulfill({ json: { names: past } });
       } else {
         await route.fulfill({ json: { identifier } });
       }
     });
-    await page.goto('/#/contracts/list/all');
-    const trigger = page.getByRole('button', { name: /^Aktionen für Synthetic entry 001/ });
-    const openIdentity = async () => {
-      await expect(trigger).toBeEnabled();
-      await trigger.focus();
-      await expect(trigger).toBeFocused();
-      await page.keyboard.press('ArrowDown');
-      await page.getByRole('menuitem', { name: 'Kennung ändern' }).click();
-    };
-    await openIdentity();
-    const dialog = page.getByRole('dialog', { name: 'Kennung ändern' });
-    await expect(dialog).toBeVisible();
-    await expect(async () => { const box = await dialog.boundingBox(); expect(box!.x).toBeLessThanOrEqual(0.5); expect(box!.width).toBeGreaterThanOrEqual(359.5); }).toPass();
-    await dialog.getByRole('textbox', { name: /^Neue Kennung/ }).fill('synthetic.new');
-    await expect(dialog.getByText('Im Änderungsprotokoll steht: synthetic.001 → synthetic.new.')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Folgen prüfen' }).click();
-    await expect(dialog.getByRole('button', { name: 'Kennung ändern' })).toBeEnabled();
+    // #322: the row menu of the old list became "Mehr" on the contract itself.
+    await page.goto('/#/contracts/view/synthetic.001');
+    const more = page.getByRole('main').getByRole('button', { name: /^Mehr/ });
+    await more.focus();
+    await page.keyboard.press('Enter');
+    const menu = page.getByRole('dialog', { name: /^Mehr für/ });
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(more).toBeFocused();
+    await page.keyboard.press('Enter');
+    await menu.getByRole('button', { name: /^Kennung ändern/ }).press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: 'Kennung ändern' })).toBeVisible();
+
+    const field = page.getByRole('textbox', { name: /^Neuer Rufname/ });
+    const check = page.getByRole('button', { name: 'Folgen prüfen' });
+    await field.fill('synthetic.new');
+    await check.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Rufnamen prüfen' });
+    await expect(dialog.getByText('synthetic.001 → synthetic.new')).toBeVisible();
+    await expect(async () => { const box = await dialog.boundingBox(); expect(box!.x).toBeGreaterThanOrEqual(0); expect(box!.x + box!.width).toBeLessThanOrEqual(360); }).toPass();
     expect(identifier).toBe('synthetic.001');
     await page.screenshot({ path: `${SHOTS}/phone-identity-dialog.png` });
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
-    await expect(trigger).toBeFocused();
+    await expect(check).toBeFocused();
     expect(identifier).toBe('synthetic.001');
-    await openIdentity();
-    await dialog.getByRole('textbox', { name: /^Neue Kennung/ }).fill('synthetic.new');
-    await dialog.getByRole('button', { name: 'Folgen prüfen' }).click();
-    const confirm = dialog.getByRole('button', { name: 'Kennung ändern' });
-    await expect(confirm).toBeEnabled();
-    await confirm.click();
+
+    await check.press('Enter');
+    await dialog.getByRole('button', { name: 'Jetzt ändern' }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(trigger).toBeFocused();
-    await openIdentity();
-    await dialog.getByRole('textbox', { name: /^Neue Kennung/ }).fill('synthetic.new');
-    await expect(dialog.getByText(/Das ist schon die jetzige Kennung/)).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Folgen prüfen' })).toBeDisabled();
+    await expect(page.getByText('Gilt jetzt')).toBeVisible();
+    await expect(page.getByRole('main').getByText(/^synthetic\.001\s*Funktioniert weiter$/)).toBeVisible();
+    expect(identifier).toBe('synthetic.new');
+    await field.fill('synthetic.new');
+    await expect(page.getByText(/Das ist schon die jetzige Kennung/)).toBeVisible();
+    proposed = '';
+    await check.click();
+    await expect(dialog).toHaveCount(0);
+    expect(proposed).toBe('');
   });
 });
 

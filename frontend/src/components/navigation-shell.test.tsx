@@ -3,6 +3,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Workbench } from '@/Workbench';
+import { fitting } from '@/lib/fitting';
 import { locate } from '@/lib/navigation';
 import { installFakeApi } from '../../test/fakeApi';
 import { idleLive } from '../../test/harness';
@@ -43,23 +44,34 @@ describe('below 901 px', () => {
     const user = userEvent.setup();
     app('#/contracts/list/all');
     const opener = await screen.findByRole('button', { name: 'Menü' });
-    expect(screen.queryByRole('navigation', { name: 'Hauptnavigation' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Module und System' })).not.toBeInTheDocument();
     await user.click(opener);
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getAllByRole('link')).toHaveLength(7);
-    expect(within(dialog).getByRole('link', { name: 'Verträge' })).toHaveAttribute('aria-current', 'page');
+    expect(within(dialog).getAllByRole('link').map(link => link.textContent)).toEqual(['Prisma', 'Kaleido']);
+    expect(within(dialog).getByRole('link', { name: 'Prisma' })).toHaveAttribute('aria-current', 'true');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(opener).toHaveFocus();
   });
-  it('closes the menu after choosing a module and shows that module', async () => {
+  it('closes the menu after choosing the system access', async () => {
     width(600);
     const user = userEvent.setup();
     app('#/contracts/list/all');
     await user.click(await screen.findByRole('button', { name: 'Menü' }));
-    await user.click(within(await screen.findByRole('dialog')).getByRole('link', { name: 'Tagesphase' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('link', { name: 'Kaleido' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(window.location.hash).toBe('#/day-phase');
+    expect(window.location.hash).toBe('#/settings/appearance');
+  });
+});
+
+describe('the seven areas', () => {
+  const narrow = { widths: { overview: 80, contracts: 60, 'day-phase': 80, sources: 50, mailbox: 60, changes: 90, settings: 100, more: 60 }, gap: 12 };
+  const order = (active: string) => [active, ...['overview', 'contracts', 'day-phase', 'sources', 'mailbox', 'changes', 'settings'].filter(id => id !== active)];
+  it('keeps the active area visible in every width and shows all of them when they fit', () => {
+    expect([...fitting(narrow.widths, order('overview'), 340, 60, 12)]).toEqual(['overview', 'contracts', 'day-phase']);
+    expect(fitting(narrow.widths, order('settings'), 340, 60, 12).has('settings')).toBe(true);
+    expect([...fitting(narrow.widths, order('changes'), 40, 60, 12)]).toEqual(['changes']);
+    expect(fitting(narrow.widths, order('overview'), 900, 60, 12).size).toBe(7);
   });
 });
 
