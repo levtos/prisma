@@ -1,0 +1,29 @@
+kind: "contract_blueprint"
+id: "host_pattern"
+version: 1
+interface: 1
+origin: "local"
+text:
+  "name": "Prüffall pattern"
+  "description": "Nutzt ein Werkzeug als Schritt."
+  "help": "Wähle die Quellen."
+  "diagnosis": "Ergebnis: {result}."
+  "unavailable": "Prüfe die Quellen."
+inputs:
+  "event_id": {"type": "integer", "required": true, "quality": "valid", "minimum": 0, "maximum": 1000000, "label": "Quelle", "help": "Wähle die passende Quelle."}
+  "event_name": {"type": "text", "required": true, "quality": "valid", "label": "Quelle", "help": "Wähle die passende Quelle."}
+  "event_at": {"type": "instant", "required": true, "quality": "valid", "label": "Quelle", "help": "Wähle die passende Quelle."}
+settings: {}
+outputs:
+  "result": {"type": "boolean", "label": "Ergebnis", "help": "Hier siehst du das Ergebnis."}
+requires: {"formula": 1, "tool": 1}
+cost: "small"
+compute: {"missing": {"status": "unknown", "reason": "input_unavailable"}, "guards": [], "steps": {"result": {"use": "double_press@1", "take": "matched", "with": {"event": {"id": "event_id", "name": "event_name", "at": "event_at"}}}}, "return": ["result"]}
+state: {}
+schedule: {"on": ["input_change", "settings_change", "start_up"]}
+tests:
+  defaults: {"event_id": 1, "event_name": "press", "event_at": "2030-01-01T12:00:00Z"}
+  cases:
+    - {"case": "first", "now": "2030-01-01T12:00:00Z", "expect": {"status": "valid", "result": false}}
+    - {"case": "second", "now": "2030-01-01T12:00:00.500000Z", "expect": {"status": "valid", "result": true}, "input": {"event_id": 2, "event_at": "2030-01-01T12:00:00.500000Z"}, "after": "first"}
+    - {"case": "missing", "now": "2030-01-01T12:00:00Z", "expect": {"status": "unknown", "reason": "input_unavailable"}, "input": {"event_id": null}}

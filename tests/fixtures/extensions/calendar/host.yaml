@@ -1,0 +1,27 @@
+kind: "contract_blueprint"
+id: "host_calendar"
+version: 1
+interface: 1
+origin: "local"
+text:
+  "name": "Prüffall calendar"
+  "description": "Nutzt ein Werkzeug als Schritt."
+  "help": "Wähle die Quellen."
+  "diagnosis": "Ergebnis: {result}."
+  "unavailable": "Prüfe die Quellen."
+inputs:
+  "day": {"type": "text", "required": true, "quality": "valid", "label": "Quelle", "help": "Wähle die passende Quelle."}
+settings: {}
+outputs:
+  "result": {"type": "integer", "minimum": 0, "maximum": 64, "label": "Ergebnis", "help": "Hier siehst du das Ergebnis."}
+requires: {"formula": 1, "tool": 1}
+cost: "small"
+compute: {"missing": {"status": "unknown", "reason": "input_unavailable"}, "guards": [], "steps": {"result": {"use": "occasions@1", "take": "count", "with": {"calendars": [], "date": "day"}}}, "return": ["result"]}
+state: {}
+schedule: {"on": ["input_change", "settings_change", "start_up"]}
+tests:
+  defaults: {"day": "2026-04-05"}
+  cases:
+    - {"case": "together", "now": "2030-01-01T12:00:00Z", "expect": {"status": "valid", "result": 2}}
+    - {"case": "plain", "now": "2030-01-01T12:00:00Z", "expect": {"status": "valid", "result": 0}, "input": {"day": "2026-07-01"}}
+    - {"case": "missing", "now": "2030-01-01T12:00:00Z", "expect": {"status": "unknown", "reason": "input_unavailable"}, "input": {"day": null}}

@@ -1,5 +1,6 @@
 """Version 1 declarative blueprint compiler and pure evaluation."""
 
+import json
 import re
 from collections.abc import Awaitable, Callable, Mapping
 from datetime import datetime
@@ -9,7 +10,7 @@ from typing import Any, Literal
 
 from pydantic import Field
 
-from ..model import checksum, utc
+from ..model import canonical, checksum, utc
 from .blueprint_expression import Tree, ordered, parse, refs, run, unit_of
 from .document import (
     Data,
@@ -102,6 +103,8 @@ class Case(Strict):
     input: Data = Field(default_factory=dict)
     restore: Data = Field(default_factory=dict)
     expect: Data = Field(min_length=1)
+    # Continues with the tool states an earlier case left behind, as tool tests do.
+    after: Name | None = None
 
 
 class Sequence(Strict):
@@ -359,7 +362,7 @@ class Program:
                     env[k] = run(tree, env)
                     continue
                 outcome = self._use(k, step, env, memory, now)
-                ran.add(k)
+                ran.add(f"{k}:{category(self.tools[step.use])}")
                 extra.setdefault("trace", {})[k] = {
                     "tool": step.use,
                     "status": outcome["status"],
@@ -393,7 +396,7 @@ class Program:
     def _watch(self, inputs: Data, now: datetime, memory: Data, due: list[datetime]) -> list[Data]:
         findings = []
         for item, tool in self.attached("problem"):
-            slot = f"{item.use}:{item.input}"
+            slot = f"{item.use.split('@')[0]}:{item.input}"
             states = memory.setdefault("watch", {})
             present = inputs.get(item.input or "") is not None
             outcome = tool.evaluate({"present": present}, {}, states.get(slot, {}), now)
@@ -433,9 +436,11 @@ class Program:
         values = {port: value for port, value in values.items() if value is not None}
         if isinstance(tool, PythonTool):
             return self._external(key, step, tool, values, memory, now)
+        # A state belongs to its step and kind: another kind of tool starts afresh.
+        slot = f"{key}:{category(tool)}"
         states = memory.setdefault("tools", {})
-        outcome = tool.evaluate(values, step.settings, states.get(key, {}), now)
-        states[key] = outcome.pop("state")
+        outcome = tool.evaluate(values, step.settings, states.get(slot, {}), now)
+        states[slot] = outcome.pop("state")
         return outcome
 
     def _external(
@@ -537,10 +542,19 @@ class Program:
         if b.state and (not tests.sequences or not any(c.restore for c in cases.values())):
             raise ValueError("sequence_required")
         valid = 0
+        left: dict[str, tuple[str, datetime]] = {}
         for c in cases.values():
             if c.restore.keys() - b.state.keys():
                 raise ValueError("invalid_restore")
-            result = self.evaluate({**tests.defaults, **c.input}, {}, instant(c.now))
+            memory: Data = {}
+            if c.after is not None:
+                if c.after not in left:
+                    raise ValueError("unknown_case")
+                if instant(c.now) < left[c.after][1]:
+                    raise ValueError("unordered_sequence")
+                memory = json.loads(left[c.after][0])
+            result = self.evaluate({**tests.defaults, **c.input}, {}, instant(c.now), memory)
+            left[c.case] = canonical(memory), instant(c.now)
             if result["status"] == "valid":
                 valid += 1
                 if b.outputs.keys() - c.expect.keys():
@@ -566,7 +580,7 @@ class Program:
             deadline: datetime | None = None
             seen: set[datetime] = set()
             # Order and restart of tool states are part of a sequence.
-            memory: Data = {}
+            memory = {}
             for item in history:
                 now = instant(item.now)
                 if previous and now < previous:

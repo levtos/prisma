@@ -1,0 +1,27 @@
+kind: "contract_blueprint"
+id: "host_data_list"
+version: 1
+interface: 1
+origin: "local"
+text:
+  "name": "Prüffall data list"
+  "description": "Nutzt ein Werkzeug als Schritt."
+  "help": "Wähle die Quellen."
+  "diagnosis": "Ergebnis: {result}."
+  "unavailable": "Prüfe die Quellen."
+inputs:
+  "word": {"type": "text", "required": true, "quality": "valid", "label": "Quelle", "help": "Wähle die passende Quelle."}
+settings: {}
+outputs:
+  "result": {"type": "text", "label": "Ergebnis", "help": "Hier siehst du das Ergebnis."}
+requires: {"formula": 1, "tool": 1}
+cost: "small"
+compute: {"missing": {"status": "unknown", "reason": "input_unavailable"}, "guards": [], "steps": {"result": {"use": "code_names@1", "take": "value", "with": {"key": "word"}}}, "return": ["result"]}
+state: {}
+schedule: {"on": ["input_change", "settings_change", "start_up"]}
+tests:
+  defaults: {"word": "rest"}
+  cases:
+    - {"case": "rest", "now": "2030-01-01T12:00:00Z", "expect": {"status": "valid", "result": "schwarz"}}
+    - {"case": "paper", "now": "2030-01-01T12:00:00Z", "expect": {"status": "valid", "result": "blau"}, "input": {"word": "paper"}}
+    - {"case": "unlisted", "now": "2030-01-01T12:00:00Z", "expect": {"status": "unknown", "reason": "not_listed"}, "input": {"word": "glass"}}

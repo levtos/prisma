@@ -1243,13 +1243,13 @@ type AnyTool = Tool | PythonTool
 
 
 def is_tool(source: str) -> bool:
-    """Cheap recognition without running anything."""
+    """Recognition without running anything: a Python tool header or ``kind: tool``."""
     if source.startswith(OPENING):
         return True
-    for line in source.split("\n", 64)[:64]:
-        if line.startswith("kind:"):
-            return line.split(":", 1)[1].strip().strip("\"'") == "tool"
-    return False
+    try:
+        return bool(parse_blueprint(source).get("kind") == "tool")
+    except ValueError:
+        return False
 
 
 @lru_cache(maxsize=256)

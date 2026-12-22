@@ -1,5 +1,6 @@
 """One declarative rule per output, one shared computation per evaluation."""
 
+import json
 from datetime import datetime
 from typing import Any
 
@@ -120,8 +121,14 @@ def compute(ev: Any) -> dict[str, FieldValue]:
     program = compile_blueprint(ev.definition.blueprint)
     spec = program.spec
     inputs = {k: wire(v.value) for k, v in ev.inputs.items() if v.fresh_evidence(ev.now)}
+    remembered: dict[str, Any] = {}
+    if ev.context:
+        kept = ev.context.node.get("rules", {}).get("blueprint", {}).get("memory", {})
+        remembered = json.loads(canonical(kept))
+    memory_now = json.loads(canonical(remembered))
     try:
-        answer = program.evaluate(inputs, ev.parameters, ev.now)
+        answer = program.evaluate(inputs, ev.parameters, ev.now, memory_now)
+        remembered = memory_now
     except ValueError:
         answer = {"status": "unknown", "reason": "evaluation_error", "next_due": None}
     if ev.context:
@@ -158,6 +165,7 @@ def compute(ev: Any) -> dict[str, FieldValue]:
             "state": {k: answer[k] for k in spec.state} if answer["status"] == "valid" else {},
             "slots": memory,
             "result": answer,
+            **({"memory": remembered} if remembered else {}),
         }
     if answer["status"] != "valid":
         missing = next((k for k, p in spec.inputs.items() if p.required and k not in inputs), None)

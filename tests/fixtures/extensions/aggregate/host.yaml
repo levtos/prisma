@@ -1,0 +1,28 @@
+kind: "contract_blueprint"
+id: "host_aggregate"
+version: 1
+interface: 1
+origin: "local"
+text:
+  "name": "Prüffall aggregate"
+  "description": "Nutzt ein Werkzeug als Schritt."
+  "help": "Wähle die Quellen."
+  "diagnosis": "Ergebnis: {result}."
+  "unavailable": "Prüfe die Quellen."
+inputs:
+  "left": {"type": "boolean", "required": false, "quality": "valid", "label": "Quelle", "help": "Wähle die passende Quelle."}
+  "right": {"type": "boolean", "required": false, "quality": "valid", "label": "Quelle", "help": "Wähle die passende Quelle."}
+settings: {}
+outputs:
+  "result": {"type": "boolean", "label": "Ergebnis", "help": "Hier siehst du das Ergebnis."}
+requires: {"formula": 1, "tool": 1}
+cost: "small"
+compute: {"missing": {"status": "unknown", "reason": "input_unavailable"}, "guards": [], "steps": {"result": {"use": "all_closed@1", "take": "result", "with": {"members": ["left", "right"]}}}, "return": ["result"]}
+state: {}
+schedule: {"on": ["input_change", "settings_change", "start_up"]}
+tests:
+  defaults: {"left": true, "right": true}
+  cases:
+    - {"case": "all_yes", "now": "2030-01-01T12:00:00Z", "expect": {"status": "valid", "result": true}}
+    - {"case": "decisive_no", "now": "2030-01-01T12:00:00Z", "expect": {"status": "valid", "result": false}, "input": {"left": null, "right": false}}
+    - {"case": "open_gap", "now": "2030-01-01T12:00:00Z", "expect": {"status": "unknown", "reason": "member_missing"}, "input": {"right": null}}

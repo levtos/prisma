@@ -1,0 +1,27 @@
+kind: "contract_blueprint"
+id: "host_formula"
+version: 1
+interface: 1
+origin: "local"
+text:
+  "name": "Prüffall formula"
+  "description": "Nutzt ein Werkzeug als Schritt."
+  "help": "Wähle die Quellen."
+  "diagnosis": "Ergebnis: {result}."
+  "unavailable": "Prüfe die Quellen."
+inputs:
+  "outside": {"type": "number", "required": true, "quality": "valid", "unit": "°C", "minimum": -60, "maximum": 60, "label": "Quelle", "help": "Wähle die passende Quelle."}
+settings: {}
+outputs:
+  "result": {"type": "number", "minimum": 0, "maximum": 100, "label": "Ergebnis", "help": "Hier siehst du das Ergebnis."}
+requires: {"formula": 1, "tool": 1}
+cost: "small"
+compute: {"missing": {"status": "unknown", "reason": "input_unavailable"}, "guards": [], "steps": {"result": {"use": "heating_demand@1", "take": "demand", "with": {"outside": "outside"}}}, "return": ["result"]}
+state: {}
+schedule: {"on": ["input_change", "settings_change", "start_up"]}
+tests:
+  defaults: {"outside": 5}
+  cases:
+    - {"case": "cold", "now": "2030-01-01T12:00:00Z", "expect": {"status": "valid", "result": 10}}
+    - {"case": "warm", "now": "2030-01-01T12:00:00Z", "expect": {"status": "valid", "result": 0}, "input": {"outside": 20}}
+    - {"case": "missing", "now": "2030-01-01T12:00:00Z", "expect": {"status": "unknown", "reason": "input_unavailable"}, "input": {"outside": null}}
