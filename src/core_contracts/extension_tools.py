@@ -90,22 +90,30 @@ def _caller(now: datetime) -> Callable[[PythonTool, Data, Data], Awaitable[Data]
 async def verify(program: Program, now: datetime) -> None:
     """Blueprints with Python steps run their examples through the separate process."""
     if program.external:
-        await program.verify(_caller(now))
+        try:
+            await program.verify(_caller(now))
+        finally:
+            program.computed.clear()
 
 
 async def evaluated(
     program: Program, inputs: Data, settings: Data, now: datetime, memory: Data | None = None
 ) -> Data:
     run = _caller(now)
-    for _ in range(16):
+    try:
+        for _ in range(16):
+            program.missing.clear()
+            state = json.loads(canonical(memory or {}))
+            result = program.evaluate(inputs, settings, now, state)
+            if not program.missing:
+                return result
+            for key, (tool, values, chosen) in list(program.missing.items()):
+                program.computed[key] = await run(tool, values, chosen)
+        raise ValueError("operation_budget")
+    finally:
+        # The program is shared with running contracts; nothing planned may leak into them.
+        program.computed.clear()
         program.missing.clear()
-        state = json.loads(canonical(memory or {}))
-        result = program.evaluate(inputs, settings, now, state)
-        if not program.missing:
-            return result
-        for key, (tool, values, chosen) in list(program.missing.items()):
-            program.computed[key] = await run(tool, values, chosen)
-    raise ValueError("operation_budget")
 
 
 async def test_tool(source: str, now: datetime) -> tuple[Any, list[str]]:

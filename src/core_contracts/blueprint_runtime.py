@@ -129,6 +129,8 @@ def compute(ev: Any) -> dict[str, FieldValue]:
     try:
         answer = program.evaluate(inputs, ev.parameters, ev.now, memory_now)
         remembered = memory_now
+        # The compiled program is shared; open requests live in the contract's memory.
+        program.missing.clear()
     except ValueError:
         answer = {"status": "unknown", "reason": "evaluation_error", "next_due": None}
     if ev.context:

@@ -20,13 +20,17 @@ class Report(Strict):
     plugin_version: str = Field(default="", max_length=64)
     contract_id: str = Field(min_length=1, max_length=256)
     contract_version: int | None = Field(default=None, ge=1)
-    # Per output field: type, unit, minimum, maximum, options and range it understands.
+    # Per output field: type, unit, minimum, maximum, options, range it understands and,
+    # as ``empty: never``, that it cannot cope with a missing value.
     ranges: dict[str, dict[str, Any]] = Field(default_factory=dict, max_length=64)
 
 
 def understands(expected: Mapping[str, Any], promise: Mapping[str, Any]) -> bool:
     """True when every value the output can take is one the reader expects."""
-    if set(expected) - {"type", "unit", "minimum", "maximum", "options", "range"}:
+    if set(expected) - {"type", "unit", "minimum", "maximum", "options", "range", "empty"}:
+        return False
+    # Every output can be empty while its sources are missing, so none can promise more.
+    if expected.get("empty", "accepted") != "accepted":
         return False
     if expected.get("type") != promise.get("type") or expected.get("unit") != promise.get("unit"):
         return False

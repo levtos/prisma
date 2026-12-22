@@ -324,7 +324,7 @@ class Program:
         ran: set[str] = set()
 
         def close(result: Data) -> Data:
-            if result["status"] != "valid":
+            if result["status"] != "valid" and result.get("reason") != "calculation_pending":
                 # Tools that did not run this time must not count the gap as time.
                 states = memory.get("tools", {})
                 for key in states.keys() - ran:

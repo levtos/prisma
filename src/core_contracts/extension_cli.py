@@ -16,6 +16,8 @@ ACTIONS = (
     "show",
     "uses",
     "explain",
+    "view",
+    "suggest",
     "create",
     "edit",
     "import",
