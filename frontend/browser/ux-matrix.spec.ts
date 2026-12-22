@@ -202,7 +202,7 @@ test.describe('phone 360px · controls, dialogs and focus', () => {
     await dialog.getByRole('button', { name: 'Jetzt ändern' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText('Gilt jetzt')).toBeVisible();
-    await expect(page.getByRole('main').getByText(/^synthetic.001s*Funktioniert weiter$/)).toBeVisible();
+    await expect(page.getByRole('main').getByText(/^synthetic\.001\s*Funktioniert weiter$/)).toBeVisible();
     expect(identifier).toBe('synthetic.new');
     await field.fill('synthetic.new');
     await expect(page.getByText(/Das ist schon die jetzige Kennung/)).toBeVisible();

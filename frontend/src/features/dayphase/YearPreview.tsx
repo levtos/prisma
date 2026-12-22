@@ -24,12 +24,13 @@ const clockText = (minutes: number) => { const text = wallClock(minutes); return
 function MonthBars({ year, parameters }: { year: number; parameters: Record<string, number> }) {
   const plans = useQueries({ queries: Array.from({ length: 12 }, (_, month) => ({ ...dayQuery(`${year}-${String(month + 1).padStart(2, '0')}-01`, parameters), staleTime: Infinity })) });
   const ready = plans.flatMap(plan => plan.data?.available ? [plan.data] : []);
-  if (!ready.length) return plans.some(plan => plan.error) ? <p className="text-bad">{t('ux.year.barsMissing')}</p> : <Spinner />;
+  if (!ready.length && plans.some(plan => plan.error)) return <p className="text-bad">{t('ux.year.barsMissing')}</p>;
   const starts = ready.map(plan => localMinutes(plan.phases[0]!.start)); const first = Math.min(...starts); const spread = Math.max(...starts) - first;
-  return <ul className="space-y-2">{ready.map(plan => <li key={plan.date} className="flex items-center gap-2">
+  // Every month has its line from the start: nothing below moves away under the finger while the answers arrive.
+  return <ul className="space-y-2" aria-busy={plans.some(plan => plan.isPending) || undefined}>{plans.map(({ data: plan, isPending }, month) => plan?.available ? <li key={month} className="flex items-center gap-2">
     <span className="ux-small w-[78px] shrink-0">{shortMonth(plan.date)} {clockOf(plan.phases[0]!.start)}</span>
     <div className="min-w-0 flex-1" style={{ paddingRight: `${spread / 14.4}%` }}><MiniDayBar plan={plan} thin offset={`${(localMinutes(plan.phases[0]!.start) - first) / 14.4}%`} /></div>
-  </li>)}</ul>;
+  </li> : isPending ? <li key={month} className="flex items-center gap-2" data-waiting><span className="ux-small w-[78px] shrink-0">{shortMonth(`${year}-${String(month + 1).padStart(2, '0')}-01`)} …</span></li> : null)}</ul>;
 }
 
 function PhaseExtremes({ report }: { report: YearReport }) {
