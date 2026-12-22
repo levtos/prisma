@@ -87,6 +87,12 @@ export function questionOf(contract: JsonObject, context: Pick<AskContext, 'conf
   return null;
 }
 
+/** The question a template answers, before a contract gives it a room or a name. */
+export function questionOfType(typeId: string): string | null {
+  const key = PLAIN[typeId] ? `ux.ask.${PLAIN[typeId]}.q` : `ux.ask.type.${typeId}`;
+  return hasTranslation(key) ? t(key) : null;
+}
+
 /** The answer in everyday words. `null` means that no contract-specific wording exists. */
 function knownAnswer(contract: JsonObject, envelope: Envelope, context: AskContext): string | null {
   const typeId = str(contract.type_id); const fields = envelope.fields; const value = fields.value?.value; const yes = (flag: unknown) => text(flag ? 'yes' : 'no');
@@ -148,6 +154,13 @@ export function askContract(contract: JsonObject, context: AskContext): Asked {
     since: known ? field?.since_at ?? null : null, group: ['presence', 'sleep_wake', 'time'].includes(category) || /^(presence|sleep|wake|day)\./.test(typeId) ? 'you' : 'home',
     needsYou: enabled && envelope?.contract_health === 'degraded' };
 }
+
+const ORDER = ['presence.household_occupied', 'presence.location', 'sleep.state_view', 'wake.plan_view', 'day.phase', 'day.context_at', 'opening_zone.facts', 'opening.dual_contact', 'opening.single_contact', 'climate.room_temperature', 'climate.room_humidity'];
+/** Everyday questions first, contracts without a fixed question last, names in between. */
+export const askOrder = (a: Asked, b: Asked): number => {
+  const rank = (item: Asked) => { const index = ORDER.indexOf(item.typeId); return index >= 0 ? index : item.question ? ORDER.length : ORDER.length + 1; };
+  return rank(a) - rank(b) || a.title.localeCompare(b.title, 'de');
+};
 
 /** Parameters of the wake plan live in the internal sleep flow; it stays out of the lists of questions. */
 export const isInternal = (contract: JsonObject) => contract.type_id === 'sleep.flow';

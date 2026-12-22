@@ -37,6 +37,7 @@ export function workbenchRoutes(onSetup: () => void): RouteObject[] {
       children: [
         { index: true, element: <OverviewPage /> },
         { path: 'contracts/list/all', element: lazyPage(() => import('@/features/contracts/ContractsPage')) },
+        { path: 'contracts/new/:step?', element: lazyPage(() => import('@/features/contracts/NewContractPage')) },
         { path: 'contracts/select/contract', element: <LegacyRoute /> },
         { path: 'contracts/view/:contractId', element: lazyPage(() => import('@/features/contracts/ContractDetailPage')) },
         { path: 'contracts/import/json', element: <LegacyRoute /> },

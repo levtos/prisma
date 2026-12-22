@@ -21,4 +21,10 @@ export function openingNoun(name: string): Opening | null {
   const kind = word.endsWith('fenster') ? 'window' : word.endsWith('tür') ? 'door' : word.endsWith('tor') ? 'gate' : /(klappe|luke)$/.test(word) ? 'flap' : null;
   return kind && { kind, the: t(`ux.the.${kind}`, { name }) };
 }
+/** A reported device with its article ("der Kontakt in der Küche"); an unknown word is quoted instead. */
+export function theThing(name: string): string {
+  const word = /^[\p{L}-]+/u.exec(name)?.[0].toLocaleLowerCase('de') ?? '';
+  const gender = /(kontakt|sensor|fühler|kalender|melder|schalter|fernseher|taster|messer|plan)$/.test(word) ? 'm' : /(telefon|handy|gerät|fenster|tablet|thermometer|tor)$/.test(word) ? 'n' : /(tür|klingel|kamera|lampe|uhr|steckdose|waage)$/.test(word) ? 'f' : null;
+  return gender ? t(`ux.why.the.${gender}`, { name }) : t('ux.why.quoted', { name });
+}
 export const sentence = (text: string) => text.charAt(0).toLocaleUpperCase('de') + text.slice(1);

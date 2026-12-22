@@ -39,7 +39,7 @@ const expertPaths = EXPERT_TOOLS.flatMap(tool => [tool.to, ...(tool.also ?? [])]
 export const NAVIGATION: NavModule[] = [
   { id: 'overview', label: t('alpha7.nav.overview'), to: '/', sections: [] },
   { id: 'contracts', label: t('alpha7.nav.contracts'), to: '/contracts/list/all', ownLinks: true, sections: [
-    { id: 'list', to: '/contracts/list/all', label: t('alpha7.nav.mine'), also: ['/contracts/view', '/contracts/select'] },
+    { id: 'list', to: '/contracts/list/all', label: t('alpha7.nav.mine'), also: ['/contracts/view', '/contracts/new', '/contracts/select'] },
   ] },
   { id: 'sources', label: t('alpha7.nav.sources'), to: '/sources/devices', sections: [
     { id: 'devices', to: '/sources/devices', label: t('alpha7.nav.devices') },
@@ -95,7 +95,7 @@ export function legacyTarget(path: string, search = ''): string {
   const query = new URLSearchParams(search);
   let target = path;
   if (path === '/contracts/import/json' || path === '/changes/transfer') return '/import-export' + search;
-  if (['/contracts/list/all', '/contracts/relations/graph'].includes(path)) return path + search;
+  if (['/contracts/list/all', '/contracts/new', '/contracts/relations/graph'].includes(path)) return path + search;
   if (path === '/contracts' || path === '/contracts/select/contract') target = '/contracts/list/all';
   else if (/^\/contracts\/[^/]+$/.test(path)) target = path.replace('/contracts/', '/contracts/view/');
   else if (path === '/definitions') target = '/templates/own';

@@ -174,6 +174,7 @@ export async function openHousehold(page: Page, scenario: Scenario = {}) {
         : name === 'registry/drafts' || name === 'catalogs' ? []
         : name.startsWith('registry/objects/') ? { row_version: 1, payload: [...config.contracts, ...config.sources].find(row => row.contract_id === id || row.source_id === id) ?? null }
         : name === 'editorial' ? { items: config.contracts.map(row => { const room = ROOMS[row.contract_id as string]; return { object: { kind: 'contract', id: row.contract_id }, editorial_version: 1, category: CATEGORY(row.contract_id as string), room: room ? { mode: 'ha', area_id: room[0], name: room[1], icon: 'mdi:home', missing: false } : { mode: 'none', area_id: null, name: '', icon: 'mdi:home', missing: false } }; }), draft_items: [] }
+        : name === 'ha/entities' ? { items: config.bindings.map(row => { const entity_id = (row.adapter as Json).ha_entity_id as string; const place = /Küche|Schlafzimmer|Bad/.exec(row.display_name as string)?.[0]; return { entity_id, display_name: row.display_name, area_id: place ?? null, area_name: place ?? null, current_value: 'unknown' }; }), areas: [], next_cursor: null }
         : name === 'history/query/contracts' ? { items: filtered(scenario.history ?? history(), url), next_cursor: null }
         : name.startsWith('history/query/gaps') ? { items: filtered(GAPS, url), next_cursor: null }
         : name.startsWith('history/query/') ? { items: [], next_cursor: null }

@@ -14,6 +14,7 @@ import { hasTranslation, t } from '@/i18n';
 import { deref } from '@/lib/capabilities';
 import { durationText } from '@/lib/duration';
 import { formatNumber } from '@/lib/format';
+import { useObjectStorage } from '@/lib/queries';
 import { deepEqual, isObject, join, setAt, type Json, type JsonObject } from '@/lib/json';
 
 type Display = 'plain' | 'time_of_day' | 'duration' | 'weekday';
@@ -30,6 +31,10 @@ interface Parameter {
   minimum?: number;
   maximum?: number;
   standard?: Json;
+}
+
+export function missingParameters(root: JsonObject, value: JsonObject): string[] {
+  return parameters(root).filter(row => row.required && row.standard === undefined && value[row.name] === undefined).map(row => row.label);
 }
 
 function parameters(root: JsonObject): Parameter[] {
@@ -135,7 +140,7 @@ export function ContractParameters({ entry, value, pointer, onChange }: {
   pointer: string;
   onChange?: (value: JsonObject) => void;
 }) {
-  const root = entry?.parameterSchema ?? {};
+  const root = entry?.parameterSchema ?? {}; const rowsMode = useObjectStorage();
   const items = parameters(root);
   if (!items.length) return <div className="space-y-2 text-sm">
     <p>{entry ? t('a2.parameters.noSettings', { name: entry.displayName || entry.type_id }) : t('editors.RegistryObjects.keine_parameter_bekannt_272f5e')}</p>
@@ -151,7 +156,7 @@ export function ContractParameters({ entry, value, pointer, onChange }: {
   const groups = new Map<string, Parameter[]>();
   for (const item of items) groups.set(item.group, [...(groups.get(item.group) ?? []), item]);
   return <div className="space-y-4">
-    {onChange && <p className="text-xs text-muted">{t('alpha8.parameters.draftHint')}</p>}
+    {onChange && !rowsMode && <p className="text-xs text-muted">{t('alpha8.parameters.draftHint')}</p>}
     {solar && onChange && <Button onClick={() => onChange({})}>{t('solar.reset')}</Button>}
     {[...groups].map(([group, rows]) => <section key={group}>
       {group && <h4 className="mb-2 font-medium">{group}</h4>}

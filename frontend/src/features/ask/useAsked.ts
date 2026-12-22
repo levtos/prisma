@@ -19,9 +19,12 @@ export function useAsked() {
   // An answer counts only for the saved state it was worked out for.
   const live = useMemo(() => ({ ...snapshot, contracts: snapshot.contracts && Object.fromEntries(Object.entries(snapshot.contracts).filter(([, envelope]) => currentContractEnvelope(envelope, revision, snapshot.registryRevision, rows))) }), [snapshot, revision, rows]);
   const metadata = editorial.data;
-  const asked = useMemo(() => contracts.filter(contract => !isInternal(contract)).map(contract => {
+  const all = useMemo(() => contracts.map(contract => {
     const row = [...metadata?.draft_items ?? [], ...metadata?.items ?? []].find(item => item.object.kind === 'contract' && item.object.id === str(contract.contract_id));
     return askContract(contract, { config, live: live.contracts, now, fields: fieldsForContract(contract, config, types), category: row?.category, room: row && row.room.mode !== 'none' ? row.room.name : '' });
   }), [contracts, metadata, config, live.contracts, now, types]);
-  return { asked, contracts, config, live, now, pending: active.isPending, error: active.error, empty: active.isSuccess && contracts.length === 0 };
+  const asked = useMemo(() => all.filter((_, index) => !isInternal(contracts[index]!)), [all, contracts]);
+  /** Helper contracts without a question of their own; lists leave them out, search and links reach them. */
+  const internal = useMemo(() => all.filter((_, index) => isInternal(contracts[index]!)), [all, contracts]);
+  return { asked, internal, contracts, types, config, live, now, pending: active.isPending, error: active.error, empty: active.isSuccess && contracts.length === 0 };
 }

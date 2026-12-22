@@ -24,6 +24,8 @@ export function sinceText(value: Moment, now: number): string {
   const distance = daysAgo(value, now);
   return t(`ux.since.${distance === 0 ? 'today' : distance === 1 ? 'yesterday' : 'date'}`, { time: clockOf(value), day: dayAndMonth.format(at(value)) });
 }
+/** A whole sentence: "Seit 08:02 Uhr.", "Seit gestern um 21:10 Uhr." */
+export const sinceSentence = (value: Moment, now: number): string => daysAgo(value, now) === 0 ? t('ux.answer.sinceToday', { time: clockOf(value) }) : t('ux.answer.since', { since: sinceText(value, now) });
 /** The same moment as a short label in front of an entry: "08:02 Uhr", "Gestern · 21:10 Uhr". */
 export function whenLabel(value: Moment, now: number): string {
   if (!Number.isFinite(at(value))) return t('alpha7.time.unknown');

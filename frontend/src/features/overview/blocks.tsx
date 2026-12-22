@@ -24,8 +24,8 @@ export function rightNow(asked: Asked[], count = 4): Asked[] {
 }
 
 /** A question with its answer as one tappable line. */
-export function AskRow({ item, name = false, selected, onClick, to }: { item: Asked; name?: boolean; selected?: boolean; onClick?: () => void; to?: string }) {
-  return <Row answer icon={item.icon} title={item.title} sub={name && item.question ? item.name : undefined} value={item.answer} tone={item.enabled && !item.known ? 'warn' : undefined}
+export function AskRow({ item, name = false, sub, selected, onClick, to }: { item: Asked; name?: boolean; sub?: string; selected?: boolean; onClick?: () => void; to?: string }) {
+  return <Row answer icon={item.icon} title={item.title} sub={sub ?? (name && item.question ? item.name : undefined)} value={item.answer} tone={item.enabled && !item.known ? 'warn' : undefined}
     to={onClick ? undefined : to ?? `/contracts/view/${encodeURIComponent(item.id)}`} onClick={onClick} selected={selected} />;
 }
 

@@ -23,6 +23,7 @@ import { ProjectionNotice } from './ProjectionNotice';
 import { WorkStatus } from '@/features/jobs/WorkStatus';
 import { RouteScrollRestoration } from './RouteScrollRestoration';
 import { FocusRestoration } from './FocusRestoration';
+import { SavedCard } from './SavedCard';
 import { SectionTabs } from './SectionTabs';
 import { SaveJobRecovery } from '@/features/jobs/SaveJobRecovery';
 
@@ -96,6 +97,7 @@ export function Shell(_props: { onSetup: () => void }) {
             <div className="grid gap-3 empty:hidden [&:not(:empty)]:mb-5">
               <ConnectionNotice />
               <SaveJobRecovery />
+              <SavedCard />
               <ProjectionNotice />
             </div>
             <RouteScrollRestoration />

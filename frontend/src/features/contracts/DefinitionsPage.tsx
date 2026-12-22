@@ -30,7 +30,7 @@ import { DraftEditor } from '@/features/authoring/DraftEditor';
 import { isObject, type JsonObject } from '@/lib/json';
 import { useActiveRevision, useCapabilities } from '@/lib/queries';
 import type { Registry } from '@/lib/types';
-import { ContractsTabs, NewContractDialog } from './ContractsPage';
+import { NewContractDialog } from './NewContractDialog';
 import { CategoryBadge, CategorySelect, EditorialPanel, useEditorial } from '@/features/editorial/Editorial';
 import { useRouteFilters } from '@/lib/route-filters';
 import { NO_ROOM, groupItems, type Category } from '@/features/editorial/model';
@@ -134,7 +134,6 @@ export default function DefinitionsPage() {
       </DraftEditor>}
       {doc.starting && <p role="status" className="mb-3 text-sm text-muted">{uiText('alpha7.draft.preparing')}</p>}
       <div className="mb-4 flex flex-wrap items-end gap-3"><div className="w-56"><CategorySelect value={categoryFilter} onChange={setCategoryFilter} all /></div><Field label={uiText('alpha9.editorial.group')}>{props => <Select {...props} value={group ? 'category' : 'none'} onChange={event => setGroup(event.target.value === 'category')}><option value="none">{uiText('alpha9.editorial.noGrouping')}</option><option value="category">{uiText('alpha9.category.group')}</option></Select>}</Field></div>
-      <ContractsTabs />
       <NewContractDialog initialManual open={creatingContract} onOpenChange={setCreatingContract} onCreated={id => navigate(`/contracts/view/${encodeURIComponent(id)}`)} />
       <ReadOnlyNotice what={uiText("features.contracts.DefinitionsPage.definitionen_871a91")} />
       <PanelLayout view={builtin ? 'templates.builtin' : 'templates.own'}>{!builtin && <LayoutPanel id="definitions" title={uiText("features.contracts.DefinitionsPage.deklarative_definitionen_3a5155")}><Panel>
