@@ -4,7 +4,8 @@ import { t } from '@/i18n';
 import { api, describeError } from '@/lib/api';
 import { useActiveRevision, useCapabilities } from '@/lib/queries';
 import { asArray } from '@/features/authoring/model';
-import { isObject } from '@/lib/json';
+import { isObject, type JsonObject } from '@/lib/json';
+import type { Registry } from '@/lib/types';
 import { useAuthoringSource } from '@/features/authoring/useAuthoringSource';
 import { useWorkingDocument } from '@/features/authoring/WorkingDocument';
 import { useHaCatalog } from '@/features/sources/useHaCatalog';
@@ -25,8 +26,8 @@ export function CategoryBadge({ category }: { category: Category }) {
 export function RoomBadge({ room }: { room: Room }) {
   return <span className="inline-flex items-center gap-2 text-sm"><MdiIcon name={room.icon} />{room.mode === 'none' ? t('alpha9.room.none') : room.name}</span>;
 }
-export function CategorySelect({ value, onChange, all = false }: { value: Category | ''; onChange: (value: Category | '') => void; all?: boolean }) {
-  return <Field label={t('alpha9.category.label')}>{props => <Select {...props} value={value} onChange={event => onChange(event.target.value as Category | '')}>{all && <option value="">{t('alpha9.category.all')}</option>}{CATEGORIES.map(category => <option key={category} value={category}>{t(`alpha9.category.${categoryKeys[category]}`)}</option>)}</Select>}</Field>;
+export function CategorySelect({ value, onChange, all = false, label = t('alpha9.category.label') }: { value: Category | ''; onChange: (value: Category | '') => void; all?: boolean; label?: string }) {
+  return <Field label={label}>{props => <Select {...props} value={value} onChange={event => onChange(event.target.value as Category | '')}>{all && <option value="">{t('alpha9.category.all')}</option>}{CATEGORIES.map(category => <option key={category} value={category}>{t(`alpha9.category.${categoryKeys[category]}`)}</option>)}</Select>}</Field>;
 }
 export function EditorialPanel({ object }: { object: ObjectRef }) {
   const [open, setOpen] = useState(false);
@@ -42,14 +43,25 @@ export function EditorialPanel({ object }: { object: ObjectRef }) {
     </details>
   </section>;
 }
+/** The room of a contract: the rooms of Home Assistant, an own name or none, with the suggestion that follows from its sources. */
+export function RoomField({ room, onChange: setRoom, config, contract, disabled }: { room: Room; onChange: (room: Room) => void; config: Registry | null; contract?: JsonObject; disabled?: boolean }) {
+  const ha = useHaCatalog(true, true);
+  const suggestion = suggestedRoom(config, contract, ha.entities);
+  const areas = ha.areas?.map(area => ({ mode: 'manual' as const, area_id: area.area_id, name: area.area_name, icon: safeIcon(area.area_icon), missing: false })) ?? [...new Map(ha.entities.flatMap(entity => { const room = areaRoom(entity); return room ? [[room.area_id!, room] as const] : []; })).values()];
+  return <>
+        <Field label={t('alpha9.room.label')}>{props => <Select {...props} value={room.mode === 'none' ? 'none' : room.mode === 'manual' && !room.area_id ? 'custom' : `area:${room.area_id}`} onChange={event => { const area = areas.find(item => `area:${item.area_id}` === event.target.value); setRoom(event.target.value === 'none' ? NO_ROOM : event.target.value === 'custom' ? { ...NO_ROOM, mode: 'manual' } : area ? { ...area, mode: 'manual' } : room); }}><option value="none">{t('alpha9.room.none')}</option><option value="custom">{t('alpha9.room.custom')}</option>{room.area_id && !areas.some(item => item.area_id === room.area_id) && <option value={`area:${room.area_id}`}>{room.name}</option>}{areas.map(area => <option key={area.area_id} value={`area:${area.area_id}`}>{area.name}</option>)}</Select>}</Field>
+        {room.mode === 'manual' && !room.area_id && <Field label={t('alpha9.room.custom')}>{props => <Input {...props} value={room.name} maxLength={128} onChange={event => { setRoom({ ...room, name: event.target.value }); }} />}</Field>}
+    {ha.isError && <p className="ux-small">{t('alpha9.editorial.haUnavailable')}</p>}
+    {suggestion.multiple && <p className="ux-small">{t('alpha9.room.multiple')}</p>}
+      {suggestion.room && roomKey(suggestion.room) !== roomKey(room) && <div className="flex flex-wrap items-center gap-3"><p className="ux-small">{t('alpha9.room.suggestion', { room: suggestion.room.name })}</p><Button disabled={disabled} onClick={() => { setRoom(suggestion.room!); }}>{t('alpha9.room.accept')}</Button></div>}
+  </>;
+}
 function EditorialForm({ row }: { row: EditorialRow }) {
   const doc = useWorkingDocument(); const src = useAuthoringSource(); const active = useActiveRevision(); const caps = useCapabilities();
-  const client = useQueryClient(); const ha = useHaCatalog(row.object.kind === 'contract', true);
+  const client = useQueryClient();
   const [category, setCategory] = useState(row.category); const [room, setRoom] = useState(row.room);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [saved, setSaved] = useState(false);
   const contract = asArray(src.config?.contracts).filter(isObject).find(item => item.contract_id === row.object.id);
-  const suggestion = suggestedRoom(src.config, contract, ha.entities);
-  const areas = ha.areas?.map(area => ({ mode: 'manual' as const, area_id: area.area_id, name: area.area_name, icon: safeIcon(area.area_icon), missing: false })) ?? [...new Map(ha.entities.flatMap(entity => { const room = areaRoom(entity); return room ? [[room.area_id!, room] as const] : []; })).values()];
   const existing = row.object.kind === 'contract' ? asArray(active.data?.config?.contracts).filter(isObject).some(item => item.contract_id === row.object.id) : asArray(active.data?.config?.definitions).filter(isObject).some(item => item.type_id === row.object.id) || !!caps.data?.types.some(item => !item.definition && item.type_id === row.object.id);
   const valid = room.mode === 'none' || !!room.name.trim();
   const save = async () => {
@@ -66,14 +78,10 @@ function EditorialForm({ row }: { row: EditorialRow }) {
     <fieldset disabled={busy} className="grid max-w-2xl gap-4 sm:grid-cols-2">
       <CategorySelect value={category} onChange={value => setCategory(value || 'other')} />
       {row.object.kind === 'contract' && <>
-        <Field label={t('alpha9.room.label')}>{props => <Select {...props} value={room.mode === 'none' ? 'none' : room.mode === 'manual' && !room.area_id ? 'custom' : `area:${room.area_id}`} onChange={event => { const area = areas.find(item => `area:${item.area_id}` === event.target.value); setRoom(event.target.value === 'none' ? NO_ROOM : event.target.value === 'custom' ? { ...NO_ROOM, mode: 'manual' } : area ? { ...area, mode: 'manual' } : room); setSaved(false); }}><option value="none">{t('alpha9.room.none')}</option><option value="custom">{t('alpha9.room.custom')}</option>{room.area_id && !areas.some(item => item.area_id === room.area_id) && <option value={`area:${room.area_id}`}>{room.name}</option>}{areas.map(area => <option key={area.area_id} value={`area:${area.area_id}`}>{area.name}</option>)}</Select>}</Field>
-        {room.mode === 'manual' && !room.area_id && <Field label={t('alpha9.room.custom')}>{props => <Input {...props} value={room.name} maxLength={128} onChange={event => { setRoom({ ...room, name: event.target.value }); setSaved(false); }} />}</Field>}
+        <RoomField room={room} config={src.config} contract={contract} disabled={busy} onChange={next => { setRoom(next); setSaved(false); }} />
       </>}
     </fieldset>
     {row.object.kind === 'contract' && <>
-      {ha.isError && <p className="text-sm text-muted">{t('alpha9.editorial.haUnavailable')}</p>}
-      {suggestion.multiple && <p className="text-sm text-muted">{t('alpha9.room.multiple')}</p>}
-      {suggestion.room && <div className="flex flex-wrap items-center gap-3"><p className="text-sm text-muted">{t('alpha9.room.suggestion', { room: suggestion.room.name })}</p><Button disabled={busy} onClick={() => { setRoom(suggestion.room!); setSaved(false); }}>{t('alpha9.room.accept')}</Button></div>}
       <RoomBadge room={room} />
     </>}
     {error && <p role="alert" className="text-sm text-bad">{error}</p>}{saved && <p role="status" className="text-sm text-ok">{t('alpha9.editorial.saved')}</p>}

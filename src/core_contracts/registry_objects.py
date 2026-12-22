@@ -801,6 +801,16 @@ def current_identifier(state: State, kind: str, key: str) -> str:
     return cast(str, row["identifier"]) if row else key
 
 
+def earlier_identifiers(state: State, kind: str, key: str) -> list[str]:
+    """Names that still lead to this object besides the current one (stored case-folded)."""
+    target, current = identity_key(kind, key), current_identifier(state, kind, key)
+    aliases = dict.items(dict.__getitem__(state.tables, "registry_alias"))
+    names = {name for name, alias in aliases if alias["identity"] == target}
+    if current != key:
+        names.add(key)
+    return sorted(name for name in names if name.casefold() != current.casefold())
+
+
 def resolve_identifier(state: State, kind: str, key: str) -> str:
     alias = state.peek("registry_alias", key.casefold())
     if alias is None:

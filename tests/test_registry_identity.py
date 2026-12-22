@@ -104,6 +104,13 @@ async def test_identity_http_alias_receipt_and_history_survive_reopen(
             new = await client.get(f"{base}{renamed}", headers=headers)
             assert old.status == new.status == 200
             assert await old.json() == await new.json()
+            for name in (key, renamed):
+                names = await client.get(f"{base}{name}/identity/names", headers=headers)
+                assert await names.json() == {"names": [key.casefold()]}
+                current = await client.get(f"{base}{name}/identity", headers=headers)
+                assert await current.json() == {"identifier": renamed}
+            unnamed = await client.post(f"{identity}/names", headers=headers, json={})
+            assert unnamed.status == 404
             history = "/api/v1/history/query/contracts"
             old_history = await client.get(history, headers=headers, params={"contract_id": key})
             new_history = await client.get(

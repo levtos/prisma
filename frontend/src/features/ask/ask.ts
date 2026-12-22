@@ -134,6 +134,9 @@ export function answerField(typeId: string, envelope: Envelope | null | undefine
   return fields[coreFields(typeId, Object.keys(fields))[0] ?? 'value'];
 }
 
+/** The name of the field that carries the answer, also before a value exists. */
+export const answerName = (typeId: string, names: string[]): string => typeId === 'opening_zone.facts' ? 'any_open' : typeId === 'wake.plan_view' ? 'next_wake_start' : coreFields(typeId, names)[0] ?? 'value';
+
 export function askContract(contract: JsonObject, context: AskContext): Asked {
   const id = str(contract.contract_id); const typeId = str(contract.type_id); const name = contractTitle(contract, id); const enabled = contract.enabled !== false;
   const envelope = context.live?.[id] ?? null; const field = answerField(typeId, envelope); const category = context.category ?? 'other';
