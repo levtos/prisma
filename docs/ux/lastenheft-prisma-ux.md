@@ -2,7 +2,7 @@
 
 Stand 22.12.2026 · Entwurf zur Prüfung · Grundentscheidung von Benni am 19.12.2026
 
-[Bestand](#2-bestandsaufnahme) · [Navigation und Bedienung](#3-so-bedienst-du-prisma) · [Übersicht](#4-übersicht) · [Verträge](#5-verträge) · [Quellen](#6-quellen) · [Kalender und Tagesphase](#7-kalender-und-tagesphase) · [Änderungen](#8-änderungen) · [Einstellungen](#9-einstellungen) · [Expertenbereich](#10-expertenbereich) · [Spiegelung](#11-was-kaleido-für-die-spiegelung-können-muss) · [Abnahme](#12-gemeinsame-abnahme) · [Offene Frage](#13-offene-frage-an-benni)
+[Bestand](#2-bestandsaufnahme) · [Navigation und Bedienung](#3-so-bedienst-du-prisma) · [Übersicht](#4-übersicht) · [Verträge](#5-verträge) · [Quellen](#6-quellen) · [Kalender und Tagesphase](#7-kalender-und-tagesphase) · [Änderungen](#8-änderungen) · [Einstellungen](#9-einstellungen) · [Expertenbereich](#10-expertenbereich) · [Spiegelung](#11-was-kaleido-für-die-spiegelung-können-muss) · [Abnahme](#12-gemeinsame-abnahme) · [Geklärte Kalenderfrage](#13-bisherige-kalenderwörter)
 
 **Bildprüfung vor dem Bau** · [Vorlagen und Abnahme je Ansicht](mockups/README.md) · [Klickmodell](mockups/index.html) · [Bauauftrag #303](https://github.com/Levtos/prisma/issues/303)
 
@@ -14,7 +14,7 @@ Du öffnest Prisma am 21. Juni im Beispieljahr 2027 und siehst „Der Frühmorge
 
 **Verbindlich.** Ein Kind von sechs bis zehn Jahren ohne Technikwissen soll Prisma bedienen können. Kaleido ist der normale Einstieg. Fällt Kaleido aus, öffnest du dieselbe Oberfläche direkt in Prisma. Prisma bestimmt die Werte, ihre Verlässlichkeit und die Wirkung jeder Änderung. Beide Einstiege verwenden das Kaleido-UI-Kit. Handy ab 360 px, Tablet und Desktop sind ab der ersten Fassung gleichwertig.
 
-**Was hier entschieden ist.** Der Auftrag vom 19.12., die Freigabe zu M9.2 und die ausdrücklich verlinkten Fachentscheidungen gelten. Die Aufteilung der Seiten, ihre Texte und die Bedienfolgen sind der Entwurf für die Abnahme. § 2 beschreibt den heutigen Bestand. § 13 hält die offene Verhaltensfrage fest. Dieses Heft erteilt keine Freigabe für Bau, Umstellung oder Betrieb.
+**Was hier entschieden ist.** Der Auftrag vom 19.12., die Freigabe zu M9.2 und die ausdrücklich verlinkten Fachentscheidungen gelten. Die Aufteilung der Seiten, ihre Texte und die Bedienfolgen sind der Entwurf für die Abnahme. § 2 beschreibt den heutigen Bestand. § 13 hält die Entscheidung zu früheren Kalenderwörtern fest. Dieses Heft erteilt keine Freigabe für Bau, Umstellung oder Betrieb.
 
 **Was sich gegenüber früher ändert**
 
@@ -97,6 +97,16 @@ Wiederkehrende Schritte sind einmal für alle Aufruforte aufgeführt. Die letzte
 
 ### 3.1 Navigation und Grundrisse
 
+[Abnahme je Ansicht](mockups/README.md#bedienung) · [Menü](mockups/bilder/menue.webp) · [HTML](mockups/index.html#menue)
+
+<details><summary>Weitere Bilder und Klickvorlagen</summary>
+
+- [Mehr](mockups/bilder/mehr.webp) · [HTML](mockups/index.html#mehr)
+- [Reihenfolge ändern](mockups/bilder/anordnung.webp) · [HTML](mockups/index.html#anordnung)
+
+</details>
+
+
 | Einstieg in Prisma | Darunter findest du |
 | --- | --- |
 | Übersicht | Jetzt, offene Punkte, Ereignisse |
@@ -104,8 +114,8 @@ Wiederkehrende Schritte sind einmal für alle Aufruforte aufgeführt. Die letzte
 | Quellen | Meine Quellen, Aktualität, Kataloge und Wertelisten |
 | Mailbox | Kalender |
 | Tagesphase | Heute, Zeiten ändern, Jahresvorschau |
-| Änderungen | Entwürfe, Versionen, Dateien, Aufträge |
-| Einstellungen | Wie geht es Prisma?, Einrichtung und Verbindungen, Meldungen, Aufbewahrung, Expertenbereich |
+| Änderungen | Entwürfe, Versionen, Dateien, Aufträge, Wartet auf dich, KI-Aktivierungen |
+| Einstellungen | Wie geht es Prisma?, Einrichtung und Verbindungen, Meldungen, Aufbewahrung, Personen, Aussehen, Werkzeuge, Zugänge, Expertenbereich |
 
 Eine einklappbare Leiste links wählt am Desktop das Modul. Unter 901 px öffnet „Menü“ die Auswahl als Dialog. Im direkten Einstieg bleibt Prisma ausgewählt. Waagerechte Reiter zeigen die Bereiche. Was nicht hineinpasst, bleibt über „Mehr“ mit ausgeschriebenem Namen erreichbar. Der aktive Bereich ist immer sichtbar. Keine zweite Seitenleiste im Inhalt. Zurück führt zum Ausgangspunkt mit Auswahl, Suchtext, Filtern, Position und Tastaturfokus.
 
@@ -113,11 +123,31 @@ Die Grundrisse lesen sich spaltenweise von oben nach unten. Eckige Klammern mark
 
 Gestaltung nach [Kaleido UX-01](https://github.com/Levtos/kaleido/issues/8), [PR #9](https://github.com/Levtos/kaleido/pull/9) und den [fünf Referenzbildern](https://github.com/Levtos/kaleido/blob/main/docs/ux/README.md#visuelle-referenz). Eine Hauptüberschrift, ein kurzer Satz zur Aufgabe, eine hervorgehobene Hauptaktion, ruhige Gruppen mit feinen Linien. Glas nur in der Navigation. Systemschrift, einfarbige Symbole mit Text, gut sichtbarer Fokus, ausreichender Kontrast, reduzierte Bewegung. Poppy One und Graphit, System, Hell und Dunkel wie in Kaleido. Eigene Farben verändern keine fachliche Bedeutung.
 
-**Logos und Personen · Entscheidung vom 19.12.2026.** Logos reichen aus. Maskottchen und Einhörner entfallen überall, auch als Modulbild, Seitenfigur, Platzhalter und in Dialogen, beim Laden und bei Fehlern. Die Personen an der Tagesleiste bleiben. Sie zeigen, wer wo ist (` 7.2a). Links stehen ausschließlich Kaleido-Module und der Systemzugang. Die sieben Prisma-Bereiche stehen oben.
+**Logos und Personen · Entscheidung vom 19.12.2026.** Logos reichen aus. Maskottchen und Einhörner entfallen überall, auch als Modulbild, Seitenfigur, Platzhalter und in Dialogen, beim Laden und bei Fehlern. Die Personen an der Tagesleiste bleiben. Sie zeigen, wer wo ist (§ 7.2a). Links stehen ausschließlich Kaleido-Module und der Systemzugang. Die sieben Prisma-Bereiche stehen oben.
 
 **Alle Dialoge** zeigen oben die Aufgabe und den betroffenen Namen, darunter Eingaben, Folgen und Fehler, am Ende „Abbrechen“ und die genaue Aktion. Am Handy bekommen lange Formulare die ganze verfügbare Fläche. Der Inhalt lässt sich senkrecht bewegen. Bildschirmtastatur und Fußleiste verdecken weder Eingabe noch Abschluss. Am Desktop bleibt der Hintergrund bis zum Schließen inaktiv. Tabulator bleibt im Dialog, Escape folgt demselben Abbruchweg wie Schließen. Danach steht der Fokus wieder am Auslöser. Tippflächen mindestens 44 × 44 px. Jede Hilfe funktioniert durch Tippen und Tastatur.
 
 ### 3.2 Wörter, Werte und Fehler
+
+[Abnahme je Ansicht](mockups/README.md#zustände) · [Willkommen bei Prisma](mockups/bilder/leer.webp) · [HTML](mockups/index.html#leer)
+
+<details><summary>Weitere Bilder und Klickvorlagen</summary>
+
+- [Verbindung wird geprüft](mockups/bilder/laedt.webp) · [HTML](mockups/index.html#laedt)
+- [Keine Verbindung](mockups/bilder/offline.webp) · [HTML](mockups/index.html#offline)
+- [Du darfst nur nachsehen](mockups/bilder/gesperrt.webp) · [HTML](mockups/index.html#gesperrt)
+- [Dieses Feld kann ich nicht anzeigen](mockups/bilder/feldfehler.webp) · [HTML](mockups/index.html#feldfehler)
+- [Noch keine Messung](mockups/bilder/messung.webp) · [HTML](mockups/index.html#messung)
+- [Dieser Vertrag ist ausgeschaltet](mockups/bilder/ausgeschaltet.webp) · [HTML](mockups/index.html#ausgeschaltet)
+- [Diese Frage gibt es erst im Entwurf](mockups/bilder/entwurf-ohne.webp) · [HTML](mockups/index.html#entwurf-ohne)
+- [Noch kein Kalender](mockups/bilder/leer-kalender.webp) · [HTML](mockups/index.html#leer-kalender)
+- [Nichts gefunden](mockups/bilder/leer-suche.webp) · [HTML](mockups/index.html#leer-suche)
+- [Die Uhrzeit fehlt](mockups/bilder/quelle-fehlt.webp) · [HTML](mockups/index.html#quelle-fehlt)
+- [Letzten Vertrag entfernen?](mockups/bilder/letzter.webp) · [HTML](mockups/index.html#letzter)
+- [Prisma speichert gerade](mockups/bilder/wartend.webp) · [HTML](mockups/index.html#wartend)
+
+</details>
+
 
 Beim ersten Gebrauch erklärt Prisma die Begriffe.
 
@@ -146,6 +176,19 @@ Keine Kennungen, internen Feldnamen, Rohdaten, Programmtexte oder JSON, auch unt
 
 ### 3.3 Bearbeiten und „Was ändert sich?“
 
+[Abnahme je Ansicht](mockups/README.md#vorschau) · [Änderungen prüfen](mockups/bilder/pruefung.webp) · [HTML](mockups/index.html#pruefung)
+
+<details><summary>Weitere Bilder und Klickvorlagen</summary>
+
+- [Alles bleibt wie bisher](mockups/bilder/unveraendert.webp) · [HTML](mockups/index.html#unveraendert)
+- [Was ändert sich?](mockups/bilder/unterschied.webp) · [HTML](mockups/index.html#unterschied)
+- [Der Stand hat sich geändert](mockups/bilder/neuer-stand.webp) · [HTML](mockups/index.html#neuer-stand)
+- [Fertig](mockups/bilder/ergebnis.webp) · [HTML](mockups/index.html#ergebnis)
+- [Hat das Speichern geklappt?](mockups/bilder/antwort.webp) · [HTML](mockups/index.html#antwort)
+
+</details>
+
+
 **Ziel.** Du kannst vor jedem Speichern sagen, was danach anders ist und wann es gilt.
 
 | Handy | Desktop links | Desktop rechts |
@@ -163,7 +206,16 @@ Keine Kennungen, internen Feldnamen, Rohdaten, Programmtexte oder JSON, auch unt
 
 ## 4. Übersicht
 
-[Klickvorlage](mockups/index.html#uebersicht) · [Dunkel](mockups/bilder/uebersicht.webp) · [Hell](mockups/bilder/uebersicht-hell.webp)
+[Abnahme je Ansicht](mockups/README.md#übersicht) · [Übersicht](mockups/bilder/uebersicht.webp) · [HTML](mockups/index.html#uebersicht)
+
+<details><summary>Weitere Bilder und Klickvorlagen</summary>
+
+- [Warum fehlt der Weckplan?](mockups/bilder/grund.webp) · [HTML](mockups/index.html#grund)
+- [Welche Quelle meinst du?](mockups/bilder/quelle-wahl.webp) · [HTML](mockups/index.html#quelle-wahl)
+- [Alle Ereignisse](mockups/bilder/ereignisse.webp) · [HTML](mockups/index.html#ereignisse)
+
+</details>
+
 
 **Ziel.** „Was ist gerade los?“ Du erkennst zuerst, ob du etwas tun musst.
 
@@ -179,7 +231,20 @@ Ein Problem mit mehreren Folgen erscheint einmal mit den betroffenen Verträgen.
 
 ### 5.1 Meine Verträge
 
-[Klickvorlage](mockups/index.html#vertraege) · [Dunkel](mockups/bilder/vertraege.webp) · [Hell](mockups/bilder/vertraege-hell.webp)
+[Abnahme je Ansicht](mockups/README.md#verträge) · [Verträge](mockups/bilder/vertraege.webp) · [HTML](mockups/index.html#vertraege)
+
+<details><summary>Weitere Bilder und Klickvorlagen</summary>
+
+- [Verträge filtern](mockups/bilder/filter.webp) · [HTML](mockups/index.html#filter)
+- [Neuer Vertrag](mockups/bilder/neu.webp) · [HTML](mockups/index.html#neu)
+- [Ohne Gerät beginnen](mockups/bilder/ohne.webp) · [HTML](mockups/index.html#ohne)
+- [Was soll ich prüfen?](mockups/bilder/eingang.webp) · [HTML](mockups/index.html#eingang)
+- [Neuen Vertrag prüfen](mockups/bilder/neu-pruefen.webp) · [HTML](mockups/index.html#neu-pruefen)
+
+</details>
+
+
+**Aufbau.** Die Frage steht vorn. Die Antwort steht auf dem Handy darunter, der Vertragsname bleibt klein. Am Desktop zeigt die Auswahl daneben die Antwort mit Herkunft und „Öffnen“. Ein Tipp auf die Zeile öffnet das Detail. Die Übersicht beginnt mit einem konkreten Satz über den Handlungsbedarf. Die bisherige Reihenfolge von Zählern und Verwaltungstabellen ist keine Vorlage.
 
 **Ziel.** Du findest die Frage, die dich interessiert, oder legst eine neue an.
 
@@ -193,7 +258,24 @@ Suche nach lesbarem Namen, Vorlage, Quelle oder Bereich. Zeige den Treffergrund 
 
 ### 5.2 Vertragsdetail · Zustand und Verlauf
 
-[Klickvorlage](mockups/index.html#vertrag) · [Dunkel](mockups/bilder/vertrag.webp) · [Hell](mockups/bilder/vertrag-hell.webp)
+[Abnahme je Ansicht](mockups/README.md#zustand-und-verlauf) · [Vertragsdetail · Zustand](mockups/bilder/vertrag.webp) · [HTML](mockups/index.html#vertrag)
+
+<details><summary>Weitere Bilder und Klickvorlagen</summary>
+
+- [Warum ist ein Fenster offen?](mockups/bilder/fenstergrund.webp) · [HTML](mockups/index.html#fenstergrund)
+- [Wer nutzt das?](mockups/bilder/nutzer.webp) · [HTML](mockups/index.html#nutzer)
+- [Ist jemand zu Hause?](mockups/bilder/anwesenheit.webp) · [HTML](mockups/index.html#anwesenheit)
+- [Ist die Wohnungstür zu?](mockups/bilder/tuer.webp) · [HTML](mockups/index.html#tuer)
+- [Wie warm ist es im Bad?](mockups/bilder/waerme.webp) · [HTML](mockups/index.html#waerme)
+- [Fenster · Verlauf](mockups/bilder/verlauf.webp) · [HTML](mockups/index.html#verlauf)
+- [Wechsel als Liste](mockups/bilder/wechsel.webp) · [HTML](mockups/index.html#wechsel)
+- [Schlafablauf · Zustand](mockups/bilder/schlaf.webp) · [HTML](mockups/index.html#schlaf)
+- [Schlafablauf · Verlauf](mockups/bilder/schlafverlauf.webp) · [HTML](mockups/index.html#schlafverlauf)
+- [Vor dem Schlafen](mockups/bilder/vorschlaf.webp) · [HTML](mockups/index.html#vorschlaf)
+- [Zeit verlängern?](mockups/bilder/frist.webp) · [HTML](mockups/index.html#frist)
+
+</details>
+
 
 **Ziel.** Du verstehst, was gerade gilt, seit wann und warum es sich geändert hat.
 
@@ -212,6 +294,20 @@ Suche nach lesbarem Namen, Vorlage, Quelle oder Bereich. Zeige den Treffergrund 
 
 ### 5.3 Vertragsdetail · Einstellungen
 
+[Abnahme je Ansicht](mockups/README.md#vertrag-ändern) · [Vertrag · Einstellungen](mockups/bilder/vertrag-anpassen.webp) · [HTML](mockups/index.html#vertrag-anpassen)
+
+<details><summary>Weitere Bilder und Klickvorlagen</summary>
+
+- [Wo bist du zu Hause?](mockups/bilder/grenzen.webp) · [HTML](mockups/index.html#grenzen)
+- [Mehr für „Fenster“](mockups/bilder/mehr-vertrag.webp) · [HTML](mockups/index.html#mehr-vertrag)
+- [Kennung ändern](mockups/bilder/kennung.webp) · [HTML](mockups/index.html#kennung)
+- [Rufnamen prüfen](mockups/bilder/rufname.webp) · [HTML](mockups/index.html#rufname)
+- [Fenster ausschalten](mockups/bilder/aus.webp) · [HTML](mockups/index.html#aus)
+- [Fenster entfernen](mockups/bilder/entfernen.webp) · [HTML](mockups/index.html#entfernen)
+
+</details>
+
+
 **Ziel.** Du findest den Wert dort, wo du seine Wirkung siehst.
 
 | Handy | Desktop links | Desktop rechts |
@@ -222,7 +318,25 @@ Name, Beschreibung, Bereich und Kategorie direkt ändern. Bei jeder Regel zeigen
 
 **Abnahme.** Eine innere Grenze von 1.000 m bei äußerer Grenze 150 m markiert beide Felder mit „Die innere Grenze ist größer als 150 m – wähle höchstens 150 m.“ Abbruch erhält frühere Änderungen außerhalb des Formulars. Der Vorlagenlink öffnet genau die verwendete Fassung. Eine gemeinsame Änderung nennt vorab alle betroffenen Verträge.
 
+**Geschützter Rufname nach [#250](https://github.com/Levtos/prisma/issues/250).** „Kennung ändern“ ist eine eigene Aufgabe unter „Mehr“. Die Erklärung spricht vom Rufnamen für andere Programme. Normales Umbenennen löst sie nie aus. Nur lesbare Namen zeigen. Ist ein Rufname belegt, muss der Hinweis zum Feld führen. Vor Bestätigung alle betroffenen Verweise zeigen. Derselbe Vertrag, seine bisherigen Namen, der Verlauf und die bisherigen Zugriffe bleiben erhalten. Es entsteht keine zweite Antwort.
+
 ### 5.4 Schlafablauf · Weckplanung
+
+[Abnahme je Ansicht](mockups/README.md#weckplanung) · [Weckplanung](mockups/bilder/weckplan.webp) · [HTML](mockups/index.html#weckplan)
+
+<details><summary>Weitere Bilder und Klickvorlagen</summary>
+
+- [Weckplanung bearbeiten](mockups/bilder/regeln.webp) · [HTML](mockups/index.html#regeln)
+- [Welche Regel gilt zuerst?](mockups/bilder/regelwechsel.webp) · [HTML](mockups/index.html#regelwechsel)
+- [Welche Regel zählt jetzt?](mockups/bilder/reihenfolge.webp) · [HTML](mockups/index.html#reihenfolge)
+- [Nur für einen Tag](mockups/bilder/ausnahme.webp) · [HTML](mockups/index.html#ausnahme)
+- [Zeit für morgen prüfen](mockups/bilder/handzeit.webp) · [HTML](mockups/index.html#handzeit)
+- [Wecksignale importieren](mockups/bilder/signale.webp) · [HTML](mockups/index.html#signale)
+- [Diese Datei passt nicht](mockups/bilder/falsch.webp) · [HTML](mockups/index.html#falsch)
+- [Wecksignale verbinden](mockups/bilder/zuordnen.webp) · [HTML](mockups/index.html#zuordnen)
+
+</details>
+
 
 **Ziel.** Du findest die Weckzeit, ihre Regel und die Signale, die zeigen, dass du wach bist.
 
@@ -242,6 +356,30 @@ Die automatische Untergrenze im [Somnus-Zielbild](https://github.com/Levtos/somn
 
 ### 6.1 Meine Quellen und Aktualität
 
+[Abnahme je Ansicht](mockups/README.md#quellen) · [Meine Quellen](mockups/bilder/quellen.webp) · [HTML](mockups/index.html#quellen)
+
+<details><summary>Weitere Bilder und Klickvorlagen</summary>
+
+- [Fenster in der Küche](mockups/bilder/quelle.webp) · [HTML](mockups/index.html#quelle)
+- [Quelle hinzufügen](mockups/bilder/hinzu.webp) · [HTML](mockups/index.html#hinzu)
+- [Gerät suchen](mockups/bilder/geraet.webp) · [HTML](mockups/index.html#geraet)
+- [Von Hand eintragen](mockups/bilder/angabe.webp) · [HTML](mockups/index.html#angabe)
+- [Ohne Ende verwenden?](mockups/bilder/dauerhaft.webp) · [HTML](mockups/index.html#dauerhaft)
+- [Angabe zurücknehmen?](mockups/bilder/zurueck.webp) · [HTML](mockups/index.html#zurueck)
+- [Andere Art verwenden](mockups/bilder/umziehen.webp) · [HTML](mockups/index.html#umziehen)
+- [Verknüpfung](mockups/bilder/verknuepfung.webp) · [HTML](mockups/index.html#verknuepfung)
+- [Benötigte Quellen](mockups/bilder/abhaengig.webp) · [HTML](mockups/index.html#abhaengig)
+- [Quelle bearbeiten](mockups/bilder/pflege.webp) · [HTML](mockups/index.html#pflege)
+- [Verbindung entfernen?](mockups/bilder/trennen.webp) · [HTML](mockups/index.html#trennen)
+- [Aktualität](mockups/bilder/aktualitaet.webp) · [HTML](mockups/index.html#aktualitaet)
+- [Art bestätigen](mockups/bilder/typ.webp) · [HTML](mockups/index.html#typ)
+- [Gemeinsame Frist](mockups/bilder/frist-regel.webp) · [HTML](mockups/index.html#frist-regel)
+- [Nur in der Küche](mockups/bilder/einzeln.webp) · [HTML](mockups/index.html#einzeln)
+- [Gleiche Regeln verbinden](mockups/bilder/buendeln.webp) · [HTML](mockups/index.html#buendeln)
+
+</details>
+
+
 **Ziel.** Du siehst, woher eine Angabe kommt, wie lange sie gilt und wer sie braucht.
 
 | Handy | Desktop links | Desktop rechts |
@@ -256,6 +394,21 @@ Die automatische Untergrenze im [Somnus-Zielbild](https://github.com/Levtos/somn
 **Abnahme.** Jeder Typ öffnet genau seine Quellen oder „Bisher keine Quelle“. Ein ungeklärter Typ wird nicht still zugeordnet. Wechselst du von einer gemeinsamen Regel zu einer Ausnahme, ändert sich nur diese Quelle. Der Weg Vertrag → Quelle → Verknüpfung → Vertrag erhält die Auswahl. Eine ungültige Umstellung lässt den alten Weg bestehen.
 
 ### 6.2 Kataloge und Wertelisten
+
+[Abnahme je Ansicht](mockups/README.md#kataloge) · [Kataloge](mockups/bilder/katalog.webp) · [HTML](mockups/index.html#katalog)
+
+<details><summary>Weitere Bilder und Klickvorlagen</summary>
+
+- [Wolkengarten](mockups/bilder/eintrag.webp) · [HTML](mockups/index.html#eintrag)
+- [Haupteintrag wählen](mockups/bilder/variante.webp) · [HTML](mockups/index.html#variante)
+- [Gemeinsam ändern](mockups/bilder/gruppe.webp) · [HTML](mockups/index.html#gruppe)
+- [Zwei Einträge ändern](mockups/bilder/beispiel-auswahl.webp) · [HTML](mockups/index.html#beispiel-auswahl)
+- [Wertelisten](mockups/bilder/werte.webp) · [HTML](mockups/index.html#werte)
+- [Klassen verwalten](mockups/bilder/klassen.webp) · [HTML](mockups/index.html#klassen)
+- [Katalog · Änderungen](mockups/bilder/katalogstand.webp) · [HTML](mockups/index.html#katalogstand)
+
+</details>
+
 
 **Ziel.** Du findest einen Eintrag und erkennst, welche Zuordnung tatsächlich gilt.
 
@@ -272,6 +425,22 @@ Die Suche zeigt passende Haupteinträge und deren Herkunft, bei Bedarf auch das 
 ## 7. Kalender und Tagesphase
 
 ### 7.1 Mailbox › Kalender
+
+[Abnahme je Ansicht](mockups/README.md#mailbox) · [Mailbox · Kalender](mockups/bilder/kalender.webp) · [HTML](mockups/index.html#kalender)
+
+<details><summary>Weitere Bilder und Klickvorlagen</summary>
+
+- [Hauptkalender](mockups/bilder/kalenderquelle.webp) · [HTML](mockups/index.html#kalenderquelle)
+- [Tag wählen](mockups/bilder/kalendertag.webp) · [HTML](mockups/index.html#kalendertag)
+- [Reicht der Kalender?](mockups/bilder/kalenderstatus.webp) · [HTML](mockups/index.html#kalenderstatus)
+- [Wörter für „Urlaub“](mockups/bilder/urlaub.webp) · [HTML](mockups/index.html#urlaub)
+- [Wörter für „Krank“](mockups/bilder/krank.webp) · [HTML](mockups/index.html#krank)
+- [Wörter für „Abwesend“](mockups/bilder/abwesend.webp) · [HTML](mockups/index.html#abwesend)
+- [Letztes Wort entfernen?](mockups/bilder/wort-loeschen.webp) · [HTML](mockups/index.html#wort-loeschen)
+- [Wohin gehört „Auszeit“?](mockups/bilder/altwort.webp) · [HTML](mockups/index.html#altwort)
+
+</details>
+
 
 **Ziel.** Du kannst prüfen, ob der Kalender für einen bestimmten Tag reicht und wie Prisma diesen Tag erkennt.
 
@@ -292,7 +461,20 @@ Die Suche zeigt passende Haupteinträge und deren Herkunft, bei Bedarf auch das 
 
 ### 7.2 Tagesphase · Heute und Zeiten ändern
 
-[Klickvorlage](mockups/index.html#tagesphase) · [Dunkel](mockups/bilder/tagesphase.webp) · [Hell](mockups/bilder/tagesphase-hell.webp)
+[Abnahme je Ansicht](mockups/README.md#tagesphase) · [Tagesphase · Heute](mockups/bilder/tagesphase.webp) · [HTML](mockups/index.html#tagesphase)
+
+<details><summary>Weitere Bilder und Klickvorlagen</summary>
+
+- [Alle 12 Phasen](mockups/bilder/phasen.webp) · [HTML](mockups/index.html#phasen)
+- [Warum diese Zeiten?](mockups/bilder/sonne.webp) · [HTML](mockups/index.html#sonne)
+- [Welche Tageszeit ist gerade?](mockups/bilder/unbekannt.webp) · [HTML](mockups/index.html#unbekannt)
+- [Wer ist gerade da?](mockups/bilder/viele.webp) · [HTML](mockups/index.html#viele)
+- [Heute in Somnus](mockups/bilder/somnus.webp) · [HTML](mockups/index.html#somnus)
+- [Zeiten ändern](mockups/bilder/zeiten.webp) · [HTML](mockups/index.html#zeiten)
+- [Alle Zeiten zurücksetzen?](mockups/bilder/standard.webp) · [HTML](mockups/index.html#standard)
+
+</details>
+
 
 **Ziel.** Du verstehst, warum eine Phase heute zu dieser Zeit beginnt, und kannst die Verteilung selbst ändern.
 
@@ -349,6 +531,17 @@ Reihenfolge, Gruppen, Sonnenanker und Mischung sind fest. Es gibt keinen pauscha
 
 ### 7.3 Jahresvorschau · „Was passiert im ganzen Jahr?“
 
+[Abnahme je Ansicht](mockups/README.md#jahresvorschau) · [Jahresvorschau](mockups/bilder/jahr.webp) · [HTML](mockups/index.html#jahr)
+
+<details><summary>Weitere Bilder und Klickvorlagen</summary>
+
+- [Anderen Tag ansehen](mockups/bilder/datum.webp) · [HTML](mockups/index.html#datum)
+- [Eine Phase ist zu kurz](mockups/bilder/kurz.webp) · [HTML](mockups/index.html#kurz)
+- [Was ändert sich im Jahr?](mockups/bilder/jahrdiff.webp) · [HTML](mockups/index.html#jahrdiff)
+
+</details>
+
+
 **Ziel.** Vor der Übernahme siehst du auch die Folgen an kurzen, langen und ungewöhnlichen Tagen.
 
 | Handy | Desktop links | Desktop rechts |
@@ -369,6 +562,28 @@ Reihenfolge, Gruppen, Sonnenanker und Mischung sind fest. Es gibt keinen pauscha
 
 ### 8.1 Entwürfe und Versionen
 
+[Abnahme je Ansicht](mockups/README.md#entwürfe-und-versionen) · [Änderungen · Entwürfe](mockups/bilder/entwuerfe.webp) · [HTML](mockups/index.html#entwuerfe)
+
+<details><summary>Weitere Bilder und Klickvorlagen</summary>
+
+- [Längere Wartezeit](mockups/bilder/entwurf.webp) · [HTML](mockups/index.html#entwurf)
+- [Entwurf anlegen](mockups/bilder/kopie.webp) · [HTML](mockups/index.html#kopie)
+- [Du hast noch Eingaben](mockups/bilder/verlassen.webp) · [HTML](mockups/index.html#verlassen)
+- [Im Entwurf speichern?](mockups/bilder/entwurfdiff.webp) · [HTML](mockups/index.html#entwurfdiff)
+- [Dein Entwurf ist gespeichert](mockups/bilder/gespeichert.webp) · [HTML](mockups/index.html#gespeichert)
+- [Entwurf übernehmen?](mockups/bilder/uebernahme.webp) · [HTML](mockups/index.html#uebernahme)
+- [Welche Zeit soll gelten?](mockups/bilder/konflikt.webp) · [HTML](mockups/index.html#konflikt)
+- [Alte Entwürfe löschen?](mockups/bilder/aufraeumen.webp) · [HTML](mockups/index.html#aufraeumen)
+- [Versionen · Gesamtstände](mockups/bilder/versionen.webp) · [HTML](mockups/index.html#versionen)
+- [Was ist anders?](mockups/bilder/vergleich.webp) · [HTML](mockups/index.html#vergleich)
+- [Versionen · Werkzeuge](mockups/bilder/stand-werkzeug.webp) · [HTML](mockups/index.html#stand-werkzeug)
+- [Versionen · Baupläne](mockups/bilder/stand-bauplan.webp) · [HTML](mockups/index.html#stand-bauplan)
+- [Versionen · Verträge](mockups/bilder/stand-vertrag.webp) · [HTML](mockups/index.html#stand-vertrag)
+- [Wechsel zurück prüfen](mockups/bilder/rueckweg.webp) · [HTML](mockups/index.html#rueckweg)
+
+</details>
+
+
 **Ziel.** Du weißt jederzeit, was gerade gilt und was du nur vorbereitet hast.
 
 | Handy | Desktop links | Desktop rechts |
@@ -380,11 +595,24 @@ Reihenfolge, Gruppen, Sonnenanker und Mischung sind fest. Es gibt keinen pauscha
 
 **Detail.** Fehler führen zur genauen Stelle. Ist die Grundlage überholt, zeigt „Auf aktuellen Stand bringen“ den damaligen Stand, deine Änderung und den heutigen Wert. Widersprüche einzeln entscheiden, später fortsetzen oder Vergleich neu beginnen. Keine fremde Änderung still einbeziehen. Speichern eines Entwurfs und Übernehmen sind zwei bestätigte Vorgänge. Vor dem Übernehmen die vollständige Wirkung des gespeicherten Entwurfs seit dem gültigen Stand prüfen, einschließlich neuer Durchläufe, wegfallender Zustände, Fristen und kürzerer Aufbewahrung.
 
-**Versionen.** „Versionen“ bezeichnet hier übernommene Gesamtstände. Vorlagen- und Programmversionen tragen immer ihren Zusatz. Ein Vergleich zeigt pro Änderung Name, alten und neuen Wert und den Weg zum betroffenen Eintrag. Keine neue Gesamtwiederherstellung versprechen. Bei älteren Beständen nur dort „Als Entwurf“ oder „Zurücksetzen“ anbieten, wo Prisma es zulässt. Rückkehr erfordert eigene Prüfung und Bestätigung.
+**Versionen.** „Gesamtstände“ zeigt übernommene Konfigurationen. Daneben stehen die einzelnen Fassungen aus § 8.3. Vorlagen- und Programmversionen tragen immer ihren Zusatz. Ein Vergleich zeigt pro Änderung Name, alten und neuen Wert und den Weg zum betroffenen Eintrag. Keine neue Gesamtwiederherstellung versprechen. Bei älteren Beständen nur dort „Als Entwurf“ oder „Zurücksetzen“ anbieten, wo Prisma es zulässt. Rückkehr erfordert eigene Prüfung und Bestätigung.
 
 **Abnahme.** Nach „Im Entwurf speichern“ und Abbruch der Übernahme ist der Entwurf vorhanden und der bisherige Stand aktiv. Zwei identische Stände melden „Alles bleibt wie bisher“. Ein wirklich leerer Zielbestand nach Entfernen des letzten Vertrags warnt ausdrücklich. Die zweite Sitzung kann die erste nicht unbemerkt überschreiben.
 
 ### 8.2 Dateien und Aufträge
+
+[Abnahme je Ansicht](mockups/README.md#dateien-und-aufträge) · [Dateien](mockups/bilder/dateien.webp) · [HTML](mockups/index.html#dateien)
+
+<details><summary>Weitere Bilder und Klickvorlagen</summary>
+
+- [Sicherung prüfen](mockups/bilder/sichern.webp) · [HTML](mockups/index.html#sichern)
+- [Datei einlesen](mockups/bilder/einlesen.webp) · [HTML](mockups/index.html#einlesen)
+- [Aufträge](mockups/bilder/auftraege.webp) · [HTML](mockups/index.html#auftraege)
+- [Jahresprüfung läuft](mockups/bilder/auftrag.webp) · [HTML](mockups/index.html#auftrag)
+- [Prüfung abbrechen?](mockups/bilder/stopp.webp) · [HTML](mockups/index.html#stopp)
+
+</details>
+
 
 **Ziel.** Du kannst die passende Sicherung wählen und siehst, ob die Arbeit abgeschlossen ist.
 
@@ -399,7 +627,64 @@ Aufträge zeigen Beginn, Dauer, Fortschritt soweit bekannt und Ergebnis. „Ausb
 
 **Abnahme.** Ein ungelöster Konflikt blockiert nur die unvollständige Übernahme. Nach Schließen und Wiederöffnen ist derselbe laufende Auftrag auffindbar. Ein fehlender Abschlussbeleg ergibt weder Erfolg noch einen zweiten Auftrag.
 
+### 8.3 Wartet auf dich und KI-Aktivierungen
+
+[Abnahme je Ansicht](mockups/README.md#entscheidungen) · [Wartet auf dich](mockups/bilder/wartet.webp) · [HTML](mockups/index.html#wartet)
+
+<details><summary>Weitere Bilder und Klickvorlagen</summary>
+
+- [Prüfung fehlgeschlagen](mockups/bilder/fehlgeschlagen.webp) · [HTML](mockups/index.html#fehlgeschlagen)
+- [Ein Teil ist noch unklar](mockups/bilder/luecke.webp) · [HTML](mockups/index.html#luecke)
+- [Alle Prüfungen bestanden](mockups/bilder/schutz.webp) · [HTML](mockups/index.html#schutz)
+- [Die KI darf selbst wechseln](mockups/bilder/freie-ki.webp) · [HTML](mockups/index.html#freie-ki)
+- [Die KI hat ihr Limit erreicht](mockups/bilder/limit.webp) · [HTML](mockups/index.html#limit)
+- [KI-Aktivierungen](mockups/bilder/ki.webp) · [HTML](mockups/index.html#ki)
+- [Durch KI-Zugang „Werkstatt“](mockups/bilder/ki-detail.webp) · [HTML](mockups/index.html#ki-detail)
+
+</details>
+
+
+**Ziel.** Du erkennst, was die künstliche Intelligenz (KI) vorbereitet hat, was sie schon geändert hat und wann nur du entscheiden darfst.
+
+| Handy und Tablet | Desktop links | Desktop rechts |
+| --- | --- | --- |
+| Wartet auf dich · Absender und Zeit · Änderung · Grund · nächster Schritt | Wartende Vorgänge mit dem Grund | Genaue Folgen und erlaubte Entscheidung |
+| KI-Aktivierungen · durch KI-Zugang · Grund · betroffene Verträge · zurücknehmen | Verlauf mit Schlüsselname und Zeitpunkt | Vorher und nachher · geprüfter Rückweg |
+| Versionen · Art · aktive und ältere Fassung · Unterschiede · Vorschau | Gesamtstände nur vergleichen | Einzelnes Werkzeug, Bauplan oder Vertrag nach Prüfung wechseln |
+
+| Ergebnis | Was du siehst | Wer übernehmen darf |
+| --- | --- | --- |
+| Fehlgeschlagen | „Eine Phase ist zu kurz“ mit Weg zum Fehler. Aktivieren ist gesperrt. | Niemand, auch Benni nicht. Erst beheben und neu prüfen. |
+| Unvollständig beurteilbar | „Ein Teil ist noch unklar“ mit konkreter fehlender Zeit und der nicht beurteilbaren Folge. | Die KI stellt nur bereit. Nach der Vorschau kann Benni mit einem Klick aktivieren oder zurücknehmen. |
+| Grün und geschützt | „Alle Prüfungen bestanden“ und der Grund für den Schutz. | Nur Benni nach sichtbarer Vorschau mit einem Klick. |
+| Grün und ungeschützt | Anlass, Zeitpunkt, betroffene Antworten und Rückweg. | Die freigegebene KI darf mit freiem Platz selbst aktivieren und zurücknehmen. |
+
+Die drei Prüfergebnisse aus [Prisma 2.0](../lastenheft-prisma-2.0-werkzeugkasten.md) gelten auch beim Rückweg. Ein unbekannter Leser bei gleicher Art und gleichem möglichen Wertebereich ist nur ein Hinweis. Indirekter Schutz gilt mit. Ein unteilbarer Vorgang wartet als Ganzes. Eine geänderte Vorschau macht die frühere Zustimmung ungültig.
+
+**Abnahme.** Standardmäßig zählen höchstens 20 erfolgreiche KI-Wechsel in den jeweils letzten 60 Minuten über alle KI-Zugänge zusammen. Rücknahmen zählen mit, doppelte Bestätigung derselben Ausführung nur einmal. Nach dem zwanzigsten bleibt der nächste mit Grund und frühestem Zeitpunkt bereitgestellt. Kein automatischer Nachholstart. Proben und Bennis Entscheidung bleiben möglich. Neustart und Schlüsselwechsel setzen die Grenze nicht zurück. Unter „Versionen“ alle erhaltenen Einzelfassungen finden und einen Wechsel samt Rückweg vor dem Abschluss abbrechen können.
+
 ## 9. Einstellungen
+
+[Abnahme je Ansicht](mockups/README.md#einstellungen) · [Einstellungen](mockups/bilder/einstellungen.webp) · [HTML](mockups/index.html#einstellungen)
+
+<details><summary>Weitere Bilder und Klickvorlagen</summary>
+
+- [Wie geht es Prisma?](mockups/bilder/status.webp) · [HTML](mockups/index.html#status)
+- [Ausgabe pausiert](mockups/bilder/pause.webp) · [HTML](mockups/index.html#pause)
+- [Prisma einrichten](mockups/bilder/einrichten.webp) · [HTML](mockups/index.html#einrichten)
+- [Wo liegen deine Angaben?](mockups/bilder/ablage.webp) · [HTML](mockups/index.html#ablage)
+- [Ist alles bereit?](mockups/bilder/anbindung.webp) · [HTML](mockups/index.html#anbindung)
+- [Anbindung ersetzen?](mockups/bilder/ersetzen.webp) · [HTML](mockups/index.html#ersetzen)
+- [Verbindungen](mockups/bilder/verbindung.webp) · [HTML](mockups/index.html#verbindung)
+- [Personen](mockups/bilder/personen.webp) · [HTML](mockups/index.html#personen)
+- [Eigenes Bild für Mika](mockups/bilder/bild.webp) · [HTML](mockups/index.html#bild)
+- [Aussehen](mockups/bilder/darstellung.webp) · [HTML](mockups/index.html#darstellung)
+- [Wann soll ich Bescheid sagen?](mockups/bilder/meldungen.webp) · [HTML](mockups/index.html#meldungen)
+- [Wie lange bleiben deine Werte?](mockups/bilder/aufbewahrung.webp) · [HTML](mockups/index.html#aufbewahrung)
+- [Ältere Werte verlieren?](mockups/bilder/verlust.webp) · [HTML](mockups/index.html#verlust)
+
+</details>
+
 
 **Ziel.** Du erkennst, was Prisma noch braucht, und kannst Meldungen und gespeicherte Verläufe steuern.
 
@@ -415,7 +700,90 @@ Aufträge zeigen Beginn, Dauer, Fortschritt soweit bekannt und Ergebnis. „Ausb
 
 **Abnahme.** Ein Ausfall einer einzelnen Verbindung lässt die übrigen Angaben lesbar. Ein neuer Aufruf der Einrichtung bewahrt vorhandene Werte. Eine ungültige Kombination der Aufbewahrungszeiten markiert beide Felder. Weder die Vorschau noch der Abbruch verkürzt den Verlauf.
 
+### 9.1 Werkzeuge und Baupläne
+
+[Abnahme je Ansicht](mockups/README.md#werkzeuge) · [Werkzeuge](mockups/bilder/werkzeuge.webp) · [HTML](mockups/index.html#werkzeuge)
+
+<details><summary>Weitere Bilder und Klickvorlagen</summary>
+
+- [Bauplan aus Datei](mockups/bilder/werkdatei.webp) · [HTML](mockups/index.html#werkdatei)
+- [Tagesphase mit 24 Abschnitten](mockups/bilder/editor.webp) · [HTML](mockups/index.html#editor)
+- [Bauplan speichern?](mockups/bilder/bauentwurf.webp) · [HTML](mockups/index.html#bauentwurf)
+- [Schritte und Tests](mockups/bilder/schritte.webp) · [HTML](mockups/index.html#schritte)
+- [Tagesphase ausprobieren](mockups/bilder/maske.webp) · [HTML](mockups/index.html#maske)
+- [Weitere Eingaben](mockups/bilder/felder.webp) · [HTML](mockups/index.html#felder)
+- [Warum gerade dieser Abschnitt?](mockups/bilder/werkgrund.webp) · [HTML](mockups/index.html#werkgrund)
+- [Auswirkungen zeigen](mockups/bilder/folgen.webp) · [HTML](mockups/index.html#folgen)
+- [Wer soll wechseln?](mockups/bilder/umstellen.webp) · [HTML](mockups/index.html#umstellen)
+- [Was ändert sich für andere?](mockups/bilder/ketten.webp) · [HTML](mockups/index.html#ketten)
+
+</details>
+
+
+**Ziel.** Du kannst eine neue Antwort ausprobieren und erklären, was sich für die bisherigen Verträge ändern würde. Grundlage ist [Prisma 2.0, Kapitel 5](../lastenheft-prisma-2.0-werkzeugkasten.md). Die neue Art mit 24 Abschnitten ist ein Lehrbeispiel. Die freigegebene Tagesphase behält zwölf Abschnitte nach der Sonne.
+
+| Aufgabe | Handy und Tablet von oben nach unten | Desktop links | Desktop rechts |
+| --- | --- | --- | --- |
+| Werkzeuge | Suche · Datei wählen · Baupläne · Hilfen · Beispiele | Frage und Beispielantwort | Hilfe und Zahl der Verwendungen |
+| Editor | Bisheriger Vertrag bleibt · Eingänge · Regel · Tests · Entwurf | Wenn-dann-Schritte mit Erklärungen | Beispielantwort · selbst ausprobieren · Auswirkungen |
+| Automatische Eingabemaske | „Nur eine Probe“ · Beginn · Ende · Genauigkeit · Probezeit | Passende Felder mit Einheit und Grenzen | Antwort · nächster Wechsel · „Warum?“ |
+| Auswirkungen zeigen | Neu oder Wechsel · Jetzt · bisheriger Verlauf · wer nutzt das? | Eigene Auswahl und Unterschiede | Folgen bis zum letzten betroffenen Vertrag |
+| Warum? | Verwendete Zeiten · Regel · Ergebnis · nächste Änderung | Rechenweg in Sätzen | Genaue Fassungen von Vertrag, Bauplan und Werkzeug |
+
+„Ein Bauplan legt fest, wie Prisma eine Frage beantwortet.“ Eingänge, Fragen, Reihenfolge, Wiederholungen, freiwillige und abhängige Angaben, Rechenschritte, Ausgaben, Grenzen und Proben lassen sich einzeln prüfen. Eine Zahl hat Einheit und Bereich. Ja und Nein sind eigene Antworten. Zeit, Dauer, Datum und passende Quellen sind auswählbar. Ein eigenes Rechenverfahren bleibt ein benannter Schritt. Eine Änderung daneben lässt es unberührt. Unbekannte Eingaben blockieren die Übernahme mit Erklärung am Feld.
+
+**Abnahme.** Eine Testperson findet beide Arten von Tagesphase und kann sie unterscheiden. „Nur eine Probe“ bleibt bis zum Ergebnis sichtbar. 12:30 Uhr ergibt Abschnitt 13, 13:00 Uhr Abschnitt 14. Bei einer neuen Art steht „0 Verträge betroffen“. Beim Wechsel sind alle Folgen samt Lücken zu sehen. Keine Vorauswahl erteilt eine Freigabe. Ein fehlender Eingang führt zum Korrigieren oder zum Beispiel. Ein ungültiges Ende löscht den Beginn nicht.
+
+### 9.2 Zugänge und Notbremse
+
+[Abnahme je Ansicht](mockups/README.md#zugänge) · [Zugänge](mockups/bilder/zugaenge.webp) · [HTML](mockups/index.html#zugaenge)
+
+<details><summary>Weitere Bilder und Klickvorlagen</summary>
+
+- [Zugang „Werkstatt“](mockups/bilder/zugang.webp) · [HTML](mockups/index.html#zugang)
+- [Notbremse für „Werkstatt“](mockups/bilder/notbremse.webp) · [HTML](mockups/index.html#notbremse)
+- [Nur bereitstellen](mockups/bilder/bereit.webp) · [HTML](mockups/index.html#bereit)
+- [Zugang gesperrt](mockups/bilder/gesperrt-ki.webp) · [HTML](mockups/index.html#gesperrt-ki)
+- [Schlüssel erneuern?](mockups/bilder/erneuern.webp) · [HTML](mockups/index.html#erneuern)
+- [Neuen Schlüssel sichern](mockups/bilder/einmal.webp) · [HTML](mockups/index.html#einmal)
+- [Grenze für die KI](mockups/bilder/grenze.webp) · [HTML](mockups/index.html#grenze)
+
+</details>
+
+
+**Ziel.** Du kannst einem einzelnen Zugang sofort Grenzen setzen und erkennen, was mit laufenden Aufgaben passiert.
+
+| Handy und Tablet | Desktop links | Desktop rechts |
+| --- | --- | --- |
+| Zugang · Rechte · Notbremse · bisherige Änderungen | Name und Rolle · Nutzung der gemeinsamen Grenze | „Sofort sperren“ · „Nur bereitstellen“ · Folgen für laufende Aufträge |
+| Erneuern · Warnung · Bestätigung · einmalige Übergabe | Bisheriger Zugriff | Neuer Zugriff · „Gesichert und ausblenden“ |
+
+**Abnahme.** Sperren verweigert jeden weiteren Zugriff. „Nur bereitstellen“ erlaubt Vorbereiten und Prüfen. In beiden Fällen darf auch ein bereits laufender Auftrag nicht mehr selbst übernehmen. Beim Abschluss zählen die dann geltenden Rechte, der Schutz, die Empfänger und die freie Zahl an Wechseln. Geschehene Änderungen bleiben sichtbar und über den geprüften Weg rücknehmbar. Die KI kann ihre Rechte, die Notbremse und die Grenze nicht ändern. Nach dem Wechsel verliert der alte Schlüssel seine Wirkung. Weder Bilder noch Meldungen oder Verlauf enthalten Zugangsdaten.
+
 ## 10. Expertenbereich
+
+[Abnahme je Ansicht](mockups/README.md#expertenbereich) · [Expertenbereich](mockups/bilder/experten.webp) · [HTML](mockups/index.html#experten)
+
+<details><summary>Weitere Bilder und Klickvorlagen</summary>
+
+- [Vorlagen](mockups/bilder/vorlagen.webp) · [HTML](mockups/index.html#vorlagen)
+- [Öffnung](mockups/bilder/vorlage.webp) · [HTML](mockups/index.html#vorlage)
+- [Wie wechselt der Schlafzustand?](mockups/bilder/ablauf.webp) · [HTML](mockups/index.html#ablauf)
+- [Was gehört zusammen?](mockups/bilder/zusammenhang.webp) · [HTML](mockups/index.html#zusammenhang)
+- [Fehlersuche](mockups/bilder/diagnose.webp) · [HTML](mockups/index.html#diagnose)
+- [Was war damals bekannt?](mockups/bilder/nachweis.webp) · [HTML](mockups/index.html#nachweis)
+- [Weckplan neu starten?](mockups/bilder/eingriff.webp) · [HTML](mockups/index.html#eingriff)
+- [Wie viel Zeit bleibt?](mockups/bilder/wiederanlauf.webp) · [HTML](mockups/index.html#wiederanlauf)
+- [Protokoll](mockups/bilder/protokoll.webp) · [HTML](mockups/index.html#protokoll)
+- [Einträge übertragen](mockups/bilder/uebertragen.webp) · [HTML](mockups/index.html#uebertragen)
+- [Katalogpflege](mockups/bilder/katalogpflege.webp) · [HTML](mockups/index.html#katalogpflege)
+- [Eintrag entfernen?](mockups/bilder/bereinigen.webp) · [HTML](mockups/index.html#bereinigen)
+- [Bereich leeren?](mockups/bilder/leeren.webp) · [HTML](mockups/index.html#leeren)
+- [Betrieb](mockups/bilder/betrieb.webp) · [HTML](mockups/index.html#betrieb)
+- [Beim nächsten Start](mockups/bilder/neustart.webp) · [HTML](mockups/index.html#neustart)
+
+</details>
+
 
 **Ziel.** Du bekommst die ganze Erklärung und die selteneren Werkzeuge, ohne im Alltag danach suchen zu müssen. „Expertenbereich“ gibt keine zusätzlichen Rechte. Die Sprach- und Schutzregeln gelten weiter.
 
@@ -469,8 +837,14 @@ Alle Grundrisse sind Anforderungen. Die Nachweise entstehen erst an der gebauten
 | [#151](https://github.com/Levtos/prisma/issues/151) · F01–F23, K01–K07, L01–L06 | Vom Problem zur exakten Quelle, zur Regel und zurück gelangen. Gültige und ungültige Änderungen, lokale Rücknahme, Rollenwechsel im Katalog, ältere Stände, Schutzsperre, Tabwechsel und Wiederanlauf mit den Gegenbeispielen in §§ 3–10 prüfen. |
 | M9.2 und Ausfälle | Jahresvergleich, kürzeste Phase, Mitternacht, Schaltjahr, beide Zeitwechsel, fehlende Eingänge, Rückkehr und Standard nach § 7 prüfen. Ergebnisse an beiden Einstiegen nach § 11 vergleichen. |
 
-## 13. Offene Frage an Benni
+### 12.1 Bildfreigabe und Nachweis in #303
 
-**Was soll mit alten Suchwörtern wie „Auszeit“ passieren?** Bisher bedeutete ein Treffer nur „frei“. Soll das Wort bis zu deiner Zuordnung weiter einen freien Tag auslösen oder soll Prisma vor dem Wechsel einmalig fragen, zu welcher Tagesart es gehört?
+1. Benni prüft die [Bildliste](mockups/README.md) vor dem Bau. Die Bilder ergänzen die Grundrisse. Wo der Grundriss nur Stichwörter nennt, zeigt das freigegebene Bild den genauen sichtbaren Wortlaut und die Reihenfolge. Die fachlichen Bedingungen bleiben maßgeblich.
+2. Claude Code stellt jeder Zeile die gebaute Ansicht mit denselben Beispieldaten gegenüber. Jeweils 360, 768 und 1280 px prüfen, zusätzlich bei 1280 × 720 und in beiden Farbschemata. Festhalten, welche Fassung, Ansicht, Breite, Einstieg und Bedienfolge geprüft wurden. Pro Abweichung Bild und Grund oder Korrektur angeben.
+3. Ohne Farben vergleichen. Stehen Anlass, Frage und Antwort zuerst? Sind die sieben Reiter oben und keine zweite Modulwahl links? Bleibt am Handy der aktive Reiter sichtbar? Haben alle Wörter einschließlich Auswahl, Hilfen, Fehler und Dialoge verständliche deutsche Namen? Keine dekorative Figur. Eine unveränderte Altseite mit neuen Farben fällt durch.
+4. Über beide Einstiege dieselbe Aufgabe mit Tastatur und Berührung erledigen. „Zurück“, Abbruch, Schließen, Eingabefehler, Sperre und unterbrochene Bestätigung einschließen. Schmale Zeitabschnitte haben zusätzlich Pfeile und die vollständige Liste mit großen Zielen.
+5. Ohne Vorsagen die Ursache eines fehlenden Weckplans erklären, die Quelle korrigieren, eine Phase antippen, zwei Wecksignale zuordnen, die 24er-Probe vom echten Wechsel unterscheiden und einen Wechsel zurücknehmen. Wo eine zehnjährige Testperson raten muss, Text und Weg überarbeiten. Breitentests und Bilder allein belegen keine Verständlichkeit.
 
-Das betrifft nur eigene Wörter ohne eindeutige Zuordnung. Gespeicherte Einträge bleiben erhalten. Prisma darf daraus keine Abwesenheit erraten.
+## 13. Bisherige Kalenderwörter
+
+Die frühere Frage ist im [Design für Prisma 2.0](../design-prisma-2.0.md) geklärt. Ein bisher mehrdeutiges Wort wie „Auszeit“ bleibt bis zu deiner Zuordnung erhalten und bedeutet weiter nur „frei“. Prisma rät weder Urlaub noch Krankheit oder Abwesenheit. [Zuordnung ansehen](mockups/bilder/altwort.webp)
