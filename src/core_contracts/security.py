@@ -3,10 +3,15 @@
 import re
 import secrets
 from collections import OrderedDict
+from collections.abc import Mapping
+from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from .clock import Clock
+from .extension_actions import KEYS, live_fingerprints
 from .identity import write_private
+from .model import checksum
 
 
 class Tokens:
@@ -68,6 +73,22 @@ class Tokens:
             if secrets.compare_digest(candidate.encode(), token.encode()):
                 role = key
         return role
+
+
+def extension_actor(policy: Mapping[str, Any], header: str, now: datetime) -> str | None:
+    """The tool access behind a key: its name plus a stamp of exactly this key.
+
+    Only check values are stored. A locked access and an ended rotation match nothing.
+    """
+    if not header.startswith("Bearer ") or len(header) != 50:
+        return None
+    offered = checksum(header[7:])
+    actor = None
+    for name in KEYS:
+        for known in live_fingerprints(policy.get(name), now):
+            if secrets.compare_digest(known, offered):
+                actor = f"{name}:{checksum(known)}"
+    return actor
 
 
 class RateLimiter:
