@@ -1,0 +1,1318 @@
+{
+  "interface": 1,
+  "libraries": {
+    "python_dateutil": {
+      "name": "python-dateutil",
+      "version": "4.0.0",
+      "section": "9.1",
+      "purpose": "Datum, Abstand und Wiederholung",
+      "licence": "BSD-3",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "dateutil.relativedelta",
+        "dateutil.rrule"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "tzdata": {
+      "name": "tzdata",
+      "version": "2026.6",
+      "section": "9.1",
+      "purpose": "Ortszeiten und Zeitwechsel",
+      "licence": "Apache-2.0",
+      "planned": "A",
+      "condition": "identisch zur Kernuhr",
+      "decision": "admitted",
+      "modules": [
+        "importlib.resources",
+        "tzdata"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "holidays": {
+      "name": "holidays",
+      "version": "0.111",
+      "section": "9.1",
+      "purpose": "Regionale Feiertage berechnen",
+      "licence": "MIT",
+      "planned": "A",
+      "condition": "Kalenderquelle bleibt maßgeblich",
+      "decision": "admitted",
+      "modules": [
+        "holidays",
+        "holidays.countries"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "workalendar": {
+      "name": "workalendar",
+      "version": "17.0.0",
+      "section": "9.1",
+      "purpose": "Arbeitstage verschiedener Regionen",
+      "licence": "MIT",
+      "planned": "B",
+      "condition": "Kalenderdaten abgleichen",
+      "decision": "admitted",
+      "modules": [
+        "workalendar.europe"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ],
+      "note": "Lunar holidays rely on lunardate and are only correct from 1900 to 2099."
+    },
+    "convertdate": {
+      "name": "convertdate",
+      "version": "2.4.1",
+      "section": "9.1",
+      "purpose": "Kalenderarten umrechnen",
+      "licence": "MIT",
+      "planned": "B",
+      "condition": "benötigt PyMeeus",
+      "decision": "admitted",
+      "modules": [
+        "convertdate"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "lunardate": {
+      "name": "lunardate",
+      "version": "0.3.0",
+      "section": "9.1",
+      "purpose": "Chinesischer Mondkalender",
+      "licence": "GPL-3.0+",
+      "planned": "B",
+      "condition": "Jahresbereich prüfen",
+      "decision": "blocked",
+      "reason": "silent_wrong_values_outside_1900_2099",
+      "alternative": "Eigene Rechnung mit geprüftem Jahresbereich"
+    },
+    "isodate": {
+      "name": "isodate",
+      "version": "0.7.2",
+      "section": "9.1",
+      "purpose": "Zeitspannen im ISO-Format",
+      "licence": "BSD",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "isodate"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "icalendar": {
+      "name": "icalendar",
+      "version": "7.3.3",
+      "section": "9.1",
+      "purpose": "Gelieferte Kalenderdaten lesen",
+      "licence": "BSD-2",
+      "planned": "A",
+      "condition": "keine Terminabfrage",
+      "decision": "admitted",
+      "modules": [
+        "icalendar"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "recurring_ical_events": {
+      "name": "recurring-ical-events",
+      "version": "3.10.3",
+      "section": "9.1",
+      "purpose": "Wiederholungen in Zeitfenstern",
+      "licence": "LGPL-3.0+",
+      "planned": "A",
+      "condition": "Anzahl begrenzen",
+      "decision": "admitted",
+      "modules": [
+        "icalendar",
+        "recurring_ical_events"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "croniter": {
+      "name": "croniter",
+      "version": "8.0.0",
+      "section": "9.1",
+      "purpose": "Nächster Zeitpunkt nach Zeitmuster",
+      "licence": "MIT",
+      "planned": "A",
+      "condition": "Suchhorizont",
+      "decision": "admitted",
+      "modules": [
+        "croniter"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "astral": {
+      "name": "astral",
+      "version": "3.2",
+      "section": "9.2",
+      "purpose": "Sonnenstand und Dämmerung",
+      "licence": "Apache-2.0",
+      "planned": "A",
+      "condition": "Referenztage testen",
+      "decision": "admitted",
+      "modules": [
+        "astral",
+        "astral.sun"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "ephem": {
+      "name": "ephem",
+      "version": "4.2.1",
+      "section": "9.2",
+      "purpose": "Mond und Planetenpositionen",
+      "licence": "MIT",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "ephem"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "skyfield": {
+      "name": "skyfield",
+      "version": "1.55",
+      "section": "9.2",
+      "purpose": "Himmelspositionen aus Bahndaten",
+      "licence": "MIT",
+      "planned": "B",
+      "condition": "nur mit lokalen Datensätzen",
+      "decision": "admitted",
+      "modules": [
+        "skyfield.api"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "sgp4": {
+      "name": "sgp4",
+      "version": "2.27",
+      "section": "9.2",
+      "purpose": "Satellitenbahnen fortrechnen",
+      "licence": "MIT",
+      "planned": "A",
+      "condition": "Bahndaten als Eingang",
+      "decision": "admitted",
+      "modules": [
+        "sgp4.api"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "jplephem": {
+      "name": "jplephem",
+      "version": "2.24",
+      "section": "9.2",
+      "purpose": "Bahntabellen auswerten",
+      "licence": "MIT",
+      "planned": "B",
+      "condition": "Datenausschnitt mitliefern",
+      "decision": "admitted",
+      "modules": [
+        "jplephem.calendar",
+        "jplephem.spk",
+        "numpy"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "pymeeus": {
+      "name": "pymeeus",
+      "version": "0.5.12",
+      "section": "9.2",
+      "purpose": "Astronomische Kalenderrechnung",
+      "licence": "LGPL-3.0",
+      "planned": "B",
+      "condition": "eigener Bau",
+      "decision": "admitted",
+      "modules": [
+        "pymeeus.Epoch",
+        "pymeeus.Sun"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "suntime": {
+      "name": "suntime",
+      "version": "1.3.2",
+      "section": "9.2",
+      "purpose": "Einfacher Sonnenaufgang",
+      "licence": "LGPL-3.0",
+      "planned": "B",
+      "condition": "Polartag testen",
+      "decision": "admitted",
+      "modules": [
+        "suntime"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "astropy": {
+      "name": "astropy",
+      "version": "8.0.3",
+      "section": "9.2",
+      "purpose": "Zeit- und Koordinatensysteme",
+      "licence": "BSD-3",
+      "planned": "B",
+      "condition": "automatische Downloads aus",
+      "decision": "admitted",
+      "modules": [
+        "astropy",
+        "astropy.table",
+        "astropy.time",
+        "astropy.units",
+        "astropy.utils",
+        "astropy.utils.iers"
+      ],
+      "classes": [
+        "large"
+      ]
+    },
+    "pyerfa": {
+      "name": "pyerfa",
+      "version": "2.0.1.5",
+      "section": "9.2",
+      "purpose": "Astronomische Referenzsysteme",
+      "licence": "BSD-3",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "erfa"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "pyluach": {
+      "name": "pyluach",
+      "version": "2.3.0",
+      "section": "9.2",
+      "purpose": "Hebräischer Kalender",
+      "licence": "MIT",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "pyluach"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "numpy": {
+      "name": "numpy",
+      "version": "2.5.5",
+      "section": "9.3",
+      "purpose": "Felder und Vektoren",
+      "licence": "BSD-3 AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+      "planned": "A",
+      "condition": "ein Rechenthread",
+      "decision": "admitted",
+      "modules": [
+        "numpy",
+        "numpy.fft",
+        "numpy.linalg",
+        "numpy.random"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "scipy": {
+      "name": "scipy",
+      "version": "1.18.1",
+      "section": "9.3",
+      "purpose": "Filter, Kurven und Statistik",
+      "licence": "BSD",
+      "planned": "A",
+      "condition": "Teilmodule laden",
+      "decision": "admitted",
+      "modules": [
+        "numpy",
+        "scipy.interpolate",
+        "scipy.optimize",
+        "scipy.signal",
+        "scipy.stats"
+      ],
+      "classes": [
+        "large"
+      ]
+    },
+    "pandas": {
+      "name": "pandas",
+      "version": "3.1.2",
+      "section": "9.3",
+      "purpose": "Zeitreihen und Tabellen",
+      "licence": "BSD-3",
+      "planned": "A",
+      "condition": "Zeilen begrenzen",
+      "decision": "admitted",
+      "modules": [
+        "pandas"
+      ],
+      "classes": [
+        "large"
+      ]
+    },
+    "sympy": {
+      "name": "sympy",
+      "version": "1.14.0",
+      "section": "9.3",
+      "purpose": "Symbolische Formeln",
+      "licence": "BSD",
+      "planned": "B",
+      "condition": "nur feste Ausdrücke",
+      "decision": "admitted",
+      "modules": [
+        "sympy"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "mpmath": {
+      "name": "mpmath",
+      "version": "1.3.0",
+      "section": "9.3",
+      "purpose": "Hohe Rechengenauigkeit",
+      "licence": "BSD-3",
+      "planned": "A",
+      "condition": "Stellen begrenzen",
+      "note": "1.4.1 widerspricht sympy 1.14.0 (mpmath unter 1.4)",
+      "decision": "admitted",
+      "modules": [
+        "mpmath"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "statsmodels": {
+      "name": "statsmodels",
+      "version": "0.15.0",
+      "section": "9.3",
+      "purpose": "Trends und Regression",
+      "licence": "BSD-3",
+      "planned": "B",
+      "condition": "kleine Fenster",
+      "decision": "admitted",
+      "modules": [
+        "numpy",
+        "statsmodels.api"
+      ],
+      "classes": [
+        "large"
+      ]
+    },
+    "scikit_learn": {
+      "name": "scikit-learn",
+      "version": "1.10.0",
+      "section": "9.3",
+      "purpose": "Gruppieren und Ausreißer erkennen",
+      "licence": "BSD-3",
+      "planned": "B",
+      "condition": "keine Modelldateien",
+      "decision": "admitted",
+      "modules": [
+        "numpy",
+        "sklearn.cluster"
+      ],
+      "classes": [
+        "large"
+      ]
+    },
+    "sortedcontainers": {
+      "name": "sortedcontainers",
+      "version": "2.4.0",
+      "section": "9.3",
+      "purpose": "Sortierte Messreihen",
+      "licence": "Apache-2.0",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "sortedcontainers"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "uncertainties": {
+      "name": "uncertainties",
+      "version": "3.2.3",
+      "section": "9.3",
+      "purpose": "Fehlerfortpflanzung bei Messungen",
+      "licence": "BSD-3",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "uncertainties"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "networkx": {
+      "name": "networkx",
+      "version": "3.7",
+      "section": "9.3",
+      "purpose": "Wege und Zusammenhang von Gruppen",
+      "licence": "BSD-3",
+      "planned": "A",
+      "condition": "Knotengrenze",
+      "decision": "admitted",
+      "modules": [
+        "networkx"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "pywavelets": {
+      "name": "PyWavelets",
+      "version": "1.9.0",
+      "section": "9.4",
+      "purpose": "Störungen nach Zeitskala trennen",
+      "licence": "MIT AND BSD-3",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "numpy",
+        "pywt"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "filterpy": {
+      "name": "filterpy",
+      "version": "2.0.0",
+      "section": "9.4",
+      "purpose": "Messwerte mit Kalman-Filtern glätten",
+      "licence": "MIT",
+      "planned": "B",
+      "condition": "Zustand im Kern",
+      "decision": "admitted",
+      "modules": [
+        "filterpy.kalman",
+        "numpy"
+      ],
+      "classes": [
+        "large"
+      ]
+    },
+    "bottleneck": {
+      "name": "bottleneck",
+      "version": "1.6.0",
+      "section": "9.4",
+      "purpose": "Gleitende Minima und Mittelwerte",
+      "licence": "BSD-2",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "bottleneck",
+        "numpy"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "ruptures": {
+      "name": "ruptures",
+      "version": "1.1.10",
+      "section": "9.4",
+      "purpose": "Sprungstellen in Reihen",
+      "licence": "BSD-2",
+      "planned": "C",
+      "condition": "verlangt Python unter 3.14",
+      "decision": "incompatible",
+      "reason": "requires_python_below_3.14",
+      "alternative": "Gleitende Fenster aus numpy und scipy.signal"
+    },
+    "rapidfuzz": {
+      "name": "rapidfuzz",
+      "version": "4.0.1",
+      "section": "9.4",
+      "purpose": "Ähnliche Texte finden",
+      "licence": "MIT",
+      "planned": "A",
+      "condition": "kein Identitätsbeweis",
+      "decision": "admitted",
+      "modules": [
+        "rapidfuzz"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "colorspacious": {
+      "name": "colorspacious",
+      "version": "1.1.2",
+      "section": "9.4",
+      "purpose": "Farbwahrnehmung umrechnen",
+      "licence": "MIT",
+      "planned": "B",
+      "condition": "NumPy-Verträglichkeit",
+      "decision": "admitted",
+      "modules": [
+        "colorspacious",
+        "numpy"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "webcolors": {
+      "name": "webcolors",
+      "version": "25.10.0",
+      "section": "9.4",
+      "purpose": "Farbnamen und Farbwerte",
+      "licence": "BSD-3",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "webcolors"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "colour_science": {
+      "name": "colour-science",
+      "version": "0.4.7",
+      "section": "9.4",
+      "purpose": "Farbräume und Farbtemperatur",
+      "licence": "BSD-3",
+      "planned": "B",
+      "condition": "Teilmodule",
+      "decision": "admitted",
+      "modules": [
+        "colour",
+        "numpy"
+      ],
+      "classes": [
+        "large"
+      ]
+    },
+    "pillow": {
+      "name": "pillow",
+      "version": "13.0.0",
+      "section": "9.4",
+      "purpose": "Bildmerkmale aus kleinen Testdaten",
+      "licence": "MIT-CMU",
+      "planned": "B",
+      "condition": "Pixelgrenze",
+      "decision": "admitted",
+      "modules": [
+        "PIL",
+        "PIL.Image",
+        "PIL.JpegImagePlugin",
+        "PIL.PngImagePlugin"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "imageio": {
+      "name": "imageio",
+      "version": "2.38.2",
+      "section": "9.4",
+      "purpose": "Bildformate lesen",
+      "licence": "BSD-2",
+      "planned": "B",
+      "condition": "nur lokale Speicherpuffer",
+      "decision": "admitted",
+      "modules": [
+        "PIL.Image",
+        "PIL.JpegImagePlugin",
+        "PIL.PngImagePlugin",
+        "imageio.plugins.pillow",
+        "imageio.v3",
+        "numpy"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "pint": {
+      "name": "pint",
+      "version": "0.26.2",
+      "section": "9.5",
+      "purpose": "Einheiten prüfen und umrechnen",
+      "licence": "BSD-3",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "pint"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "babel": {
+      "name": "babel",
+      "version": "2.18.0",
+      "section": "9.5",
+      "purpose": "Ortsübliche Zahlen und Einheiten",
+      "licence": "BSD-3",
+      "planned": "A",
+      "condition": "feste Sprache",
+      "decision": "admitted",
+      "modules": [
+        "_zoneinfo",
+        "babel.numbers"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "geographiclib": {
+      "name": "geographiclib",
+      "version": "2.1",
+      "section": "9.5",
+      "purpose": "Entfernung auf der Erde",
+      "licence": "MIT",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "geographiclib.geodesic"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "geopy": {
+      "name": "geopy",
+      "version": "2.5.0",
+      "section": "9.5",
+      "purpose": "Geodätische Abstände",
+      "licence": "MIT",
+      "planned": "A",
+      "condition": "ausschließlich Distanz",
+      "decision": "admitted",
+      "modules": [
+        "geopy.distance"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "shapely": {
+      "name": "shapely",
+      "version": "2.2.0",
+      "section": "9.5",
+      "purpose": "Punkte in Flächen prüfen",
+      "licence": "BSD-3",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "shapely.geometry"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "pyproj": {
+      "name": "pyproj",
+      "version": "3.8.0",
+      "section": "9.5",
+      "purpose": "Koordinatensysteme wechseln",
+      "licence": "MIT",
+      "planned": "B",
+      "condition": "lokale Gitter",
+      "decision": "admitted",
+      "modules": [
+        "pyproj"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "haversine": {
+      "name": "haversine",
+      "version": "2.9.0",
+      "section": "9.5",
+      "purpose": "Luftlinie auf der Kugel",
+      "licence": "MIT",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "haversine"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "pycountry": {
+      "name": "pycountry",
+      "version": "26.2.16",
+      "section": "9.5",
+      "purpose": "Länder und Regionen",
+      "licence": "LGPL-2.1-only",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "pycountry"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "timezonefinder": {
+      "name": "timezonefinder",
+      "version": "8.2.5",
+      "section": "9.5",
+      "purpose": "Zeitzone zu Koordinaten",
+      "licence": "MIT",
+      "planned": "B",
+      "condition": "ARM-Bau und Datenlizenz prüfen",
+      "decision": "admitted",
+      "modules": [
+        "timezonefinder"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "psychrolib": {
+      "name": "psychrolib",
+      "version": "2.5.0",
+      "section": "9.6",
+      "purpose": "Feuchte und Taupunkt",
+      "licence": "MIT",
+      "planned": "B",
+      "condition": "Quellbau, Einheit fixieren",
+      "decision": "admitted",
+      "modules": [
+        "psychrolib"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "metpy": {
+      "name": "metpy",
+      "version": "1.7.1",
+      "section": "9.6",
+      "purpose": "Wettergrößen und Wind",
+      "licence": "BSD-3",
+      "planned": "B",
+      "condition": "nur Formeln",
+      "decision": "admitted",
+      "modules": [
+        "metpy.calc",
+        "metpy.units"
+      ],
+      "classes": [
+        "large"
+      ]
+    },
+    "pvlib": {
+      "name": "pvlib",
+      "version": "0.16.2",
+      "section": "9.6",
+      "purpose": "Sonnenstrahlung und Solarertrag",
+      "licence": "BSD-3",
+      "planned": "A",
+      "condition": "keine Wetterabfrage",
+      "decision": "admitted",
+      "modules": [
+        "pandas",
+        "pvlib"
+      ],
+      "classes": [
+        "large"
+      ]
+    },
+    "windpowerlib": {
+      "name": "windpowerlib",
+      "version": "0.2.2",
+      "section": "9.6",
+      "purpose": "Windleistung abschätzen",
+      "licence": "MIT",
+      "planned": "B",
+      "condition": "lokale Kennlinie",
+      "decision": "admitted",
+      "modules": [
+        "numpy",
+        "windpowerlib"
+      ],
+      "classes": [
+        "large"
+      ]
+    },
+    "pythermalcomfort": {
+      "name": "pythermalcomfort",
+      "version": "4.9.1",
+      "section": "9.6",
+      "purpose": "Wärmeempfinden abschätzen",
+      "licence": "MIT",
+      "planned": "B",
+      "condition": "Laufzeitübersetzung prüfen",
+      "decision": "admitted",
+      "modules": [
+        "numba",
+        "pythermalcomfort.models"
+      ],
+      "classes": [
+        "large"
+      ],
+      "note": "Runs as plain Python: numba generates machine code, which the lock forbids."
+    },
+    "psychrochart": {
+      "name": "psychrochart",
+      "version": "0.11.1",
+      "section": "9.6",
+      "purpose": "Feuchte-Luft-Diagramm",
+      "licence": "MIT",
+      "planned": "C",
+      "condition": "verlangt Python unter 3.14",
+      "decision": "incompatible",
+      "reason": "requires_python_below_3.14",
+      "alternative": "Stoffwerte aus psychrolib oder coolprop"
+    },
+    "rainflow": {
+      "name": "rainflow",
+      "version": "3.3.0",
+      "section": "9.6",
+      "purpose": "Lastwechsel zählen",
+      "licence": "MIT",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "rainflow"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "fluids": {
+      "name": "fluids",
+      "version": "1.3.1",
+      "section": "9.6",
+      "purpose": "Strömung und Druckverlust",
+      "licence": "MIT",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "fluids"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "coolprop": {
+      "name": "CoolProp",
+      "version": "8.1.0",
+      "section": "9.6",
+      "purpose": "Stoffwerte für Wärmeberechnung",
+      "licence": "MIT",
+      "planned": "B",
+      "condition": "Referenzpunkte",
+      "decision": "admitted",
+      "modules": [
+        "CoolProp.CoolProp"
+      ],
+      "classes": [
+        "large"
+      ]
+    },
+    "pyyaml": {
+      "name": "pyyaml",
+      "version": "6.0.5",
+      "section": "9.7",
+      "purpose": "Strukturierte Textdaten lesen",
+      "licence": "MIT",
+      "planned": "A",
+      "condition": "sicherer Teilumfang",
+      "decision": "admitted",
+      "modules": [
+        "yaml"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "ruamel_yaml": {
+      "name": "ruamel.yaml",
+      "version": "0.19.1",
+      "section": "9.7",
+      "purpose": "YAML mit Kommentaren",
+      "licence": "MIT",
+      "planned": "A",
+      "condition": "keine Objektkonstruktion",
+      "decision": "admitted",
+      "modules": [
+        "ruamel.yaml"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "orjson": {
+      "name": "orjson",
+      "version": "3.13.0",
+      "section": "9.7",
+      "purpose": "Begrenzte JSON-Daten verarbeiten",
+      "licence": "MPL-2.0 AND (Apache-2.0 OR MIT)",
+      "planned": "A",
+      "decision": "blocked",
+      "reason": "known_vulnerabilities_without_fix",
+      "alternative": "json aus der Standardbibliothek"
+    },
+    "msgpack": {
+      "name": "msgpack",
+      "version": "1.2.4",
+      "section": "9.7",
+      "purpose": "Kompakte Nachrichten lesen",
+      "licence": "Apache-2.0",
+      "planned": "A",
+      "condition": "keine Erweiterungshaken",
+      "decision": "admitted",
+      "modules": [
+        "msgpack"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "cbor2": {
+      "name": "cbor2",
+      "version": "6.3.0",
+      "section": "9.7",
+      "purpose": "Kompakte Sensordaten lesen",
+      "licence": "MIT",
+      "planned": "A",
+      "condition": "Typen begrenzen",
+      "decision": "admitted",
+      "modules": [
+        "cbor2"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "defusedxml": {
+      "name": "defusedxml",
+      "version": "0.7.1",
+      "section": "9.7",
+      "purpose": "XML defensiv lesen",
+      "licence": "PSF",
+      "planned": "A",
+      "condition": "Größenlimit bleibt",
+      "decision": "admitted",
+      "modules": [
+        "defusedxml"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "tomli_w": {
+      "name": "tomli-w",
+      "version": "1.2.0",
+      "section": "9.7",
+      "purpose": "Einstellungen als TOML ausgeben",
+      "licence": "MIT",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "tomli_w"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "jsonschema": {
+      "name": "jsonschema",
+      "version": "4.26.0",
+      "section": "9.7",
+      "purpose": "Eingabeformen prüfen",
+      "licence": "MIT",
+      "planned": "A",
+      "condition": "lokale Verweise",
+      "decision": "admitted",
+      "modules": [
+        "jsonschema"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "pydantic": {
+      "name": "pydantic",
+      "version": "2.14.4",
+      "section": "9.7",
+      "purpose": "Strukturierte Werte prüfen",
+      "licence": "MIT",
+      "planned": "A",
+      "condition": "native Abhängigkeit prüfen",
+      "decision": "admitted",
+      "modules": [
+        "pydantic"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "attrs": {
+      "name": "attrs",
+      "version": "26.1.0",
+      "section": "9.7",
+      "purpose": "Datenklassen und Prüfungen",
+      "licence": "MIT",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "attrs"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "jmespath": {
+      "name": "jmespath",
+      "version": "1.1.0",
+      "section": "9.8",
+      "purpose": "Felder in Daten auswählen",
+      "licence": "MIT",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "jmespath"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "jsonpointer": {
+      "name": "jsonpointer",
+      "version": "3.12",
+      "section": "9.8",
+      "purpose": "Ein Feld präzise adressieren",
+      "licence": "BSD-3",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "jsonpointer"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "jsonpatch": {
+      "name": "jsonpatch",
+      "version": "1.49",
+      "section": "9.8",
+      "purpose": "Geplante Änderungen beschreiben",
+      "licence": "BSD-3",
+      "planned": "A",
+      "condition": "zugelassene Pfade",
+      "decision": "admitted",
+      "modules": [
+        "jsonpatch"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "deepdiff": {
+      "name": "deepdiff",
+      "version": "9.3.0",
+      "section": "9.8",
+      "purpose": "Verschachtelte Werte vergleichen",
+      "licence": "MIT",
+      "planned": "A",
+      "condition": "Vergleich begrenzen",
+      "decision": "admitted",
+      "modules": [
+        "deepdiff"
+      ],
+      "classes": [
+        "large"
+      ]
+    },
+    "more_itertools": {
+      "name": "more-itertools",
+      "version": "11.2.1",
+      "section": "9.8",
+      "purpose": "Fenster und Folgen bilden",
+      "licence": "MIT",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "more_itertools"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "cachetools": {
+      "name": "cachetools",
+      "version": "8.0.5",
+      "section": "9.8",
+      "purpose": "Zwischenergebnisse im Aufruf",
+      "licence": "MIT",
+      "planned": "A",
+      "condition": "begrenzt und flüchtig",
+      "decision": "admitted",
+      "modules": [
+        "cachetools"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "intervaltree": {
+      "name": "intervaltree",
+      "version": "3.2.1",
+      "section": "9.8",
+      "purpose": "Überschneidende Termine suchen",
+      "licence": "Apache-2.0",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "intervaltree"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "python_slugify": {
+      "name": "python-slugify",
+      "version": "8.0.4",
+      "section": "9.8",
+      "purpose": "Lesbare Kurzformen bilden",
+      "licence": "MIT",
+      "planned": "B",
+      "condition": "Transliteration prüfen",
+      "decision": "admitted",
+      "modules": [
+        "slugify"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "packaging": {
+      "name": "packaging",
+      "version": "26.4",
+      "section": "9.8",
+      "purpose": "Paketversionen vergleichen",
+      "licence": "Apache-2.0 OR BSD-2",
+      "planned": "A",
+      "decision": "admitted",
+      "modules": [
+        "packaging.version"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    },
+    "referencing": {
+      "name": "referencing",
+      "version": "0.37.0",
+      "section": "9.8",
+      "purpose": "Lokale Schemaverweise auflösen",
+      "licence": "MIT",
+      "planned": "A",
+      "condition": "kein Nachladen",
+      "decision": "admitted",
+      "modules": [
+        "referencing",
+        "referencing.exceptions",
+        "referencing.jsonschema"
+      ],
+      "classes": [
+        "small",
+        "large"
+      ]
+    }
+  }
+}

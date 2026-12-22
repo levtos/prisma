@@ -6,7 +6,15 @@ export interface OperationSetting {
   integer: boolean; restart_required: boolean; pending_restart: boolean;
 }
 export interface OperationSettings { notice: string | null; settings: OperationSetting[] }
+/** Proven protection of the Python worker. Codes are translated under `isolation.*`. */
+export interface PythonWorkerState {
+  level: 'full' | 'basic' | 'locked'; reason: string; busy?: boolean;
+  profile: { landlock_abi?: number; seccomp?: boolean; cgroup?: boolean };
+  probes: Record<string, boolean>;
+  attempts: { level: string; reason: string; probe?: string }[];
+}
 export interface SystemState {
+  python_worker?: PythonWorkerState;
   isolation_probe?: {
     architecture: string | null; kernel: string | null; apparmor_enforced: boolean | null;
     landlock_abi: number | null; seccomp_mode: number | null; cgroup_writable: boolean | null;

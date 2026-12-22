@@ -20,6 +20,7 @@ from . import (  # noqa: F401
     service_jobs,
     validation,
 )
+from .adapters import python_worker  # noqa: F401
 from .extensions.catalog import (  # noqa: F401
     catalog_classes,
     catalog_cleanup,

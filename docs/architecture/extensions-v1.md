@@ -15,11 +15,11 @@ Der geschützte Verwaltungsabruf `GET /api/v1/system/state` liefert `isolation_p
 | cgroup_writable | Schreib- und Suchrecht am sichtbaren eigenen v2-Stamm, ohne Schreibversuch. Belegt keine Delegation |
 | landlock_abi | ABI aus einer Versionsabfrage im separaten, zeitbegrenzten Interpreter. 0 bedeutet nicht unterstützt |
 | seccomp_mode | Prozessmodus 0 aus, 1 strikt, 2 Filter. Ein bestehender Filter belegt keine eigenen Filterrechte |
-| python_enabled | In Paket 0 immer falsch |
+| python_enabled | Immer falsch. Die Selbstprüfung gibt nichts frei. Maßgeblich ist `python_worker.level` |
 
 Unbekannte Werte bleiben null. Ein verweigerter Systemaufruf darf die App nicht mitreißen. Daher läuft nur die ABI-Abfrage in einem isoliert gestarteten Standardinterpreter ohne geerbte Umgebung. Keine Namen von Sicherheitsprofilen, privaten Mount-Pfade oder Fehlertexte aus dem Betriebssystem ausgeben.
 
-**Folge für Paket 4.** Grundschutz testen. Bei möglicher Delegation zusätzlich Voll prüfen. Unbekannte Rechte separat nachweisen. Nur Gegenproben auf dem Ziel entscheiden über die höchste verwendbare Stufe. Fehlende Messung bedeutet keine Freigabe. Die Simulation in `tests/isolation/` ersetzt den Test auf HA nicht.
+**Freigabe.** Derselbe Abruf liefert seit Paket 4 `python_worker` mit Stufe, Grund, geprüften Mechanismen und dem Ergebnis jeder Gegenprobe. Nur diese Gegenproben auf dem Ziel entscheiden über die höchste verwendbare Stufe. Fehlende Messung bedeutet keine Freigabe. Aufbau, Stufen und Gründe beschreibt der [Python-Ausführer](python-worker.md). Die Prüfung in CI ersetzt den Blick in den Systemzustand auf deinem HA nicht.
 
 ## Austausch und Fehlergrenzen
 

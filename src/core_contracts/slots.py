@@ -7,7 +7,7 @@ identify the existing insertion points within a lifecycle method.
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from pydantic import BaseModel
 
@@ -82,3 +82,16 @@ ROUTES: list[Callable[..., None]] = []
 PORTABLE: dict[str, Callable[..., Any]] = {}
 VALIDATION: dict[str, Callable[..., Any]] = {}
 AUTHORING: dict[str, Callable[..., Any]] = {}
+
+
+class Executor(Protocol):
+    """Runs calculations outside this process. Only the wiring names a concrete one."""
+
+    async def status(self) -> dict[str, Any]: ...
+
+    async def verify(self) -> dict[str, Any]: ...
+
+    async def calculate(self, tool: Any, call: dict[str, Any], now: datetime) -> Any: ...
+
+
+EXECUTORS: dict[str, Executor] = {}

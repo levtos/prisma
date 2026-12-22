@@ -14,6 +14,7 @@ const settings: OperationSettings = { notice: null, settings: [
 const state: SystemState = {
   isolation_probe: { architecture: 'x86_64', kernel: null, apparmor_enforced: true,
     cgroup_writable: false, landlock_abi: 5, seccomp_mode: 2, python_enabled: false },
+  python_worker: { level: 'locked', reason: 'no_filter', profile: {}, probes: {}, attempts: [] },
   load: { state: 'normal', reasons: [], metrics: {} }, projection_paused: false, retry_notices: [],
   ready: true, publication_confirmed: true, publication_seq: 42, version: '1.0.0b25', persistence: 'available', ha: 'not_needed', bridge: 'not_needed', mqtt: 'disabled', traber_version: null,
   operations_notice: 'operations_invalid', startup_attempts: 2, startup: { total: 500 },
@@ -136,4 +137,32 @@ it('pauses and resumes projection with a visible warning and reports failed chan
 
 it('explains protection when an expensive request is rejected', () => {
   expect(describeError(new ApiError(503, 'load_protected', [], ''))).toBe('Prisma ist gerade stark ausgelastet. Versuche es gleich noch einmal.');
+});
+
+it.each([
+  ['basic', [{ level: 'full', reason: 'no_delegation' }, { level: 'basic', reason: 'proven' }], 'Grundschutz', /fehlt der Schreibzugriff auf cgroup v2/],
+  ['full', [{ level: 'full', reason: 'proven' }], 'Voll', /Alle sind gescheitert/],
+] as const)('shows the proven protection level %s with its probes', async (level, attempts, title, text) => {
+  const server = installFakeApi();
+  const worker = { level, reason: 'proven', busy: false, profile: { landlock_abi: 5, seccomp: true, cgroup: level === 'full' }, probes: { files: true, network: true }, attempts: [...attempts] };
+  server.routes.push({ match: /^system\/state$/, respond: () => reply(200, { ...state, python_worker: worker }) });
+  mount(<SystemStatePage />);
+  expect(await screen.findByText(title)).toBeInTheDocument();
+  expect(screen.getByText(text)).toBeInTheDocument();
+  expect(screen.getByText('Netzverbindung aufbauen')).toBeInTheDocument();
+  expect(screen.getAllByText('gestoppt')).toHaveLength(2);
+  expect(screen.queryByText(/Python ist gesperrt/)).not.toBeInTheDocument();
+});
+
+it('names the failed probe and keeps Python locked without an answer', async () => {
+  const server = installFakeApi();
+  let worker: SystemState['python_worker'] = { level: 'locked', reason: 'probe_failed', profile: {}, probes: { files: true, network: false }, attempts: [] };
+  server.routes.push({ match: /^system\/state$/, respond: () => reply(200, { ...state, python_worker: worker }) });
+  const first = mount(<SystemStatePage />);
+  expect(await screen.findByText('nicht gestoppt')).toBeInTheDocument();
+  expect(screen.getByText('Python ist gesperrt. Du kannst deine anderen Verträge weiter nutzen.')).toBeInTheDocument();
+  first.unmount();
+  worker = undefined;
+  mount(<SystemStatePage />);
+  expect(await screen.findByText('Python gesperrt')).toBeInTheDocument();
 });
