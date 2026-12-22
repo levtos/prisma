@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { StateCard } from '@/components/StateCard';
+import { ButtonLink } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { Notice, PageHeader, Spinner } from '@/components/ui/layout';
 import { DraftEditor, useEditorBase } from '@/features/authoring/DraftEditor';
@@ -70,8 +72,8 @@ export default function MailboxCalendar() {
     <PageHeader title={t('somnus.calendar')} description={t('somnus.mailbox')} actions={owner && <Button onClick={() => setEditing(true)}>{t('somnus.patterns')}</Button>} />
     {active.isPending ? <Spinner /> : active.error ? <Notice tone="bad">{describeError(active.error)}</Notice> :
       <div className="space-y-5">
+        {!sources.length && <StateCard title={t('ux.calendar.none')} text={t('ux.calendar.none.text')} note={t('ux.calendar.none.note')}><ButtonLink primary to="/sources/devices?add=calendar">{t('ux.calendar.add')}</ButtonLink></StateCard>}
         {!owner && <p>{t('somnus.none')}</p>}
-        {!sources.length && <p>{t('somnus.empty')}</p>}
         {sources.map(id => {
           const source = asArray(config?.sources).filter(isObject).find(s => s.source_id === id);
           return <article key={id}>

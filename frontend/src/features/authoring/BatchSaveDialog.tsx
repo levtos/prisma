@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { changeLines, type ChangeLine, type FieldChange } from '@/components/changeLines';
 import { Checkbox, Collapsible } from '@/components/ui/controls';
@@ -77,6 +77,8 @@ export function BatchSaveDialog({ edit, revision, title, extra = [], onClose, on
     }).catch(failure => { if (!controller.signal.aborted) failed(failure, false); });
     return () => controller.abort();
   }, [edit, revision]);
+  const open = useRef(true);
+  useEffect(() => { open.current = true; return () => { open.current = false; }; }, []);
   /** The save job recovers a lost answer by its own ID, so asking again never writes twice. */
   const save = async () => {
     if (!preview) return;
@@ -85,7 +87,8 @@ export function BatchSaveDialog({ edit, revision, title, extra = [], onClose, on
       await saveBatch(preview, requestId, confirmed, setPhase);
       await refreshRevisionViews(cache, 'both');
       confirmSaved();
-      onSaved();
+      // Whoever left for the jobs page in the meantime stays there.
+      if (open.current) onSaved();
     } catch (failure) { failed(failure, true); }
   };
   const next = 'config' in edit ? edit.config : null;
@@ -107,7 +110,7 @@ export function BatchSaveDialog({ edit, revision, title, extra = [], onClose, on
   const restarted = (preview?.diff.possibly_invalidated_contexts ?? []).filter(id => !added.has(id));
   const nothing = state === 'ready' && !!preview && !lines.length && !affected.length && !preview.catalog_entries && !preview.retention_shortening.length && !Object.values(preview.diff.objects).some(group => group.added.length + group.removed.length + group.changed.length);
   const locked = !!preview?.retention_shortening.length && !confirmed;
-  return <SaveFrame state={nothing ? 'same' : state === 'ready' && locked ? 'blocked' : state} title={title} lines={lines} since={started}
+  return <SaveFrame state={nothing ? 'same' : state === 'ready' && locked ? 'blocked' : state} title={title} lines={lines} since={started} job
     affected={affected.slice(0, 6).map(id => name('contract', id))} affectedCount={affected.length} note={error || undefined}
     onBack={onClose} onSave={() => void save()} onCompare={onRecheck} onCheck={() => void save()}>
     {state === 'saving' && <p role="status">{t(`work.savePhase.${phase}`)}</p>}

@@ -21,7 +21,7 @@ const OPEN: Record<string, string> = { true: 'open', false: 'closed' };
 export function valueText(typeId: string, name: string, field: FieldValue, schema?: FieldSchema, now?: number): string {
   if (typeId === 'opening_zone.facts' && ['any_open', 'any_tilted', 'all_closed'].includes(name)) return t(name === 'any_open' ? `ux.ask.opening.state.${OPEN[String(field.value)]}` : field.value ? 'ux.ask.yes' : 'ux.ask.no');
   if (typeId.startsWith('opening.') && name === 'value' && hasTranslation(`ux.ask.opening.state.${str(field.value)}`)) return t(`ux.ask.opening.state.${str(field.value)}`);
-  if (schema?.type === 'timestamp' && typeof field.value === 'string' && now !== undefined) return daysAgo(field.value, now) === 0 ? t('ux.contract.today', { time: clockOf(field.value) }) : sentence(whenLabel(field.value, now));
+  if (typeof field.value === 'string' && (schema?.type === 'timestamp' || /^\d{4}-\d\d-\d\dT/.test(field.value)) && now !== undefined) return daysAgo(field.value, now) === 0 ? t('ux.contract.today', { time: clockOf(field.value) }) : sentence(whenLabel(field.value, now));
   return sentence(contractFieldValue(typeId, name, field, schema));
 }
 
@@ -30,7 +30,8 @@ export function stretches(rows: HistoryItem[], gaps: HistoryItem[], detail: Pick
   const result: Stretch[] = [];
   for (const part of historyIntervals(points, until)) {
     if (part.end <= part.start && part.closed) continue;
-    const gap = !usable(part.point.field); const text = gap ? t('ux.history.gap') : valueText(detail.asked.typeId, name, part.point.field!, detail.fields[name], detail.now);
+    // A published "unknown" is an answer of its own; a gap is only where nothing was published.
+    const unknown = part.point.field?.status === 'unknown'; const gap = !unknown && !usable(part.point.field); const text = unknown ? t('ux.ask.unknown') : gap ? t('ux.history.gap') : valueText(detail.asked.typeId, name, part.point.field!, detail.fields[name], detail.now);
     const before = result.at(-1);
     if (before && before.gap === gap && before.text === text) { before.end = part.end; before.current = !part.closed; continue; }
     // A planned phase starts on the full minute the day bar names.

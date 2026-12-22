@@ -64,14 +64,14 @@ export function TodayBlock({ detail }: { detail: Detail }) {
   const recorded = useRecorded(detail.id, envelope, start, until);
   if (detail.fields[name]?.type === 'number' || detail.fields[name]?.type === 'timestamp') return null;
   const parts = stretches(recorded.rows, recorded.gaps, detail, name, start, now); const lit = (value: unknown) => opening ? value === true || value === 'open' : value === true;
-  const open = parts.filter(part => lit(part.value)).length; const changes = parts.filter((part, index) => !part.gap && index > 0).length;
+  const open = parts.filter(part => lit(part.value)).length; const changes = parts.filter((part, index) => !part.gap && part.value !== null && index > 0).length;
   const count = opening ? open : changes; const key = `ux.contract.day.${opening ? 'open' : 'changes'}${count > (opening ? 2 : 1) ? 'N' : count}`;
   const at = (moment: number) => `${Math.max(0, Math.min(100, (moment - start) / (now - start) * 100))}%`;
   const binary = opening || detail.fields[name]?.type === 'bool';
   return <Section title={t('ux.contract.day')}><Card>
     {recorded.pending ? <Spinner /> : recorded.failed ? <p>{t('ux.contract.day.failed')}</p> : <>
       {binary && <div><div role="img" aria-label={parts.map(part => `${clockOf(part.start)} ${part.text}`).join(', ')} className="relative h-[18px] overflow-hidden rounded bg-raised">
-        {parts.filter(part => part.gap || lit(part.value)).map(part => <span key={part.start} className={cn('absolute inset-y-0 min-w-[2px]', part.gap && 'ux-hatch')} style={{ left: at(part.start), width: `calc(${at(part.end)} - ${at(part.start)})`, background: part.gap ? undefined : opening ? OPEN_COLOR : 'var(--accent)' }} />)}
+        {parts.filter(part => part.gap || part.value === null || lit(part.value)).map(part => <span key={part.start} className={cn('absolute inset-y-0 min-w-[2px]', (part.gap || part.value === null) && 'ux-hatch')} style={{ left: at(part.start), width: `calc(${at(part.end)} - ${at(part.start)})`, background: part.gap || part.value === null ? undefined : opening ? OPEN_COLOR : 'var(--accent)' }} />)}
       </div><p className="ux-small mt-1.5 flex justify-between"><span>{t('ux.contract.day.start')}</span><span>{t('ux.contract.day.now')}</span></p></div>}
       <div><TextLink to={detailHref(detail.id, undefined, '?tab=history')}>{t('ux.contract.day.toHistory', { text: t(key, { count }) })}</TextLink></div>
     </>}
@@ -96,7 +96,7 @@ export function MembersBlock({ detail }: { detail: Detail }) {
 const SHOWN = 4;
 export function UserRow({ id, detail }: { id: string; detail: Detail }) {
   const item = detail.answers.find(row => row.id === id);
-  return item ? <Row icon={item.icon} title={item.title} sub={item.question ? item.name : undefined} value={item.answer} tone={item.unsure ? 'warn' : undefined} answer to={detailHref(id)} /> : null;
+  return item ? <Row icon={item.icon} title={item.title} sub={item.question ? item.name : undefined} value={detail.live ? item.answer : t('ux.loading')} tone={item.unsure ? 'warn' : undefined} answer to={detailHref(id)} /> : null;
 }
 export function UsersBlock({ detail }: { detail: Detail }) {
   const users = usersOf(detail.id, detail.config).filter(user => !user.via);

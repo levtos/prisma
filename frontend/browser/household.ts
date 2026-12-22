@@ -160,8 +160,8 @@ export async function openHousehold(page: Page, scenario: Scenario = {}) {
   await page.route('**/api/v1/**', async route => {
     const url = new URL(route.request().url()); const name = url.pathname.split('/api/v1/')[1]!; let body: Json | null = null;
     try { body = route.request().postDataJSON() as Json; } catch { /* no JSON body */ }
-    let data: unknown = scenario.api?.(name, body, url);
-    if (typeof data === 'number') { await route.fulfill({ status: data, contentType: 'application/json', body: JSON.stringify({ error: { code: 'unavailable', message: '' } }) }); return; }
+    let data: unknown = await scenario.api?.(name, body, url);
+    if (typeof data === 'number') { await route.fulfill({ status: data, contentType: 'application/json', body: JSON.stringify({ error: 'unavailable' }) }); return; }
     if (data === undefined) {
       const id = decodeURIComponent(name.split('/').at(-1)!);
       data = name === 'setup/status' ? { phase: 'completed', onboarding_complete: true, database_configured: true, installation_id: 'example' }

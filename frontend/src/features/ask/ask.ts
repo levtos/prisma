@@ -155,7 +155,7 @@ export function askContract(contract: JsonObject, context: AskContext): Asked {
     const fieldName = Object.entries(envelope.fields).find(([, item]) => item === field)?.[0] ?? 'value';
     answer = knownAnswer(contract, envelope, context) ?? sentence(contractFieldValue(contractTypeId(envelope), fieldName, field, context.fields?.[fieldName]));
   }
-  return { id, typeId, name, question, title: question ?? name, answer, known, unsure: enabled && !known && field?.status !== 'not_applicable', enabled, icon, category, room: context.room ?? '',
+  return { id, typeId, name, question, title: question ?? name, answer, known, unsure: enabled && !known && context.live !== null && field?.status !== 'not_applicable', enabled, icon, category, room: context.room ?? '',
     since: known && field?.since_at ? typeId === 'day.phase' ? wholeMinute(field.since_at) : field.since_at : null, group: ['presence', 'sleep_wake', 'time'].includes(category) || /^(presence|sleep|wake|day)\./.test(typeId) ? 'you' : 'home',
     needsYou: enabled && envelope?.contract_health === 'degraded' };
 }

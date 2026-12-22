@@ -19,7 +19,7 @@ export function SavedCard() {
   if (!saved) return null;
   return <Card role="status">
     <div className="flex items-center gap-3"><IconBox icon={CircleCheck} /><h2 className="ux-h2">{t('ux.save.done')}</h2></div>
-    <p>{t('ux.save.done.text')}</p>
-    <Actions><ButtonLink to="/changes/versions">{t('ux.save.done.state')}</ButtonLink><ButtonLink to="/settings/log">{t('ux.save.done.log')}</ButtonLink><TextButton onClick={dismissSaved}>{t('components.ui.dialog.schlie_en_b808f6')}</TextButton></Actions>
+    <p className="text-ok">{t('ux.save.done.text')}</p>
+    <Actions><ButtonLink primary to="/changes/versions">{t('ux.save.done.state')}</ButtonLink><ButtonLink to="/settings/log">{t('ux.save.done.log')}</ButtonLink><TextButton onClick={dismissSaved}>{t('components.ui.dialog.schlie_en_b808f6')}</TextButton></Actions>
   </Card>;
 }

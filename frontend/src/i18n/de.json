@@ -3880,7 +3880,6 @@
   "fields.absent_pattern": "Abwesend",
   "somnus.add": "Muster hinzufügen",
   "somnus.remove": "Entfernen",
-  "somnus.empty": "Du hast noch keinen Kalender verknüpft.",
   "somnus.info": "Ein Muster sucht im Namen eines ganztägigen Termins. Der Stern steht für beliebigen Text. Passt ein Muster, ist der Tag frei. Löschst du alle Muster, erkennt Prisma keine Urlaubs- oder Kranktage mehr aus deinem Kalender. Wochenende und Feiertage bleiben frei.",
   "somnus.custom": "Dein eigenes Muster bleibt erhalten. Du kannst *Krank* ergänzen.",
   "somnus.none": "Die Muster lassen sich mit einem aktiven Schlafablauf bearbeiten.",
@@ -5226,7 +5225,6 @@
   "ux.save.conflict.text": "„{name}“ hat sich inzwischen geändert – vergleiche beide Angaben.",
   "ux.save.conflict.compare": "Vergleichen",
   "ux.save.conflict.apply": "Übernehmen",
-  "ux.save.conflict.reason": "Vergleiche zuerst beide Angaben.",
   "ux.save.unclear": "Hat das Speichern geklappt?",
   "ux.save.unclear.sub": "Die Antwort fehlt – prüfe den Auftrag von {time} Uhr.",
   "ux.save.unclear.hero": "Noch ungeklärt",
@@ -5692,5 +5690,6 @@
   "ux.diff.equal.sub": "Beide Stände sind gleich.",
   "ux.diff.equal.other": "Andere Stände wählen",
   "ux.set.template.plain": "Vorlage ansehen",
-  "ux.name.allowed": "Erlaubt sind Buchstaben ohne ä, ö, ü und ß, Ziffern, Punkt, Unterstrich und Bindestrich. Beginne mit einem Buchstaben."
+  "ux.name.allowed": "Erlaubt sind Buchstaben ohne ä, ö, ü und ß, Ziffern, Punkt, Unterstrich und Bindestrich. Beginne mit einem Buchstaben.",
+  "ux.save.name": "Name"
 }

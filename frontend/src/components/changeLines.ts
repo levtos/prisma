@@ -16,7 +16,7 @@ export function changedFields(before: object, after: object): FieldChange[] {
 }
 
 /** A unit in brackets is not part of the name; the value carries it. */
-const labelOf = (field: string) => fieldLabel(field).replace(/\s*\([^)]*\)$/, '');
+const labelOf = (field: string) => field === 'display_name' ? t('ux.save.name') : fieldLabel(field).replace(/\s*\([^)]*\)$/, '');
 const missing = (value: unknown) => value === null || value === undefined || value === '';
 const FREE_TEXT = /(name|label|title|pattern|titles|description)$/;
 const DAYS = ['0', '1', '2', '3', '4', '5', '6'];
