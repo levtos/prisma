@@ -8,6 +8,8 @@ type Moment = string | number;
 const at = (value: Moment) => typeof value === 'number' ? value : Date.parse(value);
 export const localDay = (value: Moment): string => parts.format(at(value)).slice(0, 10);
 export const clockOf = (value: Moment): string => parts.format(at(value)).slice(-5);
+/** A planned moment on the full minute, as the day bar names it; measured moments keep their seconds. */
+export const wholeMinute = (value: string): string => { const moment = Date.parse(value); return Number.isFinite(moment) ? new Date(Math.round(moment / 60_000) * 60_000).toISOString() : value; };
 /** Whole local days between a moment and now; 0 is today, 1 yesterday, -1 tomorrow. */
 export const daysAgo = (value: Moment, now: number): number => Math.round((Date.parse(localDay(now)) - Date.parse(localDay(value))) / 86_400_000);
 

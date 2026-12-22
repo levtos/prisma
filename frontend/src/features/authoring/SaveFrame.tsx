@@ -44,9 +44,10 @@ export function SaveFrame({ state, title, sub, lines, affected = [], affectedCou
   return frame(title ?? t('ux.save.title'), sub, <>
     {state === 'checking' && <p role="status">{t('ux.save.checking')}</p>}
     <ChangeRows lines={lines} />
-    {state !== 'checking' && state !== 'blocked' && <p>{t('ux.save.applies')}</p>}
+    {!lines.length && children}
+    {lines.length > 0 && state !== 'checking' && state !== 'blocked' && <p>{t('ux.save.applies')}</p>}
     {affected.length > 0 && <p className="ux-small">{t(affectedCount > affected.length ? 'ux.save.affectedMore' : 'ux.save.affected', { names: affected.join(', '), count: affectedCount - affected.length })}</p>}
-    {children}
+    {lines.length > 0 && children}
     {note && <Notice tone="bad">{note}</Notice>}
     {state === 'saving' && since !== undefined && <StateCard live kind="wait" title={t('ux.save.waiting')} text={t('ux.save.waiting.text', { time: clockOf(since) })} note={t('ux.save.waiting.note')} />}
   </>, <>{back}<Button variant={danger ? 'danger' : 'primary'} disabled={state !== 'ready'} onClick={onSave}>{state === 'saving' ? t('ux.save.saving') : action ?? t('ux.save.now')}</Button></>);

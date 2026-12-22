@@ -9,6 +9,7 @@ import { deepEqual, isObject } from '@/lib/json';
 import { refreshRevisionViews, useActiveRevision } from '@/lib/queries';
 import { confirmSaved } from '@/lib/saved';
 import { uuid } from '@/lib/uuid';
+import { consumersOfContract } from './usage';
 import { asArray, str } from './model';
 import { nameOfObject, nameOfReference } from './names';
 import { previewObject, readObjectRow, saveObject, type ObjectPreview, type ObjectSaved, type PlannedObject } from './objectSave';
@@ -89,6 +90,8 @@ export function ObjectSaveDialog({ item: planned, title, action, message, extra 
       : [...changeLines(known, nameOfReference(config)), ...extra];
   const unchanged = state === 'ready' && operation === 'update' && !message && !lines.length && !preview?.changed_fields.length;
   const others = preview?.affected_contracts.filter(id => id !== item.id) ?? [];
+  // A message without differences already names the direct readers; only further ones are worth a second line.
+  const told = !!message && !given && others.length <= consumersOfContract(config, item.id).length;
   const collection = item.kind === 'dependency' ? 'dependencies' : `${item.kind}s`;
   const objects = asArray(config?.[collection]).filter(isObject);
   const issues = error instanceof ApiError ? error.issues.map(issue => {
@@ -97,7 +100,7 @@ export function ObjectSaveDialog({ item: planned, title, action, message, extra 
   }) : [];
   return <SaveFrame state={unchanged ? 'same' : state} action={action ?? (operation === 'delete' ? t('ux.save.delete', { name }) : undefined)} danger={operation === 'delete'} since={started} sub={title && !message ? undefined : operation === 'update' && !message ? name : undefined}
     title={title ?? (operation === 'create' ? t(`ux.save.create.${item.kind}`) : operation === 'delete' ? t('ux.save.delete', { name }) : undefined)}
-    lines={lines} affected={others.slice(0, SHOWN).map(id => nameOfObject(config, 'contract', id))} affectedCount={others.length}
+    lines={lines} affected={told ? [] : others.slice(0, SHOWN).map(id => nameOfObject(config, 'contract', id))} affectedCount={told ? 0 : others.length}
     note={note || (error != null && !issues.length ? describeError(error) : undefined)} onBack={onClose} onSave={() => void save()} onCompare={() => void compare()} onCheck={() => void check()}>
     {message && <p>{message}</p>}
     {operation === 'update' && !message && !lines.length && !!preview?.changed_fields.length && <p>{t('b38.objects.fields', { fields: preview.changed_fields.map(fieldLabel).join(', ') })}</p>}

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ButtonLink, Card, Pill, Row, Rows, Section, Stack, TextButton } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/layout';
-import { t } from '@/i18n';
+import { hasTranslation, t } from '@/i18n';
 import { historyPoints } from '../historyModel';
 import { useHistoryWindow } from '../historyWindow';
 import { MiniHistory } from '../MiniHistory';
@@ -52,13 +52,14 @@ export function HistoryView({ detail }: { detail: Detail }) {
 }
 
 /** Inside a sentence "Offen" becomes "offen"; names, times and nouns keep their capitals. */
-const soft = (text: string, detail: Detail) => /^(opening|sleep)/.test(detail.asked.typeId) && !/\d/.test(text) ? text.charAt(0).toLocaleLowerCase('de') + text.slice(1) : text;
+const soft = (text: string, detail: Detail) => /^opening/.test(detail.asked.typeId) && !/\d/.test(text) ? text.charAt(0).toLocaleLowerCase('de') + text.slice(1) : text;
 
 function Chosen({ part, before, detail }: { part: Stretch; before?: Stretch; detail: Detail }) {
   const causes = useCauses([part], detail); const cause = part.gap ? undefined : causeOf(part, causes, detail);
-  const time = momentLabel(part.start, detail.now);
-  return <Rows><Row title={part.gap ? t('ux.history.range', { from: time, to: momentLabel(part.end, detail.now) }) : t(part.current ? 'ux.history.now' : 'ux.history.then', { time, value: part.current ? soft(part.text, detail) : part.text })}
-    sub={part.gap ? t('ux.history.gapSub') : before ? cause ? t('ux.history.beforeCause', { value: soft(before.text, detail), cause: cause.name }) : `${t('ux.history.before', { value: soft(before.text, detail) })} · ${t('ux.history.noCause')}` : t('ux.history.firstSub')} to={cause?.to} /></Rows>;
+  const time = momentLabel(part.start, detail.now); const sleeping = hasTranslation(`ux.sleep.${String(part.value)}`) && detail.asked.typeId.startsWith('sleep.');
+  const was = before && (/^opening/.test(detail.asked.typeId) ? soft(before.text, detail) : `: ${before.text}`);
+  return <Rows><Row title={sleeping && part.current && !part.gap ? t('ux.history.then', { time, value: t(`ux.sleep.${String(part.value)}`) }) : part.gap ? t('ux.history.range', { from: time, to: momentLabel(part.end, detail.now) }) : t(part.current ? 'ux.history.now' : 'ux.history.then', { time, value: part.current ? soft(part.text, detail) : part.text })}
+    sub={part.gap ? t('ux.history.gapSub') : before ? cause ? t('ux.history.beforeCause', { value: was!, cause: cause.name }).replace(' :', ':') : `${t('ux.history.before', { value: was! }).replace(' :', ':')} · ${t('ux.history.noCause')}` : t('ux.history.firstSub')} to={cause?.to} /></Rows>;
 }
 
 /** The same history as a list of changes, for reading and for screen readers. */

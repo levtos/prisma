@@ -5,6 +5,7 @@ import { contractTitle } from '@/features/contracts/presentation';
 import { isObject, type Json, type JsonObject } from '@/lib/json';
 import type { BrowserConnectionEvent } from '@/lib/live';
 import type { HistoryItem } from '@/lib/types';
+import { wholeMinute } from '@/lib/when';
 import { eventText, overviewEvents } from './overviewModel';
 
 /** One thing that happened, in one sentence. */
@@ -31,7 +32,7 @@ export function changes(history: HistoryItem[], config: JsonObject | null | unde
   for (const row of [...history].sort((a, b) => Date.parse(str(a.published_at)) - Date.parse(str(b.published_at)))) {
     const id = str(row.contract_id); const contract = contracts.get(id); const field = asObject(asObject(row.fields).value);
     if (!contract || !usable(field)) continue;
-    const at = str(field.since_at) || str(row.published_at); const first = !before.has(id);
+    const moment = str(field.since_at) || str(row.published_at); const at = contract.type_id === 'day.phase' ? wholeMinute(moment) : moment; const first = !before.has(id);
     const fresh = first ? !!field.since_at && Math.abs(Date.parse(str(field.since_at)) - Date.parse(str(row.published_at))) < 60_000 : before.get(id) !== field.value;
     before.set(id, field.value);
     const text = fresh ? changeText(contract, field.value) : null;

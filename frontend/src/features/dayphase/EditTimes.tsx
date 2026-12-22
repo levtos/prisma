@@ -1,6 +1,7 @@
 import { useDeferredValue, useId, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { formatNumber, parseNumber, validateAll, type FieldErrors } from '@/components/field/model';
+import { StateCard } from '@/components/StateCard';
 import { Actions, BackLink, Card, Grid, PageHead, Pill, Section, Stack, TextButton } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/dialog';
@@ -67,7 +68,7 @@ export function EditTimes() {
   const head = <><BackLink to="/day-phase">{t('ux.day.card')}</BackLink><PageHead title={t('nav.editTimes')} sub={t('ux.edit.intro')} /></>;
   if (contract.loading || plan.isPending) return <>{head}<Card><Spinner /></Card></>;
   if (plan.error) return <>{head}<Notice tone="bad">{describeError(plan.error)}</Notice></>;
-  if (!plan.data?.available || !standard || !saved || !values) return <>{head}<Notice tone="warn">{t('dayphase.noSite')}</Notice></>;
+  if (!plan.data?.available || !standard || !saved || !values) return <>{head}<StateCard title={t('ux.edit.noTime')} text={t('ux.edit.noTime.text')} note={t('ux.edit.noTime.note', { why: t('dayphase.noSite') })} blocked={{ label: t('ux.save.locked.action'), reason: t('ux.edit.noTime.reason') }}><Button variant="primary" onClick={() => void plan.refetch()}>{t('ux.edit.noTime.again')}</Button></StateCard></>;
   const form = picked ?? seasonForm(plan.data.season ?? 0);
   const rows = Array.from({ length: 12 }, (_, index) => ({ index, name: weightName(form, index), ...phaseOf(form, index) }));
   const total = (daytime: boolean) => rows.filter(row => row.daytime === daytime).reduce((sum, row) => sum + Math.max(0, parseNumber(values[row.name]!) ?? 0), 0);

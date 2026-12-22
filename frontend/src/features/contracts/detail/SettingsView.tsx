@@ -17,7 +17,7 @@ import { useSave } from '@/features/authoring/useSave';
 import { CategorySelect, RoomField, useEditorial } from '@/features/editorial/Editorial';
 import { categoryKeys, roomKey, type Category, type EditorialRow, type Room } from '@/features/editorial/model';
 import { effectiveRule, ownRule } from '@/features/sources/freshness';
-import { t } from '@/i18n';
+import { hasTranslation, t } from '@/i18n';
 import { deepEqual, isObject, type JsonObject } from '@/lib/json';
 import { durationText } from '@/lib/duration';
 import type { Registry } from '@/lib/types';
@@ -63,14 +63,14 @@ export function withWaiting(config: Registry, waiting: Waiting, seconds: number)
 export function SettingsView({ detail, onMore, onExact }: { detail: Detail; onMore: () => void; onExact: () => void }) {
   const editorial = useEditorial(); const base = useEditorBase();
   const row = editorial.item({ kind: 'contract', id: detail.id }); const waiting = waitingOf(detail.id, base); const { type_id: type, type_version: version } = detail.contract;
-  const template = str(definitionOf(detail.config, detail.contract).display_name) || detail.entry?.displayName || str(type);
+  const template = str(definitionOf(detail.config, detail.contract).display_name) || detail.entry?.displayName || (hasTranslation(`fields.${str(type)}`) ? t(`fields.${str(type)}`) : '');
   return <Grid>
-    {!detail.entry && detail.types.length > 0 ? <StateCard title={t('ux.set.unknown.title')} text={t('ux.set.unknown.text')} note={t('ux.set.unknown.note')} blocked={{ label: t('ux.set.save'), reason: t('ux.set.unknown.reason') }}><ButtonLink to={definitionHref(str(type), Number(version))}>{t('ux.set.unknown.action')}</ButtonLink></StateCard>
+    {!detail.entry && detail.types.length > 0 ? <StateCard title={t('ux.set.unknown.title')} text={t('ux.set.unknown.text')} note={t('ux.set.unknown.note')} blocked={{ label: t('ux.set.save'), reason: t('ux.set.unknown.reason') }}><ButtonLink primary to={definitionHref(str(type), Number(version))}>{t('ux.set.unknown.action')}</ButtonLink></StateCard>
       : editorial.isPending ? <Card><Spinner /></Card> : <SettingsForm key={`${detail.id}:${row.editorial_version}`} detail={detail} base={base} row={row} waiting={waiting} />}
     <Section title={t('ux.set.whence')}><Stack><Rows>
       {waiting.kind === 'shared' ? <Row title={t('ux.set.shared')} sub={waiting.seconds ? t(waiting.count === 1 ? 'ux.set.shared.one' : 'ux.set.shared.sub', { span: durationText(waiting.seconds), count: waiting.count }) : t('ux.set.shared.none', { name: waiting.name })} to="/sources/freshness" /> : <Row title={t('ux.set.rules')} to="/sources/freshness" />}
-      <Row title={t('ux.set.template', { name: template })} sub={t('ux.set.template.sub', { version: String(version) })} to={definitionHref(str(type), Number(version))} />
-      <Row title={t('ux.set.links')} sub={t('ux.set.links.sub')} to={`/contracts/relations/graph?focus=${encodeURIComponent(detail.id)}`} />
+      <Row title={template ? t('ux.set.template', { name: template }) : t('ux.set.template.plain')} sub={t('ux.set.template.sub', { version: String(version) })} to={definitionHref(str(type), Number(version))} />
+      <Row title={t('ux.set.links')} sub={t('ux.set.links.sub')} to={`/contracts/relations/graph?node=${encodeURIComponent(`contract:${detail.id}`)}`} />
       <Row title={t('ux.set.exact')} sub={t('ux.set.exact.sub')} onClick={onExact} />
       <Row title={t('ux.contract.more')} onClick={onMore} />
     </Rows></Stack></Section>

@@ -33,7 +33,9 @@ export function stretches(rows: HistoryItem[], gaps: HistoryItem[], detail: Pick
     const gap = !usable(part.point.field); const text = gap ? t('ux.history.gap') : valueText(detail.asked.typeId, name, part.point.field!, detail.fields[name], detail.now);
     const before = result.at(-1);
     if (before && before.gap === gap && before.text === text) { before.end = part.end; before.current = !part.closed; continue; }
-    result.push({ start: part.start, end: part.end, text, value: part.point.field?.value ?? null, gap, evidence: part.point.field?.evidence ?? [], current: !part.closed, cut: !!part.point.sampleAt || part.start === since });
+    // A planned phase starts on the full minute the day bar names.
+    const start = detail.asked.typeId === 'day.phase' && !part.point.sampleAt ? Math.min(Math.round(part.start / 60_000) * 60_000, part.end) : part.start;
+    result.push({ start, end: part.end, text, value: part.point.field?.value ?? null, gap, evidence: part.point.field?.evidence ?? [], current: !part.closed, cut: !!part.point.sampleAt || part.start === since });
   }
   // Before the first record nothing is known; that is no gap in the recording.
   return result[0]?.gap && points[0]?.reason === 'no_recording' ? result.slice(1) : result;

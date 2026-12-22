@@ -50,7 +50,7 @@ function SwitchedOff({ detail }: { detail: Detail }) {
   const last = useQuery({ queryKey: ['last-answer', detail.id], queryFn: () => api<HistoryPage>(historyPath('contracts', { contract_id: detail.id, limit: 1 })), retry: false });
   const at = str(last.data?.items[0]?.published_at);
   return <StateCard title={t('ux.contract.off.title')} text={at ? t('ux.contract.off.last', { when: sinceText(at, detail.now).replace(/^dem/, 'dem') }) : last.isSuccess ? t('ux.contract.off.noLast') : t('ux.contract.off.note')} note={last.isSuccess ? t('ux.contract.off.note') : undefined}>
-    <ButtonLink to={detailHref(detail.id, undefined, '?tab=config')}>{t('ux.contract.off.action')}</ButtonLink>
+    <ButtonLink primary to={detailHref(detail.id, undefined, '?tab=config')}>{t('ux.contract.off.action')}</ButtonLink>
   </StateCard>;
 }
 

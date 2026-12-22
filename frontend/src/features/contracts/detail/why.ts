@@ -34,7 +34,7 @@ export function whySteps(detail: Detail): Step[] {
       const source = member.id === open[0]!.id ? detail.reporter : null; const at = member.field?.since_at;
       steps.push({ icon: Radio, title: sentence(t('ux.why.reports', { name: source ? theThing(source.name) : theThing(member.name), value: t(`ux.ask.opening.state.${member.value!}`).toLocaleLowerCase('de') })), sub: at ? t('ux.contract.at', { time: clockOf(at) }) : undefined, to: source?.href ?? detailHref(member.id) });
     }
-    if (!open.length && asked.known && members.every(member => member.value === 'closed')) steps.push({ icon: Radio, title: members.length === 1 ? t('ux.contract.allClosedOne') : t('ux.contract.allClosed', { count: members.length }) });
+    if (!open.length && asked.known && members.length && members.every(member => member.value === 'closed')) steps.push({ icon: Radio, title: members.length === 1 ? t('ux.contract.allClosedOne') : t('ux.contract.allClosed', { count: members.length }) });
     if (!open.length && !asked.known) for (const member of members.filter(row => !row.value)) steps.push({ icon: Radio, title: t('ux.contract.silent', { name: `„${member.name}“` }), to: detailHref(member.id) });
     steps.push({ icon: ListChecks, title: t(`ux.contract.rule.${zoneKind(detail)}`), sub: t('ux.contract.rule.sub'), to: rules });
   } else {

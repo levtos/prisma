@@ -27,4 +27,4 @@ export function theThing(name: string): string {
   const gender = /(kontakt|sensor|fühler|kalender|melder|schalter|fernseher|taster|messer|plan)$/.test(word) ? 'm' : /(telefon|handy|gerät|fenster|tablet|thermometer|tor)$/.test(word) ? 'n' : /(tür|klingel|kamera|lampe|uhr|steckdose|waage)$/.test(word) ? 'f' : null;
   return gender ? t(`ux.why.the.${gender}`, { name }) : t('ux.why.quoted', { name });
 }
-export const sentence = (text: string) => text.charAt(0).toLocaleUpperCase('de') + text.slice(1);
+export const sentence = (text: string) => /^\p{Ll}\p{Lu}/u.test(text) ? text : text.charAt(0).toLocaleUpperCase('de') + text.slice(1);

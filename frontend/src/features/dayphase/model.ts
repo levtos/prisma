@@ -46,8 +46,8 @@ export function numbers(values: Weights): Record<string, number> {
 }
 export const draftKey = (values: Weights) => JSON.stringify(Object.keys(values).sort().map(name => [name, parseNumber(values[name]!)]));
 
-/** Local day clock from an ISO string that already carries the Berlin offset. */
-export const clockOf = (iso: string) => iso.slice(11, 16);
+/** Local clock of a planned time, rounded to the full minute, so that one moment always reads the same. */
+export const clockOf = (iso: string) => { const minute = Number(iso.slice(11, 13)) * 60 + Number(iso.slice(14, 16)) + (Number(iso.slice(17, 19)) >= 30 ? 1 : 0); return wallClock(minute % 1440); };
 export const dateOf = (iso: string) => iso.slice(0, 10);
 /** "HH:MM" for minutes since midnight; more than one day or less than zero gets the matching hint. */
 export function wallClock(minutes: number): string {

@@ -10,7 +10,7 @@ import { identityEffects } from '@/features/authoring/identity';
 import { useEditorGuard } from '@/features/authoring/EditorGuard';
 import { t } from '@/i18n';
 import { api, ApiError } from '@/lib/api';
-import { ID_HINT, ID_LIMIT } from '@/lib/identifiers';
+import { ID_LIMIT } from '@/lib/identifiers';
 import { confirmSaved } from '@/lib/saved';
 import { uuid } from '@/lib/uuid';
 import { nameList } from './names';
@@ -43,7 +43,7 @@ export function IdentityPage({ detail }: { detail: Detail }) {
     <PageHead title={t('ux.name.title')} sub={t('ux.name.sub')} />
     <Grid>
       <Card>
-        <Field label={t('ux.name.field')} hint={ID_HINT} errors={(tried || next) && effects.problem ? [{ code: effects.problem, message: t(`identity.error.${effects.problem}`) }] : []}>{props => <Input {...props} maxLength={ID_LIMIT} value={next} autoCapitalize="none" spellCheck={false} onChange={event => setNext(event.target.value)} />}</Field>
+        <Field label={t('ux.name.field')} hint={t('ux.name.allowed')} errors={(tried || next) && effects.problem ? [{ code: effects.problem, message: t(`identity.error.${effects.problem}`) }] : []}>{props => <Input {...props} maxLength={ID_LIMIT} value={next} autoCapitalize="none" spellCheck={false} onChange={event => setNext(event.target.value)} />}</Field>
         <p className="ux-small">{t('ux.name.keep')}</p>
         {failed && !preview && <Notice tone="bad">{t('ux.name.failed')}</Notice>}
         <div className="ux-actions"><Button onClick={() => guard.requestClose()}>{t('ux.set.cancel')}</Button><Button variant="primary" disabled={busy || !current.data} onClick={() => void check()}>{t('ux.name.check')}</Button></div>

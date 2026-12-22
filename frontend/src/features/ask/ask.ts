@@ -4,7 +4,7 @@ import { asArray, asObject, str, type FieldSchema } from '@/features/authoring/m
 import { resolveRef } from '@/features/authoring/usage';
 import type { Category } from '@/features/editorial/model';
 import { phaseName } from '@/features/dayphase/names';
-import { clockOf, daysAgo, whenText } from '@/lib/when';
+import { clockOf, daysAgo, whenText, wholeMinute } from '@/lib/when';
 import { isObject, type JsonObject } from '@/lib/json';
 import type { Envelope, FieldValue, Registry } from '@/lib/types';
 import { contractTitle, contractFieldValue, contractTypeId } from '@/features/contracts/presentation';
@@ -26,6 +26,8 @@ export interface Asked {
   answer: string;
   /** False when there is no usable answer right now. */
   known: boolean;
+  /** Something is missing. "Does not apply right now" is an ordinary answer, not a problem. */
+  unsure: boolean;
   enabled: boolean;
   since: string | null;
   icon: LucideIcon;
@@ -151,10 +153,10 @@ export function askContract(contract: JsonObject, context: AskContext): Asked {
   else if (!known) answer = t('ux.ask.unknown');
   else {
     const fieldName = Object.entries(envelope.fields).find(([, item]) => item === field)?.[0] ?? 'value';
-    answer = knownAnswer(contract, envelope, context) ?? contractFieldValue(contractTypeId(envelope), fieldName, field, context.fields?.[fieldName]);
+    answer = knownAnswer(contract, envelope, context) ?? sentence(contractFieldValue(contractTypeId(envelope), fieldName, field, context.fields?.[fieldName]));
   }
-  return { id, typeId, name, question, title: question ?? name, answer, known, enabled, icon, category, room: context.room ?? '',
-    since: known ? field?.since_at ?? null : null, group: ['presence', 'sleep_wake', 'time'].includes(category) || /^(presence|sleep|wake|day)\./.test(typeId) ? 'you' : 'home',
+  return { id, typeId, name, question, title: question ?? name, answer, known, unsure: enabled && !known && field?.status !== 'not_applicable', enabled, icon, category, room: context.room ?? '',
+    since: known && field?.since_at ? typeId === 'day.phase' ? wholeMinute(field.since_at) : field.since_at : null, group: ['presence', 'sleep_wake', 'time'].includes(category) || /^(presence|sleep|wake|day)\./.test(typeId) ? 'you' : 'home',
     needsYou: enabled && envelope?.contract_health === 'degraded' };
 }
 

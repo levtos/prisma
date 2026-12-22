@@ -18,7 +18,7 @@ import { PHASE_IDS, clockOf, draftKey, draftStore, numbers, phaseOf, wallClock, 
 import { dayQuery, useYearReport } from './useDay';
 
 const dateLink = (date: string) => `/day-phase/date?date=${date}`;
-const localMinutes = (iso: string) => Number(iso.slice(11, 13)) * 60 + Number(iso.slice(14, 16));
+const localMinutes = (iso: string) => { const [hours, minutes] = clockOf(iso).split(':').map(Number); return hours! * 60 + minutes!; };
 const clockText = (minutes: number) => { const text = wallClock(minutes); return t('ux.time.clock', { time: text.slice(0, 5) }) + text.slice(5); };
 
 function MonthBars({ year, parameters }: { year: number; parameters: Record<string, number> }) {

@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import type { Plan, PlanPhase } from './model';
+import { clockOf, type Plan, type PlanPhase } from './model';
 
 /** Geometry and wording of the day bar. Pure functions, no React. */
 const DAY = 86_400_000;
@@ -36,7 +36,7 @@ export function sunMarks(plan: Plan): SunMark[] {
   return (['sunrise', 'sunset'] as const).flatMap(kind => {
     const iso = plan[kind];
     const at = typeof iso === 'string' ? placeOn(plan, Date.parse(iso)) : null;
-    return at === null ? [] : [{ kind, time: iso.slice(11, 16), at }];
+    return at === null ? [] : [{ kind, time: clockOf(iso), at }];
   });
 }
 

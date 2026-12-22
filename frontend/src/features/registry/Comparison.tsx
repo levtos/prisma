@@ -1,5 +1,7 @@
 import { Link } from 'react-router';
 import { Collapsible } from '@/components/ui/controls';
+import { Hero } from '@/components/ui/blocks';
+import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/layout';
 import { changedPaths } from '@/features/authoring/locate';
 import { t } from '@/i18n';
@@ -7,9 +9,9 @@ import type { JsonObject } from '@/lib/json';
 import { differences, losesAllContracts } from './differences';
 
 /** Comparison of two whole states: plain language first, the technical paths only on request. */
-export function Comparison({ before, after }: { before: JsonObject; after: JsonObject }) {
+export function Comparison({ before, after, onOther }: { before: JsonObject; after: JsonObject; onOther?: () => void }) {
   const paths = changedPaths(before, after);
-  if (paths.length === 0) return <Notice tone="info" title={t('diff.same')}>{t('diff.same.hint')}</Notice>;
+  if (paths.length === 0) return <div className="space-y-4"><Hero sub={t('ux.diff.equal.sub')}>{t('diff.same')}</Hero>{onOther && <Button onClick={onOther}>{t('ux.diff.equal.other')}</Button>}</div>;
   const rows = differences(before, after);
   return <div className="space-y-3">
     {losesAllContracts(before, after) && <Notice tone="warn">{t('diff.empty')}</Notice>}

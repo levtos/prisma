@@ -3,6 +3,7 @@ import { useMemo, type ReactNode } from 'react';
 import { Card, Hero, Row, Rows, Section, TextLink } from '@/components/ui/blocks';
 import { openMembers } from '@/features/ask/ask';
 import { openingNoun, placeInName, sentence } from '@/features/ask/words';
+import { Spinner } from '@/components/ui/layout';
 import { definitionHref } from '@/features/authoring/ObjectReadLinks';
 import { asArray, str } from '@/features/authoring/model';
 import { t } from '@/i18n';
@@ -26,10 +27,10 @@ export function AnswerBlock({ detail, children }: { detail: Detail; children?: R
   const since = asked.since ? many ? t('ux.contract.sinceSpan', { since: sinceClock(asked.since, now), span: spanOf(now - Date.parse(asked.since)) }) : t('ux.contract.sinceOnly', { since: sinceClock(asked.since, now) }) : '';
   const trust = stale ? 'old' : held ? 'held' : 'unsure';
   return <Card>
-    <Hero as="h2" sub={many || !measured ? since || undefined : <>{since} {t('ux.contract.checked', { when: whenText(measured, now) })}</>}><span className={cn(!asked.known && 'text-warn')}>{asked.answer}</span></Hero>
+    <Hero as="h2" sub={many || !measured ? since || undefined : [since, t('ux.contract.checked', { when: whenText(measured, now) })].filter(Boolean).join(' · ')}><span className={cn(asked.unsure && 'text-warn')}>{asked.answer}</span></Hero>
     {many && measured && <p className="ux-small">{[t('ux.contract.lastReport', { when: whenText(measured, now) }), validUntil && validUntil > now && t('ux.contract.validUntil', { time: clockOf(validUntil) })].filter(Boolean).join(' · ')}</p>}
     {sure ? many ? <span className="ux-badge self-start"><ShieldCheck size={18} strokeWidth={1.75} aria-hidden="true" />{t('ux.contract.trust')}</span> : <p className="text-ok">{t('ux.contract.valid')}</p>
-      : <span className="ux-badge ux-badge-warn self-start"><ShieldAlert size={18} strokeWidth={1.75} aria-hidden="true" />{t(`ux.contract.${trust}`)}</span>}
+      : (stale || held || asked.known || asked.unsure) && <span className="ux-badge ux-badge-warn self-start"><ShieldAlert size={18} strokeWidth={1.75} aria-hidden="true" />{t(`ux.contract.${trust}`)}</span>}
     {children}
   </Card>;
 }
@@ -68,7 +69,7 @@ export function TodayBlock({ detail }: { detail: Detail }) {
   const at = (moment: number) => `${Math.max(0, Math.min(100, (moment - start) / (now - start) * 100))}%`;
   const binary = opening || detail.fields[name]?.type === 'bool';
   return <Section title={t('ux.contract.day')}><Card>
-    {recorded.failed ? <p>{t('ux.contract.day.failed')}</p> : <>
+    {recorded.pending ? <Spinner /> : recorded.failed ? <p>{t('ux.contract.day.failed')}</p> : <>
       {binary && <div><div role="img" aria-label={parts.map(part => `${clockOf(part.start)} ${part.text}`).join(', ')} className="relative h-[18px] overflow-hidden rounded bg-raised">
         {parts.filter(part => part.gap || lit(part.value)).map(part => <span key={part.start} className={cn('absolute inset-y-0 min-w-[2px]', part.gap && 'ux-hatch')} style={{ left: at(part.start), width: `calc(${at(part.end)} - ${at(part.start)})`, background: part.gap ? undefined : opening ? OPEN_COLOR : 'var(--accent)' }} />)}
       </div><p className="ux-small mt-1.5 flex justify-between"><span>{t('ux.contract.day.start')}</span><span>{t('ux.contract.day.now')}</span></p></div>}
@@ -95,7 +96,7 @@ export function MembersBlock({ detail }: { detail: Detail }) {
 const SHOWN = 4;
 export function UserRow({ id, detail }: { id: string; detail: Detail }) {
   const item = detail.answers.find(row => row.id === id);
-  return item ? <Row icon={item.icon} title={item.title} sub={item.question ? item.name : undefined} value={item.answer} tone={item.enabled && !item.known ? 'warn' : undefined} answer to={detailHref(id)} /> : null;
+  return item ? <Row icon={item.icon} title={item.title} sub={item.question ? item.name : undefined} value={item.answer} tone={item.unsure ? 'warn' : undefined} answer to={detailHref(id)} /> : null;
 }
 export function UsersBlock({ detail }: { detail: Detail }) {
   const users = usersOf(detail.id, detail.config).filter(user => !user.via);

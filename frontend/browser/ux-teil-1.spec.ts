@@ -3,17 +3,19 @@ import { SIZES, noSideways, picture } from './acceptance';
 import { openHousehold } from './household';
 import { contractViews } from './views/contracts';
 import { dayViews } from './views/day';
+import { detailViews } from './views/detail';
 import { overviewViews } from './views/overview';
 import type { View } from './views/view';
+import { wakeViews } from './views/wake';
 
 /**
  * The views of UX part 1 (#322) against the approved pictures: every view opens
  * at 360, 768 and 1280 px with an invented household and never scrolls sideways.
  */
-const views: View[] = [...overviewViews, ...dayViews, ...contractViews];
+const views: View[] = [...overviewViews, ...dayViews, ...contractViews, ...detailViews, ...wakeViews];
 
 for (const mode of ['dark', 'light'] as const) for (const size of SIZES) test.describe(`${mode} ${size.width}px`, () => {
-  test.use({ viewport: size, colorScheme: mode });
+  test.use({ viewport: size, colorScheme: mode, locale: 'de-DE' });
   for (const view of views.filter(item => mode === 'dark' || item.light)) test(view.key, async ({ page }) => {
     await openHousehold(page, view.scenario);
     await page.goto(`/#${view.path}`);
