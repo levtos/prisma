@@ -45,6 +45,8 @@ steckt, steht nur in der Verknüpfung und lässt sich austauschen, ohne Policy-C
 
 ## 3. Oberfläche und Wörterbuch
 
+> **Prisma 2.0 · Entscheidung vom 19.12.2026.** Die folgenden Hinweise in Abschnitt 3 und 4 beschreiben den alten Stand. Für die neue Oberfläche gelten das [UX-Lastenheft](ux/lastenheft-prisma-ux.md) und nach Bennis Freigabe die [Bildvorlagen](ux/mockups/README.md). Verständlich für Kinder von sechs bis zehn Jahren, deutsche Du-Form, Logos ohne Maskottchen oder Einhörner. Nur die Personen an der Tagesleiste zeigen einen Zustand. Die Prisma-Bereiche stehen oben.
+
 - Leitbild: Ein Teenager ohne App-Erfahrung kann alles bedienen. Durchgehend Deutsch, Du-Form,
   kein Denglisch, alles ohne JSON und ohne KI bedienbar.
 - Seitenregel: Titel, ein Satz „Hier kannst du …“, genau ein Hauptknopf oben rechts.
