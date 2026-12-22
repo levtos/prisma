@@ -135,6 +135,8 @@ class Blueprint(Strict):
     attach: list[Attach] = Field(default_factory=list, max_length=16)
     # Sources of the exact tool versions. Prisma fills it, so a definition is complete.
     lock: dict[str, str] = Field(default_factory=dict, max_length=32)
+    # Set by Prisma when contracts move to other tool versions than the file names.
+    variant: str | None = Field(default=None, pattern=r"^[0-9a-f]{8}$")
 
 
 def used(spec: Blueprint) -> list[str]:

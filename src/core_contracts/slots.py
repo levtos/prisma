@@ -95,3 +95,6 @@ class Executor(Protocol):
 
 
 EXECUTORS: dict[str, Executor] = {}
+
+# Sources of reader reports: ``(state, contract_ids) -> list[rules.readers.Report]``.
+READERS: dict[str, Callable[..., Any]] = {}

@@ -26,7 +26,7 @@ def definition(program: Program) -> dm.DeclarativeDefinition:
     b = program.spec
     return dm.DeclarativeDefinition.model_validate(
         {
-            "type_id": "blueprint." + b.id,
+            "type_id": "blueprint." + b.id + ("." + b.variant if b.variant else ""),
             "type_version": b.version,
             "language_version": 8,
             "blueprint": canonical(b.model_dump(mode="json", by_alias=True, exclude_unset=True)),
