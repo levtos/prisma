@@ -1,0 +1,27 @@
+kind: tool
+category: pattern
+id: double_press
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Doppeldruck"
+  description: "Erkennt zwei Tastendrücke kurz hintereinander."
+  help: "Wähle die Tastenereignisse."
+  diagnosis: "Erkannte Doppeldrücke: {count}."
+  unavailable: "Prüfe, ob die Taste Ereignisse liefert."
+inputs:
+  event: {type: object, required: false, label: "Tastenereignis", help: "Kennung, Name und Zeitpunkt."}
+settings: {}
+outputs:
+  matched: {type: boolean, label: "Doppeldruck", help: "Ja, wenn gerade ein Doppeldruck erkannt wurde."}
+  count: {type: integer, minimum: 0, label: "Anzahl", help: "So oft wurde er bisher erkannt."}
+requires: {tool: 1}
+cost: small
+spec: {events: [press, press], within_s: 1}
+tests:
+  cases:
+    - {case: first, now: "2030-01-01T00:00:00Z", input: {event: {id: e1, name: press}}, expect: {status: valid, matched: false, count: 0, next_due: "2030-01-01T00:00:01Z"}}
+    - {case: second, after: first, now: "2030-01-01T00:00:00.500000Z", input: {event: {id: e2, name: press}}, expect: {status: valid, matched: true, count: 1}}
+    - {case: repeated, after: second, now: "2030-01-01T00:00:00.700000Z", input: {event: {id: e2, name: press}}, expect: {status: valid, matched: false, count: 1, path: duplicate}}
+    - {case: broken, input: {event: press}, expect: {status: unknown, reason: invalid_type}}

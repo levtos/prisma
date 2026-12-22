@@ -16,7 +16,7 @@ import asyncpg
 from aiohttp import web
 from pydantic import Field, SecretStr, StrictBool, ValidationError
 
-from . import wiring  # noqa: F401
+from . import tool_runs, wiring  # noqa: F401
 from .adapters.ha import BridgeAdapter
 from .adapters.mqtt import MQTTAdapter
 from .api import API
@@ -372,6 +372,7 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
 
     ticker = asyncio.create_task(scheduler(), name="scheduler")
     loop_meter = asyncio.create_task(runtime.measure_event_loop(), name="event_loop_meter")
+    tool_loop = asyncio.create_task(tool_runs.serve(runtime), name="extension_tools")
     stop_waiter = asyncio.create_task(stopped.wait())
     shutdown_file = data / "last_shutdown.json"
 
@@ -569,10 +570,10 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
         if work_task:
             work_task.cancel()
             await asyncio.gather(work_task, return_exceptions=True)
-        for background in (ticker, loop_meter, stop_waiter, initialization):
+        for background in (ticker, loop_meter, tool_loop, stop_waiter, initialization):
             background.cancel()
         await asyncio.gather(
-            ticker, loop_meter, stop_waiter, initialization, return_exceptions=True
+            ticker, loop_meter, tool_loop, stop_waiter, initialization, return_exceptions=True
         )
         try:
             async with asyncio.timeout(operations.shutdown_timeout_s):

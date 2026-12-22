@@ -1,0 +1,32 @@
+kind: tool
+category: migration
+id: hours_to_minutes
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Stunden in Minuten"
+  description: "Überführt beim Versionswechsel Stunden in Minuten."
+  help: "Nur die genannte Einstellung wird umgerechnet."
+  diagnosis: "Geändert: {changed}."
+  unavailable: "Die Version passt nicht zum Umzug."
+inputs:
+  settings: {type: object, label: "Einstellungen", help: "Die Einstellungen des Vertrags."}
+  version: {type: integer, label: "Version", help: "Die jetzige Version."}
+  previous: {type: object, required: false, label: "Alte Werte", help: "Für den Rückweg."}
+  revert: {type: boolean, required: false, label: "Zurück", help: "Ja stellt die alten Werte wieder her."}
+settings: {}
+outputs:
+  settings: {type: object, label: "Einstellungen", help: "Nach dem Umzug."}
+  version: {type: integer, label: "Version", help: "Nach dem Umzug."}
+  previous: {type: object, label: "Alte Werte", help: "Bleiben für den Rückweg."}
+  changed: {type: list, label: "Geändert", help: "Liste der geänderten Namen."}
+requires: {tool: 1}
+cost: small
+spec: {from_version: 1, to_version: 2, fields: [{name: wait_hours, to: wait_minutes, factor: 60}]}
+tests:
+  cases:
+    - {case: forward, input: {settings: {wait_hours: 2}, version: 1}, expect: {status: valid, settings: {wait_minutes: 120}, version: 2, previous: {wait_hours: 2}, changed: [wait_minutes]}}
+    - {case: again, input: {settings: {wait_minutes: 120}, version: 2}, expect: {status: valid, settings: {wait_minutes: 120}, version: 2, previous: {}, changed: [], path: already_moved}}
+    - {case: back, input: {settings: {wait_minutes: 120}, version: 2, previous: {wait_hours: 2}, revert: true}, expect: {status: valid, settings: {wait_hours: 2}, version: 1, previous: {}, changed: [wait_hours]}}
+    - {case: wrong, input: {settings: {wait_hours: 2}, version: 3}, expect: {status: unknown, reason: wrong_version}}

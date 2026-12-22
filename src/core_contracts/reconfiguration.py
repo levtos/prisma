@@ -266,6 +266,10 @@ def apply_context_effects(
             ):
                 # Keep only individually verifiable candidates until evaluation.
                 node["slot_candidates"] = discarded["slots"]
+                if memory := discarded.get("memory"):
+                    node["memory_candidates"] = {
+                        k: v for k, v in memory.items() if k in ("tools", "meaning", "watch")
+                    }
         elif storage == "temporal":
             for field in ("temporal", "restore_pending", "age_input", "age_value", "edge_active"):
                 node.pop(field, None)

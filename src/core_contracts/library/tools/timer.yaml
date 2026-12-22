@@ -1,0 +1,28 @@
+kind: tool
+category: timer
+id: min_duration
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Mindestdauer"
+  description: "Meldet erst Ja, wenn etwas lange genug anhält."
+  help: "Wähle einen Ja/Nein-Wert. Er muss fünf Minuten anhalten."
+  diagnosis: "Aktiv: {active}, seit {since}."
+  unavailable: "Ohne Messung zählt keine Dauer."
+inputs:
+  value: {type: boolean, label: "Zustand", help: "Wähle den Ja/Nein-Wert."}
+settings: {}
+outputs:
+  active: {type: boolean, label: "Aktiv", help: "Ja nach der Mindestdauer."}
+  since: {type: instant, label: "Seit", help: "Seit wann die Antwort gilt."}
+requires: {tool: 1}
+cost: small
+spec: {mode: min_duration, seconds: 300}
+tests:
+  cases:
+    - {case: start, now: "2030-01-01T00:00:00Z", input: {value: true}, expect: {status: valid, active: false, since: "2030-01-01T00:00:00Z", next_due: "2030-01-01T00:05:00Z", path: waiting}}
+    - {case: reached, after: start, now: "2030-01-01T00:05:00Z", input: {value: true}, expect: {status: valid, active: true, since: "2030-01-01T00:05:00Z"}}
+    - {case: interrupted, after: start, now: "2030-01-01T00:02:00Z", input: {value: false}, expect: {status: valid, active: false, since: "2030-01-01T00:00:00Z"}}
+    - {case: again, after: interrupted, now: "2030-01-01T00:04:00Z", input: {value: true}, expect: {status: valid, active: false, since: "2030-01-01T00:00:00Z", next_due: "2030-01-01T00:09:00Z"}}
+    - {case: gap, after: again, now: "2030-01-01T00:06:00Z", input: {value: null}, expect: {status: unknown, reason: input_unavailable}}

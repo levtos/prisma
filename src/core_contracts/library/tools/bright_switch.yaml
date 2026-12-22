@@ -1,0 +1,27 @@
+kind: tool
+category: timer
+id: bright_switch
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Hell-Schalter mit zwei Grenzen"
+  description: "Meldet hell erst über der oberen Grenze und erst darunter wieder dunkel."
+  help: "Zwei Grenzen verhindern Flackern in der Dämmerung."
+  diagnosis: "Hell: {active}, seit {since}."
+  unavailable: "Ohne Helligkeit gibt es keine Antwort."
+inputs:
+  value: {type: number, unit: "lx", label: "Helligkeit", help: "Wähle den Helligkeitssensor."}
+settings: {}
+outputs:
+  active: {type: boolean, label: "Hell", help: "Ja ab der oberen Grenze."}
+  since: {type: instant, label: "Seit", help: "Seit wann die Antwort gilt."}
+requires: {tool: 1}
+cost: small
+spec: {mode: hysteresis, on_above: 40, off_below: 20}
+tests:
+  cases:
+    - {case: bright, now: "2030-01-01T00:00:00Z", input: {value: 50}, expect: {status: valid, active: true, since: "2030-01-01T00:00:00Z"}}
+    - {case: in_between, after: bright, now: "2030-01-01T00:01:00Z", input: {value: 30}, expect: {status: valid, active: true, since: "2030-01-01T00:00:00Z"}}
+    - {case: dark, after: in_between, now: "2030-01-01T00:02:00Z", input: {value: 10}, expect: {status: valid, active: false, since: "2030-01-01T00:02:00Z"}}
+    - {case: missing, input: {value: null}, expect: {status: unknown, reason: input_unavailable}}

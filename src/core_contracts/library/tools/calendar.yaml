@@ -1,0 +1,49 @@
+kind: tool
+category: calendar
+id: occasions
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Anlässe"
+  description: "Nennt alle Anlässe des Tages, auch bewegliche Feste."
+  help: "Pflege feste Tage in der Liste. Ostern, Advent und Karneval rechnet Prisma."
+  diagnosis: "Heute gilt: {occasions}."
+  unavailable: "Ein benötigter Kalender fehlt."
+inputs:
+  calendars: {type: list, label: "Kalender", help: "Gelieferte Kalender mit Terminen. Darf leer sein."}
+  date: {type: text, required: false, label: "Datum", help: "Ohne Angabe gilt heute."}
+settings: {}
+outputs:
+  occasions: {type: text, label: "Anlässe", help: "Alle gleichzeitig geltenden Anlässe."}
+  count: {type: integer, minimum: 0, label: "Anzahl", help: "Wie viele Anlässe gelten."}
+  date: {type: text, label: "Tag", help: "Für welchen Tag gerechnet wurde."}
+requires: {tool: 1}
+cost: small
+spec:
+  fixed:
+    - {name: "Beispieltag", month: 4, day: 5}
+    - {name: "Karnevalsbeginn", month: 11, day: 11}
+    - {name: "Weihnachten", month: 12, day: 24}
+    - {name: "Weihnachten", month: 12, day: 25}
+    - {name: "Weihnachten", month: 12, day: 26}
+    - {name: "Silvester", month: 12, day: 31}
+  moving:
+    - {name: "Weiberfastnacht", anchor: easter, offset_days: -52}
+    - {name: "Rosenmontag", anchor: easter, offset_days: -48}
+    - {name: "Ostern", anchor: easter, offset_days: 0, days: 2}
+    - {name: "Advent 1", anchor: advent, offset_days: 0, days: 7}
+    - {name: "Advent 2", anchor: advent, offset_days: 7, days: 7}
+    - {name: "Advent 3", anchor: advent, offset_days: 14, days: 7}
+    - {name: "Advent 4", anchor: advent, offset_days: 21, days: 7}
+tests:
+  defaults: {calendars: []}
+  cases:
+    - {case: together, input: {date: "2026-04-05"}, expect: {status: valid, occasions: "Beispieltag, Ostern", count: 2, date: "2026-04-05"}}
+    - {case: early_easter, input: {date: "2008-03-23"}, expect: {status: valid, occasions: "Ostern", count: 1, date: "2008-03-23"}}
+    - {case: late_easter, input: {date: "2038-04-25"}, expect: {status: valid, occasions: "Ostern", count: 1, date: "2038-04-25"}}
+    - {case: carnival, input: {date: "2026-02-16"}, expect: {status: valid, occasions: "Rosenmontag", count: 1, date: "2026-02-16"}}
+    - {case: advent, input: {date: "2026-12-06"}, expect: {status: valid, occasions: "Advent 2", count: 1, date: "2026-12-06"}}
+    - {case: plain, input: {date: "2026-07-01"}, expect: {status: valid, occasions: "", count: 0, date: "2026-07-01"}}
+    - {case: today, now: "2026-12-31T12:00:00Z", expect: {status: valid, occasions: "Silvester", count: 1, date: "2026-12-31", next_due: "2026-12-31T23:00:00Z"}}
+    - {case: missing, input: {calendars: null}, expect: {status: unknown, reason: input_unavailable}}

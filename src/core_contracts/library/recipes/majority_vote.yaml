@@ -1,0 +1,34 @@
+kind: contract_blueprint
+id: majority_vote
+version: 1
+interface: 1
+origin: local
+text:
+  name: "Mehrheitsentscheid"
+  description: "Drei Melder entscheiden gemeinsam."
+  help: "Wähle drei Ja/Nein-Quellen."
+  diagnosis: "Die Mehrheit sagt {decision}."
+  unavailable: "Eine Quelle fehlt."
+inputs:
+  first: {type: boolean, required: true, quality: valid, label: "Erste Quelle", help: "Wähle die erste Quelle."}
+  second: {type: boolean, required: true, quality: valid, label: "Zweite Quelle", help: "Wähle die zweite Quelle."}
+  third: {type: boolean, required: true, quality: valid, label: "Dritte Quelle", help: "Wähle die dritte Quelle."}
+settings: {}
+outputs:
+  decision: {type: boolean, label: "Entscheid", help: "Der Wert der Mehrheit."}
+requires: {formula: 1, tool: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    decision: {use: majority_choice@1, take: value, with: {candidates: [first, second, third]}}
+  return: [decision]
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+tests:
+  defaults: {first: true, second: true, third: false}
+  cases:
+    - {case: mostly_yes, now: "2030-01-01T12:00:00Z", expect: {status: valid, decision: true}}
+    - {case: mostly_no, now: "2030-01-01T12:00:00Z", input: {second: false}, expect: {status: valid, decision: false}}
+    - {case: missing, now: "2030-01-01T12:00:00Z", input: {third: null}, expect: {status: unknown, reason: input_unavailable}}

@@ -1,0 +1,26 @@
+kind: tool
+category: selection
+id: majority_choice
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Mehrheitsentscheid"
+  description: "Nimmt den Wert, den die meisten Quellen melden."
+  help: "Wähle mindestens zwei Ja/Nein-Quellen."
+  diagnosis: "Die Mehrheit sagt {value}."
+  unavailable: "Es gibt zu wenige Werte oder Gleichstand."
+inputs:
+  candidates: {type: list, label: "Kandidaten", help: "Benannte Werte mit Güte."}
+settings: {}
+outputs:
+  value: {type: boolean, label: "Wert", help: "Der Mehrheitswert."}
+  source: {type: text, label: "Quelle", help: "Eine Quelle, die ihn meldet."}
+requires: {tool: 1}
+cost: small
+spec: {strategy: majority, minimum: 2}
+tests:
+  cases:
+    - {case: two_of_three, input: {candidates: [{id: a, value: true}, {id: b, value: false}, {id: c, value: true}]}, expect: {status: valid, value: true, source: a}}
+    - {case: all_no, input: {candidates: [{id: a, value: false}, {id: b, value: false}]}, expect: {status: valid, value: false, source: a}}
+    - {case: tie, input: {candidates: [{id: a, value: true}, {id: b, value: false}]}, expect: {status: unresolved, reason: tie}}

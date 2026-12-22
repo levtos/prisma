@@ -1,0 +1,29 @@
+kind: "contract_blueprint"
+id: "host_manual_input"
+version: 1
+interface: 1
+origin: "local"
+text:
+  "name": "Prüffall manual input"
+  "description": "Nutzt ein Werkzeug als Schritt."
+  "help": "Wähle die Quellen."
+  "diagnosis": "Ergebnis: {result}."
+  "unavailable": "Prüfe die Quellen."
+inputs:
+  "press_id": {"type": "integer", "required": true, "quality": "valid", "minimum": 0, "maximum": 1000000, "label": "Quelle", "help": "Wähle die passende Quelle."}
+  "pressed_at": {"type": "instant", "required": true, "quality": "valid", "label": "Quelle", "help": "Wähle die passende Quelle."}
+  "switched": {"type": "boolean", "required": true, "quality": "valid", "label": "Quelle", "help": "Wähle die passende Quelle."}
+settings: {}
+outputs:
+  "result": {"type": "boolean", "label": "Ergebnis", "help": "Hier siehst du das Ergebnis."}
+requires: {"formula": 1, "tool": 1}
+cost: "small"
+compute: {"missing": {"status": "unknown", "reason": "input_unavailable"}, "guards": [], "steps": {"result": {"use": "party_day@1", "take": "value", "with": {"entry": {"id": "press_id", "at": "pressed_at", "value": "switched"}}}}, "return": ["result"]}
+state: {}
+schedule: {"on": ["input_change", "settings_change", "start_up"]}
+tests:
+  defaults: {"press_id": 1, "pressed_at": "2030-01-01T11:00:00Z", "switched": true}
+  cases:
+    - {"case": "switched_on", "now": "2030-01-01T12:00:00Z", "expect": {"status": "valid", "result": true}}
+    - {"case": "switched_off", "now": "2030-01-01T12:00:00Z", "expect": {"status": "valid", "result": false}, "input": {"switched": false}}
+    - {"case": "expired", "now": "2030-01-02T03:00:00Z", "expect": {"status": "unknown", "reason": "expired"}}

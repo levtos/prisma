@@ -186,3 +186,33 @@ def run(node: Tree, values: dict[str, Any]) -> Any:
     if max(result.numerator.bit_length(), result.denominator.bit_length()) > 256:
         raise ValueError("numeric_limit")
     return result
+
+
+def ordered(dependencies: dict[str, set[str]], names: set[str]) -> list[str]:
+    """Dependency order of named steps. ``names`` grows by every resolved step."""
+    waiting = dict(dependencies)
+    result: list[str] = []
+    while waiting:
+        ready = sorted(key for key, needed in waiting.items() if needed <= names)
+        if not ready:
+            raise ValueError("cycle_or_unknown_name")
+        for key in ready:
+            del waiting[key]
+            names.add(key)
+            result.append(key)
+    return result
+
+
+def unit_of(tree: Tree, units: dict[str, str | None]) -> str | None:
+    """Unit of an expression. Adding or comparing different units is an error."""
+    if tree[0] == "ref":
+        return units.get(tree[1])
+    if tree[0] == "literal":
+        return None
+    args = [unit_of(child, units) for child in tree[1:]]
+    if len(set(args) - {None}) > 1 and tree[0] in _SAME_UNIT:
+        raise ValueError("unit_mismatch")
+    return args[0] if tree[0] in ("+", "-", "neg", "round", "floor") else None
+
+
+_SAME_UNIT = frozenset({"+", "-", "<", "<=", ">", ">=", "==", "!=", "select"})

@@ -1,0 +1,26 @@
+kind: tool
+category: lookup
+id: heating_curve
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Heizkennlinie"
+  description: "Liest die Vorlauftemperatur aus deinen Stützpunkten ab."
+  help: "Trage Außentemperatur und Vorlauf als Punkte ein."
+  diagnosis: "Der Vorlauf ist {y} °C."
+  unavailable: "Außerhalb der Punkte gibt es keinen Wert."
+inputs:
+  x: {type: number, unit: "°C", label: "Außentemperatur", help: "Wähle die Messung draußen."}
+settings: {}
+outputs:
+  y: {type: number, unit: "°C", label: "Vorlauf", help: "Der abgelesene Wert."}
+requires: {tool: 1}
+cost: small
+spec: {points: [[-10, 50], [0, 42], [15, 28]], match: linear}
+tests:
+  cases:
+    - {case: lower_edge, input: {x: -10}, expect: {status: valid, y: 50}}
+    - {case: upper_edge, input: {x: 15}, expect: {status: valid, y: 28}}
+    - {case: between, input: {x: 7.5}, expect: {status: valid, y: 35}}
+    - {case: beyond, input: {x: 20}, expect: {status: unknown, reason: outside_range}}

@@ -1,0 +1,27 @@
+kind: "contract_blueprint"
+id: "host_state_machine"
+version: 1
+interface: 1
+origin: "local"
+text:
+  "name": "Prüffall state machine"
+  "description": "Nutzt ein Werkzeug als Schritt."
+  "help": "Wähle die Quellen."
+  "diagnosis": "Ergebnis: {result}."
+  "unavailable": "Prüfe die Quellen."
+inputs:
+  "open": {"type": "boolean", "required": true, "quality": "valid", "label": "Quelle", "help": "Wähle die passende Quelle."}
+settings: {}
+outputs:
+  "result": {"type": "text", "label": "Ergebnis", "help": "Hier siehst du das Ergebnis."}
+requires: {"formula": 1, "tool": 1}
+cost: "small"
+compute: {"missing": {"status": "unknown", "reason": "input_unavailable"}, "guards": [], "steps": {"result": {"use": "open_door@1", "take": "state", "with": {"open": "open"}}}, "return": ["result"]}
+state: {}
+schedule: {"on": ["input_change", "settings_change", "start_up"]}
+tests:
+  defaults: {"open": false}
+  cases:
+    - {"case": "closed", "now": "2030-01-01T12:00:00Z", "expect": {"status": "valid", "result": "closed"}}
+    - {"case": "opens", "now": "2030-01-01T12:00:00Z", "expect": {"status": "valid", "result": "open"}, "input": {"open": true}}
+    - {"case": "missing", "now": "2030-01-01T12:00:00Z", "expect": {"status": "unknown", "reason": "input_unavailable"}, "input": {"open": null}}

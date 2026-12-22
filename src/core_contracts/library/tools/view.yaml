@@ -1,0 +1,30 @@
+kind: tool
+category: view
+id: open_problems
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Werte, die seit gestern fehlen"
+  description: "Speichert die Frage, wo seit einem Tag Werte fehlen."
+  help: "Hänge die Ansicht an deinen Vertrag."
+  diagnosis: "{total} Treffer, {hidden} verborgen."
+  unavailable: "Es gibt keine Zeilen zum Filtern."
+inputs:
+  rows: {type: list, label: "Zeilen", help: "Felder mit Status und Zeitpunkt."}
+  role: {type: text, required: false, label: "Rolle", help: "Nur Admins sehen geschützte Zeilen."}
+settings: {}
+outputs:
+  hits: {type: list, label: "Treffer", help: "Die gefundenen Felder."}
+  total: {type: integer, minimum: 0, label: "Anzahl", help: "Alle Treffer."}
+  truncated: {type: boolean, label: "Gekürzt", help: "Ja, wenn die Grenze erreicht ist."}
+  hidden: {type: integer, minimum: 0, label: "Verborgen", help: "Zeilen ohne dein Recht."}
+requires: {tool: 1}
+cost: small
+spec: {statuses: [unknown, unresolved], older_than_s: 86400, columns: [contract, field, status, since], limit: 50}
+tests:
+  cases:
+    - {case: hit, now: "2030-01-03T00:00:00Z", input: {rows: [{contract: a, field: x, status: unknown, since: "2030-01-01T00:00:00Z"}, {contract: b, field: x, status: valid, since: "2030-01-01T00:00:00Z"}]}, expect: {status: valid, hits: [{contract: a, field: x, status: unknown, since: "2030-01-01T00:00:00Z"}], total: 1, truncated: false, hidden: 0}}
+    - {case: fresh_gap, now: "2030-01-02T12:00:00Z", input: {rows: [{contract: a, field: x, status: unknown, since: "2030-01-02T00:00:00Z"}]}, expect: {status: valid, hits: [], total: 0, truncated: false, hidden: 0}}
+    - {case: restricted, now: "2030-01-03T00:00:00Z", input: {role: user, rows: [{contract: a, field: x, access: admin, status: unknown, since: "2030-01-01T00:00:00Z"}]}, expect: {status: valid, hits: [], total: 0, truncated: false, hidden: 1}}
+    - {case: missing, input: {rows: null}, expect: {status: unknown, reason: input_unavailable}}

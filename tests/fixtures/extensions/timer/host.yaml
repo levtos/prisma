@@ -1,0 +1,27 @@
+kind: "contract_blueprint"
+id: "host_timer"
+version: 1
+interface: 1
+origin: "local"
+text:
+  "name": "Prüffall timer"
+  "description": "Nutzt ein Werkzeug als Schritt."
+  "help": "Wähle die Quellen."
+  "diagnosis": "Ergebnis: {result}."
+  "unavailable": "Prüfe die Quellen."
+inputs:
+  "on": {"type": "boolean", "required": true, "quality": "valid", "label": "Quelle", "help": "Wähle die passende Quelle."}
+settings: {}
+outputs:
+  "result": {"type": "boolean", "label": "Ergebnis", "help": "Hier siehst du das Ergebnis."}
+requires: {"formula": 1, "tool": 1}
+cost: "small"
+compute: {"missing": {"status": "unknown", "reason": "input_unavailable"}, "guards": [], "steps": {"result": {"use": "min_duration@1", "take": "active", "with": {"value": "on"}}}, "return": ["result"]}
+state: {}
+schedule: {"on": ["input_change", "settings_change", "start_up"]}
+tests:
+  defaults: {"on": true}
+  cases:
+    - {"case": "start", "now": "2030-01-01T12:00:00Z", "expect": {"status": "valid", "result": false}}
+    - {"case": "reached", "now": "2030-01-01T13:00:00Z", "expect": {"status": "valid", "result": true}, "after": "start"}
+    - {"case": "missing", "now": "2030-01-01T12:00:00Z", "expect": {"status": "unknown", "reason": "input_unavailable"}, "input": {"on": null}}

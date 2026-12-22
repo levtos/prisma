@@ -64,7 +64,10 @@ jobs:
         with:
           python-version: '3.14.5'
       - name: Known vulnerabilities in the library set
-        run: uvx pip-audit==2.9.0 --strict --no-deps --disable-pip -r wuschel/libraries/amd64.lock
+        # Temporary, see #320: Pillow has no fixed release yet. Remove the ignore with the update.
+        run: >-
+          uvx pip-audit==2.9.0 --strict --no-deps --disable-pip -r wuschel/libraries/amd64.lock
+          --ignore-vuln GHSA-rr9w-vmjp-9cg9
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:

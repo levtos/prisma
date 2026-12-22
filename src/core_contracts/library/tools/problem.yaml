@@ -1,0 +1,28 @@
+kind: tool
+category: problem
+id: missing_report
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Fehlende Messung"
+  description: "Meldet, wenn ein Wert seit einem Tag fehlt."
+  help: "Hänge die Regel an eine Angabe deines Vertrags."
+  diagnosis: "Seit {since} fehlt der Wert."
+  unavailable: "Die Regel prüft nur, ob der Wert vorhanden ist."
+inputs:
+  present: {type: boolean, required: false, label: "Vorhanden", help: "Prisma setzt das selbst."}
+settings: {}
+outputs:
+  open: {type: boolean, label: "Befund offen", help: "Ja, solange der Wert fehlt."}
+  since: {type: instant, label: "Seit", help: "Beginn der Lücke."}
+  event: {type: text, label: "Ereignis", help: "opened, closed oder none."}
+requires: {tool: 1}
+cost: small
+spec: {after_s: 86400, code: value_missing}
+tests:
+  cases:
+    - {case: gap, now: "2030-01-01T00:00:00Z", expect: {status: valid, open: false, since: "2030-01-01T00:00:00Z", event: none, next_due: "2030-01-02T00:00:00Z"}}
+    - {case: reported, after: gap, now: "2030-01-02T00:00:00Z", expect: {status: valid, reason: value_missing, open: true, since: "2030-01-01T00:00:00Z", event: opened}}
+    - {case: restart, after: reported, now: "2030-01-02T01:00:00Z", expect: {status: valid, reason: value_missing, open: true, since: "2030-01-01T00:00:00Z", event: none}}
+    - {case: back, after: restart, now: "2030-01-02T02:00:00Z", input: {present: true}, expect: {status: valid, open: false, since: null, event: closed}}

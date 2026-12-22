@@ -1,0 +1,28 @@
+kind: "contract_blueprint"
+id: "host_calculation"
+version: 1
+interface: 1
+origin: "local"
+text:
+  "name": "Prüffall calculation"
+  "description": "Nutzt ein Werkzeug als Schritt."
+  "help": "Wähle die Quellen."
+  "diagnosis": "Ergebnis: {result}."
+  "unavailable": "Prüfe die Quellen."
+inputs:
+  "temperature": {"type": "number", "required": true, "quality": "valid", "unit": "°C", "minimum": -40, "maximum": 60, "label": "Quelle", "help": "Wähle die passende Quelle."}
+  "humidity": {"type": "number", "required": true, "quality": "valid", "unit": "%", "minimum": 0, "maximum": 100, "label": "Quelle", "help": "Wähle die passende Quelle."}
+settings: {}
+outputs:
+  "result": {"type": "number", "unit": "°C", "minimum": -80, "maximum": 80, "label": "Ergebnis", "help": "Hier siehst du das Ergebnis."}
+requires: {"formula": 1, "tool": 1}
+cost: "small"
+compute: {"missing": {"status": "unknown", "reason": "input_unavailable"}, "guards": [], "steps": {"result": {"use": "dew_point@1", "take": "dew_point", "with": {"temperature": "temperature", "humidity": "humidity"}}}, "return": ["result"]}
+state: {}
+schedule: {"on": ["input_change", "settings_change", "start_up"]}
+tests:
+  defaults: {"temperature": 20, "humidity": 60}
+  cases:
+    - {"case": "mild", "now": "2030-01-01T12:00:00Z", "expect": {"status": "valid", "result": 12}}
+    - {"case": "saturated", "now": "2030-01-01T12:00:00Z", "expect": {"status": "valid", "result": 20}, "input": {"humidity": 100}}
+    - {"case": "missing", "now": "2030-01-01T12:00:00Z", "expect": {"status": "unknown", "reason": "input_unavailable"}, "input": {"humidity": null}}

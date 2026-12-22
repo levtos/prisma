@@ -1,0 +1,37 @@
+kind: tool
+category: state_machine
+id: open_door
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Offene Tür"
+  description: "Unterscheidet zu, offen und zu lange offen."
+  help: "Wähle den Türkontakt. Nach fünf Minuten gilt die Tür als zu lange offen."
+  diagnosis: "Die Tür ist {state}."
+  unavailable: "Ohne Türkontakt gibt es keine Antwort."
+inputs:
+  open: {type: boolean, label: "Offen", help: "Wähle den Türkontakt."}
+  reset: {type: boolean, required: false, label: "Zurücksetzen", help: "Ja beginnt von vorn."}
+settings: {}
+outputs:
+  state: {type: text, label: "Zustand", help: "closed, open oder left_open."}
+  cause: {type: text, label: "Grund", help: "Was den Zustand ausgelöst hat."}
+  changed_at: {type: instant, label: "Seit", help: "Wann er begann."}
+requires: {tool: 1}
+cost: small
+spec:
+  states: [closed, open, left_open]
+  initial: closed
+  moves:
+    - {from: closed, to: open, when: "open", cause: opened}
+    - {from: open, to: closed, when: "not open", cause: closed}
+    - {from: open, to: left_open, when: "true", cause: overdue, after_s: 300}
+    - {from: left_open, to: closed, when: "not open", cause: closed}
+tests:
+  cases:
+    - {case: opens, now: "2030-01-01T00:00:00Z", input: {open: true}, expect: {status: valid, state: open, cause: opened, changed_at: "2030-01-01T00:00:00Z", next_due: "2030-01-01T00:05:00Z"}}
+    - {case: overdue, after: opens, now: "2030-01-01T00:05:00Z", input: {open: true}, expect: {status: valid, state: left_open, cause: overdue, changed_at: "2030-01-01T00:05:00Z"}}
+    - {case: closes_at_deadline, after: opens, now: "2030-01-01T00:05:00Z", input: {open: false}, expect: {status: valid, state: closed, cause: closed, changed_at: "2030-01-01T00:05:00Z"}}
+    - {case: reset, after: overdue, now: "2030-01-01T00:06:00Z", input: {open: true, reset: true}, expect: {status: valid, state: closed, cause: reset, changed_at: "2030-01-01T00:06:00Z"}}
+    - {case: missing, after: opens, now: "2030-01-01T00:07:00Z", input: {open: null}, expect: {status: unknown, reason: input_unavailable}}

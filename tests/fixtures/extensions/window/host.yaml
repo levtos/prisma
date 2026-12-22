@@ -1,0 +1,27 @@
+kind: "contract_blueprint"
+id: "host_window"
+version: 1
+interface: 1
+origin: "local"
+text:
+  "name": "Prüffall window"
+  "description": "Nutzt ein Werkzeug als Schritt."
+  "help": "Wähle die Quellen."
+  "diagnosis": "Ergebnis: {result}."
+  "unavailable": "Prüfe die Quellen."
+inputs:
+  "reading": {"type": "number", "required": false, "quality": "valid", "minimum": -100, "maximum": 100, "label": "Quelle", "help": "Wähle die passende Quelle."}
+settings: {}
+outputs:
+  "result": {"type": "number", "minimum": -100, "maximum": 100, "label": "Ergebnis", "help": "Hier siehst du das Ergebnis."}
+requires: {"formula": 1, "tool": 1}
+cost: "small"
+compute: {"missing": {"status": "unknown", "reason": "input_unavailable"}, "guards": [], "steps": {"result": {"use": "mean_window@1", "take": "result", "with": {"value": "reading"}}}, "return": ["result"]}
+state: {}
+schedule: {"on": ["input_change", "settings_change", "start_up"]}
+tests:
+  defaults: {"reading": 20}
+  cases:
+    - {"case": "first", "now": "2030-01-01T12:00:00Z", "expect": {"status": "unknown", "reason": "low_coverage"}}
+    - {"case": "half", "now": "2030-01-01T12:05:00Z", "expect": {"status": "valid", "result": 20}, "input": {"reading": 22}, "after": "first"}
+    - {"case": "full", "now": "2030-01-01T12:10:00Z", "expect": {"status": "valid", "result": 21}, "input": {"reading": 24}, "after": "half"}

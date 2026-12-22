@@ -1,0 +1,28 @@
+kind: tool
+category: plausibility
+id: jump_check
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Sprungprüfung"
+  description: "Markiert plötzliche Sprünge einer Messung."
+  help: "Lege fest, ab welchem Sprung ein Wert verdächtig oder unbrauchbar ist."
+  diagnosis: "Der Wert {value} hat die Güte {quality}."
+  unavailable: "Der Sprung ist zu groß oder es fehlt eine Messung."
+inputs:
+  value: {type: number, unit: "°C", label: "Messwert", help: "Wähle die Messung."}
+  quality: {type: text, required: false, label: "Bisherige Güte", help: "Die Prüfung kann die Güte nur senken."}
+settings: {}
+outputs:
+  value: {type: number, unit: "°C", label: "Messwert", help: "Der geprüfte Wert."}
+  quality: {type: text, label: "Güte", help: "healthy oder suspect."}
+requires: {tool: 1}
+cost: small
+spec: {suspect_step: 5, unusable_step: 20, minimum: -40, maximum: 60}
+tests:
+  cases:
+    - {case: first, input: {value: 20}, expect: {status: valid, value: 20, quality: healthy}}
+    - {case: jump, after: first, input: {value: 27}, expect: {status: valid, value: 27, quality: suspect}}
+    - {case: wild, after: first, input: {value: 45}, expect: {status: unknown, reason: unusable}}
+    - {case: stays_low, after: first, input: {value: 21, quality: suspect}, expect: {status: valid, value: 21, quality: suspect}}

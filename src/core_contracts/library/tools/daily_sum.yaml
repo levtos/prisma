@@ -1,0 +1,25 @@
+kind: tool
+category: accumulator
+id: daily_sum
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Tagesverbrauch"
+  description: "Summiert Mengen je Betriebstag."
+  help: "Jedes Ereignis braucht eine Nummer und eine Menge."
+  diagnosis: "Heute verbraucht: {total}."
+  unavailable: "Das Ereignis ist ungültig."
+inputs:
+  event: {type: object, required: false, label: "Ereignis", help: "Nummer, Menge und Zeitpunkt."}
+settings: {}
+outputs:
+  total: {type: number, minimum: 0, label: "Summe", help: "Seit Tagesbeginn."}
+requires: {tool: 1}
+cost: small
+spec: {mode: sum, reset: daily}
+tests:
+  cases:
+    - {case: first, now: "2030-01-01T10:00:00Z", input: {event: {id: 1, value: 3}}, expect: {status: valid, total: 3}}
+    - {case: second, after: first, now: "2030-01-01T11:00:00Z", input: {event: {id: 2, value: 1.5}}, expect: {status: valid, total: 4.5}}
+    - {case: broken, input: {event: {id: "x", value: 1}}, expect: {status: unknown, reason: invalid_type}}

@@ -17,13 +17,15 @@ class Branch:
     contract: Contract
     program: Program
     slots: Data | None = None
+    # What stateful tools remember, carried from one recorded event to the next.
+    memory: Data = field(default_factory=dict)
 
     def step(self, context: Data, values: Data, at: datetime) -> Data:
         ports = context["inputs"]
         settings = {k: v.default for k, v in self.program.spec.settings.items()}
         settings.update(self.contract.parameters)
         args = {i.name: values[i.ref] for i in self.contract.inputs if i.ref in values}
-        answer = self.program.evaluate(args, settings, at)
+        answer = self.program.evaluate(args, settings, at, self.memory)
         stamps = [instant(v["measured_at"]) for v in ports.values() if v["measured_at"]]
         ends = [instant(v["valid_until"]) for v in ports.values() if v["valid_until"]]
         self.slots = advance_slots(
@@ -73,6 +75,7 @@ class Comparison:
         interval = self.gaps.setdefault(code, {"reason": code, "from": wire(start)})
         interval["until"] = wire(end)
         self.before.slots = self.after.slots = None
+        self.before.memory, self.after.memory = {}, {}
 
     def snapshot(self, row: Data, raw: Data, at: datetime) -> None:
         """Pre-slot history can prove an isolated result, never continuity."""
@@ -197,6 +200,9 @@ async def replay(
     since = now - timedelta(days=policy.raw_days if policy else 1)
     binding = state.peek("extension_binding", old.contract_id) or {}
     result = Comparison(Branch(old, before), Branch(new, after))
+    if before.remembers() or after.remembers():
+        # No history records what a tool knew when the window opens.
+        result.gap("tool_state_unknown", since, now)
     if not binding.get("since"):
         result.gap("binding_start_missing", since, now)
     elif (start := instant(binding["since"])) < since:

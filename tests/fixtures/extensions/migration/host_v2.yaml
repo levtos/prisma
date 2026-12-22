@@ -1,0 +1,30 @@
+kind: contract_blueprint
+id: host_migration
+version: 2
+interface: 1
+origin: local
+text: {name: "Prüffall Umzug", description: "Wartet eine eingestellte Zeit.", help: "Wähle die Quelle und die Wartezeit.", diagnosis: "Wartezeit: {result} Sekunden.", unavailable: "Prüfe die Quelle."}
+inputs:
+  on: {type: boolean, required: true, quality: valid, label: "Schalter", help: "Wähle den Schalter."}
+settings:
+  wait_minutes: {type: number, minimum: 0, maximum: 6000, default: 60, label: "Minuten", help: "So lange wird gewartet."}
+outputs:
+  result: {type: number, minimum: 0, maximum: 360000, label: "Sekunden", help: "Die Wartezeit in Sekunden."}
+requires: {formula: 1, tool: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    result: {expr: "select(on, wait_minutes * 60, 0)"}
+  return: [result]
+attach:
+  - {use: hours_to_minutes@1}
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+tests:
+  defaults: {on: true}
+  cases:
+    - {case: waiting, now: "2030-01-01T12:00:00Z", expect: {status: valid, result: 3600}}
+    - {case: off, now: "2030-01-01T12:00:00Z", input: {on: false}, expect: {status: valid, result: 0}}
+    - {case: missing, now: "2030-01-01T12:00:00Z", input: {on: null}, expect: {status: unknown, reason: input_unavailable}}

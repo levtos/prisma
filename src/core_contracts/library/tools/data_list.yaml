@@ -1,0 +1,26 @@
+kind: tool
+category: data_list
+id: code_names
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Tonnenfarben"
+  description: "Übersetzt ein Wort über deine eigene Liste."
+  help: "Pflege die Einträge. Jedes Wort darf nur einmal vorkommen."
+  diagnosis: "Gefunden: {value} auf Platz {position}."
+  unavailable: "Das Wort steht nicht in der Liste."
+inputs:
+  key: {type: text, label: "Wort", help: "Wähle das gesuchte Wort."}
+settings: {}
+outputs:
+  value: {type: text, label: "Eintrag", help: "Der hinterlegte Wert."}
+  position: {type: integer, minimum: 1, label: "Platz", help: "Reihenfolge in der Liste."}
+requires: {tool: 1}
+cost: small
+spec: {entries: [{key: rest, value: schwarz}, {key: paper, value: blau}]}
+tests:
+  cases:
+    - {case: rest, input: {key: rest}, expect: {status: valid, value: schwarz, position: 1}}
+    - {case: paper, input: {key: paper}, expect: {status: valid, value: blau, position: 2}}
+    - {case: unlisted, input: {key: glass}, expect: {status: unknown, reason: not_listed}}

@@ -1,5 +1,6 @@
 """One declarative rule per output, one shared computation per evaluation."""
 
+import json
 from datetime import datetime
 from typing import Any
 
@@ -16,7 +17,7 @@ def port_schema(port: Port) -> Data:
         "type": {"integer": "number", "boolean": "bool", "instant": "timestamp"}.get(
             port.type, port.type
         ),
-        "required": True,
+        "required": getattr(port, "required", True),
         "physical_state": False,
         "unit": port.unit,
     }
@@ -26,7 +27,7 @@ def definition(program: Program) -> dm.DeclarativeDefinition:
     b = program.spec
     return dm.DeclarativeDefinition.model_validate(
         {
-            "type_id": "blueprint." + b.id,
+            "type_id": "blueprint." + b.id + ("." + b.variant if b.variant else ""),
             "type_version": b.version,
             "language_version": 8,
             "blueprint": canonical(b.model_dump(mode="json", by_alias=True, exclude_unset=True)),
@@ -91,7 +92,7 @@ def advance_slots(
         old = previous.get(key, {})
         if old.get("schema") != spec.interface or old.get("semantic") != semantic:
             old = {}
-        complete = inputs.keys() == spec.inputs.keys()
+        complete = all(name in inputs for name, port in spec.inputs.items() if port.required)
         if complete and old.get("interval") != checksum(inputs):
             old = {}
         if (expiry := old.get("valid_until")) and instant(expiry) <= now:
@@ -116,12 +117,39 @@ def advance_slots(
     return result
 
 
+def carried(program: Program, settings: Data, lineage: Data, memory: Data) -> Data:
+    """Remembered tool states whose computation and sources are unchanged; others start afresh."""
+    meanings = program.tool_meanings(settings)
+    known = memory.get("meaning", {})
+    tools = {
+        slot: state
+        for slot, state in memory.get("tools", {}).items()
+        if slot in meanings and known.get(slot) == checksum([lineage, meanings[slot]])
+    }
+    return {**memory, "tools": tools}
+
+
 def compute(ev: Any) -> dict[str, FieldValue]:
     program = compile_blueprint(ev.definition.blueprint)
     spec = program.spec
     inputs = {k: wire(v.value) for k, v in ev.inputs.items() if v.fresh_evidence(ev.now)}
+    remembered: dict[str, Any] = {}
+    lineage: Data = {}
+    if ev.context:
+        lineage = ev.context.node.get("input_lineage", {})
+        kept = ev.context.node.get("rules", {}).get("blueprint", {}).get("memory", {})
+        remembered = carried(program, ev.parameters, lineage, json.loads(canonical(kept)))
+    memory_now = json.loads(canonical(remembered))
     try:
-        answer = program.evaluate(inputs, ev.parameters, ev.now)
+        answer = program.evaluate(inputs, ev.parameters, ev.now, memory_now)
+        remembered = memory_now
+        # The compiled program is shared; open requests live in the contract's memory.
+        program.missing.clear()
+        if remembered.get("tools"):
+            meanings = program.tool_meanings(ev.parameters)
+            remembered["meaning"] = {
+                slot: checksum([lineage, meanings[slot]]) for slot in remembered["tools"]
+            }
     except ValueError:
         answer = {"status": "unknown", "reason": "evaluation_error", "next_due": None}
     if ev.context:
@@ -158,12 +186,14 @@ def compute(ev: Any) -> dict[str, FieldValue]:
             "state": {k: answer[k] for k in spec.state} if answer["status"] == "valid" else {},
             "slots": memory,
             "result": answer,
+            **({"memory": remembered} if remembered else {}),
         }
     if answer["status"] != "valid":
-        missing = next((k for k in spec.inputs if k not in inputs), None)
+        missing = next((k for k, p in spec.inputs.items() if p.required and k not in inputs), None)
         code = ReasonCode.INPUT_UNAVAILABLE if missing else ReasonCode.EVALUATION_ERROR
         return {k: unknown(code, missing or spec.id, ev.now) for k in spec.outputs}
-    return {k: derive(answer[k], [ev.inputs[n] for n in spec.inputs], ev.now) for k in spec.outputs}
+    used = [ev.inputs[name] for name in spec.inputs if name in inputs]
+    return {k: derive(answer[k], used, ev.now) for k in spec.outputs}
 
 
 def evaluate(ev: Any, rule: dm.BlueprintOutput) -> FieldValue:

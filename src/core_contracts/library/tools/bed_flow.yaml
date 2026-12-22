@@ -1,0 +1,36 @@
+kind: tool
+category: state_machine
+id: bed_flow
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Wach, Übergang, schlafend"
+  description: "Unterscheidet wach, im Übergang und schlafend anhand der Bettbelegung."
+  help: "Nach zwanzig Minuten im Bett gilt schlafend."
+  diagnosis: "Zustand: {state}, seit {changed_at}."
+  unavailable: "Ohne Bettmeldung gibt es keine Antwort."
+inputs:
+  in_bed: {type: boolean, label: "Im Bett", help: "Wähle die Bettbelegung."}
+  reset: {type: boolean, required: false, label: "Zurücksetzen", help: "Ja beginnt wach."}
+settings: {}
+outputs:
+  state: {type: text, label: "Zustand", help: "awake, settling oder asleep."}
+  cause: {type: text, label: "Grund", help: "Was den Zustand ausgelöst hat."}
+  changed_at: {type: instant, label: "Seit", help: "Wann er begann."}
+requires: {tool: 1}
+cost: small
+spec:
+  states: [awake, settling, asleep]
+  initial: awake
+  moves:
+    - {from: awake, to: settling, when: "in_bed", cause: bed}
+    - {from: settling, to: awake, when: "not in_bed", cause: got_up}
+    - {from: settling, to: asleep, when: "in_bed", cause: settled, after_s: 1200}
+    - {from: asleep, to: awake, when: "not in_bed", cause: got_up}
+tests:
+  cases:
+    - {case: lies_down, now: "2030-01-01T22:00:00Z", input: {in_bed: true}, expect: {status: valid, state: settling, cause: bed, changed_at: "2030-01-01T22:00:00Z", next_due: "2030-01-01T22:20:00Z"}}
+    - {case: falls_asleep, after: lies_down, now: "2030-01-01T22:20:00Z", input: {in_bed: true}, expect: {status: valid, state: asleep, cause: settled, changed_at: "2030-01-01T22:20:00Z"}}
+    - {case: gets_up, after: falls_asleep, now: "2030-01-02T06:00:00Z", input: {in_bed: false}, expect: {status: valid, state: awake, cause: got_up, changed_at: "2030-01-02T06:00:00Z"}}
+    - {case: missing, input: {in_bed: null}, expect: {status: unknown, reason: input_unavailable}}

@@ -1,0 +1,28 @@
+kind: tool
+category: manual_input
+id: party_day
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Partytag"
+  description: "Ein Schalter für spontane Partytage. Er endet mit dem Betriebstag."
+  help: "Schalte den Partytag ein oder aus."
+  diagnosis: "Partytag bis {expires_at}."
+  unavailable: "Die letzte Eingabe ist abgelaufen."
+inputs:
+  entry: {type: object, label: "Eingabe", help: "Nummer, Zeitpunkt und Wert."}
+settings: {}
+outputs:
+  value: {type: boolean, label: "Partytag", help: "Die gültige Eingabe."}
+  pressed: {type: boolean, label: "Neu gedrückt", help: "Nur bei Tasten."}
+  expires_at: {type: instant, label: "Gültig bis", help: "Danach gilt sie nicht mehr."}
+requires: {tool: 1}
+cost: small
+spec: {input: switch, until: operating_day, day_start_hour: 4}
+tests:
+  cases:
+    - {case: switched_on, now: "2030-01-01T18:00:00Z", input: {entry: {id: 1, at: "2030-01-01T17:00:00Z", value: true}}, expect: {status: valid, value: true, pressed: false, expires_at: "2030-01-02T03:00:00Z"}}
+    - {case: switched_off, after: switched_on, now: "2030-01-01T19:00:00Z", input: {entry: {id: 2, at: "2030-01-01T19:00:00Z", value: false}}, expect: {status: valid, value: false, pressed: false, expires_at: "2030-01-02T03:00:00Z"}}
+    - {case: expired, after: switched_on, now: "2030-01-02T03:00:00Z", input: {entry: {id: 1, at: "2030-01-01T17:00:00Z", value: true}}, expect: {status: unknown, reason: expired}}
+    - {case: missing, input: {entry: null}, expect: {status: unknown, reason: input_unavailable}}

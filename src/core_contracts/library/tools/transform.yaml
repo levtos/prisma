@@ -1,0 +1,26 @@
+kind: tool
+category: transform
+id: minutes_to_seconds
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Minuten in Sekunden"
+  description: "Rechnet Minuten in Sekunden um."
+  help: "Wähle eine Dauer in Minuten."
+  diagnosis: "Das sind {value} Sekunden."
+  unavailable: "Prüfe Wert und Einheit."
+inputs:
+  value: {type: number, unit: "min", label: "Minuten", help: "Wähle eine Dauer."}
+  unit: {type: text, required: false, label: "Gemeldete Einheit", help: "Eine andere Einheit wird abgewiesen."}
+settings: {}
+outputs:
+  value: {type: number, unit: "s", label: "Sekunden", help: "Hier siehst du die Dauer in Sekunden."}
+requires: {tool: 1}
+cost: small
+spec: {factor: 60, digits: 0}
+tests:
+  cases:
+    - {case: two, input: {value: 2}, expect: {status: valid, value: 120}}
+    - {case: half, input: {value: 1.5, unit: min}, expect: {status: valid, value: 90}}
+    - {case: hours, input: {value: 2, unit: h}, expect: {status: unknown, reason: unit_mismatch}}

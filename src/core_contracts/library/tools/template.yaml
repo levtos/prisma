@@ -1,0 +1,30 @@
+kind: tool
+category: template
+id: comfort_setup
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Raumklima einrichten"
+  description: "Legt dieselbe Raumklima-Frage für weitere Räume an."
+  help: "Ordne Temperatur und Feuchte des Raums zu."
+  diagnosis: "Vorbereitet: {binding}."
+  unavailable: "Eine Pflichtquelle fehlt."
+inputs:
+  roles: {type: object, label: "Zuordnung", help: "Quellen je Rolle."}
+settings: {}
+outputs:
+  binding: {type: object, label: "Aufbau", help: "So wird der Vertrag angelegt."}
+requires: {tool: 1}
+cost: small
+spec:
+  blueprint: room_comfort@1
+  settings: {limit: 16}
+  roles:
+    temperature: {label: "Temperatur", help: "Wähle den Temperatursensor."}
+    humidity: {label: "Luftfeuchte", help: "Wähle den Feuchtesensor."}
+tests:
+  cases:
+    - {case: first_room, input: {roles: {temperature: room_a_temperature, humidity: room_a_humidity}}, expect: {status: valid, binding: {inputs: {temperature: room_a_temperature, humidity: room_a_humidity}, settings: {limit: 16}}}}
+    - {case: second_room, input: {roles: {temperature: room_b_temperature, humidity: room_b_humidity}}, expect: {status: valid, binding: {inputs: {temperature: room_b_temperature, humidity: room_b_humidity}, settings: {limit: 16}}}}
+    - {case: incomplete, input: {roles: {temperature: room_a_temperature}}, expect: {status: unresolved, reason: "missing_role:humidity"}}

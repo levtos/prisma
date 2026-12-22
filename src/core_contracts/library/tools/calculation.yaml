@@ -1,0 +1,30 @@
+kind: tool
+category: calculation
+id: dew_point
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Taupunkt (Näherung)"
+  description: "Berechnet aus Wärme und Feuchte den Taupunkt."
+  help: "Wähle Temperatur und Luftfeuchte. Die Näherung gilt ab 50 % Feuchte."
+  diagnosis: "Der Taupunkt liegt bei {dew_point} °C."
+  unavailable: "Prüfe Temperatur und Feuchte. Unter 50 % Feuchte gibt es keinen Wert."
+inputs:
+  temperature: {type: number, unit: "°C", label: "Temperatur", help: "Wähle die Raumtemperatur."}
+  humidity: {type: number, unit: "%", minimum: 0, maximum: 100, label: "Luftfeuchte", help: "Wähle die relative Feuchte."}
+settings: {}
+outputs:
+  dew_point: {type: number, unit: "°C", label: "Taupunkt", help: "Hier siehst du den Taupunkt."}
+requires: {tool: 1}
+cost: small
+spec:
+  guards:
+    - {require: "humidity >= 50", otherwise: outside_range}
+  steps: {dew_point: "round(temperature - (100 - humidity) / 5, 1)"}
+tests:
+  cases:
+    - {case: mild, input: {temperature: 20, humidity: 60}, expect: {status: valid, dew_point: 12}}
+    - {case: saturated, input: {temperature: 25, humidity: 100}, expect: {status: valid, dew_point: 25}}
+    - {case: dry, input: {temperature: 20, humidity: 30}, expect: {status: unknown, reason: outside_range}}
+    - {case: missing, input: {temperature: 20}, expect: {status: unknown, reason: input_unavailable}}
