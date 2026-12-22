@@ -29,7 +29,7 @@
   die aktuelle installierte Version oder der aktuelle produktive Bestand ist.
   Vor realem Import: Quellrelease/-digest und konsistente Datei neu verifizieren.
 - Herden-ZIP: 18 RGBA-PNGs mit den beauftragten Maßen plus Steckbrief;
-  [Quellmanifest](herde-quellen.json). Nur Metadaten/Hashes und drei Motive
+  Quellmanifest (entfernt, siehe ADR 0024). Nur Metadaten/Hashes und drei Motive
   zur Designprüfung gelesen; Originaldateien nicht im PR übernommen.
   Wuschel-Icon betrachtet, Siegel-Ausschnitt als A2-Reviewwert vorgesehen.
 

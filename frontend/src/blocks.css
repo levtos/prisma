@@ -1,0 +1,83 @@
+/*
+ * Building blocks of the Prisma pages, taken over from the approved UX model
+ * (docs/ux/mockups/index.html). The React side lives in components/ui/blocks.tsx.
+ */
+@layer components {
+  .ux-page { max-width: 1180px; margin: 0 auto; padding: 34px clamp(24px, 4vw, 50px) 60px; }
+  .ux-h1, .ux-big { font-size: clamp(23px, 3vw, 29px); line-height: 1.23; font-weight: 680; letter-spacing: -0.04em; }
+  .ux-h2 { font-size: 17px; font-weight: 600; line-height: 1.5; }
+  .ux-h3 { font-size: 16px; font-weight: 600; line-height: 1.5; }
+  .ux-small { display: block; color: var(--muted-foreground); font-size: 14px; }
+
+  .ux-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 24px; margin-bottom: 26px; }
+  .ux-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .ux-grid > *, .ux-stack > * { min-width: 0; }
+  .ux-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-content: start; }
+
+  .ux-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); }
+  .ux-card-note { border-color: color-mix(in srgb, var(--warning) 52%, var(--border)); }
+  .ux-pad { padding: 22px; }
+  .ux-pad > * + * { margin-top: 14px; }
+
+  .ux-row { display: flex; align-items: center; width: 100%; min-height: 62px; padding: 13px 17px; gap: 13px; text-align: left; }
+  .ux-rows > * + * { border-top: 1px solid var(--border); }
+  .ux-rows > :first-child, .ux-rows > :first-child > .ux-row { border-radius: 11px 11px 0 0; }
+  .ux-rows > :last-child, .ux-rows > :last-child > .ux-row { border-radius: 0 0 11px 11px; }
+  .ux-rows > :only-child, .ux-rows > :only-child > .ux-row { border-radius: 11px; }
+  a.ux-row, button.ux-row { cursor: pointer; }
+  a.ux-row:hover, button.ux-row:hover, .ux-row-selected { background: var(--primary-soft); }
+  .ux-row-value { max-width: 50%; text-align: right; font-weight: 600; }
+  .ux-box { display: grid; place-items: center; width: 36px; height: 36px; flex: none; background: var(--raised); color: var(--muted-foreground); border-radius: 8px; }
+
+  .ux-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .ux-text { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; min-width: 44px; padding: 4px 0; color: var(--primary); font-weight: 500; cursor: pointer; }
+  .ux-text:hover { filter: brightness(1.09); }
+  .ux-pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px; padding: 8px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 30px; font-size: 14px; font-weight: 500; text-align: center; cursor: pointer; }
+  .ux-pill:hover { background: var(--primary-soft); }
+  .ux-pill[aria-pressed='true'], .ux-pill[aria-current] { background: var(--primary-soft); border-color: var(--primary); }
+  .ux-badge { display: inline-flex; align-items: center; gap: 7px; padding: 4px 9px; border-radius: 6px; font-size: 14px; color: var(--success); background: color-mix(in srgb, var(--success) 10%, transparent); }
+  .ux-badge-warn { color: var(--warning); background: color-mix(in srgb, var(--warning) 10%, transparent); }
+
+  .ux-seg { display: flex; flex-wrap: wrap; gap: 3px; width: fit-content; max-width: 100%; padding: 3px; margin-bottom: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; }
+  .ux-seg > * { display: grid; place-items: center; min-height: 44px; padding: 0 20px; border-radius: 7px; font-size: 14px; white-space: nowrap; cursor: pointer; }
+  .ux-seg > :hover, .ux-seg > [aria-current], .ux-seg > [aria-selected='true'] { background: var(--primary-soft); }
+
+  .ux-search { position: relative; display: block; flex: 1; min-width: 0; }
+  .ux-search svg { position: absolute; left: 13px; top: 13px; color: var(--muted-foreground); }
+  .ux-search input { width: 100%; min-height: 44px; padding: 8px 14px 8px 40px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  .ux-search input::placeholder { color: var(--muted-foreground); }
+
+  .ux-module { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 3px 0; padding: 0 12px; border-radius: 8px; }
+  .ux-module:hover, .ux-module[aria-current] { background: var(--primary-soft); }
+  .ux-module[aria-current] { box-shadow: inset 3px 0 var(--primary); }
+  .ux-module-title { padding: 18px 12px 6px; color: var(--muted-foreground); font-size: 14px; }
+  .ux-area { display: flex; align-items: center; gap: 5px; min-height: 64px; color: var(--muted-foreground); font-weight: 500; white-space: nowrap; cursor: pointer; }
+  .ux-area:hover { color: var(--foreground); }
+  .ux-area[aria-current] { color: var(--foreground); box-shadow: inset 0 -3px var(--primary); font-weight: 600; }
+  .ux-icon-button { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 8px; cursor: pointer; }
+  .ux-icon-button:hover { background: var(--primary-soft); }
+
+  @media (max-width: 1050px) { .ux-area { font-size: 14px; } }
+  @media (max-width: 900px) {
+    .ux-page { padding: 24px; }
+    .ux-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    .ux-stack { gap: 20px; }
+    .ux-head { margin-bottom: 20px; }
+    .ux-area { min-height: 44px; }
+    .ux-wide { display: none !important; }
+  }
+  @media (min-width: 901px) { .ux-narrow { display: none !important; } }
+  @media (max-width: 600px) {
+    .ux-page { padding: 20px 15px 32px; }
+    .ux-pad { padding: 15px; }
+    .ux-row { padding: 12px; gap: 10px; }
+    .ux-head { display: grid; gap: 14px; }
+    .ux-seg { width: 100%; }
+    .ux-seg > * { flex: auto; padding: 0 6px; font-size: 13px; }
+    .ux-row-answer { flex-wrap: wrap; gap: 2px 10px; }
+    .ux-row-answer .ux-row-main { flex-basis: 70%; }
+    .ux-row-answer .ux-row-value { width: 100%; max-width: none; padding-left: 46px; text-align: left; color: var(--primary); }
+    .ux-pill { padding: 8px 11px; }
+    .ux-box { width: 35px; height: 35px; }
+  }
+}

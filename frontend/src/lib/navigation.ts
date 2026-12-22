@@ -1,8 +1,8 @@
 import { t } from '@/i18n';
 
 /**
- * Navigation of Prisma 2.0 (UX-Lastenheft §3.1): seven modules in a collapsible
- * rail (a dialog below 901 px), the sections of a module as horizontal tabs.
+ * Navigation of Prisma 2.0 (UX-Lastenheft §3.1): the seven areas are tabs above
+ * the page, the rail on the left holds Kaleido modules only.
  * Existing page addresses stay valid; only their grouping changed.
  */
 export interface NavSection {
@@ -12,7 +12,14 @@ export interface NavSection {
   /** More paths that keep this section active (detail pages, legacy variants). */
   also?: string[];
 }
-export interface NavModule { id: string; label: string; to: string; sections: NavSection[] }
+export interface NavModule {
+  id: string;
+  label: string;
+  to: string;
+  sections: NavSection[];
+  /** The pages of this area lead to each other themselves; no second row of tabs. */
+  ownLinks?: boolean;
+}
 export interface ExpertTool { id: string; to: string; label: string; description: string; also?: string[] }
 
 export const EXPERT_TOOLS: ExpertTool[] = [
@@ -31,7 +38,7 @@ const expertPaths = EXPERT_TOOLS.flatMap(tool => [tool.to, ...(tool.also ?? [])]
 
 export const NAVIGATION: NavModule[] = [
   { id: 'overview', label: t('alpha7.nav.overview'), to: '/', sections: [] },
-  { id: 'contracts', label: t('alpha7.nav.contracts'), to: '/contracts/list/all', sections: [
+  { id: 'contracts', label: t('alpha7.nav.contracts'), to: '/contracts/list/all', ownLinks: true, sections: [
     { id: 'list', to: '/contracts/list/all', label: t('alpha7.nav.mine'), also: ['/contracts/view', '/contracts/select'] },
   ] },
   { id: 'sources', label: t('alpha7.nav.sources'), to: '/sources/devices', sections: [
@@ -44,7 +51,7 @@ export const NAVIGATION: NavModule[] = [
   { id: 'mailbox', label: t('somnus.mailbox'), to: '/mailbox/calendar', sections: [
     { id: 'calendar', to: '/mailbox/calendar', label: t('somnus.calendar') },
   ] },
-  { id: 'day-phase', label: t('nav.dayPhase'), to: '/day-phase', sections: [
+  { id: 'day-phase', label: t('nav.dayPhase'), to: '/day-phase', ownLinks: true, sections: [
     { id: 'today', to: '/day-phase', label: t('nav.today') },
     { id: 'edit', to: '/day-phase/edit', label: t('nav.editTimes') },
     { id: 'year', to: '/day-phase/year', label: t('nav.yearPreview') },

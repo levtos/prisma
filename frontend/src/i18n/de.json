@@ -4841,5 +4841,15 @@
   "somnus.load.link": "{name} → {target}",
   "history.more": "Weitere Werte",
   "history.core": "Nur Kernwerte",
-  "history.coreHint": "Hier stehen die wichtigsten Werte. Weitere Werte holst du dir bei Bedarf dazu."
+  "history.coreHint": "Hier stehen die wichtigsten Werte. Weitere Werte holst du dir bei Bedarf dazu.",
+  "ux.shell.modules": "Module",
+  "ux.shell.system": "System",
+  "ux.shell.kaleido": "Kaleido",
+  "ux.shell.toggleModules": "Modulleiste umschalten",
+  "ux.shell.moduleNav": "Module und System",
+  "ux.shell.areas": "Bereiche von Prisma",
+  "ux.shell.allAreas": "Alle Bereiche",
+  "ux.shell.theme": "Hell oder dunkel",
+  "ux.shell.search": "Suchen",
+  "ux.shell.jobs": "Aufträge laufen: {count}"
 }
