@@ -1,0 +1,84 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Prisma Übersicht am PC</title><style>
+body{margin:0;background:#111419}
+*{box-sizing:border-box}
+a{color:inherit;text-decoration:none}a:hover{color:#fff}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+h1,h2,p{margin:0}
+svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid #a5b4fc;outline-offset:2px}
+.card{background:#1a212b;border:1px solid #333c49;border-radius:12px}
+.row{display:flex;align-items:center;gap:14px;padding:14px 18px;min-height:64px;border-top:1px solid #333c49}
+.row:first-child{border-top:0}
+.ic{display:grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#242c38;color:#b2b9c6;flex:none}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid #333c49;background:#1a212b;font-weight:500}
+.pri{background:#818cf8;border-color:#818cf8;color:#0b0d14;font-weight:600}.pri:hover{color:#0b0d14}
+.tab{display:inline-flex;align-items:center;min-height:64px;padding:0 4px;color:#b2b9c6;font-weight:500;white-space:nowrap}
+.on{color:#f2f3f7;font-weight:600;box-shadow:inset 0 -2px #818cf8}
+.nav{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;color:#b2b9c6;font-weight:500;width:100%}
+.sub{color:#b2b9c6;font-size:14px}
+</style>
+<div style="display: flex; flex-wrap: wrap; min-height: 900px; background: #111419; color: #f2f3f7; font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif">
+<aside style="flex: 1 0 224px; max-width: 100%; background: #161a21; border-right: 1px solid #333c49; padding: 0 12px">
+<div style="display: flex; align-items: center; gap: 10px; height: 64px; padding: 0 12px; font-size: 18px; font-weight: 650; letter-spacing: -0.03em"><svg viewBox="-16 -16 32 32" aria-hidden="true" style="width: 28px; height: 28px; color: #818cf8; fill: currentColor; stroke: none"><path d="M0 -15 7 -8 2 -2 -1 -6Z"></path><path transform="rotate(60)" d="M0 -15 7 -8 2 -2 -1 -6Z"></path><path transform="rotate(120)" d="M0 -15 7 -8 2 -2 -1 -6Z"></path><path transform="rotate(180)" d="M0 -15 7 -8 2 -2 -1 -6Z"></path><path transform="rotate(240)" d="M0 -15 7 -8 2 -2 -1 -6Z"></path><path transform="rotate(300)" d="M0 -15 7 -8 2 -2 -1 -6Z"></path></svg>Kaleido</div>
+<nav aria-label="Module" style="padding: 14px 0; display: flex; flex-direction: column; gap: 4px">
+<div style="padding: 4px 12px 6px; font-size: 13px; font-weight: 600; color: #b2b9c6">Module</div>
+<a class="nav" href="Uebersicht.html" aria-current="page" style="background: #262d48; color: #f2f3f7; font-weight: 600; box-shadow: inset 3px 0 #818cf8"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19z"></path><path d="M12 3v17"></path></svg>Prisma</a>
+<button type="button" class="nav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"></path></svg>Somnus</button>
+<div style="height: 1px; background: #333c49; margin: 14px 8px"></div>
+<div style="padding: 4px 12px 6px; font-size: 13px; font-weight: 600; color: #b2b9c6">System</div>
+<button type="button" class="nav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"></path><path d="m3 13 9 5 9-5"></path></svg>Kaleido</button>
+</nav>
+</aside>
+<div style="flex: 999 1 560px; min-width: 0">
+<nav aria-label="Bereiche von Prisma" style="display: flex; flex-wrap: wrap; gap: 0 24px; padding: 0 32px; border-bottom: 1px solid #333c49; font-size: 14px">
+<a class="tab on" href="Uebersicht.html" aria-current="page">Übersicht</a>
+<a class="tab" href="Vertraege.html">Verträge</a>
+<button type="button" class="tab">Quellen</button>
+<button type="button" class="tab">Mailbox</button>
+<a class="tab" href="Tagesphase.html">Tagesphase</a>
+<button type="button" class="tab">Änderungen</button>
+<button type="button" class="tab">Einstellungen</button>
+</nav>
+<main style="max-width: 1000px; margin: 0 auto; padding: 36px 24px 48px; display: grid; gap: 28px">
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px">
+<div><h1 style="font-size: 28px; line-height: 1.25; font-weight: 650; letter-spacing: -0.035em">Eine Sache braucht dich</h1><p class="sub" style="margin-top: 4px">Alles andere läuft. Stand 08:23 Uhr</p></div>
+<label style="display: flex; align-items: center; gap: 10px; flex: 0 1 300px; min-height: 44px; padding: 0 14px; border: 1px solid #8894a8; border-radius: 8px; background: #1a212b; color: #b2b9c6"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg><input type="search" aria-label="Vertrag suchen" placeholder="Was suchst du?" style="flex: 1; min-width: 0; font: inherit; color: #f2f3f7; background: none; border: 0; outline-offset: 6px"></label>
+</header>
+<div style="display: flex; flex-wrap: wrap; gap: 28px 24px">
+<div style="flex: 1.35 1 380px; min-width: 0; display: grid; gap: 28px; align-content: start">
+<section class="card" style="padding: 22px; border-color: #7d6a3f; display: grid; gap: 16px">
+<div style="display: flex; gap: 14px"><span class="ic" style="background: #3a3220; color: #ffce76"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M8 2v4M16 2v4M3 10h18M12 13v3M12 18.5v.01"></path></svg></span>
+<div><h2 style="font-size: 19px; font-weight: 640; letter-spacing: -0.02em; line-height: 1.35">Der Kalender antwortet nicht</h2><p style="margin-top: 6px">Seit gestern um 21:10 Uhr. Deshalb weiß ich nicht, ob du morgen arbeitest.</p><p class="sub" style="margin-top: 6px">Betrifft den Weckplan und die Tagesart.</p></div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><button type="button" class="btn pri">Kalender prüfen</button><button type="button" class="btn">Warum?</button></div>
+</section>
+<section><h2 style="font-size: 16px; font-weight: 620; margin-bottom: 10px">Gerade bei dir</h2>
+<div class="card">
+<div class="row"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8"></path><path d="M5 9.5V21h14V9.5"></path></svg></span><span style="flex: 1">Ist jemand zu Hause?</span><strong style="font-weight: 640">Ja</strong></div>
+<div class="row"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"></path></svg></span><span style="flex: 1">Bist du wach?</span><strong style="font-weight: 640">Ja, seit 07:10 Uhr</strong></div>
+<a class="row" href="Vertrag.html"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1"></rect><path d="M12 3v18M4 12h16"></path></svg></span><span style="flex: 1">Ist ein Fenster offen?</span><strong style="font-weight: 640">Ja, in der Küche</strong><svg viewBox="0 0 24 24" aria-hidden="true" style="color: #b2b9c6"><path d="m9 6 6 6-6 6"></path></svg></a>
+<div class="row"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"></rect><path d="M8 21h8"></path></svg></span><span style="flex: 1">Läuft der Fernseher?</span><strong style="font-weight: 640">Nein</strong></div>
+</div>
+<a class="btn" href="Vertraege.html" style="margin-top: 12px">Alle Verträge ansehen</a>
+</section>
+</div>
+<div style="flex: 1 1 300px; min-width: 0; display: grid; gap: 28px; align-content: start">
+<section><h2 style="font-size: 16px; font-weight: 620; margin-bottom: 10px">Tagesphase</h2>
+<a class="card" href="Tagesphase.html" style="display: block; padding: 20px">
+<div style="font-size: 26px; font-weight: 640; letter-spacing: -0.03em; line-height: 1.25">Spätmorgen</div>
+<p style="color: #a5b4fc; margin-top: 4px">In 10 Min. beginnt der Vormittag</p>
+<div style="position: relative; margin-top: 22px" role="img" aria-label="Tagesleiste. Jetzt ist Spätmorgen."><div style="position: absolute; left: 12.1%; top: -6px; width: 3px; height: 34px; border-radius: 2px; background: #f2f3f7; z-index: 1"></div>
+<div style="display: flex; gap: 2px; height: 22px"><i style="flex: 61; background: #7a5f33; border-radius: 5px 0 0 5px"></i><i style="flex: 61; background: #7a5f33"></i><i style="flex: 62; background: #ffce76"></i><i style="flex: 188; background: #2a6b66"></i><i style="flex: 126; background: #2a6b66"></i><i style="flex: 158; background: #2a6b66"></i><i style="flex: 54; background: #2a6b66"></i><i style="flex: 54; background: #5d5283"></i><i style="flex: 108; background: #5d5283"></i><i style="flex: 107; background: #5d5283"></i><i style="flex: 108; background: #5d5283"></i><i style="flex: 354; background: #48546b; border-radius: 0 5px 5px 0"></i></div></div>
+<div class="sub" style="display: flex; justify-content: space-between; margin-top: 10px"><span>Morgen</span><span>Tag</span><span>Abend</span><span>Nacht</span></div>
+</a></section>
+<section><h2 style="font-size: 16px; font-weight: 620; margin-bottom: 10px">Zuletzt passiert</h2>
+<div class="card">
+<div class="row"><span class="sub" style="width: 44px; font-variant-numeric: tabular-nums">08:02</span><span>Küchenfenster geöffnet</span></div>
+<div class="row"><span class="sub" style="width: 44px; font-variant-numeric: tabular-nums">07:31</span><span>Der Spätmorgen hat begonnen</span></div>
+<div class="row"><span class="sub" style="width: 44px; font-variant-numeric: tabular-nums">07:10</span><span>Du bist aufgewacht</span></div>
+</div></section>
+</div>
+</div>
+</main>
+</div>
+</div>
+</html>
