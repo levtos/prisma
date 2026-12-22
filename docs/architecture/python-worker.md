@@ -2,7 +2,7 @@
 
 [Design §5](../design-prisma-2.0.md) · [Austauschvertrag](extensions-v1.md) · [Entscheidung 0037](../adr/0037-gespeicherte-erweiterungen.md)
 
-Dieses Dokument beschreibt, wie Prisma Python-Werkzeuge ausführt, was die beiden Schutzstufen leisten und woher Grenzen und Bibliotheken kommen. Verträge, Oberfläche und CLI für Werkzeuge folgen in Paket 5 und 6.
+Dieses Dokument beschreibt, wie Prisma Python-Werkzeuge ausführt, was die beiden Schutzstufen leisten und woher Grenzen und Bibliotheken kommen. Verträge und CLI für Werkzeuge beschreibt [tools-v1.md](tools-v1.md) (Paket 5), die Oberfläche folgt in Paket 6.
 
 ## Aufbau
 

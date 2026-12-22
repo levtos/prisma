@@ -42,6 +42,8 @@ Repository-specific:
 - `src/prisma_worker/`: isolierter Python-Ausführer, austauschbar und ohne Wissen über
   Prisma; Anschluss nur über `adapters/python_worker.py`. Aufbau, Schutzstufen und
   Bibliotheken in `docs/architecture/python-worker.md`.
+- `rules/toolbox.py`, `library/`, `blueprint_changes.py`, `tool_runs.py`: Werkzeuge und
+  Baupläne; Aufbau in `docs/architecture/tools-v1.md`.
 - `client/`: Clientvertrag. Die HA-Integration liegt in [Levtos/traber](https://github.com/Levtos/traber).
 - `frontend/`: deutsche Oberfläche; `wuschel/`: HA-App-Verpackung.
 - `tests/areas.json`: Testzuordnung; `dev/area_map.py`: manuelle CI-Neumessung.

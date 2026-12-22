@@ -1,0 +1,68 @@
+# Werkzeuge v1 · Arten, Fassungen und Leser
+
+[Design §6 und §7](../design-prisma-2.0.md) · [Python-Ausführer](python-worker.md)
+
+Paket 5 (#311). Die App-Oberfläche dafür folgt in Paket 6.
+
+## Datei
+
+Ein Werkzeug ist eine Datei mit `kind: tool`, `category`, `id`, `version`, Texten, Ein- und
+Ausgaben, `spec` und Beispielen. Python-Werkzeuge behalten ihr Kopfformat mit `# --- prisma`.
+Jede Datei läuft vor dem Speichern durch ihre Beispiele. Eine falsche Erwartung sperrt sie.
+
+Mitgeliefert sind fertige Werkzeuge je Art unter `src/core_contracts/library/tools/` und
+Rezepte unter `library/recipes/`, alle mit erfundenen Daten. Ihre Kennungen samt Fassung sind
+reserviert: Gleiche Kennung mit anderem Inhalt ergibt `version_conflict`.
+
+## Arten
+
+| Einbau | Arten |
+|---|---|
+| Schritt in `compute.steps` | accumulator, aggregate, calculation, calendar, data_list, formula, lookup, manual_input, pattern, plausibility, selection, state_machine, timer, transform, window |
+| Anschluss in `attach` | device_profile, migration, output_profile, problem, setup_check, view |
+| Vorbelegung neuer Verträge (`bindings[].template`) | template |
+
+Ein Schritt nennt `use: <id>@<Fassung>`, `take: <Ausgabe>` und `with:`. Zustandsbehaftete
+Arten behalten ihren Stand im Vertrag. Eine Lücke zählt nie als Zeit.
+
+## Fassungen
+
+Der Bauplan hält die Quelltexte seiner Werkzeuge in `lock`. Damit ist eine Definition ohne
+weitere Ablage lauffähig und wandert mit einem Export der Konfiguration mit. Der Digest bindet
+die Originalbytes und die sortierte Liste der gesperrten Fassungen.
+
+Eine neue Werkzeugfassung ändert zunächst nichts. Die Vorschau zeigt alle Verträge, die eine
+andere Fassung derselben Kennung nutzen; du wählst, welche wechseln. Gewechselte Verträge
+laufen unter `blueprint.<id>.<variant>`, die übrigen bleiben unverändert. Zurück auf die
+Fassungen der Datei heißt zurück auf den schlichten Typ.
+
+`migration` trägt Einstellungen beim Versionswechsel eines Bauplans in beide Richtungen.
+`export` liefert den Bauplan samt seinen Werkzeugen, `import` prüft jeden Digest.
+
+## Leser
+
+`readers` (nur du, nicht CLI oder MCP) hält fest, welches Plugin welchen Vertrag liest. Die
+Erwartung je Feld nennt Typ, Einheit, Grenzen, Auswahlwerte, Frist und `empty`.
+
+- Die neue Antwortmenge passt nicht: `incompatible_reader`, der Wechsel ist gesperrt.
+- Keine oder eine veraltete Meldung: „unvollständig beurteilbar“. Du kannst übernehmen, eine
+  KI legt dir die Karte vor.
+- Ändern sich Erwartungen zwischen Vorschau und Wechsel, ist der Plan hinfällig.
+
+Heute ist die eingetragene Liste die einzige Quelle. Die SDK-Meldung aus Kaleido #33 wird als
+weiterer Eintrag in `slots.READERS` eingesteckt und muss nur `rules.readers.Report` liefern.
+Der Rückkanal zum Plugin gehört zu Kaleido #24.
+
+## Python-Schritte im laufenden Vertrag
+
+Eine Auswertung wartet nie auf den Rechenprozess. Sie vermerkt Eingaben und Digest, der Vertrag
+meldet kurz `unknown` mit `calculation_pending`, `tool_runs` rechnet außerhalb des Schreibers
+und schreibt genau für diese Eingaben zurück. Überholte Antworten werden verworfen. Schlägt
+die Rechnung fehl, folgt frühestens nach einer Minute ein neuer Versuch. Ohne verfügbaren
+Ausführer lässt sich ein solcher Vertrag nicht aktivieren.
+
+## Nachweise
+
+`tests/test_toolbox_matrix.py` führt 22 Arten und den Bauplan durch N1 bis N7 (161 Nachweise).
+`test_readers.py`, `test_tool_runs.py`, `test_extension_moving.py` und
+`test_extension_views.py` decken Leserprofile, Python-Schritte, Umzug und Rechte ab.

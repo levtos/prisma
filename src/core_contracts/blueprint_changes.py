@@ -126,14 +126,51 @@ def shipped(state: State, target: str) -> Data | None:
     return None
 
 
-def version_of(state: State, target: str) -> Data:
-    row = state.peek("extension_version", target) or shipped(state, target)
+def configured(config: RegistryConfig | None) -> dict[str, Data]:
+    """Blueprint versions that a moved or restored configuration carries in its definitions."""
+    rows: dict[str, Data] = {}
+    # A plain type id sorts before its tool variants, so the file's own versions win.
+    for definition_ in sorted(config.definitions if config else [], key=lambda d: d.type_id):
+        if definition_.blueprint and family(definition_.type_id):
+            head = parse_blueprint(definition_.blueprint)
+            rows.setdefault(
+                f"{head['id']}@{head['version']}",
+                {
+                    "source": definition_.blueprint,
+                    "digest": digest(definition_.blueprint),
+                    "id": head["id"],
+                    "version": head["version"],
+                    "name": head["text"]["name"],
+                },
+            )
+    return rows
+
+
+def configured_target(config: RegistryConfig, contract_id: str) -> Data:
+    """What a contract runs, for one that no switch of this installation has bound yet."""
+    contract = next((c for c in config.contracts if c.contract_id == contract_id), None)
+    if contract is None or family(contract.type_id) is None:
+        raise ValueError("not_found")
+    return {
+        "contract_id": contract_id,
+        "target": f"{family(contract.type_id)}@{contract.type_version}",
+        "inputs": {i.name: i.ref for i in contract.inputs},
+        "settings": contract.parameters,
+    }
+
+
+def version_of(state: State, target: str, config: RegistryConfig | None = None) -> Data:
+    row = (
+        state.peek("extension_version", target)
+        or configured(config).get(target)
+        or shipped(state, target)
+    )
     if row is None:
         raise ValueError("not_found")
     return dict(row)
 
 
-def source_for(state: State, body: Data, actor: str) -> str:
+def source_for(state: State, body: Data, actor: str, config: RegistryConfig | None = None) -> str:
     if "source" in body:
         source = body["source"]
     elif "draft_id" in body:
@@ -141,13 +178,15 @@ def source_for(state: State, body: Data, actor: str) -> str:
         require(draft["actor"] == actor and draft["edit_no"] == body["edit_no"], "draft_conflict")
         source = draft["source"]
     else:
-        source = version_of(state, body["target"])["source"]
+        source = version_of(state, body["target"], config)["source"]
     if not isinstance(source, str) or len(source.encode()) > 1048576:
         raise ValueError("file_size")
     return source
 
 
-def offered(state: State, body: Data, actor: str) -> dict[str, str]:
+def offered(
+    state: State, body: Data, actor: str, config: RegistryConfig | None = None
+) -> dict[str, str]:
     """Tool files that travel with the blueprint: request, draft or stored version."""
     if "tools" in body:
         tools = body["tools"]
@@ -160,7 +199,7 @@ def offered(state: State, body: Data, actor: str) -> dict[str, str]:
     elif "draft_id" in body:
         tools = by_id(state, "draft", body["draft_id"]).get("tools", {})
     elif "source" not in body:
-        tools = version_of(state, body["target"]).get("tools", {})
+        tools = version_of(state, body["target"], config).get("tools", {})
     else:
         tools = {}
     return dict(tools)
@@ -408,11 +447,11 @@ async def preview(runtime: Runtime, body: Data, actor: str) -> tuple[Data, Regis
     config = runtime.config
     if config is None:
         raise ValueError("registry_required")
-    source = source_for(state, body, actor)
+    source = source_for(state, body, actor, config)
     if is_tool(source):
         return await preview_tool(runtime, state, config, body, actor, source)
     now = runtime.clock.now_utc()
-    tools = resolve(state, source, offered(state, body, actor))
+    tools = resolve(state, source, offered(state, body, actor, config))
     program = await asyncio.to_thread(compiled, source, tools)
     await verify(program, now)
     b = program.spec
@@ -570,7 +609,14 @@ def read(runtime: Runtime, action: str, body: Data, actor: str) -> Data:
                 "kind": row.get("kind", "blueprint"),
                 **({"category": row["category"]} if "category" in row else {}),
             }
-            for row in state.tables["extension_version"].values()
+            for row in [
+                *state.tables["extension_version"].values(),
+                *(
+                    row
+                    for key, row in configured(runtime.config).items()
+                    if key not in state.tables["extension_version"]
+                ),
+            ]
         ]
         return {
             "revision": state.active_revision,
@@ -617,7 +663,11 @@ def read(runtime: Runtime, action: str, body: Data, actor: str) -> Data:
         require(receipt["actor"] == actor or actor == HUMAN, "access_denied")
         return receipt
     if action == "explain":
-        binding = by_id(state, "binding", key)
+        binding = state.peek("extension_binding", key)
+        if binding is None:
+            if runtime.config is None:
+                raise ValueError("not_found")
+            binding = configured_target(runtime.config, key)
         node = state.peek("node_state", key) or {}
         return {
             "binding": binding,
@@ -628,7 +678,7 @@ def read(runtime: Runtime, action: str, body: Data, actor: str) -> Data:
         draft = by_id(state, "draft", body["draft_id"])
         require(draft["actor"] == actor, "access_denied")
         return draft
-    version = version_of(state, key)
+    version = version_of(state, key, runtime.config)
     if action == "export":
         return {
             "kind": "extension_bundle",
@@ -670,7 +720,7 @@ def suggest(runtime: Runtime, body: Data) -> Data:
     if config is None:
         raise ValueError("registry_required")
     target = body.get("target", "")
-    version = version_of(runtime.state, target)
+    version = version_of(runtime.state, target, config)
     if version.get("kind") == "tool":
         tool = load_tool(version["source"])
         require(category(tool) == "device_profile", "not_found")
@@ -719,7 +769,15 @@ async def execute(runtime: Runtime, action: str, body: Data, actor: str) -> Data
         if not isinstance(target, str):
             return {"contracts": []}
         if not target.startswith("tool:"):
-            return {"contracts": await runtime.store.extension_owners(target)}
+            owners = set(await runtime.store.extension_owners(target))
+            if target in configured(runtime.config):
+                owners |= {
+                    c.contract_id
+                    for c in runtime.config.contracts  # type: ignore[union-attr]
+                    if f"{family(c.type_id)}@{c.type_version}" == target
+                    and runtime.state.peek("extension_binding", c.contract_id) is None
+                }
+            return {"contracts": sorted(owners)}
         config, ref = runtime.config, target[5:]
         users = tool_users(config, ref.split("@")[0]) if config else []
         return {"contracts": sorted(c.contract_id for c, _, locked in users if locked == ref)}
