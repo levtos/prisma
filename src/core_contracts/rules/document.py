@@ -1,0 +1,169 @@
+"""The shared file format of blueprints and tools: safe reader, ports and value checks."""
+
+import json
+import re
+from datetime import datetime
+from fractions import Fraction
+from typing import Annotated, Any, Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field
+from yaml.events import (
+    AliasEvent,
+    MappingEndEvent,
+    MappingStartEvent,
+    ScalarEvent,
+    SequenceEndEvent,
+    SequenceStartEvent,
+)
+
+from ..model import canonical, utc
+
+type Name = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")]
+type Data = dict[str, Any]
+
+
+def parse_blueprint(source: str) -> Data:
+    if type(source) is not str or len(source.encode()) > 1048576:
+        raise ValueError("file_size")
+    try:
+        # Event reader, never construct tagged objects or resolve YAML 1.1 scalars.
+        stack: list[Any] = [[]]
+        keys: list[str | None] = [None]
+        for index, e in enumerate(yaml.parse(source, Loader=yaml.BaseLoader)):
+            if index > 16384 or len(stack) > 33:
+                raise ValueError("structure_limit")
+            if isinstance(e, AliasEvent) or getattr(e, "anchor", None) or getattr(e, "tag", None):
+                raise ValueError("unsafe_yaml")
+            if isinstance(e, (MappingEndEvent, SequenceEndEvent)):
+                stack.pop()
+                keys.pop()
+                continue
+            if not isinstance(e, (MappingStartEvent, SequenceStartEvent, ScalarEvent)):
+                continue
+            val: Any
+            if isinstance(e, ScalarEvent):
+                val = e.value
+                if e.style is None:
+                    if not val:
+                        raise ValueError("empty_scalar")
+                    if val in ("true", "false", "null") or re.fullmatch(
+                        r"-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?", val
+                    ):
+                        val = json.loads(val)
+                    elif re.match(r"[+.-]?\d|^[.](?:nan|inf)$", val, re.I):
+                        raise ValueError("ambiguous_scalar")
+            else:
+                val = {} if isinstance(e, MappingStartEvent) else []
+            parent = stack[-1]
+            if isinstance(parent, dict):
+                if keys[-1] is None:
+                    if not isinstance(val, str) or val in parent or val == "<<":
+                        raise ValueError("invalid_key")
+                    keys[-1] = val
+                    continue
+                parent[keys[-1]] = val
+                keys[-1] = None
+            else:
+                if len(parent) >= 1024:
+                    raise ValueError("list_limit")
+                parent.append(val)
+            if isinstance(val, (list, dict)):
+                stack.append(val)
+                keys.append(None)
+        if len(stack[0]) != 1 or not isinstance(stack[0][0], dict):
+            raise ValueError("single_document")
+        obj: Data = stack[0][0]
+        canonical(obj)
+        return obj
+    except (yaml.YAMLError, RecursionError) as exc:
+        raise ValueError("invalid_yaml") from exc
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
+
+
+class Text(Strict):
+    name: str = Field(min_length=1)
+    description: str = Field(min_length=1)
+    help: str = Field(min_length=1)
+    diagnosis: str = Field(min_length=1)
+    unavailable: str = Field(min_length=1)
+
+
+class Port(Strict):
+    type: Literal["integer", "number", "instant", "text", "boolean"]
+    label: str = Field(min_length=1)
+    help: str = Field(min_length=1)
+    minimum: float | None = None
+    maximum: float | None = None
+    unit: str | None = None
+    range: Literal["(now,end]"] | None = None
+
+
+class Input(Port):
+    required: Literal[True]
+    quality: Literal["valid"]
+
+
+class Setting(Port):
+    default: Any
+
+
+class Memory(Strict):
+    type: Literal["integer"]
+    minimum: int
+    maximum: int
+    initial: None
+    write_on_valid: Name
+    use: Literal["diagnosis"]
+    restore: Literal["compatible_only"]
+    reset: Literal["interval_changed"]
+
+
+class Schedule(Strict):
+    on: list[Literal["input_change", "settings_change", "start_up"]] = Field(default_factory=list)
+    next: Name | None = None
+    before_interval: Name | None = None
+    on_missing_or_expired: Literal["wait_for_input"] | None = None
+    on_invalid: Literal["wait_for_input"] | None = None
+
+
+def instant(value: Any) -> datetime:
+    if isinstance(value, datetime):
+        return utc(value)
+    if not isinstance(value, str):
+        raise ValueError("invalid_instant")
+    return utc(datetime.fromisoformat(value))
+
+
+def checked(port: Port, value: Any) -> Any:
+    if port.type == "instant":
+        return instant(value)
+    if port.type == "boolean" and type(value) is bool:
+        return value
+    if port.type == "text" and isinstance(value, str) and len(value) <= 4096:
+        return value
+    if port.type in ("integer", "number") and type(value) in (int, float, Fraction):
+        number = Fraction(str(value))
+        if (
+            port.type == "integer"
+            and number.denominator != 1
+            or port.minimum is not None
+            and number < port.minimum
+            or port.maximum is not None
+            and number > port.maximum
+            or abs(number) > 2**53 - 1
+        ):
+            raise ValueError("invalid_range")
+        return number
+    raise ValueError("invalid_type")
+
+
+def wire(value: Any) -> Any:
+    if isinstance(value, datetime):
+        return value.isoformat().replace("+00:00", "Z")
+    if isinstance(value, Fraction):
+        return int(value) if value.denominator == 1 else float(value)
+    return value

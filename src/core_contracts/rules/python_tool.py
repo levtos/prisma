@@ -13,7 +13,7 @@ from typing import Any, Literal
 from pydantic import Field
 
 from ..model import utc
-from .blueprint import (
+from .document import (
     Data,
     Input,
     Memory,
