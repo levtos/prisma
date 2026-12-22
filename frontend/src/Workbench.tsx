@@ -53,7 +53,7 @@ export function workbenchRoutes(onSetup: () => void): RouteObject[] {
         { path: 'catalog-care', element: lazyPage(() => import('@/features/catalog/CatalogPage')) },
         ...['classes', 'title-sync'].map(section => ({ path: `catalog-care/${section}`, element: lazyPage(() => import('@/features/catalog/CatalogToolsPage')) })),
         { path: 'day-phase', element: lazyPage(() => import('@/features/dayphase/DayPhasePage')) },
-        ...['edit', 'year'].map(section => ({ path: `day-phase/${section}`, element: lazyPage(() => import('@/features/dayphase/DayPhasePage')) })),
+        ...['edit', 'year', 'phases', 'people', 'date'].map(section => ({ path: `day-phase/${section}`, element: lazyPage(() => import('@/features/dayphase/DayPhasePage')) })),
         { path: 'settings/expert', element: lazyPage(() => import('@/features/settings/ExpertPage')) },
         { path: 'settings/appearance', element: lazyPage(() => import('@/features/settings/AppearancePage')) },
         { path: 'jobs', element: lazyPage(() => import('@/features/jobs/JobsPage')) },

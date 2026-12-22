@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Search, type LucideIcon } from 'lucide-react
 import type { HTMLAttributes, InputHTMLAttributes, ReactNode, Ref } from 'react';
 import { Link, type To } from 'react-router';
 import { cn } from '@/lib/utils';
+import { buttonVariants } from './button';
 
 /**
  * Independent page blocks (UX model, docs/ux/mockups). A block brings its own
@@ -79,6 +80,10 @@ export function Row({ title, sub, icon, value, tone, to, onClick, answer, select
   return <div className={classes}>{body}</div>;
 }
 
+/** A link that leads on, drawn as a button. */
+export function ButtonLink({ to, primary, icon: Icon, children, className, onClick }: { to: To; primary?: boolean; icon?: LucideIcon; children: ReactNode; className?: string; onClick?: () => void }) {
+  return <Link to={to} onClick={onClick} className={cn(buttonVariants({ variant: primary ? 'primary' : 'secondary' }), className)}>{Icon && <Icon size={18} strokeWidth={1.75} aria-hidden="true" />}{children}</Link>;
+}
 export function TextLink({ to, icon: Icon, children, onClick, className }: { to: To; icon?: LucideIcon; children: ReactNode; onClick?: () => void; className?: string }) {
   return <Link to={to} onClick={onClick} className={cn('ux-text', className)}>{Icon && <Icon size={18} strokeWidth={1.75} aria-hidden="true" />}{children}</Link>;
 }

@@ -18,7 +18,7 @@ export function phaseOf(form: Form, index: number): { phase: (typeof PHASE_IDS)[
 }
 
 export interface PlanPhase { index: number; phase: string; main: string; start: string; end: string; minutes: number }
-export interface Plan { available: boolean; reason?: string; date: string; sunrise: string; sunset: string; standard: number[][]; phases: PlanPhase[] }
+export interface Plan { available: boolean; reason?: string; date: string; season?: number; sunrise: string; sunset: string; standard: number[][]; phases: PlanPhase[] }
 export interface Extreme { date: string; value: number }
 export interface YearRow { phase: string; earliest: Extreme; latest: Extreme; shortest: Extreme; longest: Extreme }
 export interface YearReport {
