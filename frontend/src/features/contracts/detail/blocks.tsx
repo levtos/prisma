@@ -55,7 +55,7 @@ export function limitsContract(detail: Detail): string | null {
   return bands.includes(detail.id) ? detail.id : bands.length === 1 ? bands[0]! : null;
 }
 
-const OPEN_COLOR = 'var(--warning)';
+const OPEN_COLOR = 'var(--phase-morning)';
 /** The local day as one bar; open times and hits stand out, gaps are hatched. */
 export function TodayBlock({ detail }: { detail: Detail }) {
   const { asked, now, envelope } = detail; const name = seriesNames(detail).core[0] ?? 'value'; const opening = /^opening/.test(asked.typeId);

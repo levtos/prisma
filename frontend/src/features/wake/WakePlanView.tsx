@@ -46,7 +46,7 @@ function Times({ detail, wake }: { detail: Detail; wake: Wake }) {
 
 function Signs({ detail, wake }: { detail: Detail; wake: Wake }) {
   const { review, dialog } = useSave(() => undefined);
-  const toggle = (signal: Signal) => { const name = t(`ux.wake.signal.${signal.key}`); review({ base: detail.config, config: withSettings(detail.config, wake, { [signal.flag]: !signal.on }), lines: [{ label: name, text: `${t(signal.on ? 'ux.diff.on' : 'ux.diff.off')} → ${t(signal.on ? 'ux.diff.off' : 'ux.diff.on')}` }], title: t(signal.on ? 'ux.wake.signal.turnOff' : 'ux.wake.signal.turnOn', { name }) }); };
+  const toggle = (signal: Signal) => { const name = t(`ux.wake.signal.${signal.key}`); review({ base: detail.config, config: withSettings(detail.config, wake, { [signal.flag]: !signal.on }), lines: [{ label: name, text: t('ux.diff.fromTo', { before: t(signal.on ? 'ux.diff.on' : 'ux.diff.off'), after: t(signal.on ? 'ux.diff.off' : 'ux.diff.on') }) }], title: t(signal.on ? 'ux.wake.signal.turnOff' : 'ux.wake.signal.turnOn', { name }) }); };
   return <Section title={t('ux.wake.signs')}>
     <Rows>{signalsOf(wake, detail.config).map(signal => { const name = t(`ux.wake.signal.${signal.key}`); const state = t(signal.on ? 'ux.diff.on' : 'ux.diff.off'); const sub = signal.ref ? signal.name : t('ux.wake.signal.none');
       return <Row key={signal.key} title={name} sub={sub} value={state} {...(signal.ref || signal.on ? { onClick: () => toggle(signal), label: t('ux.wake.signal.label', { name, sub, state }) } : {})} />; })}</Rows>

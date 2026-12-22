@@ -103,7 +103,7 @@ export function BatchSaveDialog({ edit, revision, title, extra = [], onClose, on
       ...(preview.diff.objects[collection]?.added ?? []).map(id => ({ label: name(kind, id), text: t('ux.save.isNew') })),
       ...(preview.diff.objects[collection]?.removed ?? []).map(id => ({ label: name(kind, id), text: t('ux.save.isGone') })),
     ]),
-    ...(preview.field_changes ?? []).flatMap(({ object_id, fields }) => changeLines(fields, reference).map(line => ({ ...line, label: `${owner(object_id)} · ${line.label}` }))),
+    ...(preview.field_changes ?? []).flatMap(({ object_id, fields }) => changeLines(fields, reference).map(line => ({ ...line, label: t('ux.diff.within', { outer: owner(object_id), inner: line.label }) }))),
     ...extra,
   ] : [];
   const affected = preview?.diff.affected_contracts ?? [];

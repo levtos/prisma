@@ -12,7 +12,7 @@ import { personText, type DayPerson, type PersonState } from './people';
  * contract and no page around it. Prisma, Somnus and Kaleido can place it
  * anywhere and put further lines below it.
  */
-export const MAIN_PHASES = ['morning', 'day', 'evening', 'night'] as const;
+const MAIN_PHASES = Object.keys({ morning: 0, day: 0, evening: 0, night: 0 });
 const colour = (main: string): CSSProperties => ({ '--phase': `var(--phase-${main})` }) as CSSProperties;
 const percent = (share: number) => `${(share * 100).toFixed(3)}%`;
 const SUN_LABEL = 58;

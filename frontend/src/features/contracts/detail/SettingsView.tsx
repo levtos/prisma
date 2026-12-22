@@ -91,8 +91,8 @@ function SettingsForm({ detail, base, row, waiting }: { detail: Detail; base: Re
     let config = name.trim() === saved ? base : patchObject(base, 'contracts', 'contract_id', detail.id, { display_name: name.trim() });
     if (seconds !== null && seconds !== before) config = withWaiting(config, waiting, seconds);
     const extra: ChangeLine[] = [
-      ...roomChanged ? [{ label: t('alpha9.room.label'), text: `${roomText(row.room)} → ${roomText(room)}` }] : [],
-      ...category !== row.category ? [{ label: t('ux.set.group'), text: `${t(`alpha9.category.${categoryKeys[row.category]}`)} → ${t(`alpha9.category.${categoryKeys[category]}`)}` }] : [],
+      ...roomChanged ? [{ label: t('alpha9.room.label'), text: t('ux.diff.fromTo', { before: roomText(row.room), after: roomText(room) }) }] : [],
+      ...category !== row.category ? [{ label: t('ux.set.group'), text: t('ux.diff.fromTo', { before: t(`alpha9.category.${categoryKeys[row.category]}`), after: t(`alpha9.category.${categoryKeys[category]}`) }) }] : [],
     ];
     review({ base, config: deepEqual(base, config) ? base : config, extra, ...(extra.length ? { editorial: { object: row.object, expected_editorial_version: row.editorial_version, category, room } } : {}) });
   };

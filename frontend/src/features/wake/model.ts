@@ -44,7 +44,7 @@ export function ruleLines(wake: Wake): { title: string; sub: string }[] {
       : [{ title: t('ux.wake.rule.vacation'), sub: t('ux.wake.rule.free', { time: free?.time ?? rule.time }) }, { title: t('ux.wake.rule.weekend'), sub: t('ux.wake.rule.free', { time: rule.time }) }]);
   // The two standard days never apply to the same day, so the usual one may stand last.
   const workday = lines.findIndex(line => line.title === t('ux.wake.rule.workday')); if (listOrder(wake) && workday >= 0) lines.push(...lines.splice(workday, 1));
-  return [{ title: t('ux.wake.rule.absent'), sub: t('ux.wake.rule.absent.sub') }, ...lines].map((line, index) => ({ ...line, title: `${index + 1} · ${line.title}` }));
+  return [{ title: t('ux.wake.rule.absent'), sub: t('ux.wake.rule.absent.sub') }, ...lines].map((line, index) => ({ ...line, title: t('ux.diff.within', { outer: String(index + 1), inner: line.title }) }));
 }
 
 /** The rules in a new order, or null when numbers alone cannot express it. */

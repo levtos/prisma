@@ -37,11 +37,12 @@ export interface AttentionInput {
 
 const listed = new Intl.ListFormat('de-DE', { type: 'conjunction' });
 export const affectedText = (names: string[]) => names.length ? t('ux.need.affects', { names: listed.format(names.length > 4 ? [...names.slice(0, 3), t('ux.need.more', { count: names.length - 3 })] : names) }) : '';
+const both = (first: string, second: string) => t('ux.need.both', { first, second });
 const CALENDAR = new Set(['calendar_coverage_missing']);
 
 export function needItems({ config, live, asked, calendars = [], haGoneSince, heldValues = 0, now }: AttentionInput): NeedItem[] {
   const items: NeedItem[] = [];
-  if (haGoneSince) items.push({ id: 'home-assistant', icon: PlugZap, title: t('ux.need.ha.title'), text: `${t('ux.need.ha.text', { when: sinceText(haGoneSince, now) })}${heldValues ? ` ${t(heldValues === 1 ? 'ux.need.ha.heldOne' : 'ux.need.ha.held', { count: heldValues })}` : ''}`, affects: [], action: { to: '/settings/connections', label: t('ux.day.unknown.status') } });
+  if (haGoneSince) items.push({ id: 'home-assistant', icon: PlugZap, title: t('ux.need.ha.title'), text: heldValues ? both(t('ux.need.ha.text', { when: sinceText(haGoneSince, now) }), t(heldValues === 1 ? 'ux.need.ha.heldOne' : 'ux.need.ha.held', { count: heldValues })) : t('ux.need.ha.text', { when: sinceText(haGoneSince, now) }), affects: [], action: { to: '/settings/connections', label: t('ux.day.unknown.status') } });
 
   const names = new Map(asked.map(item => [item.id, item])); const sources = asArray(config?.sources).filter(isObject); const bindings = asArray(config?.bindings).filter(isObject);
   const bySource = new Map<string, { contracts: Asked[]; reasons: Reason[] }>(); const alone: { contract: Asked; reasons: Reason[] }[] = [];
@@ -66,15 +67,15 @@ export function needItems({ config, live, asked, calendars = [], haGoneSince, he
     const base = when ? t(`ux.need.${kind}.since`, { when, name }) : t(`ux.need.${kind}.text`, { name });
     const wake = contracts.find(contract => contract.typeId === 'wake.plan_view');
     items.push({
-      id: `source:${id}`, icon: calendar ? CalendarX : Radio, title: t(`ux.need.${kind}.title`, { name }), text: day ? `${base} ${t('ux.need.calendar.day')}` : base, affects: contracts.map(contract => contract.name),
+      id: `source:${id}`, icon: calendar ? CalendarX : Radio, title: t(`ux.need.${kind}.title`, { name }), text: day ? both(base, t('ux.need.calendar.day')) : base, affects: contracts.map(contract => contract.name),
       action: { to: sourceHref(id), label: t(calendar ? 'ux.need.checkCalendar' : 'ux.day.unknown.check') },
-      why: { title: wake ? t('ux.need.why.wake') : t('ux.need.why.title'), steps: [{ title: `${t(`ux.need.${kind}.title`, { name })}.`, sub: status?.fetched_at ? t('ux.need.why.last', { when: whenText(status.fetched_at, now) }) : when ? t('ux.need.why.since', { when }) : undefined }, ...(wake ? [{ title: t('ux.need.why.tomorrow'), sub: t('ux.need.why.rule') }] : []), ...contracts.filter(contract => contract !== wake).map(contract => ({ title: contract.title, sub: t('ux.need.why.waits') }))] },
+      why: { title: wake ? t('ux.need.why.wake') : t('ux.need.why.title'), steps: [{ title: t('ux.need.sentence', { text: t(`ux.need.${kind}.title`, { name }) }), sub: status?.fetched_at ? t('ux.need.why.last', { when: whenText(status.fetched_at, now) }) : when ? t('ux.need.why.since', { when }) : undefined }, ...(wake ? [{ title: t('ux.need.why.tomorrow'), sub: t('ux.need.why.rule') }] : []), ...contracts.filter(contract => contract !== wake).map(contract => ({ title: contract.title, sub: t('ux.need.why.waits') }))] },
       source: { id, name, reason: t(`ux.need.${kind}.short`), calendar },
     });
   }
   for (const { contract, reasons } of alone) {
     const advice = problemAdvice(reasons, config, contract.id);
-    items.push({ id: `contract:${contract.id}`, icon: CircleAlert, title: t('ux.need.contract.title', { name: contract.name }), text: `${advice.text} ${advice.advice}`, affects: [], action: { to: advice.to, label: advice.action } });
+    items.push({ id: `contract:${contract.id}`, icon: CircleAlert, title: t('ux.need.contract.title', { name: contract.name }), text: both(advice.text, advice.advice), affects: [], action: { to: advice.to, label: advice.action } });
   }
   for (const row of calendars) if (row.coverage?.gap && row.coverage.message && !bySource.has(row.source_id)) {
     const name = str(sources.find(item => item.source_id === row.source_id)?.display_name) || t('ux.need.aCalendar');

@@ -39,7 +39,7 @@ function localLines({ base, config }: SaveRequest): ChangeLine[] {
   return OBJECT_COLLECTIONS.flatMap(({ collection, kind, id }) => {
     const before = asArray(base[collection]).filter(isObject); const after = asArray(config[collection]).filter(isObject);
     return [
-      ...after.flatMap(row => { const old = before.find(item => item[id] === row[id]); const name = nameOfObject(config, kind, String(row[id])); return !old ? [{ label: name, text: t('ux.save.isNew') }] : deepEqual(old, row) ? [] : changeLines(changedFields(old, row), reference).map(line => ({ ...line, label: `${name} · ${line.label}` })); }),
+      ...after.flatMap(row => { const old = before.find(item => item[id] === row[id]); const name = nameOfObject(config, kind, String(row[id])); return !old ? [{ label: name, text: t('ux.save.isNew') }] : deepEqual(old, row) ? [] : changeLines(changedFields(old, row), reference).map(line => ({ ...line, label: t('ux.diff.within', { outer: name, inner: line.label }) })); }),
       ...before.filter(row => !after.some(item => item[id] === row[id])).map(row => ({ label: nameOfObject(base, kind, String(row[id])), text: t('ux.save.isGone') })),
     ];
   });

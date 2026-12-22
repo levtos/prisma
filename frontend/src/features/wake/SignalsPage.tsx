@@ -26,7 +26,7 @@ export function SignalsPage({ detail, wake }: { detail: Detail; wake: Wake }) {
     if (!changed.length) { review({ base, config: base }); return; }
     const inputs = [...asArray(wake.contract.inputs).filter(input => !changed.some(key => key === asObject(input).name)), ...changed.filter(key => links[key]).map(key => ({ name: key, ref: links[key] }))];
     review({ base, config: patchObject(base, 'contracts', 'contract_id', wake.id, { inputs }), message: t('ux.wake.signals.later'),
-      title: t('ux.save.title'), lines: changed.map(key => ({ label: `${t(`ux.wake.signal.${key}`)} → ${links[key] ? nameOf(links[key]) : t('ux.wake.signal.none')}`, text: t(!links[key] ? 'ux.diff.unlinked' : saved[key] ? 'ux.wake.signals.changed' : 'ux.diff.linked') })) });
+      title: t('ux.save.title'), lines: changed.map(key => ({ label: t('ux.diff.fromTo', { before: t(`ux.wake.signal.${key}`), after: links[key] ? nameOf(links[key]) : t('ux.wake.signal.none') }), text: t(!links[key] ? 'ux.diff.unlinked' : saved[key] ? 'ux.wake.signals.changed' : 'ux.diff.linked') })) });
   };
   const flags = KEYS.map(key => wake.settings[`${key}_enabled`] === true);
   return <>

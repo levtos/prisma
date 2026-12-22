@@ -50,8 +50,8 @@ function TimesForm({ detail, wake }: { detail: Detail; wake: Wake }) {
     setTried(true); if (badHours || times.some(key => !form[key])) return;
     const span = (value: unknown) => typeof value === 'number' ? durationText(value * 60) : t('ux.diff.nothing');
     const lines: ChangeLine[] = [
-      ...times.filter(key => form[key] !== saved[key]).map(key => ({ label: names[key], text: `${t('ux.time.clock', { time: saved[key] })} → ${t('ux.time.clock', { time: form[key] })}` })),
-      ...form.hours !== saved.hours ? [{ label: t('ux.wake.form.sleep.name'), text: `${span(weekend.minimum_sleep_minutes)} → ${span(minutes)}` }] : [],
+      ...times.filter(key => form[key] !== saved[key]).map(key => ({ label: names[key], text: t('ux.diff.fromTo', { before: t('ux.time.clock', { time: saved[key] }), after: t('ux.time.clock', { time: form[key] }) }) })),
+      ...form.hours !== saved.hours ? [{ label: t('ux.wake.form.sleep.name'), text: t('ux.diff.fromTo', { before: span(weekend.minimum_sleep_minutes), after: span(minutes) }) }] : [],
     ];
     if (!lines.length) { review({ base, config: base }); return; }
     const profiles = { ...asObject(settings.profiles), weekday: { ...weekday, wake_time: form.work }, weekend: { ...weekend, wake_time: form.free, ...(form.hours !== saved.hours ? { minimum_sleep_minutes: minutes } : {}) } };

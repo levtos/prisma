@@ -48,7 +48,7 @@ const titleOf = (item: unknown, field: string): string => {
   const name = ['display_name', 'label', 'name', 'title'].map(key => item[key]).find(value => typeof value === 'string' && value);
   return name ? String(name) : t('ux.diff.entry');
 };
-const under = (parent: string, line: ChangeLine): ChangeLine => ({ ...line, label: parent ? `${parent} · ${line.label}` : line.label });
+const under = (parent: string, line: ChangeLine): ChangeLine => ({ ...line, label: parent ? t('ux.diff.within', { outer: parent, inner: line.label }) : line.label });
 
 function listLines(field: string, before: unknown[], after: unknown[], name: NameOf): ChangeLine[] {
   if (![...before, ...after].every(item => keyOf(item) !== null)) {

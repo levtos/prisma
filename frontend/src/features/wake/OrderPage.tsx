@@ -23,7 +23,7 @@ export function OrderPage({ detail, wake }: { detail: Detail; wake: Wake }) {
   const move = (id: string, to: number) => { const list = order.filter(item => item !== id); list.splice(to, 0, id); setOrder(list); const rule = rules.find(item => item.id === id)!; setSaid(t('ux.arrange.said', { name: rule.name, position: to + 1, count: list.length })); };
   const names = (list: RuleRow[]) => list.length === 2 ? t('ux.wake.order.before', { first: list[0]!.name, second: list[1]!.name }) : list.map(rule => rule.name).join(', ');
   const check = () => review(order.join('|') === saved.join('|') ? { base, config: base, title: t('ux.wake.order.review') }
-    : { base, config: withSettings(base, wake, { rules: next! }), title: t('ux.wake.order.review'), lines: [{ label: `${names(rules)} → ${names(rows)}`, text: outcome(first) }] });
+    : { base, config: withSettings(base, wake, { rules: next! }), title: t('ux.wake.order.review'), lines: [{ label: t('ux.diff.fromTo', { before: names(rules), after: names(rows) }), text: outcome(first) }] });
   return <>
     <PageHead title={t('ux.wake.order')} sub={t(rules.length === 2 ? 'ux.wake.order.sub2' : 'ux.wake.order.sub')} />
     {rules.length < 2 ? <StateCard title={t('ux.wake.order.few')} text={t('ux.wake.order.few.text')}><ButtonLink to={back}>{t('ux.wake.edit')}</ButtonLink></StateCard> : <Stack>

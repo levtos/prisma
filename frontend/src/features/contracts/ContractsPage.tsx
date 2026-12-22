@@ -22,6 +22,7 @@ import { t } from '@/i18n';
 import { isObject } from '@/lib/json';
 import { useObjectStorage } from '@/lib/queries';
 import { useRouteFilters } from '@/lib/route-filters';
+import { cn } from '@/lib/utils';
 import { sinceSentence } from '@/lib/when';
 import { CONTRACT_CATEGORIES, contractSources, contractState, type ContractCategory } from './presentation';
 
@@ -93,7 +94,7 @@ export default function ContractsPage() {
       <SearchField ref={search} label={t('ux.contracts.search')} value={query} onChange={event => setQuery(event.target.value)} />
       <Button aria-haspopup="dialog" onClick={() => setFiltering(true)}><ListFilter size={18} strokeWidth={1.75} aria-hidden="true" />{active ? t('ux.contracts.filterActive', { count: active }) : t('ux.contracts.filter')}</Button>
     </div>
-    {create('mt-3 w-full sm:hidden')}
+    {create(cn('mt-3 w-full sm:hidden'))}
     <Actions className="ux-wide mt-3"><span role="group" aria-label={t('ux.contracts.quick')} className="contents">{quick.map(([key, pressed, select]) => <Pill key={key} pressed={pressed} onClick={select}>{t(`ux.contracts.${key}`)}</Pill>)}</span></Actions>
     <div className="mt-6 max-[900px]:mt-4">
       {pending || authoring.loading && !entries.length ? <Card><Spinner /></Card>

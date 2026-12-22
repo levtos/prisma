@@ -20,7 +20,7 @@ const widths = { md: 'max-w-[510px]', lg: 'max-w-3xl', xl: 'max-w-6xl' };
 /** Long forms take the whole phone screen: no clipped corners, the footer clears the home bar. */
 const fullscreen = 'max-sm:left-0 max-sm:top-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0';
 const popup = 'popup-anim fixed left-1/2 top-1/2 z-50 flex max-h-[92dvh] w-[96vw] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[var(--radius-lg)] border border-line bg-panel';
-const backdrop = 'popup-anim fixed inset-0 z-40 bg-[#040817a8]';
+const backdrop = cn('popup-anim fixed inset-0 z-40 bg-[#040817a8]');
 
 export function Dialog({ open, onOpenChange, title, description, children, footer, size = 'md' }: DialogProps) {
   const box = useRef<HTMLDivElement>(null);
