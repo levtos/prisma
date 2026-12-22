@@ -31,9 +31,10 @@ export function SectionTabs({ sections, activeId }: { sections: NavSection[]; ac
         </Menu.Root>}
       </nav>
     </div>
-    <div ref={twin} aria-hidden="true" className="ux-seg pointer-events-none invisible absolute left-0 top-0 h-0 !w-max !max-w-none !flex-nowrap overflow-hidden">
+    {/* The frame clips the measuring copy, which is wider than the page and would make it scroll sideways. */}
+    <div aria-hidden="true" className="pointer-events-none invisible absolute inset-x-0 top-0 h-0 overflow-hidden"><div ref={twin} className="ux-seg !w-max !max-w-none !flex-nowrap">
       {sections.map(section => <span key={section.id} data-entry={section.id}>{section.label}</span>)}
       <span data-entry="more">{more}</span>
-    </div>
+    </div></div>
   </div>;
 }

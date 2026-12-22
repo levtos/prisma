@@ -46,7 +46,7 @@ export function IdentityPage({ detail }: { detail: Detail }) {
         <Field label={t('ux.name.field')} hint={t('ux.name.allowed')} errors={(tried || next) && effects.problem ? [{ code: effects.problem, message: t(`identity.error.${effects.problem}`) }] : []}>{props => <Input {...props} maxLength={ID_LIMIT} value={next} autoCapitalize="none" spellCheck={false} onChange={event => setNext(event.target.value)} />}</Field>
         <p className="ux-small">{t('ux.name.keep')}</p>
         {failed && !preview && <Notice tone="bad">{t('ux.name.failed')}</Notice>}
-        <div className="ux-actions"><Button onClick={() => guard.requestClose()}>{t('ux.set.cancel')}</Button><Button variant="primary" disabled={busy || !current.data} onClick={() => void check()}>{t('ux.name.check')}</Button></div>
+        <div className="ux-actions"><Button onClick={() => guard.requestClose()}>{t('ux.set.cancel')}</Button>{/* Not disabled while asking: a disabled button would lose the focus it gets back from the dialog. */}<Button variant="primary" aria-busy={busy || undefined} disabled={!current.data} onClick={() => void check()}>{t('ux.name.check')}</Button></div>
       </Card>
       <Section title={t('ux.name.past')}>{current.isPending ? <Card><Spinner /></Card> : <Rows>
         <Row title={old} sub={t('ux.name.current')} />
