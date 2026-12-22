@@ -32,6 +32,8 @@ Die Selbstprüfung nennt nur Kandidaten. Freigegeben wird die höchste Stufe, de
 | RSS der Gruppe alle 20 ms, Abbruch der Gruppe | ja | ja |
 | cgroup v2: Speicher, kein Swap, Prozesszahl, CPU-Kontingent, `cgroup.kill` | nein | ja |
 
+Geteilte Speicherseiten sind verboten, mit einer Ausnahme: Eine ohnehin lesbare Datei darf nur lesend eingeblendet werden. `timezonefinder` braucht das für seine Kartendaten. Die warme Basis darf beim Laden ihre eigenen Prozessangaben unter `/proc` lesen, das Kind nicht mehr.
+
 Der Wächter bestätigt die Sperre des Kindes von außen über `/proc`, bevor er den Werkzeugtext sendet. Nach jeder Rechnung weist er nach, dass die Gruppe leer ist. Gelingt das nicht, sperrt er Python.
 
 Fehlt einer der beiden Filter, müssen die übrigen Mechanismen dieselben Gegenproben bestehen. seccomp allein genügt dafür. Landlock allein genügt nicht, weil es Prozesse und UDP nicht begrenzt. Fehlen beide, bleibt Python ohne Versuch gesperrt.
@@ -73,3 +75,128 @@ Im Kind sind Zufall und Hash-Startwert fest. Echter Zufall des Kernels bleibt er
 | Trennung | veränderte Modulvariablen, sauberer Folgeauftrag |
 
 Der Workflow [Python isolation](../../.github/workflows/python-isolation.yml) prüft beide Stufen auf echtem Linux und danach das fertige Image mit seinem echten Startskript.
+
+## Bibliotheken
+
+`src/prisma_worker/libraries.json` ist der ausgelieferte Katalog. Prisma prüft den Bedarf eines Werkzeugs dagegen, bevor es rechnet. Aufgenommen ist eine Bibliothek nur, wenn ihre Beispielrechnung **im fertigen Image, abgeschottet und ohne Netz** das richtige Ergebnis liefert, bei jeder Wiederholung dasselbe. `python -m prisma_worker.admission` führt diese Prüfung aus. Ihr Ergebnis gilt nur für dieses Image auf dieser Architektur.
+
+Von 78 Entscheidungen sind 74 aufgenommen, 2 gesperrt und 2 unverträglich. Alle Messwerte samt Stückliste mit 116 Paketen, Lizenzen und Größen stehen in [python-libraries-amd64.json](python-libraries-amd64.json).
+
+### Wie die Startwerte entstanden sind
+
+Gemessen mit 30 kalten und je 30 ersten und warmen Rechnungen pro Bibliothek im Grundschutz, CPython 3.14.5, glibc 2.36, [Lauf in CI](https://github.com/Levtos/prisma/actions/runs/50930066544). Ein GitHub-Runner ist nicht dein Gerät. Die Werte sind Ziele und keine Gates.
+
+Die kleine Klasse passt, wenn über der warmen Basis noch 64 MiB für die Rechnung bleiben und ein Kaltstart höchstens zwei Drittel der Gesamtfrist braucht. Das gilt für 61 Bibliotheken: höchstens 55 MiB Basis und 632 ms Kaltstart. Die übrigen 13 brauchen die große Klasse: höchstens 175 MiB Basis, 134 MiB Spitze und 2067 ms Kaltstart. Damit bleibt in beiden Klassen Reserve, und die Startwerte aus dem Design gelten unverändert.
+
+`RLIMIT_DATA` und `RLIMIT_AS` setzt der Wächter je Rechnung aus der tatsächlich gemessenen Basis. Die native Reservierung einer Bibliothek zählt so nicht gegen dein Werkzeug.
+
+| Profil | Bibliotheken | Basis MiB | Kaltstart ms | Beispiele |
+|---|---|---|---|---|
+| Zeit und Kalender | 9 | 37 | 454 | alle richtig |
+| Astronomie und Kalenderrechnung | 10 | 71 | 748 | alle richtig |
+| Mathematik und Statistik | 10 | 240 | 2008 | alle richtig |
+| Signale, Farben und Bilder | 9 | 191 | 1859 | alle richtig |
+| Einheiten und Geodaten | 9 | 72 | 784 | alle richtig |
+| Wetter, Energie und Stoffwerte | 8 | 238 | 3384 | alle richtig |
+| Formate und Prüfung | 9 | 38 | 405 | alle richtig |
+| Abfragen, Vergleiche und Hilfen | 10 | 92 | 696 | alle richtig |
+| Vergleich: 1 Bibliothek | 1 | 26 | 244 | alle richtig |
+| Vergleich: 13 Bibliotheken | 13 | 53 | 561 | alle richtig |
+| Vergleich: 30 Bibliotheken | 30 | 270 | 2270 | alle richtig |
+
+### Platz
+
+Die Bibliotheken belegen entpackt 1120 MiB: 841 MiB Paketdateien und der Rest vorübersetzter Bytecode, der die Kaltstarts verkürzt. Das ist mehr als die 0,7 bis 1 GB aus der Planung. Das ganze Image wächst entpackt von 157 auf 1277 MiB, der komprimierte Download von 60 auf 421 MiB. Die Werte ohne Bibliotheken sind durch Abzug berechnet, die Kompression mit gzip nachgestellt. Die Bibliotheken liegen in einer eigenen Schicht vor dem Programm. Eine Aktualisierung kann sie wiederverwenden, solange ihre Liste gleich bleibt und der Build-Zwischenspeicher sie noch hält. Nachgemessen ist das nicht. Verbrauch und Download auf deinem Gerät sowie die Reserve von Home Assistant sind nicht gemessen und bleiben unbekannt.
+
+### Alle 78 Entscheidungen
+
+Basis und Spitze in MiB, Zeiten als 95-%-Wert in ms, Platz in MiB mit allen Abhängigkeiten. Geteilte Pakete zählen in jeder Zeile mit.
+
+| Bibliothek | Klasse oder Grund | Basis | Spitze | Kaltstart | Rechnung | Platz |
+|---|---|---|---|---|---|---|
+| python-dateutil 4.0.0 | klein, groß | 26 | 20 | 252 | 26 | 0.9 |
+| tzdata 2026.6 | klein, groß | 27 | 22 | 299 | 52 | 0.6 |
+| holidays 0.111 | klein, groß | 28 | 22 | 308 | 30 | 6.3 |
+| workalendar 17.0.0 | klein, groß. Mondkalender nur von 1900 bis 2099 | 29 | 23 | 379 | 26 | 4.3 |
+| convertdate 2.4.1 | klein, groß | 26 | 21 | 261 | 26 | 2.4 |
+| lunardate 0.3.0 | Gesperrt: rechnet außerhalb von 1900 bis 2099 ohne Fehler falsch. Ersatz: Eigene Rechnung mit geprüftem Jahresbereich | – | – | – | – | – |
+| isodate 0.7.2 | klein, groß | 26 | 20 | 253 | 27 | 0.1 |
+| icalendar 7.3.3 | klein, groß | 31 | 24 | 366 | 28 | 2.8 |
+| recurring-ical-events 3.10.3 | klein, groß | 31 | 25 | 373 | 29 | 3.9 |
+| croniter 8.0.0 | klein, groß | 29 | 22 | 335 | 27 | 1.2 |
+| astral 3.2 | klein, groß | 26 | 21 | 255 | 26 | 0.7 |
+| ephem 4.2.1 | klein, groß | 27 | 21 | 250 | 26 | 3.2 |
+| skyfield 1.55 | klein, groß | 44 | 33 | 469 | 31 | 52.1 |
+| sgp4 2.27 | klein, groß | 28 | 21 | 249 | 26 | 0.6 |
+| jplephem 2.24 | klein, groß | 34 | 23 | 308 | 26 | 50.5 |
+| pymeeus 0.5.12 | klein, groß | 26 | 21 | 254 | 29 | 2.3 |
+| suntime 1.3.2 | klein, groß | 26 | 21 | 255 | 26 | 0.9 |
+| astropy 8.0.3 | nur groß | 66 | 55 | 734 | 31 | 100.3 |
+| pyerfa 2.0.1.5 | klein, groß | 35 | 25 | 308 | 26 | 53.3 |
+| pyluach 2.3.0 | klein, groß | 26 | 20 | 260 | 28 | 0.1 |
+| numpy 2.5.5 | klein, groß | 36 | 26 | 312 | 27 | 50.3 |
+| scipy 1.18.1 | nur groß | 104 | 77 | 1047 | 36 | 157.0 |
+| pandas 3.1.2 | nur groß | 77 | 64 | 628 | 36 | 93.0 |
+| sympy 1.14.0 | klein, groß | 55 | 51 | 516 | 61 | 27.5 |
+| mpmath 1.3.0 | klein, groß | 27 | 21 | 279 | 26 | 1.9 |
+| statsmodels 0.15.0 | nur groß | 175 | 134 | 1642 | 38 | 244.4 |
+| scikit-learn 1.10.0 | nur groß | 129 | 95 | 1243 | 44 | 193.0 |
+| sortedcontainers 2.4.0 | klein, groß | 26 | 20 | 278 | 26 | 0.1 |
+| uncertainties 3.2.3 | klein, groß | 34 | 23 | 313 | 26 | 0.2 |
+| networkx 3.7 | klein, groß | 37 | 30 | 480 | 29 | 7.0 |
+| PyWavelets 1.9.0 | klein, groß | 41 | 31 | 384 | 28 | 58.8 |
+| filterpy 2.0.0 | nur groß | 101 | 71 | 1006 | 33 | 238.6 |
+| bottleneck 1.6.0 | klein, groß | 34 | 23 | 336 | 27 | 51.6 |
+| ruptures 1.1.10 | Unverträglich: verlangt Python unter 3.14. Ersatz: Gleitende Fenster aus numpy und scipy.signal | – | – | – | – | – |
+| rapidfuzz 4.0.1 | klein, groß | 29 | 22 | 278 | 26 | 10.4 |
+| colorspacious 1.1.2 | klein, groß | 35 | 27 | 331 | 28 | 50.4 |
+| webcolors 25.10.0 | klein, groß | 26 | 20 | 259 | 26 | 0.0 |
+| colour-science 0.4.7 | nur groß | 166 | 127 | 1716 | 36 | 134.3 |
+| pillow 13.0.0 | klein, groß | 29 | 26 | 325 | 58 | 19.5 |
+| imageio 2.38.2 | klein, groß | 42 | 33 | 492 | 52 | 70.9 |
+| pint 0.26.2 | klein, groß | 47 | 37 | 586 | 154 | 2.2 |
+| babel 2.18.0 | klein, groß | 26 | 24 | 283 | 40 | 30.4 |
+| geographiclib 2.1 | klein, groß | 26 | 21 | 276 | 26 | 0.1 |
+| geopy 2.5.0 | klein, groß | 40 | 32 | 632 | 28 | 0.5 |
+| shapely 2.2.0 | klein, groß | 37 | 26 | 330 | 27 | 57.7 |
+| pyproj 3.8.0 | klein, groß | 39 | 32 | 467 | 42 | 33.3 |
+| haversine 2.9.0 | klein, groß | 34 | 23 | 308 | 26 | 0.0 |
+| pycountry 26.2.16 | klein, groß | 29 | 23 | 410 | 28 | 20.1 |
+| timezonefinder 8.2.5 | klein, groß | 44 | 40 | 475 | 505 | 118.1 |
+| psychrolib 2.5.0 | klein, groß | 26 | 21 | 255 | 26 | 0.1 |
+| metpy 1.7.1 | nur groß | 165 | 123 | 1586 | 38 | 326.6 |
+| pvlib 0.16.2 | nur groß | 138 | 100 | 1118 | 41 | 248.4 |
+| windpowerlib 0.2.2 | nur groß | 87 | 67 | 755 | 30 | 95.1 |
+| pythermalcomfort 4.9.1 | nur groß. Rechnet als reines Python ohne `numba` | 80 | 55 | 806 | 57 | 158.3 |
+| psychrochart 0.11.1 | Unverträglich: verlangt Python unter 3.14. Ersatz: Stoffwerte aus psychrolib oder coolprop | – | – | – | – | – |
+| rainflow 3.3.0 | klein, groß | 26 | 20 | 258 | 26 | 0.0 |
+| fluids 1.3.1 | klein, groß | 37 | 26 | 326 | 26 | 159.4 |
+| CoolProp 8.1.0 | nur groß | 97 | 84 | 2067 | 34 | 89.0 |
+| pyyaml 6.0.5 | klein, groß | 26 | 20 | 261 | 27 | 2.8 |
+| ruamel.yaml 0.19.1 | klein, groß | 27 | 21 | 270 | 28 | 0.5 |
+| orjson 3.13.0 | Gesperrt: bekannte Sicherheitslücken ohne Korrektur, darunter vertauschte Felder. Ersatz: json aus der Standardbibliothek | – | – | – | – | – |
+| msgpack 1.2.4 | klein, groß | 26 | 20 | 255 | 26 | 1.5 |
+| cbor2 6.3.0 | klein, groß | 27 | 21 | 256 | 26 | 1.3 |
+| defusedxml 0.7.1 | klein, groß | 26 | 21 | 261 | 57 | 0.1 |
+| tomli-w 1.2.0 | klein, groß | 26 | 20 | 244 | 26 | 0.0 |
+| jsonschema 4.26.0 | klein, groß | 32 | 25 | 390 | 27 | 2.0 |
+| pydantic 2.14.4 | klein, groß | 29 | 30 | 279 | 150 | 7.3 |
+| attrs 26.1.0 | klein, groß | 26 | 20 | 264 | 27 | 0.2 |
+| jmespath 1.1.0 | klein, groß | 26 | 20 | 254 | 26 | 0.1 |
+| jsonpointer 3.12 | klein, groß | 26 | 20 | 257 | 26 | 0.0 |
+| jsonpatch 1.49 | klein, groß | 26 | 20 | 249 | 26 | 0.1 |
+| deepdiff 9.3.0 | nur groß | 86 | 64 | 683 | 31 | 0.7 |
+| more-itertools 11.2.1 | klein, groß | 26 | 20 | 261 | 26 | 0.3 |
+| cachetools 8.0.5 | klein, groß | 26 | 20 | 253 | 26 | 0.1 |
+| intervaltree 3.2.1 | klein, groß | 26 | 20 | 271 | 26 | 0.2 |
+| python-slugify 8.0.4 | klein, groß | 29 | 23 | 262 | 26 | 0.3 |
+| packaging 26.4 | klein, groß | 26 | 20 | 249 | 25 | 0.5 |
+| referencing 0.37.0 | klein, groß | 27 | 21 | 289 | 27 | 1.5 |
+
+### Bewusste Grenzen
+
+- `numba` und `llvmlite` fehlen im Image. Sie erzeugen Maschinencode zur Laufzeit, und genau das verbietet die Sperre. `pythermalcomfort` erhält einen Ersatz, der dieselben Funktionen als normales Python ausführt.
+- `mpmath` steht auf 1.3.0, weil `sympy` 1.14.0 keine neuere Fassung zulässt.
+- `lunardate` kommt als Abhängigkeit von `workalendar` mit. Einzeln anbieten lässt es sich nicht. Es steht unter GPL-3.0 oder neuer.
+- Zeitzonen kommen aus dem mitgelieferten `tzdata`. Der Image-Test vergleicht alle Zonen von 2020 bis 2039 mit der Uhr der App.
+- Nativen Code laden Bibliotheken nur beim Aufwärmen. Neue Module gehören deshalb mit Beispiel in den Katalog.

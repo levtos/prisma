@@ -309,7 +309,6 @@
         "astropy.utils.iers"
       ],
       "classes": [
-        "small",
         "large"
       ]
     },
@@ -382,7 +381,6 @@
         "scipy.stats"
       ],
       "classes": [
-        "small",
         "large"
       ]
     },
@@ -399,7 +397,6 @@
         "pandas"
       ],
       "classes": [
-        "small",
         "large"
       ]
     },
@@ -452,7 +449,6 @@
         "statsmodels.api"
       ],
       "classes": [
-        "small",
         "large"
       ]
     },
@@ -470,7 +466,6 @@
         "sklearn.cluster"
       ],
       "classes": [
-        "small",
         "large"
       ]
     },
@@ -554,7 +549,6 @@
         "numpy"
       ],
       "classes": [
-        "small",
         "large"
       ]
     },
@@ -652,7 +646,6 @@
         "numpy"
       ],
       "classes": [
-        "small",
         "large"
       ]
     },
@@ -878,7 +871,6 @@
         "metpy.units"
       ],
       "classes": [
-        "small",
         "large"
       ]
     },
@@ -896,7 +888,6 @@
         "pvlib"
       ],
       "classes": [
-        "small",
         "large"
       ]
     },
@@ -914,7 +905,6 @@
         "windpowerlib"
       ],
       "classes": [
-        "small",
         "large"
       ]
     },
@@ -932,7 +922,6 @@
         "pythermalcomfort.models"
       ],
       "classes": [
-        "small",
         "large"
       ],
       "note": "Runs as plain Python: numba generates machine code, which the lock forbids."
@@ -994,7 +983,6 @@
         "CoolProp.CoolProp"
       ],
       "classes": [
-        "small",
         "large"
       ]
     },
@@ -1222,7 +1210,6 @@
         "deepdiff"
       ],
       "classes": [
-        "small",
         "large"
       ]
     },
