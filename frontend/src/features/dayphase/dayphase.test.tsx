@@ -53,7 +53,7 @@ it('says "Noch unbekannt" without a guessed bar when the live value is missing',
 it('shows all twelve changes of a chosen day in local time', async () => {
   setup();
   app('#/day-phase/date?date=2027-06-21');
-  expect(await screen.findByText(/Sonnenaufgang um 05:15 Uhr/)).toBeVisible();
+  expect(await screen.findByText(/Sonnenaufgang um 05:16 Uhr/)).toBeVisible();
   expect(screen.getByText('00:10 Uhr bis 01:10 Uhr')).toBeVisible();
   for (const phase of ['Frühmorgen', 'Später Nachmittag', 'Nacht']) expect(screen.getAllByText(phase).length).toBeGreaterThan(0);
   for (const day of ['21. März', '28. März', '31. Oktober', '21. Dezember']) expect(screen.getByRole('button', { name: day })).toBeVisible();

@@ -76,11 +76,12 @@ function listLines(field: string, before: unknown[], after: unknown[], name: Nam
   return lines;
 }
 
-export function changeLines(changes: FieldChange[], name: NameOf = reference => reference): ChangeLine[] {
+export function changeLines(changes: FieldChange[], name: NameOf = reference => reference, within?: string): ChangeLine[] {
   return changes.flatMap(({ field, before, after }) => {
     if (deepEqual(before ?? null, after ?? null)) return [];
     if (Array.isArray(before ?? []) && Array.isArray(after ?? [])) return listLines(field, (before ?? []) as unknown[], (after ?? []) as unknown[], name);
-    if (isObject(before ?? {}) && isObject(after ?? {})) return changeLines(changedFields((before ?? {}) as object, (after ?? {}) as object), name);
-    return [{ label: labelOf(field), text: t('ux.diff.fromTo', { before: valueText(field, before), after: valueText(field, after) }) }];
+    if (isObject(before ?? {}) && isObject(after ?? {})) return changeLines(changedFields((before ?? {}) as object, (after ?? {}) as object), name, field);
+    // The same field name means something else in the storage settings.
+    return [{ label: field === 'interval_s' && within === 'rule' ? t('ux.set.wait') : labelOf(field), text: t('ux.diff.fromTo', { before: valueText(field, before), after: valueText(field, after) }) }];
   });
 }

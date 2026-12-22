@@ -82,7 +82,7 @@ export function Row({ title, sub, icon, value, tone, to, onClick, answer, select
 
 /** A link that leads on, drawn as a button. */
 export function ButtonLink({ to, primary, icon: Icon, children, className, onClick }: { to: To; primary?: boolean; icon?: LucideIcon; children: ReactNode; className?: string; onClick?: () => void }) {
-  return <Link to={to} onClick={onClick} className={cn(buttonVariants({ variant: primary ? 'primary' : 'secondary' }), className)}>{Icon && <Icon size={18} strokeWidth={1.75} aria-hidden="true" />}{children}</Link>;
+  return <Link to={to} onClick={onClick} data-variant={primary ? 'primary' : 'secondary'} className={cn(buttonVariants({ variant: primary ? 'primary' : 'secondary' }), className)}>{Icon && <Icon size={18} strokeWidth={1.75} aria-hidden="true" />}{children}</Link>;
 }
 export function TextLink({ to, icon: Icon, children, onClick, className }: { to: To; icon?: LucideIcon; children: ReactNode; onClick?: () => void; className?: string }) {
   return <Link to={to} onClick={onClick} className={cn('ux-text', className)}>{Icon && <Icon size={18} strokeWidth={1.75} aria-hidden="true" />}{children}</Link>;

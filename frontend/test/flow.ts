@@ -112,8 +112,8 @@ export function flow(user: UserEvent) {
     ];
     for (const [id, type, refs] of contracts) {
       await go('#/contracts');
-      await user.click(await screen.findByRole('button', { name: /Neuer Vertrag/ }));
-      await user.click(await screen.findByRole('button', { name: 'Ohne Gerät anlegen' }));
+      await user.click((await screen.findAllByRole('link', { name: 'Neuer Vertrag' }))[0]!);
+      await user.click(await screen.findByRole('button', { name: /^Alles selbst einstellen/ }));
       const dialog = await screen.findByRole('dialog', { name: "Neuer Vertrag" });
       await steps.type(within(dialog).getByLabelText("Vertragskennung"), id);
       await user.selectOptions(within(dialog).getByLabelText("Vorlage und Version"), type);

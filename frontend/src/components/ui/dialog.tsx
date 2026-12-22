@@ -2,7 +2,7 @@ import { t as uiText } from '@/i18n';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Dialog as BaseDialog } from '@base-ui/react/dialog';
 import { X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from './button';
 
@@ -23,11 +23,15 @@ const popup = 'popup-anim fixed left-1/2 top-1/2 z-50 flex max-h-[92dvh] w-[96vw
 const backdrop = 'popup-anim fixed inset-0 z-40 bg-[#040817a8]';
 
 export function Dialog({ open, onOpenChange, title, description, children, footer, size = 'md' }: DialogProps) {
+  const box = useRef<HTMLDivElement>(null);
   return (
     <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
       <BaseDialog.Portal>
         <BaseDialog.Backdrop className={backdrop} />
         <BaseDialog.Popup
+          ref={box}
+          // A field that already has the focus (such as the one an issue points to) keeps it.
+          initialFocus={() => box.current?.contains(document.activeElement) ? document.activeElement as HTMLElement : true}
           className={cn(popup, size !== 'md' && fullscreen, widths[size])}
         >
           <header className="flex shrink-0 items-start justify-between gap-4 px-6 pb-2 pt-6 max-sm:px-[15px] max-sm:pt-[15px]">

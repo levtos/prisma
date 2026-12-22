@@ -236,8 +236,8 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     await f.createDraft('E2E-Weiterarbeit', 'Einlesen (JSON)', JSON.stringify(exportedActive));
     const working = (await raw<{ draft_id: string; display_name: string }[]>('registry/drafts')).body.find(d => d.display_name === 'E2E-Weiterarbeit')!.draft_id;
     await f.go('#/contracts');
-    await user.click(await screen.findByRole('button', { name: /Neuer Vertrag/ }));
-    await user.click(await screen.findByRole('button', { name: 'Ohne Gerät anlegen' }));
+    await user.click((await screen.findAllByRole('link', { name: 'Neuer Vertrag' }))[0]!);
+    await user.click(await screen.findByRole('button', { name: /^Alles selbst einstellen/ }));
     const create = await screen.findByRole('dialog', { name: "Neuer Vertrag" });
     await f.type(within(create).getByLabelText("Vertragskennung"), 'fixture.extra');
     await user.selectOptions(within(create).getByLabelText('Vorlage und Version'), 'test.truth@1');
@@ -316,7 +316,8 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={store} /></QueryClientProvider>);
     await f.createDraft('P8 Quellenumzug', 'Leere Konfiguration');
     await f.go('#/contracts/list/all');
-    await user.click(await screen.findByRole('button', { name: 'Neuer Vertrag' }, { timeout: 65_000 }));
+    await user.click((await screen.findAllByRole('link', { name: 'Neuer Vertrag' }, { timeout: 65_000 }))[0]!);
+    await user.click(await screen.findByRole('button', { name: /^Von einem Gerät/ }));
     const adding = await screen.findByRole('dialog', { name: 'Neuer Vertrag' });
     await user.click(await within(adding).findByRole('radio', { name: ux12.sources[0]!.display_name }, { timeout: 65_000 }));
     await user.selectOptions(within(adding).getByLabelText('Wann gilt der Wert als aktuell?'), 'periodic_ttl');

@@ -119,7 +119,7 @@ it('says that everything runs and keeps every former way out of the overview', a
   expect(api.calls.some(call => call.path.startsWith('history/query/observations?') && call.path.includes('compact=true'))).toBe(true);
   expect(api.calls.some(call => call.method === 'GET' && call.path === 'registry/drafts')).toBe(false);
   await user.click(main.getByRole('link', { name: 'Neuer Vertrag' }));
-  expect(await screen.findByRole('dialog', { name: 'Neuer Vertrag' })).toBeVisible();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Neuer Vertrag' })).toBeVisible();
   expect(api.drafts.size).toBe(0);
 });
 

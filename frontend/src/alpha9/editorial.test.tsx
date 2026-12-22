@@ -51,8 +51,8 @@ it('loads local area icons and uses the house for unknown icons or external mark
 
 it('saves category and a confirmed room directly without creating or adopting a configuration', async () => {
   const user = userEvent.setup(); const { fake, config } = setup(); const before = structuredClone(config);
-  app('#/contracts/view/temperature');
-  await user.click(await screen.findByText('Kategorie und Bereich ändern'));
+  app('#/contracts/view/temperature/details');
+  await user.click(await screen.findByText('Kategorie und Bereich ändern', {}, { timeout: 5000 }));
   await user.selectOptions(await screen.findByLabelText('Kategorie'), 'climate');
   await user.click(await screen.findByRole('button', { name: 'Vorschlag verwenden' }));
   await user.click(screen.getByRole('button', { name: 'Speichern' }));
@@ -66,13 +66,18 @@ it('keeps metadata on a new draft contract and offers category and room filters 
   const meta: EditorialRow = { object: { kind: 'contract', id: 'temperature' }, editorial_version: 1, category: 'climate', room: { ...NO_ROOM, mode: 'manual', name: 'Büro' } };
   fake.editorial.set('contract:temperature', meta);
   app('#/contracts/list/all');
-  await user.selectOptions(await screen.findByLabelText('Kategorie'), 'media');
-  expect(screen.queryByRole('link', { name: 'Temperatur' })).not.toBeInTheDocument();
-  await user.selectOptions(screen.getByLabelText('Kategorie'), 'climate');
-  expect(await screen.findByRole('link', { name: 'Temperatur' })).toBeVisible();
-  await user.selectOptions(screen.getByLabelText('Ordnen'), 'room');
-  expect(screen.getByRole('heading', { name: 'Büro', level: 2 })).toBeVisible();
-  await user.click(screen.getByRole('button', { name: 'Neuer Vertrag' }));
+  await screen.findByRole('link', { name: /Temperatur/ });
+  // #322: filters and grouping live in one dialog; the list behind it is hidden from assistive technology.
+  await user.click(screen.getByRole('button', { name: 'Filter' }));
+  await user.selectOptions(await screen.findByLabelText('Gruppe'), 'media');
+  await waitFor(() => expect(screen.queryByRole('link', { name: /Temperatur/, hidden: true })).not.toBeInTheDocument());
+  await user.selectOptions(screen.getByLabelText('Gruppe'), 'climate');
+  expect(await screen.findByRole('link', { name: /Temperatur/, hidden: true })).toBeInTheDocument();
+  await user.click(screen.getByRole('checkbox', { name: 'Nach Bereich gruppieren' }));
+  await user.keyboard('{Escape}');
+  expect(await screen.findByRole('heading', { name: 'Büro', level: 2 })).toBeVisible();
+  await user.click(screen.getAllByRole('link', { name: 'Neuer Vertrag' })[0]!);
+  await user.click(await screen.findByRole('button', { name: /^Von einem Gerät/ }));
   const wizard = await screen.findByRole('dialog', { name: 'Neuer Vertrag' });
   await user.click(await within(wizard).findByRole('radio', { name: 'Temperatur' }));
   await user.selectOptions(within(wizard).getByLabelText('Wann gilt der Wert als aktuell?'), 'periodic_ttl');

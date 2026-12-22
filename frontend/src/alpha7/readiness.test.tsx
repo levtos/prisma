@@ -10,14 +10,15 @@ const service: ServiceState = { ready: true, publication_confirmed: true, persis
 const condition: Condition = { kind: 'limited_source', tone: 'warn', title: 'HA-Anbindung fehlt', detail: 'Prisma erreicht Home Assistant nicht.' };
 const mount = (conditions: Condition[], ready = false) => render(<MemoryRouter><ReadinessBadge conditions={conditions} ready={ready} revision={4} /><button>Außerhalb</button></MemoryRouter>);
 
-it('shows ready without a false HA warning and keeps the configuration version visible', async () => {
+it('stays silent when everything is ready and keeps the configuration version in the window', async () => {
   const conditions = classifySystem({ service, connection: 'open', hasActiveRegistry: true });
   expect(conditions).toEqual([]);
   mount(conditions, true);
-  expect(screen.getByRole('button', { name: 'Bereit' })).toHaveAttribute('aria-expanded', 'false');
-  expect(screen.getByText('Konfiguration 4')).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'Bereit' }));
-  expect(within(screen.getByRole('dialog')).getByText('Alle Bedingungen sind erfüllt.')).toBeVisible();
+  // #322 (review): a healthy Prisma shows no sign in the header at all.
+  expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['Außerhalb']);
+  mount([condition]);
+  await userEvent.click(screen.getByRole('button', { name: 'Nicht bereit · 1' }));
+  expect(within(screen.getByRole('dialog')).getByText('Konfiguration 4')).toBeVisible();
 });
 
 it('counts each condition and exposes an actionable sentence and direct route on click', async () => {
@@ -35,13 +36,11 @@ it('counts each condition and exposes an actionable sentence and direct route on
   expect(trigger).toHaveFocus();
 });
 
-it('supports temporary hover, pinned click and dismissal outside', async () => {
+it('opens on click instead of hover, stays open and closes outside', async () => {
   const user = userEvent.setup();
   mount([condition]);
   const trigger = screen.getByRole('button', { name: 'Nicht bereit · 1' });
   await user.hover(trigger);
-  expect(screen.getByRole('dialog')).toBeVisible();
-  await user.unhover(trigger);
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   await user.click(trigger);
   await user.unhover(trigger);

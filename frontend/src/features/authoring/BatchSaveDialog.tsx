@@ -5,6 +5,7 @@ import { Checkbox, Collapsible } from '@/components/ui/controls';
 import type { EditorialEntry } from '@/features/editorial/model';
 import { DiffView } from '@/features/registry/DiffView';
 import { IssueList } from '@/features/registry/IssueList';
+import { isObject, type JsonObject } from '@/lib/json';
 import { t } from '@/i18n';
 import { api, ApiError, describeError, type Issue } from '@/lib/api';
 import { refreshRevisionViews, useActiveRevision } from '@/lib/queries';
@@ -16,7 +17,6 @@ import { asArray, str } from './model';
 import { nameOfObject, nameOfReference } from './names';
 import { OBJECT_COLLECTIONS, type ObjectKindName } from './objectSave';
 import { SaveFrame, stateOfError, type SaveState } from './SaveFrame';
-import { isObject, type JsonObject } from '@/lib/json';
 
 export type BatchEdit = { config: Registry; editorial?: EditorialEntry[] } | { portable: Record<string, unknown> } | { title_import: Record<string, unknown> };
 
@@ -96,7 +96,8 @@ export function BatchSaveDialog({ edit, revision, title, extra = [], onClose, on
   const both = [next, current];
   const name = (kind: ObjectKindName, id: string) => both.map(config => nameOfObject(config, kind, id)).find(found => found !== id) ?? id;
   const reference = (id: string) => both.map(config => nameOfReference(config)(id)).find(found => found !== id) ?? id;
-  const owner = (id: string) => OBJECT_COLLECTIONS.map(item => name(item.kind, id)).find(found => found !== id) ?? catalogName(both, id) ?? id;
+  const sharedRule = (id: string) => both.flatMap(config => asArray(config?.freshness_templates).filter(isObject)).find(row => row.template_id === id)?.display_name;
+  const owner = (id: string) => str(sharedRule(id)) || (OBJECT_COLLECTIONS.map(item => name(item.kind, id)).find(found => found !== id) ?? catalogName(both, id) ?? id);
   const lines: ChangeLine[] = preview ? [
     ...OBJECT_COLLECTIONS.flatMap(({ collection, kind }) => [
       ...(preview.diff.objects[collection]?.added ?? []).map(id => ({ label: name(kind, id), text: t('ux.save.isNew') })),

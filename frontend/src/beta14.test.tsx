@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Workbench } from '@/Workbench';
 import { contractFieldValue, contractTitle, contractValue } from '@/features/contracts/presentation';
@@ -44,15 +44,17 @@ it('keeps the list summaries short and preserves unknown and user text', () => {
 
 it('shows only core values in the real contract list layout', async () => {
   app('#/contracts/list/all');
-  const table = await screen.findByRole('table', { name: 'Verträge' });
-  await within(table).findByText(/Zustand: Vor dem Schlaf/);
-  expect(within(table).queryByText(episodeId)).not.toBeInTheDocument();
-  expect(within(table).queryByText('Zu Beginn')).not.toBeInTheDocument();
-  expect(within(table).getByRole('link', { name: 'Schlafablauf (intern)' })).toBeVisible();
+  // #322: a row answers its question; the internal flow stays out of the way until it is searched for.
+  const row = await screen.findByRole('link', { name: /Schlafzustand/ });
+  await waitFor(() => expect(row).toHaveTextContent('Ja, aber bald schläfst du'));
+  expect(screen.queryByText(new RegExp(episodeId))).not.toBeInTheDocument();
+  expect(screen.queryByText(/Zu Beginn/)).not.toBeInTheDocument();
+  await userEvent.type(screen.getByRole('searchbox'), 'Schlafablauf');
+  expect(await screen.findByRole('link', { name: /Schlafablauf \(intern\)/ })).toBeVisible();
 });
 
 it('keeps the episode and translated secondary fields in the detail view', async () => {
-  app('#/contracts/view/synthetic.b14.state');
+  app('#/contracts/view/synthetic.b14.state/details');
   await screen.findByRole('heading', { name: 'Wert jetzt' });
   // #97 P10 explicitly moves technical identifiers out of the main view.
   expect(screen.queryByText(episodeId)).not.toBeInTheDocument();
@@ -65,7 +67,7 @@ it('keeps the episode and translated secondary fields in the detail view', async
 });
 
 it('translates the wake decision and field labels in the detail view', async () => {
-  app('#/contracts/view/synthetic.b14.wake');
+  app('#/contracts/view/synthetic.b14.wake/details');
   await screen.findByRole('heading', { name: 'Wert jetzt' });
   expect(screen.getByTestId('value-decision')).toHaveTextContent('Weckregel');
   expect(screen.getByText('Beginn des Weckfensters')).toBeVisible();

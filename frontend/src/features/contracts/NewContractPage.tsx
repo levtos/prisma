@@ -45,7 +45,7 @@ export default function NewContractPage() {
 
 function Start() {
   const navigate = useNavigate(); const [device, setDevice] = useState(false); const [complete, setComplete] = useState(false);
-  const open = (id: string, settings: boolean) => void navigate(`/contracts/view/${encodeURIComponent(id)}${settings ? '?tab=settings' : ''}`);
+  const open = (id: string, query = '') => void navigate(`/contracts/view/${encodeURIComponent(id)}${query}`);
   return <>
     <BackLink to="/contracts/list/all">{t('ux.contract.all')}</BackLink>
     <PageHead title={t('ux.contracts.new')} sub={t('ux.new.sub')} />
@@ -55,8 +55,8 @@ function Start() {
       <Row icon={FilePlus} title={t('ux.new.template')} sub={t('ux.new.template.sub')} to="/contracts/new/template" />
       <Row icon={SlidersHorizontal} title={t('ux.new.complete')} sub={t('ux.new.complete.sub')} onClick={() => setComplete(true)} />
     </Rows>
-    <DeviceWizard open={device} onOpenChange={setDevice} title={t('ux.contracts.new')} contract="new" onAdded={result => result.contractId && open(result.contractId, false)} manualOption={leave => <Button onClick={() => leave(() => { setDevice(false); void navigate('/contracts/new/template'); })}>{t('ux.new.template')}</Button>} />
-    {complete && <NewContractDialog initialManual open onOpenChange={setComplete} onCreated={id => open(id, true)} />}
+    <DeviceWizard open={device} onOpenChange={setDevice} title={t('ux.contracts.new')} contract="new" onAdded={result => result.contractId && open(result.contractId)} manualOption={leave => <Button onClick={() => leave(() => { setDevice(false); void navigate('/contracts/new/template'); })}>{t('ux.new.template')}</Button>} />
+    {complete && <NewContractDialog initialManual open onOpenChange={setComplete} onCreated={(id, needsInputs) => open(id, `?tab=config${needsInputs ? '&edit=1' : ''}`)} />}
   </>;
 }
 

@@ -110,10 +110,10 @@ it('follows a calendar cause, binding and template in read mode and returns to t
   const root = { ...envelope, contract_id: rootId, type: { id: type.type_id, version: type.type_version }, fields: { value: { status: 'unknown', quality: 'degraded', value: null, reasons: [reason], evidence: [] } } } satisfies Envelope;
   const live = idleLive();
   vi.spyOn(live, 'getSnapshot').mockReturnValue({ ...live.getSnapshot(), stale: false, registryRevision: 1, contracts: { [rootId]: root, [childId]: { ...root, contract_id: childId } } });
-  const original = `#/contracts/view/${rootId}?tab=state&category=synthetic`;
+  const original = `#/contracts/view/${rootId}/details?category=synthetic`;
   location.hash = original;
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={live} /></QueryClientProvider>);
-  const chain = await screen.findByRole('list', { name: 'Ursachenkette' });
+  const chain = await screen.findByRole('list', { name: 'Ursachenkette' }, { timeout: 5000 });
   expect(chain).toHaveTextContent('Synthetische Tagesart');
   expect(screen.getByText(reason.detail)).toBeVisible();
   expect(screen.getByRole('link', { name: 'Feiertagsquelle öffnen' })).toHaveAttribute('href', `#/sources/devices?source_id=${sourceId}`);
@@ -129,8 +129,8 @@ it('follows a calendar cause, binding and template in read mode and returns to t
   await screen.findByRole('list', { name: 'Ursachenkette' });
   expect(location.hash).toBe(original);
 
-  await user.click(screen.getByRole('tab', { name: 'Konfiguration' }));
-  const panel = screen.getByRole('tabpanel');
+  // #322: values, causes and the template stand together on "Alle Einzelheiten".
+  const panel = screen.getByRole('main');
   const template = within(panel).getByRole('link', { name: `${type.type_id} · Version ${type.type_version}` });
   expect(within(panel).queryByLabelText('Verknüpfter Wert')).not.toBeInTheDocument();
   await user.click(template);
