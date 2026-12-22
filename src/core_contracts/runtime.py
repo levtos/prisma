@@ -2079,7 +2079,10 @@ class Runtime:
                 if blueprint:
                     # Carry only candidates. Each slot must prove compatibility again.
                     if prior and case != "stale" and "slot_candidates" in prior:
-                        node["rules"] = {"blueprint": {"slots": prior["slot_candidates"]}}
+                        kept = {"slots": prior["slot_candidates"]}
+                        if "memory_candidates" in prior:
+                            kept["memory"] = prior["memory_candidates"]
+                        node["rules"] = {"blueprint": kept}
                     lineage = {}
                     for port in contract.inputs:
                         ref, field = self._resolve(port.ref, config)

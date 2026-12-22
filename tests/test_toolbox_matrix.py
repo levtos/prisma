@@ -26,6 +26,7 @@ from core_contracts.extension_cli import request, rpc
 from core_contracts.extension_tools import digest
 from core_contracts.freshness_templates import upgrade_document
 from core_contracts.persistence import MemoryStore
+from core_contracts.rules.blueprint import compile_blueprint
 from core_contracts.rules.document import parse_blueprint
 from core_contracts.rules.toolbox import CATEGORIES, category, load_tool
 from core_contracts.runtime import Runtime
@@ -114,6 +115,10 @@ def host(kind):
     if kind == "migration":
         return (ROOT / kind / "host_v2.yaml").read_text(encoding="utf-8")
     return ROOM
+
+
+def remembers(kind):
+    return compile_blueprint(host(kind), tuple(sorted(SHIPPED.items()))).remembers()
 
 
 def tool_of(kind):
@@ -498,6 +503,14 @@ async def test_n4_cli_and_mcp(
         assert not reply["result"].get("isError"), reply
         return json.loads(reply["result"]["content"][0]["text"])
 
+    async def change(plan, action):
+        """A key switches itself; where something cannot be judged, your click decides."""
+        done = await send(action, commit(plan))
+        if "pending_id" in done:
+            assert plan["verdict"] == "incomplete" or plan["effects"]["protected_change"]
+            done = await execute(runtime, "accept", {**done, "request_id": str(uuid4())}, HUMAN)
+        assert done["revision"]
+
     original = tool_of(kind) or host(kind)
     head = parse_blueprint(original)
     prefix = "tool:" if head["kind"] == "tool" else ""
@@ -511,11 +524,11 @@ async def test_n4_cli_and_mcp(
         newer = bumped(original, head["version"] + 1)
         draft = await send("create", {"source": original})
         edited = await send("edit", {**draft, "source": newer})
-        assert (await send("check", edited))["verdict"] == "green"
-        plan = await send("preview", edited)
-        assert (await send("activate", commit(plan)))["revision"]
-        back = await send("preview", {"target": target})
-        assert (await send("rollback", commit(back)))["revision"]
+        # A step that remembers cannot be proven from history, and says so.
+        expected = "incomplete" if remembers(kind) else "green"
+        assert (await send("check", edited))["verdict"] == expected
+        await change(await send("preview", edited), "activate")
+        await change(await send("preview", {"target": target}), "rollback")
     assert (
         contract(runtime, "demo.first").type_id == "blueprint." + parse_blueprint(host(kind))["id"]
     )

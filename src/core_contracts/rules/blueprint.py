@@ -533,6 +533,59 @@ class Program:
             },
         }
 
+    def remembers(self) -> bool:
+        """True when an output can depend on what a step tool saw earlier."""
+        tools = [
+            self.tools[step.use]
+            for step in self.spec.compute.steps.values()
+            if isinstance(step, ToolStep)
+        ]
+        return any(isinstance(tool, Tool) and tool.kind.stateful for tool in tools)
+
+    def tool_meanings(self, settings: Data) -> dict[str, Data]:
+        """What each remembered tool state was computed from. Texts and versions do not count."""
+        steps = self.spec.compute.steps
+
+        def reads(key: str) -> set[str]:
+            step = steps[key]
+            if isinstance(step, Expression):
+                return set(refs(self.steps[key]))
+            names: set[str] = set()
+            for port, feed in step.with_.items():
+                if isinstance(feed, str):
+                    names |= set(refs(self.feeds[key][port]))
+                else:
+                    names |= set(feed.values() if isinstance(feed, dict) else feed)
+            return names
+
+        found: dict[str, Data] = {}
+        for key, step in steps.items():
+            if isinstance(step, Expression):
+                continue
+            tool = self.tools[step.use]
+            needed = reads(key)
+            for earlier in reversed(self.steps):
+                if earlier in needed:
+                    needed |= reads(earlier)
+            found[f"{key}:{category(tool)}"] = {
+                "rules": tool.digest
+                if isinstance(tool, PythonTool)
+                else tool.spec.model_dump(mode="json"),
+                "feeds": step.model_dump(mode="json", by_alias=True),
+                "depends": {
+                    k: v.model_dump(mode="json", by_alias=True, exclude={"use"})
+                    for k, v in steps.items()
+                    if k in needed
+                },
+                "settings": {
+                    k: settings.get(k, p.default)
+                    for k, p in self.spec.settings.items()
+                    if k in needed
+                },
+            }
+            del found[f"{key}:{category(tool)}"]["feeds"]["use"]
+        return found
+
     def examples(self) -> list[str]:
         b = self.spec
         tests = b.tests

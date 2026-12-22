@@ -9,7 +9,7 @@ from uuid import uuid4
 from . import library, slots
 from .authoring import finish_activation
 from .blueprint_replay import replay
-from .blueprint_runtime import definition
+from .blueprint_runtime import carried, definition
 from .extension_tools import (
     check_profiles,
     compiled,
@@ -356,6 +356,10 @@ async def compare(
         observed = {k: v.value for k, v in values.items() if v.status == "valid" and v.usable(now)}
         before = None
         history: Data | None = None
+        # Both sides start from what the running contract's tools remember now.
+        node = state.peek("node_state", name) or {}
+        remembered = node.get("rules", {}).get("blueprint", {}).get("memory", {})
+        lineage = node.get("input_lineage", {})
         if name in previous:
             prev = previous[name]
             prior = await asyncio.to_thread(
@@ -380,6 +384,7 @@ async def compare(
                 },
                 prev.parameters,
                 now,
+                carried(prior, prev.parameters, lineage, remembered),
             )
             if prior.external or program.external:
                 history = {"complete": False, "reason": "python_replay"}
@@ -387,7 +392,8 @@ async def compare(
                 history = await replay(runtime, prev, c, prior, program, now)
             if not history["complete"]:
                 missing.append({"contract": name, "code": "history_context_missing"})
-        after = await evaluated(program, observed, c.parameters, now)
+        memory = carried(program, c.parameters, lineage, remembered)
+        after = await evaluated(program, observed, c.parameters, now, memory)
         check_profiles(program, after, now)
         entry = {"contract_id": name, "inputs": {i.name: i.ref for i in c.inputs}}
         setup.extend(setup_reports(program, entry, observed, now))

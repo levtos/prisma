@@ -36,6 +36,11 @@ andere Fassung derselben Kennung nutzen; du wählst, welche wechseln. Gewechselt
 laufen unter `blueprint.<id>.<variant>`, die übrigen bleiben unverändert. Zurück auf die
 Fassungen der Datei heißt zurück auf den schlichten Typ.
 
+Gemerkter Stand wandert beim Wechsel mit, wenn Regeln und Quellen des Schritts gleich
+bleiben; sonst beginnt er neu. Kein Verlauf belegt, was ein Werkzeug vor dem Zeitfenster
+wusste. Der Vergleich meldet deshalb bei merkenden Schritten `tool_state_unknown` und ist
+„unvollständig beurteilbar“: Du übernimmst mit einem Klick, eine KI legt dir die Karte vor.
+
 `migration` trägt Einstellungen beim Versionswechsel eines Bauplans in beide Richtungen.
 `export` liefert den Bauplan samt seinen Werkzeugen, `import` prüft jeden Digest.
 

@@ -117,20 +117,39 @@ def advance_slots(
     return result
 
 
+def carried(program: Program, settings: Data, lineage: Data, memory: Data) -> Data:
+    """Remembered tool states whose computation and sources are unchanged; others start afresh."""
+    meanings = program.tool_meanings(settings)
+    known = memory.get("meaning", {})
+    tools = {
+        slot: state
+        for slot, state in memory.get("tools", {}).items()
+        if slot in meanings and known.get(slot) == checksum([lineage, meanings[slot]])
+    }
+    return {**memory, "tools": tools}
+
+
 def compute(ev: Any) -> dict[str, FieldValue]:
     program = compile_blueprint(ev.definition.blueprint)
     spec = program.spec
     inputs = {k: wire(v.value) for k, v in ev.inputs.items() if v.fresh_evidence(ev.now)}
     remembered: dict[str, Any] = {}
+    lineage: Data = {}
     if ev.context:
+        lineage = ev.context.node.get("input_lineage", {})
         kept = ev.context.node.get("rules", {}).get("blueprint", {}).get("memory", {})
-        remembered = json.loads(canonical(kept))
+        remembered = carried(program, ev.parameters, lineage, json.loads(canonical(kept)))
     memory_now = json.loads(canonical(remembered))
     try:
         answer = program.evaluate(inputs, ev.parameters, ev.now, memory_now)
         remembered = memory_now
         # The compiled program is shared; open requests live in the contract's memory.
         program.missing.clear()
+        if remembered.get("tools"):
+            meanings = program.tool_meanings(ev.parameters)
+            remembered["meaning"] = {
+                slot: checksum([lineage, meanings[slot]]) for slot in remembered["tools"]
+            }
     except ValueError:
         answer = {"status": "unknown", "reason": "evaluation_error", "next_due": None}
     if ev.context:
