@@ -459,6 +459,8 @@ def test_registered_operations_have_a_closed_classification():
         "draft_update",
         "editorial_area_refresh",
         "editorial_put",
+        # A Python step's answer is small and written like any live change.
+        "extension_result",
         "legacy_refresh_prepare",
         "management_commit",
         "management_snapshot",
