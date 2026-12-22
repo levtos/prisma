@@ -411,7 +411,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     const draft = (await raw<{ draft_id: string; draft_version: number }>('registry/drafts', json('POST', { config: document }))).body;
     const activated = await raw<{ revision: number }>(`registry/drafts/${draft.draft_id}/activate`, json('POST', await activationInput(draft, active?.revision ?? 0)));
     expect(activated.status).toBe(200);
-    window.location.hash = '#/contracts/view/manueller_neustart';
+    window.location.hash = '#/contracts/view/manueller_neustart/details';
     const seen: boolean[] = [];
     const unsubscribe = store.subscribe(() => { const state = store.getSnapshot().contracts?.manueller_neustart?.state_machine; if (state) seen.push(state.manual_restart === true); });
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={store} /></QueryClientProvider>);
@@ -733,19 +733,25 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     window.location.hash = '#/contracts/list/all';
     store.start();
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={store} /></QueryClientProvider>);
-    await screen.findByRole('table', { name: 'Verträge' });
-    const contractRow = (name: string, value?: string) => waitFor(() => {
-      const row = screen.getByRole('link', { name }).closest('tr');
-      expect(row).toBeInTheDocument();
+    // #322: a row is one link with the question, the contract's name and its answer.
+    const contractRow = (id: string, name: string, value?: string) => waitFor(() => {
+      const row = screen.getAllByRole('link').find(link => link.getAttribute('href') === `#/contracts/view/${id}`)!;
+      expect(row).toHaveTextContent(name);
       if (value) expect(row).toHaveTextContent(value);
-      return row!;
-    });
-    const sleepRow = await contractRow('Schlafzustand', 'Zustand: Vor dem Schlaf');
+      return row;
+    }, { timeout: 65_000 });
+    const sleepRow = await contractRow('synthetic.b14.state', 'Schlafzustand', 'Ja, aber bald schläfst du');
     expect(sleepRow).not.toHaveTextContent(b14Episode);
-    const internal = await contractRow('Schlafablauf (intern)');
+    // The internal flow is no question of its own: it waits "Im Hintergrund" until someone looks for it.
+    expect(screen.queryByText('Schlafablauf (intern)')).not.toBeInTheDocument();
+    const search = screen.getByRole('searchbox'); await user.type(search, 'Schlafablauf');
+    const internal = await contractRow('synthetic.b14.internal', 'Schlafablauf (intern)');
     expect(internal).not.toHaveTextContent(b14Episode);
-    await user.click(within(sleepRow).getByRole('link', { name: 'Schlafzustand' }));
+    await user.clear(search);
+    await user.click(await contractRow('synthetic.b14.state', 'Schlafzustand'));
+    await user.click(await screen.findByRole('link', { name: /^Alle Einzelheiten/ }, { timeout: 65_000 }));
     await screen.findByRole('heading', { name: 'Wert jetzt' });
+    expect(screen.getByTestId('value-value')).toHaveTextContent('Vor dem Schlaf');
     // #97 P10: keep the identifier available only after opening technical details.
     expect(screen.queryByText(b14Episode)).not.toBeInTheDocument();
     expect(screen.getByTestId('value-entry_origin')).toHaveTextContent('Zu Beginn');
@@ -753,9 +759,11 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     await user.click(screen.getByText('Technische Details'));
     expect(await screen.findByTestId('value-episode_id')).toHaveTextContent(b14Episode);
     await f.go('#/contracts/list/all');
-    const wakeRow = await contractRow('Weckplan', 'Plan heute: Geplant');
-    await user.click(within(wakeRow).getByRole('link', { name: 'Weckplan' }));
+    const wakeRow = await contractRow('synthetic.b14.wake', 'Weckplan', 'um 09:00 Uhr');
+    await user.click(wakeRow);
+    await user.click(await screen.findByRole('link', { name: /^Alle Einzelheiten/ }, { timeout: 65_000 }));
     await screen.findByRole('heading', { name: 'Wert jetzt' });
+    expect(within(screen.getByRole('main')).getAllByText('Geplant')[0]).toBeVisible();
     expect(screen.getByTestId('value-decision')).toHaveTextContent('Weckregel');
     expect(screen.getByTestId('value-minimum_sleep_applied')).toHaveTextContent('Nein');
 

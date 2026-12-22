@@ -64,7 +64,7 @@ Gebaute Oberfläche neben den freigegebenen Bildern, für [#322](https://github.
 
 | Vorlage | Bild | Ergebnis | Abweichung und Grund |
 | --- | --- | --- | --- |
-| Verträge | [Dunkel](bilder/vertraege.webp) · [Hell](bilder/vertraege-hell.webp) · [Vorlage](../../mockups/bilder/vertraege.webp) | abweichend | Zeigt alle Verträge des Beispielhauses. Am Handy steht die Suche vor „Neuer Vertrag“ (Review). |
+| Verträge | [Dunkel](bilder/vertraege.webp) · [Hell](bilder/vertraege-hell.webp) · [Vorlage](../../mockups/bilder/vertraege.webp) | abweichend | Zeigt alle Verträge des Beispielhauses. Der Schlafablauf im Hintergrund erscheint erst, wenn du suchst oder nach Vorlage filterst. Am Handy steht die Suche vor „Neuer Vertrag“ (Review). |
 | Verträge filtern | [Dunkel](bilder/filter.webp) · [Vorlage](../../mockups/bilder/filter.webp) | abweichend | Zusätzlich Vorlage und Gruppieren, denn beides gibt es heute. Der Knopf nennt die Zahl der Treffer. |
 | Neuer Vertrag | [Dunkel](bilder/neu.webp) · [Vorlage](../../mockups/bilder/neu.webp) | abweichend | Zusätzlich „Alles selbst einstellen“, damit der vollständige Weg erhalten bleibt. |
 | Ohne Gerät beginnen | [Dunkel](bilder/ohne.webp) · [Vorlage](../../mockups/bilder/ohne.webp) | abweichend | Mit Suchfeld und zwei Gruppen („Fragen“ und „Weitere Vorlagen“), weil es viel mehr Vorlagen gibt als im Bild. |

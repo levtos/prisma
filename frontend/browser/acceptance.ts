@@ -5,8 +5,8 @@ import { expect, type Page } from '@playwright/test';
 export const SIZES = [{ width: 1280, height: 800 }, { width: 768, height: 1024 }, { width: 360, height: 780 }] as const;
 const target = process.env.UX_SHOTS;
 export async function noSideways(page: Page, label: string) {
-  const extra = await page.evaluate(() => [document.documentElement, document.getElementById('main'), ...document.querySelectorAll('[role=dialog], [role=alertdialog]')].map(node => node ? node.scrollWidth - node.clientWidth : 0));
-  expect(Math.max(...extra), `${label} scrolls sideways`).toBeLessThanOrEqual(1);
+  // After a new window size the tabs need a moment to move under "Mehr"; what counts is where the page comes to rest.
+  await expect.poll(async () => Math.max(...await page.evaluate(() => [document.documentElement, document.getElementById('main'), ...document.querySelectorAll('[role=dialog], [role=alertdialog]')].map(node => node ? node.scrollWidth - node.clientWidth : 0))), { message: `${label} scrolls sideways`, timeout: 3000 }).toBeLessThanOrEqual(1);
 }
 export async function picture(page: Page, key: string, width: number, mode: string) {
   if (!target) return;
