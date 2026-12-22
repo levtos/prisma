@@ -1,8 +1,12 @@
 # Prisma · UX-Lastenheft
 
-Stand 19.12.2026 · Entwurf zur Prüfung · Grundentscheidung von Benni am 19.12.2026
+Stand 22.12.2026 · Entwurf zur Prüfung · Grundentscheidung von Benni am 19.12.2026
 
 [Bestand](#2-bestandsaufnahme) · [Navigation und Bedienung](#3-so-bedienst-du-prisma) · [Übersicht](#4-übersicht) · [Verträge](#5-verträge) · [Quellen](#6-quellen) · [Kalender und Tagesphase](#7-kalender-und-tagesphase) · [Änderungen](#8-änderungen) · [Einstellungen](#9-einstellungen) · [Expertenbereich](#10-expertenbereich) · [Spiegelung](#11-was-kaleido-für-die-spiegelung-können-muss) · [Abnahme](#12-gemeinsame-abnahme) · [Offene Frage](#13-offene-frage-an-benni)
+
+**Bildprüfung vor dem Bau** · [Vorlagen und Abnahme je Ansicht](mockups/README.md) · [Klickmodell](mockups/index.html) · [Bauauftrag #303](https://github.com/Levtos/prisma/issues/303)
+
+Die Bilder stehen zur Freigabe durch Benni. Erst danach dienen sie als Vergleich für Claude Code. Ein Farbwechsel allein erfüllt keine Abnahme.
 
 ## 1. Was du mit Prisma tun kannst
 
@@ -105,9 +109,11 @@ Wiederkehrende Schritte sind einmal für alle Aufruforte aufgeführt. Die letzte
 
 Eine einklappbare Leiste links wählt am Desktop das Modul. Unter 901 px öffnet „Menü“ die Auswahl als Dialog. Im direkten Einstieg bleibt Prisma ausgewählt. Waagerechte Reiter zeigen die Bereiche. Was nicht hineinpasst, bleibt über „Mehr“ mit ausgeschriebenem Namen erreichbar. Der aktive Bereich ist immer sichtbar. Keine zweite Seitenleiste im Inhalt. Zurück führt zum Ausgangspunkt mit Auswahl, Suchtext, Filtern, Position und Tastaturfokus.
 
-Die Grundrisse lesen sich spaltenweise von oben nach unten. Eckige Klammern markieren Aktionen. Am Desktop stehen links die Aufgabe und rechts die dazugehörigen Angaben. Am Tablet mit 768 px gilt die Reihenfolge der Handyspalte. Kurze Paare wie Zeit und Wert dürfen nebeneinanderstehen. Listen öffnen Details in der ganzen Breite. Bei genug Platz bleibt die Liste neben dem Detail. Keine Bedienung setzt Drehen oder eine Maus voraus. Bilder folgen separat.
+Die Grundrisse lesen sich spaltenweise von oben nach unten. Eckige Klammern markieren Aktionen. Am Desktop stehen links die Aufgabe und rechts die dazugehörigen Angaben. Am Tablet mit 768 px gilt die Reihenfolge der Handyspalte. Kurze Paare wie Zeit und Wert dürfen nebeneinanderstehen. Listen öffnen Details in der ganzen Breite. Bei genug Platz bleibt die Liste neben dem Detail. Keine Bedienung setzt Drehen oder eine Maus voraus. Die [Bilder und klickbaren Vorlagen](mockups/README.md) zeigen jede Breite.
 
 Gestaltung nach [Kaleido UX-01](https://github.com/Levtos/kaleido/issues/8), [PR #9](https://github.com/Levtos/kaleido/pull/9) und den [fünf Referenzbildern](https://github.com/Levtos/kaleido/blob/main/docs/ux/README.md#visuelle-referenz). Eine Hauptüberschrift, ein kurzer Satz zur Aufgabe, eine hervorgehobene Hauptaktion, ruhige Gruppen mit feinen Linien. Glas nur in der Navigation. Systemschrift, einfarbige Symbole mit Text, gut sichtbarer Fokus, ausreichender Kontrast, reduzierte Bewegung. Poppy One und Graphit, System, Hell und Dunkel wie in Kaleido. Eigene Farben verändern keine fachliche Bedeutung.
+
+**Logos und Personen · Entscheidung vom 19.12.2026.** Logos reichen aus. Maskottchen und Einhörner entfallen überall, auch als Modulbild, Seitenfigur, Platzhalter und in Dialogen, beim Laden und bei Fehlern. Die Personen an der Tagesleiste bleiben. Sie zeigen, wer wo ist (` 7.2a). Links stehen ausschließlich Kaleido-Module und der Systemzugang. Die sieben Prisma-Bereiche stehen oben.
 
 **Alle Dialoge** zeigen oben die Aufgabe und den betroffenen Namen, darunter Eingaben, Folgen und Fehler, am Ende „Abbrechen“ und die genaue Aktion. Am Handy bekommen lange Formulare die ganze verfügbare Fläche. Der Inhalt lässt sich senkrecht bewegen. Bildschirmtastatur und Fußleiste verdecken weder Eingabe noch Abschluss. Am Desktop bleibt der Hintergrund bis zum Schließen inaktiv. Tabulator bleibt im Dialog, Escape folgt demselben Abbruchweg wie Schließen. Danach steht der Fokus wieder am Auslöser. Tippflächen mindestens 44 × 44 px. Jede Hilfe funktioniert durch Tippen und Tastatur.
 
@@ -157,6 +163,8 @@ Keine Kennungen, internen Feldnamen, Rohdaten, Programmtexte oder JSON, auch unt
 
 ## 4. Übersicht
 
+[Klickvorlage](mockups/index.html#uebersicht) · [Dunkel](mockups/bilder/uebersicht.webp) · [Hell](mockups/bilder/uebersicht-hell.webp)
+
 **Ziel.** „Was ist gerade los?“ Du erkennst zuerst, ob du etwas tun musst.
 
 | Handy | Desktop links | Desktop rechts |
@@ -171,6 +179,8 @@ Ein Problem mit mehreren Folgen erscheint einmal mit den betroffenen Verträgen.
 
 ### 5.1 Meine Verträge
 
+[Klickvorlage](mockups/index.html#vertraege) · [Dunkel](mockups/bilder/vertraege.webp) · [Hell](mockups/bilder/vertraege-hell.webp)
+
 **Ziel.** Du findest die Frage, die dich interessiert, oder legst eine neue an.
 
 | Handy | Desktop links | Desktop rechts |
@@ -182,6 +192,8 @@ Suche nach lesbarem Namen, Vorlage, Quelle oder Bereich. Zeige den Treffergrund 
 **Abnahme.** Ein Treffer über eine Quelle erklärt, warum er erscheint. Zurück hält die gefilterte Liste. Ein Vertrag ohne Gerät lässt sich mit passenden Eingängen vorbereiten und ohne Restentwurf abbrechen. Fehlende Werte erscheinen weder als „Aus“ noch als leere Trefferliste.
 
 ### 5.2 Vertragsdetail · Zustand und Verlauf
+
+[Klickvorlage](mockups/index.html#vertrag) · [Dunkel](mockups/bilder/vertrag.webp) · [Hell](mockups/bilder/vertrag-hell.webp)
 
 **Ziel.** Du verstehst, was gerade gilt, seit wann und warum es sich geändert hat.
 
@@ -279,6 +291,8 @@ Die Suche zeigt passende Haupteinträge und deren Herkunft, bei Bedarf auch das 
 **Abnahme.** Ohne Kalender erscheint „Kalender hinzufügen“. Bei fehlendem Status steht „Noch nicht bekannt“. Ein leerer Abruf, ein Fehler mit noch gültigem Stand und ein abgelaufener Stand sind unterscheidbar. Ein ganztägiger Eintrag für zwei Tage gilt an genau diesen Tagen, ein einstündiger gleicher Bezeichnung an keinem. Beim Entfernen der letzten Urlaubsregel bleiben Krank, Wochenende und Feiertage unberührt.
 
 ### 7.2 Tagesphase · Heute und Zeiten ändern
+
+[Klickvorlage](mockups/index.html#tagesphase) · [Dunkel](mockups/bilder/tagesphase.webp) · [Hell](mockups/bilder/tagesphase-hell.webp)
 
 **Ziel.** Du verstehst, warum eine Phase heute zu dieser Zeit beginnt, und kannst die Verteilung selbst ändern.
 
