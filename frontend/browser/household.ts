@@ -72,7 +72,7 @@ const definitions = wanted.map(([file, id, version]) => templates(file).find(row
 
 const contract = (contract_id: string, display_name: string, type_id: string, type_version: number, inputs: [string, string][] = [], more: Json = {}) => ({ contract_id, display_name, type_id, type_version, enabled: true, inputs: inputs.map(([name, ref]) => ({ name, ref })), parameters: {}, ...more });
 const source = (source_id: string, display_name: string, type: string, more: Json = {}) => ({ source_id, display_name, value_schema: { type, required: true, ...(more.unit ? { unit: more.unit } : {}) }, freshness: { maximum_age_seconds: 900 } });
-const binding = (source_id: string, display_name: string) => ({ binding_id: `${source_id}.binding`, source_id, display_name, adapter: { kind: 'ha_state', ha_entity_id: `sensor.${source_id.replaceAll('.', '_')}` } });
+const binding = (source_id: string, display_name: string) => ({ binding_id: `${source_id}.binding`, source_id, display_name, adapter: source_id.startsWith('calendar') ? { kind: 'ha_calendar', ha_entity_id: `calendar.${source_id.split('.')[1]}`, window: { past_days: 1, future_days: 14 }, max_age_s: 3600 } : { kind: 'ha_state', ha_entity_id: `sensor.${source_id.replaceAll('.', '_')}` } });
 export const WAKE_SETTINGS = {
   profiles: { weekday: { id: 'weekday', label: 'Werktag', wake_time: '07:00', wake_window_minutes: 5, minimum_sleep_minutes: 420, provisional_lead_minutes: null }, weekend: { id: 'weekend', label: 'Freier Tag', wake_time: '08:30', wake_window_minutes: 5, minimum_sleep_minutes: 480, provisional_lead_minutes: null } },
   rules: [
@@ -139,6 +139,8 @@ export interface Scenario {
   now?: string;
   config?: (config: ReturnType<typeof household>) => void;
   live?: (contracts: Record<string, Json>) => void;
+  /** Loses the connection after the first answers. */
+  dropped?: boolean;
   /** Answers one request instead of the standard answer; a number is an HTTP error. */
   api?: (name: string, body: Json | null, url: URL) => unknown;
   history?: Json[];
@@ -146,7 +148,7 @@ export interface Scenario {
   service?: Json;
 }
 const ROOMS: Record<string, [string, string]> = { 'opening.kitchen': ['kitchen', 'Küche'], 'opening.bedroom': ['bedroom', 'Schlafzimmer'], 'opening.bath': ['bath', 'Bad'], 'climate.bath.temperature': ['bath', 'Bad'], 'opening.door': ['hall', 'Flur'] };
-const CATEGORY = (id: string) => id.startsWith('presence') ? 'presence' : /^(sleep|wake)/.test(id) ? 'sleep' : id.startsWith('opening') ? 'opening' : id.startsWith('climate') ? 'climate' : id.startsWith('day') ? 'time' : 'other';
+const CATEGORY = (id: string) => id.startsWith('presence') ? 'presence' : /^(sleep|wake)/.test(id) ? 'sleep_wake' : id.startsWith('opening') ? 'openings' : id.startsWith('climate') ? 'climate' : id.startsWith('day') ? 'time' : 'other';
 
 export async function openHousehold(page: Page, scenario: Scenario = {}) {
   const now = scenario.now ?? NOW;
@@ -177,20 +179,23 @@ export async function openHousehold(page: Page, scenario: Scenario = {}) {
         : name.startsWith('history/query/') ? { items: [], next_cursor: null }
         : name === 'diagnostics/problems' ? { problems: [] }
         : name.startsWith('diagnostics/contracts/') ? { registry_revision: 12, input_epoch_id: 'example-epoch', inputs: inputsOf(id, config, contracts) }
+        : name === 'sources/calendar-status' ? CALENDARS
         : name.startsWith('evidence/') ? []
         : name === 'day-phase/plan' ? (body?.kind === 'year' ? yearPlan(Number(body.year), body.parameters as Record<string, number>) : dayPlan(String(body?.date ?? berlin(Date.parse(now)).slice(0, 10)), body?.parameters as Record<string, number>))
         : {};
     }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) });
   });
+  let dropped = false;
   await page.routeWebSocket('**/api/v1/ws', socket => {
-    if (scenario.connected === false) { void socket.close(); return; }
+    if (scenario.connected === false || dropped) { void socket.close(); return; }
     socket.onMessage(message => {
       const value = JSON.parse(String(message)) as Json;
       if (value.type === 'hello') socket.send(JSON.stringify({ type: 'welcome', installation_id: 'example' }));
       if (value.type === 'subscribe') {
         socket.send(JSON.stringify({ type: 'service_state', ready: true, publication_confirmed: true, persistence: 'ready', ha: 'connected', bridge: 'connected', mqtt: 'connected', reasons: [], conditions: [], ...scenario.service }));
         socket.send(JSON.stringify({ type: 'snapshot', epoch_id: 'example-epoch', publication_seq: 7, registry_revision: 12, contracts }));
+        if (scenario.dropped) { dropped = true; setTimeout(() => void socket.close(), 300); }
       }
     });
   });
@@ -202,6 +207,7 @@ function inputsOf(id: string, config: ReturnType<typeof household>, live: Record
   const row = config.contracts.find(item => item.contract_id === id);
   return Object.fromEntries(((row?.inputs ?? []) as { name: string; ref: string }[]).map(({ name, ref }) => { const parent = config.contracts.find(item => ref.startsWith(`${item.contract_id}.`)); const value = parent ? (live[parent.contract_id as string]!.fields as Json)[ref.slice(String(parent.contract_id).length + 1)] : ref === 'calendar.main' ? field(null, gone('calendar_coverage_missing', ref)) : field(raw[ref]); return [name, value]; }));
 }
+const CALENDARS = [{ binding_id: 'calendar.main.binding', source_id: 'calendar.main', fetched_at: '2027-12-20T21:10:00+01:00', expires_at: '2027-12-20T22:10:00+01:00', error_code: 'fetch_failed', coverage: { covered: false, message: null, gap: null } }];
 const GAPS = [{ id: 'gap-1', at: '2027-12-21T06:04:00+01:00', reason: 'history_gap' }];
 /** Published answers of the last hours; the newest one equals the live value. */
 export function history(): Json[] {
@@ -212,8 +218,9 @@ export function history(): Json[] {
   return [
     flat('2027-12-20T07:00:00+01:00', false), flat('2027-12-20T17:20:00+01:00', true), flat('2027-12-20T17:42:00+01:00', false), flat('2027-12-21T06:12:00+01:00', false), flat('2027-12-21T07:15:00+01:00', true), flat('2027-12-21T07:30:00+01:00', false), flat('2027-12-21T08:02:00+01:00', true),
     wake('2027-12-20T07:05:00+01:00', 'awake', '2027-12-21T07:00:00+01:00'), wake('2027-12-20T22:00:00+01:00', 'pre_sleep', '2027-12-21T07:00:00+01:00'), wake('2027-12-21T00:14:00+01:00', 'sleep', '2027-12-21T07:00:00+01:00'), wake('2027-12-21T07:00:00+01:00', 'waking', null), wake('2027-12-21T07:10:00+01:00', 'awake', null),
+    row('opening.kitchen', 'opening.single_contact', 1, '2027-12-21T07:30:00+01:00', { value: field('closed') }), row('opening.kitchen', 'opening.single_contact', 1, '2027-12-21T08:02:00+01:00', { value: field('open') }),
     row('presence.household', 'presence.household_occupied', 1, '2027-12-20T07:40:00+01:00', { value: field(false) }), row('presence.household', 'presence.household_occupied', 1, '2027-12-20T17:18:00+01:00', { value: field(true) }),
-    ...PHASES.length ? [row('day.phase', 'day.phase', 2, '2027-12-21T07:31:00+01:00', { value: field('late_morning'), main: field('morning') })] : [],
+    ...PHASES.length ? [row('day.phase', 'day.phase', 2, '2027-12-21T07:31:00+01:00', { value: field('late_morning', { since: '2027-12-21T07:31:00+01:00' }), main: field('morning') })] : [],
   ];
 }
 function filtered(rows: Json[], url: URL) {

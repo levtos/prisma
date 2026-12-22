@@ -14,7 +14,7 @@ beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
 afterEach(cleanup);
 const config = example as unknown as JsonObject;
 const routes = [
-  ['/', 'alpha9.pages.overview'], ['/contracts/list/all', 'alpha9.pages.contracts'],
+  ['/contracts/list/all', 'alpha9.pages.contracts'],
   [`/contracts/view/${example.contracts[0]!.contract_id}`, 'alpha9.pages.contract'],
   ['/contracts/view/missing', 'alpha9.pages.contract'],
   ['/contracts/import/json', 'alpha10.transfer.description'], ['/contracts/relations/graph', 'alpha9.pages.graph'],

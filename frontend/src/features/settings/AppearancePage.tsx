@@ -1,4 +1,5 @@
 import { t } from '@/i18n';
+import { TextLink } from '@/components/ui/blocks';
 import { PageHeader, Panel, PanelHeader } from '@/components/ui/layout';
 import { setAppearance, useAppearance, type Mode, type Palette } from '@/lib/appearance';
 
@@ -26,5 +27,6 @@ export default function AppearancePage() {
       </div>
       <p role="status" className="border-t border-line px-4 py-3 text-sm text-muted">{t('appearance.now', { mode: t(`appearance.resolved.${appearance.resolved}`), palette: t(`appearance.palette.${appearance.palette}`) })}</p>
     </Panel>
+    <TextLink to="/arrange">{t('ux.arrange.link')}</TextLink>
   </>;
 }

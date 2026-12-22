@@ -24,13 +24,13 @@ export function contractName(config: Registry | null | undefined, id: string): s
   return contractTitle(contract, id);
 }
 
-export function problemAdvice(reasons: Reason[], config: Registry | null | undefined, contractId: string) {
-  const codes = new Set(reasons.map(reason => reason.code));
+/** The sources a set of reasons points at, through every declared path of the contract. */
+export function problemSources(reasons: Reason[], config: Registry | null | undefined, contractId: string): string[] {
   const ids = new Set(asArray(config?.sources).filter(isObject).map(item => str(item.source_id)));
   const paths = contractSourcePaths(contractId, config ?? null, []);
   const inputs = contractSources(contractId, config ?? null, []);
   const bindings = asArray(config?.bindings).filter(isObject);
-  const sources = [...new Set(reasons.flatMap(reason => {
+  return [...new Set(reasons.flatMap(reason => {
     const refs = [reason.source_id, reason.input];
     const direct = inputs.filter(input => refs.includes(input.inputName) || refs.includes(input.ref));
     return [
@@ -43,6 +43,12 @@ export function problemAdvice(reasons: Reason[], config: Registry | null | undef
         .map(path => path.source.id),
     ];
   }))];
+}
+
+export function problemAdvice(reasons: Reason[], config: Registry | null | undefined, contractId: string) {
+  const codes = new Set(reasons.map(reason => reason.code));
+  const ids = new Set(asArray(config?.sources).filter(isObject).map(item => str(item.source_id)));
+  const sources = problemSources(reasons, config, contractId);
   const sourceLink = sources.length > 1
     ? `/sources/devices?${new URLSearchParams(sources.map(id => ['source_id', id]))}`
     : sources[0] ? sourceHref(sources[0]) : '/sources/devices';

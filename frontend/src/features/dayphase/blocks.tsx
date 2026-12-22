@@ -10,9 +10,9 @@ import { nextPhaseText, dayAfter } from './barModel';
 import { dayAndYear } from './dates';
 import { DayBar, DayLegend, DayLines, MiniDayBar, PhasePicker } from './DayBar';
 import { clockOf, dateOf, type Plan } from './model';
+import { phaseName } from './names';
 import { useDayContract, useDayPlan, useToday, type Today } from './useDay';
 
-export const phaseName = (phase: string) => t(`dayphase.phase.${phase}`);
 const clock = (iso: string) => new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
 
 /** What is known about the running phase, in words. */

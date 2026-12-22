@@ -9,7 +9,7 @@ import { Notice, Spinner } from '@/components/ui/layout';
 import { t } from '@/i18n';
 import { describeError } from '@/lib/api';
 import { DayBar, DayLegend, PhasePicker } from './DayBar';
-import { phaseName } from './blocks';
+import { phaseName } from './names';
 import { dayName } from './dates';
 import { FORMS, draftKey, draftStore, numbers, phaseOf, standardWeights, useDraft, weightFields, weightName, type Form, type Weights } from './model';
 import { useDayContract, useDayPlan } from './useDay';

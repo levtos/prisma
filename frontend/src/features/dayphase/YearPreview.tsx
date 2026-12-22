@@ -10,7 +10,7 @@ import { DraftEditor, useEditorBase } from '@/features/authoring/DraftEditor';
 import { t } from '@/i18n';
 import { describeError } from '@/lib/api';
 import { formatNumber } from '@/components/field/model';
-import { phaseName } from './blocks';
+import { phaseName } from './names';
 import { SEASON_DAYS, dayName, shortMonth } from './dates';
 import { DayLegend, MiniDayBar } from './DayBar';
 import { useWeights } from './EditTimes';
