@@ -1,0 +1,28 @@
+kind: tool
+category: output_profile
+id: comfort_choice
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Raumgefühl anzeigen"
+  description: "Zeigt das Raumgefühl als Auswahl in Home Assistant."
+  help: "Hänge das Profil an eine Textausgabe."
+  diagnosis: "Angezeigt wird {state}."
+  unavailable: "Der Wert passt nicht zur Auswahl."
+inputs:
+  value: {type: text, label: "Wert", help: "Die Ausgabe des Vertrags."}
+  unit: {type: text, required: false, label: "Einheit", help: "Nur zur Prüfung."}
+settings: {}
+outputs:
+  state: {type: text, label: "Zustand", help: "So erscheint der Wert."}
+  name: {type: text, label: "Name", help: "Name in Home Assistant."}
+  unit: {type: text, label: "Einheit", help: "Leer bei Auswahlwerten."}
+requires: {tool: 1}
+cost: small
+spec: {platform: sensor, name: "Raumgefühl", options: ["angenehm", "schwül", "trocken"]}
+tests:
+  cases:
+    - {case: pleasant, input: {value: "angenehm"}, expect: {status: valid, state: "angenehm", name: "Raumgefühl", unit: null}}
+    - {case: humid, input: {value: "schwül"}, expect: {status: valid, state: "schwül", name: "Raumgefühl", unit: null}}
+    - {case: unknown_word, input: {value: "nass"}, expect: {status: unknown, reason: unknown_option}}

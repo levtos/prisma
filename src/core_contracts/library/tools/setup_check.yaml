@@ -1,0 +1,27 @@
+kind: tool
+category: setup_check
+id: comfort_check
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Raumklima prüfen"
+  description: "Findet fehlende Pflichtquellen vor dem Wechsel."
+  help: "Hänge die Prüfung an deinen Vertrag."
+  diagnosis: "Eingerichtet: {ready}."
+  unavailable: "Eine Pflichtquelle ist nicht zugeordnet."
+inputs:
+  bindings: {type: object, label: "Zuordnung", help: "Quelle je Rolle."}
+  health: {type: object, required: false, label: "Quellenzustand", help: "Ausfall ist kein Einrichtungsfehler."}
+settings: {}
+outputs:
+  ready: {type: boolean, label: "Vollständig", help: "Ja, wenn alles zugeordnet ist."}
+  failed: {type: list, label: "Ausgefallen", help: "Zugeordnet, aber gerade ohne Wert."}
+requires: {tool: 1}
+cost: small
+spec: {roles: {temperature: true, humidity: true}}
+tests:
+  cases:
+    - {case: ready, input: {bindings: {temperature: a, humidity: b}}, expect: {status: valid, ready: true, failed: []}}
+    - {case: source_down, input: {bindings: {temperature: a, humidity: b}, health: {temperature: failed}}, expect: {status: valid, reason: "source_failed:temperature", ready: true, failed: [temperature]}}
+    - {case: unbound, input: {bindings: {humidity: b}}, expect: {status: unresolved, reason: "unbound:temperature"}}

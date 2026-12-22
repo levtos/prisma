@@ -1,0 +1,27 @@
+kind: tool
+category: accumulator
+id: daily_counter
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Tageszähler"
+  description: "Zählt Ereignisse je Betriebstag."
+  help: "Jedes Ereignis braucht eine fortlaufende Nummer."
+  diagnosis: "Heute gezählt: {total}."
+  unavailable: "Das Ereignis ist ungültig."
+inputs:
+  event: {type: object, required: false, label: "Ereignis", help: "Nummer und Zeitpunkt."}
+settings: {}
+outputs:
+  total: {type: number, minimum: 0, label: "Anzahl", help: "Seit Tagesbeginn."}
+requires: {tool: 1}
+cost: small
+spec: {mode: count, reset: daily}
+tests:
+  cases:
+    - {case: first, now: "2030-01-01T10:00:00Z", input: {event: {id: 1}}, expect: {status: valid, total: 1, next_due: "2030-01-01T23:00:00Z"}}
+    - {case: repeated, after: first, now: "2030-01-01T10:01:00Z", input: {event: {id: 1}}, expect: {status: valid, total: 1, path: duplicate}}
+    - {case: second, after: repeated, now: "2030-01-01T11:00:00Z", input: {event: {id: 2}}, expect: {status: valid, total: 2}}
+    - {case: next_day, after: second, now: "2030-01-01T23:00:00Z", expect: {status: valid, total: 0}}
+    - {case: broken, input: {event: {id: "x"}}, expect: {status: unknown, reason: invalid_type}}

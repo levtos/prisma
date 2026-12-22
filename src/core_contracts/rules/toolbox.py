@@ -380,8 +380,48 @@ class FixedDay(Strict):
     day: int = Field(ge=1, le=31)
 
 
+class MovingDay(Strict):
+    """A feast that moves with Easter or with the first Sunday of Advent."""
+
+    name: str = Field(min_length=1, max_length=64)
+    anchor: Literal["easter", "advent"]
+    offset_days: int = Field(ge=-100, le=100)
+    days: int = Field(default=1, ge=1, le=28)
+
+
+def easter_sunday(year: int) -> date:
+    """Gregorian computus (Meeus, Jones and Butcher)."""
+    golden, century, rest = year % 19, year // 100, year % 100
+    skipped, shift = century // 4, century % 4
+    correction = (century - (century + 8) // 25 + 1) // 3
+    epact = (19 * golden + century - skipped - correction + 15) % 30
+    weekday = (32 + 2 * shift + 2 * (rest // 4) - epact - rest % 4) % 7
+    late = (golden + 11 * epact + 22 * weekday) // 451
+    month, day = divmod(epact + weekday - 7 * late + 114, 31)
+    return date(year, month, day + 1)
+
+
+def first_advent(year: int) -> date:
+    """Four Sundays before 25 December; the fourth one is strictly earlier."""
+    christmas = date(year, 12, 25)
+    return christmas - timedelta(days=christmas.weekday() + 1 + 21)
+
+
+def moved(rule: MovingDay, day: date) -> bool:
+    anchor = easter_sunday if rule.anchor == "easter" else first_advent
+    # Advent ends on Christmas Eve, however long the rule is.
+    if rule.anchor == "advent" and (day.month, day.day) > (12, 24):
+        return False
+    # A span may reach across New Year.
+    return any(
+        0 <= (day - anchor(year)).days - rule.offset_days < rule.days
+        for year in (day.year - 1, day.year, day.year + 1)
+    )
+
+
 class CalendarSpec(Strict):
     fixed: list[FixedDay] = Field(default_factory=list, max_length=128)
+    moving: list[MovingDay] = Field(default_factory=list, max_length=64)
     calendars: list[Name] = Field(default_factory=list, max_length=16)
     day_start_hour: int = Field(default=0, ge=0, le=23)
     zone: str = "Europe/Berlin"
@@ -400,6 +440,7 @@ def _calendar(f: Frame) -> Data:
     if missing := sorted(set(spec.calendars) - set(supplied)):
         raise Reject("calendar_missing:" + missing[0])
     names = {fixed.name for fixed in spec.fixed if (fixed.month, fixed.day) == (day.month, day.day)}
+    names |= {rule.name for rule in spec.moving if moved(rule, day)}
     names |= {
         event["name"]
         for key in spec.calendars
@@ -593,7 +634,11 @@ def _accumulator(f: Frame) -> Data:
 
 class ManualSpec(Strict):
     input: Literal["button", "switch", "number", "choice"]
-    valid_s: float = Field(gt=0, le=31_536_000)
+    valid_s: float | None = Field(default=None, gt=0, le=31_536_000)
+    # "operating_day" ends with the next start of the day instead of after a duration.
+    until: Literal["duration", "operating_day"] = "duration"
+    day_start_hour: int = Field(default=0, ge=0, le=23)
+    zone: str = "Europe/Berlin"
 
 
 def _manual_input(f: Frame) -> Data:
@@ -604,7 +649,11 @@ def _manual_input(f: Frame) -> Data:
     fresh = identity > f.state.get("last_id", -1)
     # Remembered before any refusal: an old press never fires later.
     f.state["last_id"] = max(identity, f.state.get("last_id", -1))
-    expires = at + seconds(spec.valid_s)
+    if spec.until == "operating_day":
+        following = local_day(at, spec.zone, spec.day_start_hour) + timedelta(days=1)
+        expires = day_boundary(following, spec.zone, spec.day_start_hour)
+    else:
+        expires = at + seconds(spec.valid_s)
     if at > f.now:
         raise Reject("future_entry")
     if f.now >= expires:
@@ -1008,6 +1057,11 @@ def plain(value: Any) -> Any:
     return wire(value)
 
 
+def after_gap(state: Data) -> Data:
+    """A gap never counts as time. What already happened stays true."""
+    return {k: v for k, v in state.items() if k in ("last_id", "count", "current")}
+
+
 class Tool:
     """A checked declarative tool. Python tools keep the class of `python_tool`."""
 
@@ -1086,6 +1140,9 @@ class Tool:
         elif header.category == "selection":
             if spec.strategy == "first" and not spec.order:
                 raise ValueError("order_required")
+        elif header.category == "manual_input":
+            if spec.until == "duration" and spec.valid_s is None:
+                raise ValueError("duration_required")
         elif header.category == "timer":
             if spec.mode == "hysteresis" and not (
                 spec.on_above is not None
@@ -1120,11 +1177,8 @@ class Tool:
                 if value is not None:
                     frame.inputs[name] = checked_value(port, value)
                 elif port.required:
-                    # Stateful tools hear of the gap: it must never count as time.
                     if self.kind.stateful:
-                        frame.state = {
-                            k: v for k, v in frame.state.items() if k in ("last_id", "count")
-                        }
+                        frame.state = after_gap(frame.state)
                     raise Reject("input_unavailable")
             for name, setting in header.settings.items():
                 frame.settings[name] = checked_value(setting, settings.get(name, setting.default))

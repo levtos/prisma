@@ -27,7 +27,7 @@ from .document import (
     wire,
 )
 from .python_tool import PythonTool, missing_input
-from .toolbox import AnyTool, Scalar, Tool, category, load_tool, tool_key
+from .toolbox import AnyTool, Scalar, Tool, after_gap, category, load_tool, tool_key
 
 __all__ = [
     "Data",
@@ -56,6 +56,13 @@ type Feed = str | list[Name] | dict[Name, Name]
 ATTACHABLE = frozenset(
     {"output_profile", "problem", "view", "migration", "setup_check", "device_profile"}
 )
+
+
+class Source(Port):
+    """A blueprint input. A tool step can cope with an optional one that is missing."""
+
+    required: bool
+    quality: Literal["valid"]
 
 
 class Guard(Strict):
@@ -116,7 +123,7 @@ class Blueprint(Strict):
     interface: Literal[1]
     origin: Literal["local", "imported"]
     text: Text
-    inputs: dict[Name, Input] = Field(min_length=1, max_length=32)
+    inputs: dict[Name, Source] = Field(min_length=1, max_length=32)
     settings: dict[Name, Setting] = Field(max_length=32)
     outputs: dict[Name, Port] = Field(min_length=1, max_length=32)
     requires: dict[Name, int]
@@ -309,8 +316,14 @@ class Program:
         failure: Data = {"status": "unknown", "next_due": None}
         due: list[datetime] = []
         extra: Data = {}
+        ran: set[str] = set()
 
         def close(result: Data) -> Data:
+            if result["status"] != "valid":
+                # Tools that did not run this time must not count the gap as time.
+                states = memory.get("tools", {})
+                for key in states.keys() - ran:
+                    states[key] = after_gap(states[key])
             if moments := [m for m in due if m > now]:
                 if result["next_due"]:
                     moments.append(instant(result["next_due"]))
@@ -329,6 +342,8 @@ class Program:
             env[k] = checked(p, settings.get(k, p.default))
         try:
             for tree, reason in self.guards:
+                if any(env[name] is None for name in refs(tree)):
+                    return close({**failure, **b.compute.missing})
                 if run(tree, env) is not True:
                     before = b.schedule.before_interval
                     if before and env[before] > now:
@@ -337,9 +352,12 @@ class Program:
             for k, tree in self.steps.items():
                 step = b.compute.steps[k]
                 if isinstance(step, Expression):
+                    if any(env[name] is None for name in refs(tree)):
+                        return close({**failure, **b.compute.missing})
                     env[k] = run(tree, env)
                     continue
                 outcome = self._use(k, step, env, memory, now)
+                ran.add(k)
                 extra.setdefault("trace", {})[k] = {
                     "tool": step.use,
                     "status": outcome["status"],

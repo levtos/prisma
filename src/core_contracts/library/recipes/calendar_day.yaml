@@ -1,0 +1,34 @@
+kind: contract_blueprint
+id: calendar_day
+version: 1
+interface: 1
+origin: local
+text:
+  name: "Anlässe des Tages"
+  description: "Nennt Feste, feste Tage und deinen Partytag."
+  help: "Wähle den Partytag-Schalter."
+  diagnosis: "Heute: {occasions}."
+  unavailable: "Prüfe den Partytag-Schalter."
+inputs:
+  party: {type: boolean, required: true, quality: valid, label: "Partytag", help: "Wähle den Schalter für spontane Partytage."}
+settings: {}
+outputs:
+  occasions: {type: text, label: "Anlässe", help: "Alle gleichzeitig geltenden Anlässe."}
+requires: {formula: 1, tool: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    days: {use: occasions@1, take: occasions, with: {calendars: []}}
+    occasions: {expr: 'select(party, select(days == "", "Partytag", concat(days, ", Partytag")), days)'}
+  return: [occasions]
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+tests:
+  defaults: {party: false}
+  cases:
+    - {case: new_years_eve, now: "2030-12-31T12:00:00Z", expect: {status: valid, occasions: "Silvester"}}
+    - {case: party_on_top, now: "2030-12-31T12:00:00Z", input: {party: true}, expect: {status: valid, occasions: "Silvester, Partytag"}}
+    - {case: only_party, now: "2030-07-01T12:00:00Z", input: {party: true}, expect: {status: valid, occasions: "Partytag"}}
+    - {case: missing, now: "2030-07-01T12:00:00Z", input: {party: null}, expect: {status: unknown, reason: input_unavailable}}

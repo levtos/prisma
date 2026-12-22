@@ -1,0 +1,35 @@
+kind: contract_blueprint
+id: sleep_flow
+version: 1
+interface: 1
+origin: local
+text:
+  name: "Schlafablauf"
+  description: "Unterscheidet wach, Übergang und schlafend."
+  help: "Wähle die Bettbelegung."
+  diagnosis: "Zustand: {phase}."
+  unavailable: "Ohne Bettmeldung gibt es keine Antwort."
+inputs:
+  in_bed: {type: boolean, required: true, quality: valid, label: "Im Bett", help: "Wähle die Bettbelegung."}
+settings: {}
+outputs:
+  phase: {type: text, label: "Phase", help: "awake, settling oder asleep."}
+requires: {formula: 1, tool: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    phase: {use: bed_flow@1, take: state, with: {in_bed: in_bed}}
+  return: [phase]
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+tests:
+  defaults: {in_bed: true}
+  cases:
+    - {case: lies_down, now: "2030-01-01T22:00:00Z", expect: {status: valid, phase: settling}}
+    - {case: stays_up, now: "2030-01-01T22:00:00Z", input: {in_bed: false}, expect: {status: valid, phase: awake}}
+    - {case: missing, now: "2030-01-01T22:05:00Z", input: {in_bed: null}, expect: {status: unknown, reason: input_unavailable}}
+    - {case: later, now: "2030-01-01T22:30:00Z", expect: {status: valid, phase: settling}}
+  sequences:
+    - {case: night, run: [lies_down, missing, later], expect_no_duplicate_due: true}

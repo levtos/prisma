@@ -1,0 +1,26 @@
+kind: tool
+category: formula
+id: heating_demand
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Heizbedarf"
+  description: "Zeigt, wie weit es draußen unter deiner Heizgrenze liegt."
+  help: "Wähle die Außentemperatur und deine Heizgrenze."
+  diagnosis: "Der Heizbedarf beträgt {demand} Kelvin."
+  unavailable: "Prüfe die Außentemperatur."
+inputs:
+  outside: {type: number, unit: "°C", label: "Außentemperatur", help: "Wähle die Messung draußen."}
+settings:
+  base: {type: number, unit: "°C", default: 15, label: "Heizgrenze", help: "Darunter entsteht Heizbedarf."}
+outputs:
+  demand: {type: number, minimum: 0, label: "Heizbedarf", help: "Hier siehst du den Abstand zur Heizgrenze."}
+requires: {tool: 1}
+cost: small
+spec: {expr: "select(outside < base, base - outside, 0)"}
+tests:
+  cases:
+    - {case: cold, input: {outside: 5}, expect: {status: valid, demand: 10}}
+    - {case: warm, input: {outside: 20}, expect: {status: valid, demand: 0}}
+    - {case: missing, input: {outside: null}, expect: {status: unknown, reason: input_unavailable}}

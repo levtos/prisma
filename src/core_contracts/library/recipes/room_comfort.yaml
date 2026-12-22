@@ -1,0 +1,43 @@
+kind: contract_blueprint
+id: room_comfort
+version: 1
+interface: 1
+origin: local
+text:
+  name: "Raumklima"
+  description: "Zeigt Taupunkt und Raumgefühl."
+  help: "Wähle Temperatur und Feuchte eines Raums."
+  diagnosis: "Taupunkt {dew_point} °C, Raumgefühl {feeling}."
+  unavailable: "Prüfe Temperatur und Feuchte."
+inputs:
+  temperature: {type: number, unit: "°C", minimum: -40, maximum: 60, required: true, quality: valid, label: "Temperatur", help: "Wähle den Temperatursensor."}
+  humidity: {type: number, unit: "%", minimum: 0, maximum: 100, required: true, quality: valid, label: "Luftfeuchte", help: "Wähle den Feuchtesensor."}
+settings:
+  limit: {type: number, unit: "°C", minimum: 0, maximum: 30, default: 16, label: "Schwülegrenze", help: "Ab diesem Taupunkt gilt es als schwül."}
+outputs:
+  dew_point: {type: number, unit: "°C", minimum: -80, maximum: 80, label: "Taupunkt", help: "Hier siehst du den Taupunkt."}
+  feeling: {type: text, label: "Raumgefühl", help: "angenehm oder schwül."}
+requires: {formula: 1, tool: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    dew_point: {use: dew_point@1, take: dew_point, with: {temperature: temperature, humidity: humidity}}
+    feeling: {expr: 'select(dew_point > limit, "schwül", "angenehm")'}
+  return: [dew_point, feeling]
+attach:
+  - {use: comfort_choice@1, output: feeling}
+  - {use: comfort_check@1}
+  - {use: missing_report@1, input: humidity}
+  - {use: open_problems@1}
+  - {use: climate_sensor_set@1}
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+tests:
+  defaults: {temperature: 20, humidity: 60}
+  cases:
+    - {case: pleasant, now: "2030-01-01T12:00:00Z", expect: {status: valid, dew_point: 12, feeling: "angenehm"}}
+    - {case: humid, now: "2030-01-01T12:00:00Z", input: {temperature: 25, humidity: 90}, expect: {status: valid, dew_point: 23, feeling: "schwül"}}
+    - {case: dry, now: "2030-01-01T12:00:00Z", input: {humidity: 30}, expect: {status: unknown, reason: outside_range}}
+    - {case: missing, now: "2030-01-01T12:00:00Z", input: {humidity: null}, expect: {status: unknown, reason: input_unavailable}}

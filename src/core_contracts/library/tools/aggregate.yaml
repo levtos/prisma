@@ -1,0 +1,30 @@
+kind: tool
+category: aggregate
+id: all_closed
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Alle geschlossen"
+  description: "Sagt Ja nur, wenn alle Mitglieder Ja melden."
+  help: "Wähle die Kontakte. Ja bedeutet geschlossen."
+  diagnosis: "Alle geschlossen: {result}. Bekannt: {known} von {total}."
+  unavailable: "Ein Mitglied fehlt und kann die Antwort ändern."
+inputs:
+  members: {type: list, label: "Mitglieder", help: "Benannte Ja/Nein-Werte mit Güte."}
+settings: {}
+outputs:
+  result: {type: boolean, label: "Alle", help: "Ja, wenn alle zustimmen."}
+  coverage: {type: number, minimum: 0, maximum: 1, label: "Abdeckung", help: "Anteil bekannter Mitglieder."}
+  total: {type: integer, minimum: 0, label: "Mitglieder", help: "Alle Mitglieder."}
+  known: {type: integer, minimum: 0, label: "Bekannt", help: "Mitglieder mit Wert."}
+requires: {tool: 1}
+cost: small
+spec: {op: all}
+tests:
+  cases:
+    - {case: all_yes, input: {members: [{id: a, value: true}, {id: b, value: true}]}, expect: {status: valid, result: true, coverage: 1, total: 2, known: 2}}
+    - {case: decisive_no, input: {members: [{id: a, value: false}, {id: b, value: true}, {id: c, value: true}, {id: d, value: null, quality: unusable}]}, expect: {status: valid, result: false, coverage: 0.75, total: 4, known: 3}}
+    - {case: open_gap, input: {members: [{id: a, value: true}, {id: b, value: null, quality: unusable}]}, expect: {status: unknown, reason: member_missing}}
+    - {case: empty, input: {members: []}, expect: {status: unknown, reason: empty_group}}
+    - {case: doubled, input: {members: [{id: a, value: true}, {id: a, value: true}]}, expect: {status: unknown, reason: duplicate_member}}

@@ -16,7 +16,7 @@ def port_schema(port: Port) -> Data:
         "type": {"integer": "number", "boolean": "bool", "instant": "timestamp"}.get(
             port.type, port.type
         ),
-        "required": True,
+        "required": getattr(port, "required", True),
         "physical_state": False,
         "unit": port.unit,
     }
@@ -91,7 +91,7 @@ def advance_slots(
         old = previous.get(key, {})
         if old.get("schema") != spec.interface or old.get("semantic") != semantic:
             old = {}
-        complete = inputs.keys() == spec.inputs.keys()
+        complete = all(name in inputs for name, port in spec.inputs.items() if port.required)
         if complete and old.get("interval") != checksum(inputs):
             old = {}
         if (expiry := old.get("valid_until")) and instant(expiry) <= now:
@@ -160,10 +160,11 @@ def compute(ev: Any) -> dict[str, FieldValue]:
             "result": answer,
         }
     if answer["status"] != "valid":
-        missing = next((k for k in spec.inputs if k not in inputs), None)
+        missing = next((k for k, p in spec.inputs.items() if p.required and k not in inputs), None)
         code = ReasonCode.INPUT_UNAVAILABLE if missing else ReasonCode.EVALUATION_ERROR
         return {k: unknown(code, missing or spec.id, ev.now) for k in spec.outputs}
-    return {k: derive(answer[k], [ev.inputs[n] for n in spec.inputs], ev.now) for k in spec.outputs}
+    used = [ev.inputs[name] for name in spec.inputs if name in inputs]
+    return {k: derive(answer[k], used, ev.now) for k in spec.outputs}
 
 
 def evaluate(ev: Any, rule: dm.BlueprintOutput) -> FieldValue:

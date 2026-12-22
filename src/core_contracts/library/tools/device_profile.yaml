@@ -1,0 +1,30 @@
+kind: tool
+category: device_profile
+id: climate_sensor_set
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Klimasensor"
+  description: "Findet Temperatur und Feuchte eines Sensors wieder."
+  help: "Wähle die Quellen des Geräts. Bei zwei passenden wählst du selbst."
+  diagnosis: "Zugeordnet: {assignment}."
+  unavailable: "Eine Rolle ist mehrdeutig oder fehlt."
+inputs:
+  sources: {type: list, label: "Quellen", help: "Verfügbare Quellen mit Art und Einheit."}
+  choices: {type: object, required: false, label: "Deine Wahl", help: "Nur bei Mehrdeutigkeit nötig."}
+settings: {}
+outputs:
+  assignment: {type: object, label: "Zuordnung", help: "Quelle je Rolle."}
+requires: {tool: 1}
+cost: small
+spec:
+  roles:
+    temperature: {sensor_kind: temperature, unit: "°C"}
+    humidity: {sensor_kind: humidity, unit: "%"}
+tests:
+  cases:
+    - {case: unique, input: {sources: [{ref: a, sensor_kind: temperature, unit: "°C"}, {ref: b, sensor_kind: humidity, unit: "%"}]}, expect: {status: valid, assignment: {temperature: a, humidity: b}}}
+    - {case: ambiguous, input: {sources: [{ref: a, sensor_kind: temperature, unit: "°C"}, {ref: b, sensor_kind: humidity, unit: "%"}, {ref: c, sensor_kind: temperature, unit: "°C"}]}, expect: {status: unresolved, reason: "ambiguous_role:temperature"}}
+    - {case: chosen, input: {sources: [{ref: a, sensor_kind: temperature, unit: "°C"}, {ref: b, sensor_kind: humidity, unit: "%"}, {ref: c, sensor_kind: temperature, unit: "°C"}], choices: {temperature: c}}, expect: {status: valid, assignment: {temperature: c, humidity: b}}}
+    - {case: missing, input: {sources: [{ref: b, sensor_kind: humidity, unit: "%"}]}, expect: {status: unknown, reason: "missing_role:temperature"}}

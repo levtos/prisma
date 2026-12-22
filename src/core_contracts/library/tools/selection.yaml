@@ -1,0 +1,26 @@
+kind: tool
+category: selection
+id: priority_choice
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Vorrangauswahl"
+  description: "Nimmt den ersten brauchbaren Wert in fester Reihenfolge."
+  help: "Die Handvorgabe geht vor der Messung, auch wenn sie Nein sagt."
+  diagnosis: "Gewählt wurde {source} mit {value}."
+  unavailable: "Keine der Quellen ist brauchbar."
+inputs:
+  candidates: {type: list, label: "Kandidaten", help: "Benannte Werte mit Güte."}
+settings: {}
+outputs:
+  value: {type: boolean, label: "Wert", help: "Der gewählte Ja/Nein-Wert."}
+  source: {type: text, label: "Quelle", help: "Welcher Kandidat gewonnen hat."}
+requires: {tool: 1}
+cost: small
+spec: {strategy: first, order: [manual, sensor]}
+tests:
+  cases:
+    - {case: priority_no, input: {candidates: [{id: sensor, value: true, quality: healthy}, {id: manual, value: false, quality: healthy}]}, expect: {status: valid, value: false, source: manual, path: "first:manual"}}
+    - {case: fallback, input: {candidates: [{id: manual, value: false, quality: unusable}, {id: sensor, value: true, quality: healthy}]}, expect: {status: valid, value: true, source: sensor}}
+    - {case: empty, input: {candidates: []}, expect: {status: unknown, reason: too_few}}

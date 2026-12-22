@@ -1,0 +1,36 @@
+kind: contract_blueprint
+id: windows_closed
+version: 1
+interface: 1
+origin: local
+text:
+  name: "Fenster geschlossen"
+  description: "Sagt, ob alle Fenster zu sind, auch wenn ein Melder ausfällt."
+  help: "Wähle drei Kontakte. Ja bedeutet geschlossen."
+  diagnosis: "Alle zu: {closed}. Bekannt: {known} von 3."
+  unavailable: "Ein fehlender Kontakt kann die Antwort ändern."
+inputs:
+  window_a: {type: boolean, required: false, quality: valid, label: "Fenster A", help: "Ja bedeutet geschlossen."}
+  window_b: {type: boolean, required: false, quality: valid, label: "Fenster B", help: "Ja bedeutet geschlossen."}
+  window_c: {type: boolean, required: false, quality: valid, label: "Fenster C", help: "Ja bedeutet geschlossen."}
+settings: {}
+outputs:
+  closed: {type: boolean, label: "Alle zu", help: "Ein sicheres Nein gilt auch bei Lücken."}
+  known: {type: integer, minimum: 0, maximum: 3, label: "Bekannt", help: "Kontakte mit Wert."}
+requires: {formula: 1, tool: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    closed: {use: all_closed@1, take: result, with: {members: [window_a, window_b, window_c]}}
+    known: {use: all_closed@1, take: known, with: {members: [window_a, window_b, window_c]}}
+  return: [closed, known]
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+tests:
+  defaults: {window_a: true, window_b: true, window_c: true}
+  cases:
+    - {case: all_closed, now: "2030-01-01T12:00:00Z", expect: {status: valid, closed: true, known: 3}}
+    - {case: open_despite_gap, now: "2030-01-01T12:00:00Z", input: {window_a: false, window_b: null}, expect: {status: valid, closed: false, known: 2}}
+    - {case: undecided, now: "2030-01-01T12:00:00Z", input: {window_b: null}, expect: {status: unknown, reason: member_missing}}

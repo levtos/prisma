@@ -1,0 +1,33 @@
+kind: contract_blueprint
+id: brightness
+version: 1
+interface: 1
+origin: local
+text:
+  name: "Dunkelheit"
+  description: "Sagt, ob es dunkel ist, ohne in der Dämmerung zu flackern."
+  help: "Wähle den Helligkeitssensor."
+  diagnosis: "Dunkel: {dark}."
+  unavailable: "Ohne Helligkeit gibt es keine Antwort."
+inputs:
+  lux: {type: number, unit: "lx", minimum: 0, maximum: 200000, required: true, quality: valid, label: "Helligkeit", help: "Wähle den Helligkeitssensor."}
+settings: {}
+outputs:
+  dark: {type: boolean, label: "Dunkel", help: "Ja unterhalb der Grenzen."}
+requires: {formula: 1, tool: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    bright: {use: bright_switch@1, take: active, with: {value: lux}}
+    dark: {expr: "not bright"}
+  return: [dark]
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+tests:
+  defaults: {lux: 100}
+  cases:
+    - {case: day, now: "2030-01-01T12:00:00Z", expect: {status: valid, dark: false}}
+    - {case: night, now: "2030-01-01T23:00:00Z", input: {lux: 5}, expect: {status: valid, dark: true}}
+    - {case: missing, now: "2030-01-01T23:00:00Z", input: {lux: null}, expect: {status: unknown, reason: input_unavailable}}

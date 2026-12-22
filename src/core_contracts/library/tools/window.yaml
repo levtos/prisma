@@ -1,0 +1,28 @@
+kind: tool
+category: window
+id: mean_window
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Mittelwert über zehn Minuten"
+  description: "Glättet eine Messung über die letzten zehn Minuten."
+  help: "Mindestens die Hälfte der Zeit muss belegt sein."
+  diagnosis: "Der Mittelwert ist {result}."
+  unavailable: "Die Messreihe hat zu große Lücken."
+inputs:
+  value: {type: number, unit: "°C", required: false, label: "Messwert", help: "Wähle die Messung."}
+settings: {}
+outputs:
+  result: {type: number, unit: "°C", label: "Mittelwert", help: "Zeitgewichtet."}
+  coverage: {type: number, minimum: 0, maximum: 1, label: "Abdeckung", help: "Belegter Anteil."}
+  samples: {type: integer, minimum: 0, label: "Messungen", help: "Verwendete Werte."}
+requires: {tool: 1}
+cost: small
+spec: {span_s: 600, max_gap_s: 300, min_coverage: 0.5, op: mean}
+tests:
+  cases:
+    - {case: first, now: "2030-01-01T00:00:00Z", input: {value: 20}, expect: {status: unknown, reason: low_coverage}}
+    - {case: half, after: first, now: "2030-01-01T00:05:00Z", input: {value: 22}, expect: {status: valid, result: 20, coverage: 0.5, samples: 2, next_due: "2030-01-01T00:10:00Z"}}
+    - {case: full, after: half, now: "2030-01-01T00:10:00Z", input: {value: 24}, expect: {status: valid, result: 21, coverage: 1, samples: 3}}
+    - {case: gap, after: half, now: "2030-01-01T00:20:00Z", expect: {status: unknown, reason: low_coverage}}
