@@ -43,7 +43,7 @@ it('marks both threshold inputs and explains the failed relation with labels and
   fake.issuesFor = () => ['lower_1', 'upper_1'].map(field => ({ code: 'parameter.parameter_relation_failed', path: `/contracts/0/parameters/${field}`, message: 'invalid parameter relation', parameters: { left: 'lower_1', right: 'upper_1', comparison: 'le' } }));
   app('#/contracts/view/synthetic.one/details');
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: 'Genauer einstellen' }, { timeout: 5000 }));
+  await user.click(await screen.findByRole('button', { name: 'Genauer einstellen' }));
   const editor = within(await screen.findByRole('dialog', { name: 'Vertrag bearbeiten' }));
   await user.click(editor.getByRole('button', { name: 'Prüfen' }));
   const message = 'Innere Grenze 1 (1.000 m) muss kleiner oder gleich Äußere Grenze 1 (150 m) sein.';
@@ -58,7 +58,7 @@ it('edits only the selected contract through its action and leaves active config
   // #322: the configuration tab became "Alle Einzelheiten".
   app('#/contracts/view/synthetic.one/details');
   const user = userEvent.setup();
-  await screen.findByRole('button', { name: 'Genauer einstellen' }, { timeout: 5000 });
+  await screen.findByRole('button', { name: 'Genauer einstellen' });
   const read = screen.getByRole('main');
   expect(within(read).getByRole('heading', { name: 'Vorlage und Version' })).toBeVisible();
   expect(within(read).queryByLabelText('Anzeigename')).not.toBeInTheDocument();
@@ -82,7 +82,7 @@ it('allows disabling only after editing and confirmation, without activating', a
   const fake = installFakeApi({ revisions: [revision()] });
   app('#/contracts/view/synthetic.one/details');
   const user = userEvent.setup();
-  const edit = await screen.findByRole('button', { name: 'Genauer einstellen' }, { timeout: 5000 });
+  const edit = await screen.findByRole('button', { name: 'Genauer einstellen' });
   expect(screen.queryByRole('button', { name: t('b22.object.disable') })).toBeNull();
   await user.click(edit);
   await user.click(await screen.findByRole('button', { name: t('b22.object.disable') }));

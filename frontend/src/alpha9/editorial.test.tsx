@@ -52,7 +52,7 @@ it('loads local area icons and uses the house for unknown icons or external mark
 it('saves category and a confirmed room directly without creating or adopting a configuration', async () => {
   const user = userEvent.setup(); const { fake, config } = setup(); const before = structuredClone(config);
   app('#/contracts/view/temperature/details');
-  await user.click(await screen.findByText('Kategorie und Bereich ändern', {}, { timeout: 5000 }));
+  await user.click(await screen.findByText('Kategorie und Bereich ändern'));
   await user.selectOptions(await screen.findByLabelText('Kategorie'), 'climate');
   await user.click(await screen.findByRole('button', { name: 'Vorschlag verwenden' }));
   await user.click(screen.getByRole('button', { name: 'Speichern' }));

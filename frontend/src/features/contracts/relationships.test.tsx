@@ -113,7 +113,7 @@ it('follows a calendar cause, binding and template in read mode and returns to t
   const original = `#/contracts/view/${rootId}/details?category=synthetic`;
   location.hash = original;
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={live} /></QueryClientProvider>);
-  const chain = await screen.findByRole('list', { name: 'Ursachenkette' }, { timeout: 5000 });
+  const chain = await screen.findByRole('list', { name: 'Ursachenkette' });
   expect(chain).toHaveTextContent('Synthetische Tagesart');
   expect(screen.getByText(reason.detail)).toBeVisible();
   expect(screen.getByRole('link', { name: 'Feiertagsquelle öffnen' })).toHaveAttribute('href', `#/sources/devices?source_id=${sourceId}`);

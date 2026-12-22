@@ -41,7 +41,7 @@ function app(path: string) {
 it('groups contract settings and stores clock minutes, duration seconds and weekday booleans', async () => {
   const api = app('/contracts/view/synthetic.settings/details');
   const user = userEvent.setup();
-  const group = await screen.findByRole('heading', { name: 'Synthetische Zeiten' }, { timeout: 5000 });
+  const group = await screen.findByRole('heading', { name: 'Synthetische Zeiten' });
   expect(within(group.closest('section')!).getByText('08:00')).toBeVisible();
   expect(within(group.closest('section')!).getByText('07:00')).toBeVisible();
   await user.click(await screen.findByRole('button', { name: 'Genauer einstellen' }));
