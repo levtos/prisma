@@ -33,7 +33,7 @@ neben das gebaute Bild gelegt.
 | --- | --- | --- | --- |
 | Wartet auf dich | [Dunkel](bilder/wartet.webp) · [Hell](bilder/wartet-hell.webp) · [Vorlage](../../mockups/bilder/wartet.webp) | erfüllt | |
 | Prüfung fehlgeschlagen | [Dunkel](bilder/fehlgeschlagen.webp) · [Vorlage](../../mockups/bilder/fehlgeschlagen.webp) | abweichend | „Folgen ansehen“ und „Nur ausprobieren“ fehlen: Ist die Datei ungültig, gibt es nichts zu berechnen. „Ablehnen“ bleibt, sonst bliebe die Vorbereitung liegen. |
-| Ein Teil ist noch unklar | [Dunkel](bilder/luecke.webp) · [Vorlage](../../mockups/bilder/luecke.webp) | abweichend | Zusätzlich „Ablehnen“ mit seiner Folge in einem Satz. |
+| Ein Teil ist noch unklar | [Dunkel](bilder/luecke.webp) · [Vorlage](../../mockups/bilder/luecke.webp) | abweichend | Prisma nennt keine Stunden der Lücke: Es weiß nur, dass frühere Werte fehlen. Zusätzlich „Ablehnen“ mit seiner Folge in einem Satz. |
 | Alle Prüfungen bestanden | [Dunkel](bilder/schutz.webp) · [Vorlage](../../mockups/bilder/schutz.webp) | abweichend | Zusätzlich „Ablehnen“. |
 | Die KI darf selbst wechseln | [Dunkel](bilder/freie-ki.webp) · [Vorlage](../../mockups/bilder/freie-ki.webp) | abweichend | Die Karte steht auf der bestehenden Seite „Änderungen“ mit ihren Reitern und Entwürfen. |
 | Die KI hat ihr Limit erreicht | [Dunkel](bilder/limit.webp) · [Vorlage](../../mockups/bilder/limit.webp) | abweichend | Zusätzlich „Ablehnen“. |
@@ -49,12 +49,12 @@ neben das gebaute Bild gelegt.
 | Editor | [Dunkel](bilder/editor.webp) · [Hell](bilder/editor-hell.webp) · [Vorlage](../../mockups/bilder/editor.webp) | abweichend | Felder sind die Startwerte aus dem Bauplan. Zusätzlich „Was ändert sich für andere?“ und „Als Datei sichern“, damit beide Wege erreichbar bleiben. |
 | Bauplan speichern | [Dunkel](bilder/bauentwurf.webp) · [Vorlage](../../mockups/bilder/bauentwurf.webp) | erfüllt | |
 | Schritte und Tests | [Dunkel](bilder/schritte.webp) · [Vorlage](../../mockups/bilder/schritte.webp) | abweichend | Echte Baupläne haben mehr als drei Angaben und eine Probe. Alle Teile bleiben änderbar, nach den drei Fragen gegliedert und zum Aufklappen. |
-| Tagesphase ausprobieren | [Dunkel](bilder/maske.webp) · [Hell](bilder/maske-hell.webp) · [Vorlage](../../mockups/bilder/maske.webp) | abweichend | Felder kommen aus dem Bauplan. Der Knopf nennt den Bauplan, nicht eine feste Uhrzeit. |
+| Tagesphase ausprobieren | [Dunkel](bilder/maske.webp) · [Hell](bilder/maske-hell.webp) · [Vorlage](../../mockups/bilder/maske.webp) | abweichend | Felder kommen aus dem Bauplan. Eine Quelle wählst du erst beim Vertrag, nicht in der Probe. Der Knopf nennt den Bauplan, nicht eine feste Uhrzeit. |
 | Weitere Eingaben | [Dunkel](bilder/felder.webp) · [Vorlage](../../mockups/bilder/felder.webp) | abweichend | Felder kommen aus dem Bauplan. „Eine weitere Angabe ergänzen“ erscheint nur, wenn eine freiwillige Angabe fehlt. |
 | Warum gerade diese Antwort? | [Dunkel](bilder/werkgrund.webp) · [Vorlage](../../mockups/bilder/werkgrund.webp) | abweichend | Die Seite sagt je Schritt, womit er rechnet. Werte je Schritt liefert der Server nicht; die Antwort steht auf der Probe. Die Formel steht unter „Für Fachleute“. |
 | Auswirkungen zeigen | [Dunkel](bilder/folgen.webp) · [Hell](bilder/folgen-hell.webp) · [Vorlage](../../mockups/bilder/folgen.webp) | abweichend | Zusätzlich „Was ändert sich für andere?“. |
 | Wer soll wechseln? | [Dunkel](bilder/umstellen.webp) · [Vorlage](../../mockups/bilder/umstellen.webp) | abweichend | Zusätzlich „Einen neuen Vertrag anlegen“. „Auswahl prüfen“ ist erst mit einer Auswahl bedienbar. |
-| Was ändert sich für andere? | [Dunkel](bilder/ketten.webp) · [Vorlage](../../mockups/bilder/ketten.webp) | abweichend | Die Reihenfolge einer Kette kennt der Server nicht; darum „Fenster → Heizung, Erinnerung“. Die betroffenen Verträge stehen direkt in der Zeile. |
+| Was ändert sich für andere? | [Dunkel](bilder/ketten.webp) · [Vorlage](../../mockups/bilder/ketten.webp) | abweichend | Die Reihenfolge einer Kette kennt der Server nicht; darum „Fenster → Heizung, Erinnerung“. Die betroffenen Verträge stehen direkt in der Zeile. Die Lücke hat keine Uhrzeit, weil Prisma sie nicht kennt. |
 
 ## Zugänge (8)
 
