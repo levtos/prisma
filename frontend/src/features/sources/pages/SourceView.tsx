@@ -11,7 +11,6 @@ import { useActiveRevision } from '@/lib/queries';
 import { isObject } from '@/lib/json';
 import { asArray } from '@/features/authoring/model';
 import { CalendarSourceStatus } from '../CalendarSourceStatus';
-import { SourceMigrationDialog } from '../SourceMigrationDialog';
 import { agoText } from './model';
 import { useSources } from './useSources';
 
@@ -21,7 +20,6 @@ export default function SourceView({ sourceId }: { sourceId: string }) {
   const active = useActiveRevision();
   const [params] = useSearchParams();
   const { state } = useLocation();
-  const [connect, setConnect] = useState(false);
   const [checked, setChecked] = useState(false);
   const item = items.find(entry => entry.id === sourceId);
   // Reached from a contract or another object: the way back leads there again.
@@ -68,12 +66,11 @@ export default function SourceView({ sourceId }: { sourceId: string }) {
       </Stack>
       <Section title={t('ux.sources.change')}>
         <Rows>
-          {item.entityId && !!config && <Row title={t('ux.sources.reconnect')} sub={t('ux.sources.reconnect.sub')} onClick={() => setConnect(true)} />}
+          {item.entityId && !!config && <Row title={t('ux.sources.reconnect')} sub={t('ux.sources.reconnect.sub')} to={path('device')} />}
           {!item.manual && !item.calendar && <Row title={t('ux.sources.otherKind')} sub={t('ux.sources.otherKind.sub')} to={move} />}
           <Row title={t('ux.sources.edit')} to={path('edit')} />
         </Rows>
       </Section>
     </Grid>
-    {connect && <SourceMigrationDialog sourceId={sourceId} entityOnly onClose={() => setConnect(false)} />}
   </>;
 }

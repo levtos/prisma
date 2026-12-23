@@ -14,6 +14,7 @@ import { deepEqual, isObject, type JsonObject } from '@/lib/json';
 import type { Registry } from '@/lib/types';
 import { effectiveRule, ownRule, sensorTypeName, upgradeFreshness } from '../freshness';
 import { confirmSensorTypes, shareIdenticalRule, useProposals } from '../SensorTypes';
+import { ruleDuration } from './freshnessModel';
 import { RefreshAsking } from './RefreshAsking';
 import { useSources } from './useSources';
 
@@ -190,7 +191,7 @@ export function SharePage() {
   if (!config || !group) return <>{head}<Card><p>{t('ux.freshness.share.none')}</p></Card></>;
   const label = (entry: IdenticalGroup) => `${sensorTypeName(config, entry.sensor_kind)} · ${t('b31.sensor.count', { count: Object.keys(entry.sources).length })}`;
   return <>
-    {head}
+    <Head title={t('ux.freshness.share')} sub={t('ux.freshness.share.same', { names, time: ruleDuration(group.rule) })} />
     <Grid>
     <Card className="space-y-3">
       {groups.length > 1 && <Field label={t('ux.freshness.share.which')}>{props => <Select {...props} value={index} onChange={event => { setIndex(Number(event.target.value)); setName(null); }}>

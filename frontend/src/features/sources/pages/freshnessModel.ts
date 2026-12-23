@@ -42,7 +42,7 @@ export function kindGroups(config: Registry | null | undefined, items: SourceIte
     const title = hasTranslation(plural) && name === t(`b4.${kind}`) ? t(plural) : name;
     const rules = sources.map(item => effectiveRule(config, rows.get(item.id)!));
     const common = rules.length && rules.every(rule => sameTime(rule, rules[0]!)) ? rules[0]! : {};
-    const own = sources.filter(item => { const row = rows.get(item.id)!; return asObject(row.freshness_selection).kind === 'own' || !!row.freshness; });
+    const own = sources.filter(item => { const row = rows.get(item.id)!; const selection = asObject(row.freshness_selection); return selection.kind === 'own' || !selection.kind && !!row.freshness; });
     if (matching.length <= 1) return [{ key: kind, kind, title, name, template: matching[0], rule: matching[0] ? asObject(matching[0].rule) : common, sources, own }];
     return matching.map(template => ({
       key: str(template.template_id), kind, title: str(template.display_name) || title, name, template, rule: asObject(template.rule), own,

@@ -55,7 +55,10 @@ export interface SourceItem {
 
 export function sourceValue(value: unknown, kind: string | undefined, schema: FieldSchema, now: number): string {
   const unit = str(schema.unit);
-  if (value !== null && value !== undefined && schema.type === 'enum') return valueText(value, schema);
+  if (value !== null && value !== undefined && schema.type === 'enum') {
+    const word = valueText(value, schema);
+    return word.charAt(0).toLocaleUpperCase('de') + word.slice(1);
+  }
   if (value === null || value === undefined || value === '') return t('ux.sources.noValue');
   if (typeof value === 'boolean') {
     if (kind === 'contact') return t(value ? 'ux.sources.open' : 'ux.sources.closed');
@@ -94,7 +97,10 @@ export function sourceItems(config: Registry | null | undefined, current: Curren
     const until = report?.valid_until ? Date.parse(report.valid_until) : at !== null && bounded && Number(rule.interval_s) > 0 ? at + Number(rule.interval_s) * 1000 : null;
     const status = calendars?.find(item => item.source_id === id);
     const value = report && !calendar ? report.forecast_points ? t('alpha9.valueOrigin.series', { count: report.forecast_points }) : sourceValue(report.value, sensorKind || undefined, asObject(source.value_schema) as unknown as FieldSchema, now) : null;
-    const problem = calendar
+    // An exception that is only entered when needed is fine while empty or over.
+    const onDemand = source.manual_structured_schema === 'wake_exception_v1';
+    const idle = onDemand && (!report || until !== null && until <= now);
+    const problem = idle ? undefined : calendar
       ? status?.error_code ? t('ux.sources.problem.calendar') : status?.coverage?.gap ? t('ux.sources.problem.coverage') : undefined
       : current === undefined ? undefined
       : !report ? t(manual ? 'ux.sources.problem.empty' : 'ux.sources.problem.silent')
@@ -102,7 +108,7 @@ export function sourceItems(config: Registry | null | undefined, current: Curren
       : report.problem ? t('ux.sources.problem.invalid')
       : until !== null && until <= now ? t(manual ? 'ux.sources.problem.ended' : 'ux.sources.problem.old')
       : undefined;
-    const line = problem ?? (calendar ? t('ux.sources.calendarAnswers')
+    const line = problem ?? (idle ? t('ux.sources.noException') : calendar ? t('ux.sources.calendarAnswers')
       : manual && until !== null ? t('ux.sources.validUntil', { time: whenText(until, now) })
       : value !== null && at !== null ? `${value} · ${agoText(at, now)}` : t('ux.sources.noValue'));
     return {

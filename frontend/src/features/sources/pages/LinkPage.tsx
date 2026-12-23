@@ -29,7 +29,8 @@ const dependencyName = (row: JsonObject) => str(row.display_name) || (hasTransla
 export function answerKind(source: JsonObject): string {
   const schema = asObject(source.value_schema);
   const type = str(schema.type) || (source.source_type === 'numeric' ? 'number' : source.source_type === 'boolean' ? 'bool' : str(source.source_type));
-  if (type === 'bool') return t(source.sensor_kind === 'contact' ? 'ux.sources.answer.contact' : 'ux.sources.answer.bool');
+  if (source.sensor_kind === 'contact') return t('ux.sources.answer.contact');
+  if (type === 'bool') return t('ux.sources.answer.bool');
   if (type === 'number') return schema.unit ? t('ux.sources.answer.numberIn', { unit: str(schema.unit) }) : t('ux.sources.answer.number');
   if (type === 'enum') return t('ux.sources.answer.choice');
   return type === 'text' ? t('ux.sources.answer.text') : codeLabel(type);
@@ -75,7 +76,8 @@ export default function LinkPage({ kind }: { kind: LinkKind }) {
 
   const check = () => {
     if (!row) return;
-    const next = { ...row, ...(name ? { display_name: name } : {}), [kind === 'link' ? 'source_id' : 'dependency_id']: choice };
+    const next: JsonObject = { ...row, ...(name ? { display_name: name } : {}), [kind === 'link' ? 'source_id' : 'dependency_id']: choice };
+    if (kind !== 'link' && !choice) delete next.dependency_id;
     setChange({ config: setAt(config, `/${collection}/${index}`, next), target: target(), title: t(`ux.sources.${kind}.title`), summary: t('ux.sources.checkSummary', { name: name || item.name }) });
   };
   const copy = () => {
@@ -92,7 +94,8 @@ export default function LinkPage({ kind }: { kind: LinkKind }) {
       : { ...config, sources: without(config.sources, entry => entry.source_id !== sourceId), bindings: without(config.bindings, entry => entry.source_id !== sourceId) };
     setChange({ config: next as Registry, target: kind === 'edit' && bindings.some(entry => entry.source_id === sourceId) ? undefined : target(), title: t('ux.sources.remove'), summary: t('ux.sources.removeSummary', { name: item.name }) });
   };
-  const sharedDependency = kind === 'needs' && sourcesUsingDependency(config, str(source.dependency_id)).length > 1;
+  const sharedDependency = kind === 'needs' && !!source.dependency_id && sourcesUsingDependency(config, str(source.dependency_id)).length > 1;
+  const nothingNeeded = kind === 'needs' && !source.dependency_id;
   const contractNames = item.contracts.map(contract => contract.name).join(', ');
   const technical = kind === 'link' ? `/sources/bindings?tab=bindings&binding_id=${encodeURIComponent(str(binding?.binding_id))}`
     : kind === 'needs' ? `/sources/dependencies?tab=dependencies&dependency_id=${encodeURIComponent(str(dependencies[dependencyIndex]?.dependency_id))}`
@@ -110,12 +113,12 @@ export default function LinkPage({ kind }: { kind: LinkKind }) {
           <Field label={t('ux.sources.answer')}>{props => <Select {...props} value={kind === 'edit' ? 'kind' : choice} disabled={kind === 'edit'} onChange={event => setChoice(event.target.value)}>
             {kind === 'edit' ? <option value="kind">{answerKind(source)}</option>
               : kind === 'link' ? items.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)
-              : dependencies.map(entry => <option key={str(entry.dependency_id)} value={str(entry.dependency_id)}>{dependencyName(entry)}</option>)}
+              : <>{nothingNeeded && <option value="">{t('ux.sources.dependency.none')}</option>}{dependencies.map(entry => <option key={str(entry.dependency_id)} value={str(entry.dependency_id)}>{dependencyName(entry)}</option>)}</>}
           </Select>}</Field>
           {kind === 'edit' && <p className="ux-small">{t('ux.sources.answer.fixed')}</p>}
           <Actions>
             <Button onClick={copy}>{t('ux.sources.copy')}</Button>
-            <Button disabled={sharedDependency} disabledReason={t('ux.sources.needs.shared')} onClick={() => setRemoving(true)}>{t('ux.sources.remove')}</Button>
+            {!nothingNeeded && <Button disabled={sharedDependency} disabledReason={t('ux.sources.needs.shared')} onClick={() => setRemoving(true)}>{t('ux.sources.remove')}</Button>}
             <Button variant="primary" disabled={!changed} disabledReason={t('ux.sources.unchanged')} onClick={check}>{t('ux.manual.check')}</Button>
           </Actions>
         </>}

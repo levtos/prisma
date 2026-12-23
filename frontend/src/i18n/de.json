@@ -6107,5 +6107,20 @@
   "ux.refresh.pause": "Ein neuer Durchlauf frühestens {span} nach dem Beginn.",
   "ux.refresh.signal": "ein Signal",
   "ux.refresh.second": "1 Sekunde",
-  "ux.refresh.seconds": "{count} Sekunden"
+  "ux.refresh.seconds": "{count} Sekunden",
+  "ux.sources.noException": "Keine Ausnahme eingetragen",
+  "ux.device.title": "Gerät suchen",
+  "ux.device.sub": "Wähle einen Raum und die passende Angabe.",
+  "ux.device.search": "Raum oder Art suchen",
+  "ux.device.none": "Kein passendes Gerät gefunden.",
+  "ux.device.more": "{count} weitere Geräte. Suche genauer, um sie zu sehen.",
+  "ux.device.current": "bisher verbunden",
+  "ux.device.kind.contact": "Kontakt",
+  "ux.device.kind.temperature": "Temperatur",
+  "ux.device.kind.motion": "Bewegung",
+  "ux.device.kind.counter": "Zähler",
+  "ux.freshness.share.same": "{names}: Alle nutzen dieselbe Zeit ({time}).",
+  "ux.sources.dependency.none": "Keine",
+  "ux.device.home": "Zu Hause",
+  "ux.device.away": "Unterwegs"
 }

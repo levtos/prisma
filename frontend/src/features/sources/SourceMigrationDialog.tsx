@@ -34,7 +34,7 @@ import type { ValidationResult } from '@/lib/types';
 import { contractTitle } from '@/features/contracts/presentation';
 
 /** Mounted for one source and one draft; no writes until its exact candidate has passed validation. */
-export function SourceMigrationDialog(props: { sourceId: string; bindingId?: string; entityOnly?: boolean; page?: boolean; onClose: () => void }) {
+export function SourceMigrationDialog(props: { sourceId: string; bindingId?: string; entityOnly?: boolean; page?: boolean; entity?: string; onClose: () => void }) {
   return props.entityOnly ? <EntityChangeDialog {...props} /> : <MigrationDialog {...props} />;
 }
 
@@ -50,7 +50,7 @@ async function saveMigration(doc: WorkingDocument, base: JsonObject, checked: Js
   });
 }
 
-function EntityChangeDialog({ sourceId, bindingId, onClose }: { sourceId: string; bindingId?: string; onClose: () => void }) {
+function EntityChangeDialog({ sourceId, bindingId, entity: offered = '', onClose }: { sourceId: string; bindingId?: string; entity?: string; onClose: () => void }) {
   const doc = useWorkingDocument(); const base = useEditorBase(); const owner = useRef({ id: doc.draft?.draft_id, config: doc.config });
   const rows = useInfo().data?.object_storage === true;
   const cache = useQueryClient();
@@ -58,7 +58,7 @@ function EntityChangeDialog({ sourceId, bindingId, onClose }: { sourceId: string
   const latest = useRef(doc); latest.current = doc;
   const bindings = objects(base.bindings).filter(row => row.source_id === sourceId && str(asObject(row.adapter).kind).startsWith('ha_'));
   const [selectedBinding, setSelectedBinding] = useState(bindingId || str(bindings[0]?.binding_id));
-  const [entity, setEntity] = useState(''); const [picker, setPicker] = useState(false);
+  const [entity, setEntity] = useState(offered); const [picker, setPicker] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [issues, setIssues] = useState<Issue[]>([]);
   const [review, setReview] = useState<{ config: JsonObject; binding: string; entity: string; diff?: ValidationResult['diff']; rowPlan?: { item: PlannedObject; preview: ObjectPreview; requestId: string } } | null>(null);
   const [opened, setOpened] = useState<{ id: string; row: ObjectRow<JsonObject> } | null>(null);
