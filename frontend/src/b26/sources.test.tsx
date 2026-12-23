@@ -27,7 +27,8 @@ it('explains own freshness rules and unconfirmed types without assigning anythin
 });
 it('shows batched managed counts and a direct catalog link, never configuration zeroes', async () => {
   const catalog = { catalog_id: 'synthetic', version: 1, kind: 'managed', classification_schema: { values: ['normal'] } };
-  const { api, show } = mount('#/sources/catalogs', sampleConfig({ catalogs: [catalog] }));
+  // #323: the full catalog collection moved to /sources/catalogs/all.
+  const { api, show } = mount('#/sources/catalogs/all', sampleConfig({ catalogs: [catalog] }));
   api.routes.push({ match: /^catalogs$/, respond: () => reply(200, [{ ...catalog, active_entry_count: 3 }]) }); show();
   expect(await screen.findByText(/v1 · 3 Einträge/)).toBeVisible();
   expect(api.calls.filter(call => call.path === 'catalogs')).toHaveLength(1);
@@ -40,7 +41,7 @@ it('explains the source chain on the sources page', async () => {
 });
 
 it('uses the singular for a value list containing one entry', async () => {
-  const { show } = mount('#/sources/catalogs', sampleConfig({ catalogs: [{ catalog_id: 'synthetic', version: 1, kind: 'map', entries: { on: true } }] }));
+  const { show } = mount('#/sources/catalogs/all', sampleConfig({ catalogs: [{ catalog_id: 'synthetic', version: 1, kind: 'map', entries: { on: true } }] }));
   show();
   expect(await screen.findByText('v1 · 1 Eintrag')).toBeVisible();
   expect(screen.queryByText('v1 · 1 Einträge')).toBeNull();
