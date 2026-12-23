@@ -3,12 +3,10 @@ import { asArray, asObject, str } from '@/features/authoring/model';
 import { contractHref } from '@/features/authoring/ObjectReadLinks';
 import { contractTitle } from '@/features/contracts/presentation';
 import { t } from '@/i18n';
-import { durationText } from '@/lib/duration';
+import { spanWords as span } from '@/lib/duration';
 import { isObject, type JsonObject } from '@/lib/json';
 import type { Registry } from '@/lib/types';
 import type { SourceItem } from './model';
-
-const span = (seconds: number) => seconds < 60 ? t(seconds === 1 ? 'ux.refresh.second' : 'ux.refresh.seconds', { count: seconds }) : durationText(seconds);
 
 /** The name behind a reference of a refresh plan; identifiers are never shown. */
 function referenceName(ref: string, items: SourceItem[], contracts: JsonObject[]) {

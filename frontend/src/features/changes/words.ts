@@ -98,7 +98,7 @@ export function objectDifference(key: string, current: JsonObject, file: JsonObj
 export function changeSummary(lines: ChangeLine[]): string {
   const [first] = lines;
   if (!first) return t('ux.changes.nothing');
-  if (lines.length > 1) return t('ux.changes.summaryMore', { name: first.title, count: lines.length - 1 });
+  if (lines.length > 1) return t(lines.length === 2 ? 'ux.changes.summaryMoreOne' : 'ux.changes.summaryMore', { name: first.title, count: lines.length - 1 });
   return t(`ux.changes.summary.${first.kind}`, { name: first.title });
 }
 

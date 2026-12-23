@@ -9,8 +9,10 @@ export const shippedText = (typeId: string, part: string, values?: Record<string
   return hasTranslation(key) ? t(key, values) : null;
 };
 
+/** Names some shipped templates were given while Prisma was built; nobody chose them. */
+const BUILD_NAMES = new Set(['Tagesphase M9.2', 'Schlafablauf (intern)']);
 /** Some shipped templates carry their ID as name. A name you gave yourself always stays. */
-export const isRawName = (typeId: string, name: string) => !name || name === typeId;
+export const isRawName = (typeId: string, name: string) => !name || name === typeId || BUILD_NAMES.has(name);
 
 export const typeName = (typeId: string, name: string): string => isRawName(typeId, name) ? shippedText(typeId, 'name') ?? name : name;
 

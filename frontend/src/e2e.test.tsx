@@ -746,9 +746,9 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     const sleepRow = await contractRow('synthetic.b14.state', 'Schlafzustand', 'Ja, aber bald schläfst du');
     expect(sleepRow).not.toHaveTextContent(b14Episode);
     // The internal flow is no question of its own: it waits "Im Hintergrund" until someone looks for it.
-    expect(screen.queryByText('Schlafablauf (intern)')).not.toBeInTheDocument();
+    expect(screen.queryByText('Schritte beim Schlafen')).not.toBeInTheDocument();
     const search = screen.getByRole('searchbox'); await user.type(search, 'Schlafablauf');
-    const internal = await contractRow('synthetic.b14.internal', 'Schlafablauf (intern)');
+    const internal = await contractRow('synthetic.b14.internal', 'Schritte beim Schlafen');
     expect(internal).not.toHaveTextContent(b14Episode);
     await user.clear(search);
     await user.click(await contractRow('synthetic.b14.state', 'Schlafzustand'));

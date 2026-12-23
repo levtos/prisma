@@ -1,4 +1,5 @@
 import { t as uiText } from '@/i18n';
+import { parameterLabel } from '@/i18n/codes';
 import type { Capabilities, TypeDescription } from '@/lib/capabilities';
 import { isObject, type JsonObject } from '@/lib/json';
 import { asArray, asObject, str, type FieldSchema } from './model';
@@ -83,7 +84,7 @@ export function declarativeParameterSchema(definition: JsonObject, structured?: 
     const schema = asObject(declaration.schema);
     if (schema.required === true) required.push(name);
     const metadata = {
-      title: str(declaration.label) || name,
+      title: parameterLabel(name, declaration.label),
       ...(declaration.description ? { description: declaration.description } : {}),
       ...(schema.unit ? { unit: schema.unit } : {}),
       ...(declaration.default !== undefined ? { default: declaration.default } : {}),

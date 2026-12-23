@@ -122,7 +122,7 @@ it('pauses and resumes projection with a visible warning and reports failed chan
   await user.click(await screen.findByRole('button', { name: 'Ausgabe an Home Assistant pausieren' }));
   const resume = await screen.findByRole('button', { name: 'Ausgabe an Home Assistant fortsetzen' });
   expect(resume).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByText(/Nach zwei Minuten ohne aktuelle Daten zeigt Traber/)).toBeInTheDocument();
+  expect(screen.getByText(/Nach zwei Minuten ohne neue Daten zeigt Home Assistant/)).toBeInTheDocument();
   expect(screen.getByText('Geschützt')).toBeInTheDocument();
   expect(screen.getByText(/Mehrere Versuche sind in Folge fehlgeschlagen/)).toBeInTheDocument();
   fail = true;

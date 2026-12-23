@@ -10,6 +10,8 @@ export function durationSeconds(text: string, unit: DurationUnit): number | null
   if (micros % scale !== 0n || micros / scale > BigInt(Number.MAX_SAFE_INTEGER)) return null;
   return Number(micros / scale) / 1000000;
 }
+/** A short time stays in seconds, as people say it; half minutes are nobody's words. */
+export const spanWords = (seconds: number): string => seconds > 0 && seconds < 60 ? t(seconds === 1 ? 'ux.refresh.second' : 'ux.refresh.seconds', { count: seconds }) : durationText(seconds);
 export function durationText(seconds: number): string {
   if (!Number.isFinite(seconds)) return '–';
   if (seconds === 0) return '0 Minuten';

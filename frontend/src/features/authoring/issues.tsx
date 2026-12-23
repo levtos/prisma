@@ -1,4 +1,4 @@
-import { fieldLabel, validationLabel } from '@/i18n/codes';
+import { fieldLabel, parameterLabel, validationLabel } from '@/i18n/codes';
 import { hasTranslation, t as uiText } from '@/i18n';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { Issue } from '@/lib/api';
@@ -21,7 +21,7 @@ function parameterRelation(issue: Issue, config?: JsonObject | null): Issue {
   const parameterSchema = asObject(definition?.parameter_schema);
   const labelValue = (field: string) => {
     const declaration = asObject(parameterSchema[field]);
-    const name = str(declaration.label) || fieldLabel(field);
+    const name = parameterLabel(field, declaration.label);
     const value = getAt(contract, join('/parameters', field)) ?? declaration.default;
     if (value === undefined || value === null) return uiText('a2.edit.emptyParameter', { name });
     const unit = str(asObject(declaration.schema).unit);

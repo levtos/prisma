@@ -14,6 +14,10 @@ export function fieldLabel(name: string): string {
   return hasTranslation(key) ? t(key) : hasTranslation(normalized) ? t(normalized) : name;
 }
 
+/** The name of one setting. The same setting is called the same everywhere, whatever a template calls it. */
+export const parameterLabel = (name: string, declared: unknown): string =>
+  name === 'grace_s' || typeof declared !== 'string' || !declared ? fieldLabel(name) : fieldLabel(declared);
+
 export function validationLabel(issue: Issue): string {
   const key = `validation.${issue.code}`;
   if (['immutable_source_type', 'immutable_source_catalog'].includes(issue.code) && issue.parameters?.field) {

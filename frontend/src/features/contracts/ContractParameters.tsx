@@ -9,7 +9,7 @@ import type { TypeEntry } from '@/features/authoring/catalog';
 import { explain, useIssues } from '@/features/authoring/issues';
 import { asArray, asObject, str } from '@/features/authoring/model';
 import { definitionHref, ObjectReadLink } from '@/features/authoring/ObjectReadLinks';
-import { codeLabel, fieldLabel } from '@/i18n/codes';
+import { codeLabel, fieldLabel, parameterLabel } from '@/i18n/codes';
 import { hasTranslation, t } from '@/i18n';
 import { typeName } from '@/features/ask/shipped';
 import { deref } from '@/lib/capabilities';
@@ -58,7 +58,7 @@ function parameters(root: JsonObject): Parameter[] {
         : numeric && (unit === 's' || name.endsWith('_s')) ? 'duration' : 'plain';
     return {
       name, spec, display, type, unit,
-      label: fieldLabel(str(spec.title) || name),
+      label: parameterLabel(name, spec.title),
       description: str(spec.description) || (name === 'grace_s' ? t('a2.help.grace') : ''),
       group: str(spec.group),
       required: required.has(name),

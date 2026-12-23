@@ -67,7 +67,7 @@ it('shows the failure reason and lets you dismiss the finished failure', async (
   expect(await screen.findByText('Der Katalog wurde zwischenzeitlich geändert.')).toBeVisible();
   // #323: the row leads to the page of the job, which holds the actions.
   const user = userEvent.setup();
-  await user.click(screen.getByRole('link', { name: /Katalog bearbeiten · nicht geklappt/ }));
+  await user.click(screen.getByRole('link', { name: /Nicht geklappt: Katalog bearbeiten/ }));
   await user.click(await screen.findByRole('button', { name: 'Ausblenden' }));
   expect(await screen.findByText('Es gibt keine Aufträge.')).toBeVisible();
   expect(fake.calls.some(call => call.path === `work/jobs/${jobId}` && call.method === 'DELETE')).toBe(true);
@@ -87,11 +87,11 @@ it('shows elapsed time for queued and running work', async () => {
   // #323: the list names the start, the page of a job counts the time.
   const user = userEvent.setup();
   expect(await screen.findAllByText(/^Seit \d\d:\d\d Uhr$/)).toHaveLength(2);
-  await user.click(screen.getByRole('link', { name: /Katalog bearbeiten wartet/ }));
-  expect(await screen.findByRole('timer')).toHaveTextContent(/6\d s vergangen/);
+  await user.click(screen.getByRole('link', { name: /Wartet: Katalog bearbeiten/ }));
+  expect(await screen.findByRole('timer')).toHaveTextContent(/Sekunden seit dem Start: 6\d/);
   await user.click(screen.getByRole('link', { name: 'Aufträge' }));
-  await user.click(await screen.findByRole('link', { name: /Titel abgleichen läuft/ }));
-  expect(await screen.findByRole('timer')).toHaveTextContent(/1\d s vergangen/);
+  await user.click(await screen.findByRole('link', { name: /Läuft: Titel abgleichen/ }));
+  expect(await screen.findByRole('timer')).toHaveTextContent(/Sekunden seit dem Start: 1\d/);
 });
 
 it('ends the request on server cancellation without sending the action again', async () => {
