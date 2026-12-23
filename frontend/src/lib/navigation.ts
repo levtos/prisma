@@ -94,7 +94,8 @@ export function locate(pathname: string): { module: NavModule; section?: NavSect
 export function legacyTarget(path: string, search = ''): string {
   const query = new URLSearchParams(search);
   let target = path;
-  if (path === '/contracts/import/json' || path === '/changes/transfer') return '/import-export' + search;
+  if (path === '/contracts/import/json') return '/import-export/read' + search;
+  if (path === '/changes/transfer') return '/import-export' + search;
   if (['/contracts/list/all', '/contracts/new', '/contracts/relations/graph'].includes(path)) return path + search;
   if (path === '/contracts' || path === '/contracts/select/contract') target = '/contracts/list/all';
   else if (/^\/contracts\/[^/]+$/.test(path)) target = path.replace('/contracts/', '/contracts/view/');

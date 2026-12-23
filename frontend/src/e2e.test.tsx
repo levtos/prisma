@@ -575,7 +575,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     await waitFor(() => expect(sessionStorage.getItem('terra.workingDraft')).toBe(target.draft_id));
     const initialImport = await raw('portable/preview', json('POST', { package: exported, target_draft_id: target.draft_id, target_draft_version: target.draft_version }));
     expect(initialImport.status, JSON.stringify(initialImport.body)).toBe(200);
-    await f.go('#/import-export');
+    await f.go('#/import-export/read'); // #323: reading has its own page
     const text = JSON.stringify(exported); const file = new File([text], 'synthetic-b4.json', { type: 'application/json' });
     Object.defineProperty(file, 'text', { value: async () => text });
     await user.upload(await screen.findByLabelText('Datei auswählen'), file);
@@ -640,7 +640,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
       if (String(input).endsWith('/portable/preview')) previews.push({ status: response.status, body: await response.clone().json() });
       return response;
     });
-    window.location.hash = '#/import-export';
+    window.location.hash = '#/import-export/read';
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={store} /></QueryClientProvider>);
     const text = JSON.stringify(exported.body);
     const file = new File([text], 'synthetic-b12-full.json', { type: 'application/json' });
@@ -652,10 +652,11 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     expect(Object.values(previews[0]!.body.editorial_changed).filter(changed => !changed)).toHaveLength(40);
     await screen.findByText('40 Objekte behalten Kategorie und Bereich');
     expect(screen.queryByText(/Vertrag: synthetic.b12.existing.1 ·/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Vertrag: synthetic.b12.shared/)).toBeVisible();
-    expect(screen.getByText(/Vorlage: synthetic.b12.shared/)).toBeVisible();
-    expect(screen.getByText(/Vertrag: synthetic.b12.new/)).toBeVisible();
-    expect(screen.getAllByLabelText('Kategorie und Bereich')).toHaveLength(2);
+    // #323: the technical identifier sits behind a fold for experts.
+    expect(screen.getByText(/Vertrag: synthetic.b12.shared/)).toBeInTheDocument();
+    expect(screen.getByText(/Vorlage: synthetic.b12.shared/)).toBeInTheDocument();
+    expect(screen.getByText(/Vertrag: synthetic.b12.new/)).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Kategorie und Bereich' })).getAllByLabelText('Was soll gelten?')).toHaveLength(2);
     const conflicts = screen.getByRole('region', { name: 'Konflikte (2)' });
     const stage = screen.getByRole('button', { name: 'Als Entwurf einlesen' });
     const recheck = screen.getByRole('button', { name: 'Erneut prüfen' });
@@ -668,7 +669,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     // Its rows remain visible while the jump link waits for that acknowledgement.
     await user.click(await screen.findByRole('link', { name: '2 Konflikte noch nicht entschieden' }));
     expect(first.scrollIntoView).toHaveBeenCalled(); expect(first).toHaveFocus();
-    for (const select of within(conflicts).getAllByLabelText('Umgang mit dem vorhandenen Objekt')) await user.selectOptions(select, 'file');
+    for (const select of within(conflicts).getAllByLabelText('Was soll gelten?')) await user.selectOptions(select, 'file');
     await clickReadyButton(user, recheck, 'Erneut prüfen');
     await waitFor(() => expect(stage).toBeEnabled());
     expect(screen.queryByRole('link', { name: /Konflikte noch nicht entschieden/ })).not.toBeInTheDocument();
@@ -774,7 +775,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     const draft = (await raw<Draft>('registry/drafts', json('POST', { config: corrected }))).body;
     const exported = await raw<JsonObject>('portable/export', json('POST', { expected_active_revision: active.revision, draft_id: draft.draft_id, draft_version: draft.draft_version }));
     expect(exported.status).toBe(200);
-    await f.go('#/import-export');
+    await f.go('#/import-export/read');
     const text = JSON.stringify(exported.body);
     const file = new File([text], 'synthetic-b14-names.json', { type: 'application/json' });
     Object.defineProperty(file, 'text', { value: async () => text });
@@ -820,14 +821,15 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     });
     try {
       render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={store} /></QueryClientProvider>);
+      // #323: saving starts on the file page; the confirmation names what goes into the file.
       await f.go('#/import-export');
-      const backup = await screen.findByRole('button', { name: 'Konfiguration sichern' });
+      const backup = await screen.findByRole('button', { name: 'Sicherung prüfen' });
       expect(backup).toBeDisabled();
       releaseActive();
-      await clickReadyButton(user, backup, 'Konfiguration sichern');
-      const dialog = await screen.findByRole('dialog', { name: 'Konfiguration sichern' });
-      expect(within(dialog).getByLabelText('Was möchtest du sichern?')).toHaveValue('active');
-      await user.click(within(dialog).getByRole('button', { name: 'Datei sichern' }));
+      await waitFor(() => expect(screen.getByLabelText('Auswahl')).toHaveValue('active'));
+      await clickReadyButton(user, backup, 'Sicherung prüfen');
+      const dialog = await screen.findByRole('dialog', { name: 'Sicherung prüfen' });
+      await user.click(within(dialog).getByRole('button', { name: 'Als Datei sichern' }));
       await waitFor(() => expect(blobs).toHaveLength(1));
       const text = await blobs[0]!; const fileData = JSON.parse(text);
       expect(filenames[0]).toMatch(/^prisma-\d{4}-\d{2}-\d{2}\.json$/);
@@ -836,6 +838,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
       expect(fileData.editorial.some((row: { room: { name: string } }) => row.room.name === 'Synthetic Room')).toBe(true);
       const file = new File([text], filenames[0]!, { type: 'application/json' });
       Object.defineProperty(file, 'text', { value: async () => text });
+      await f.go('#/import-export/read');
       await user.upload(await screen.findByLabelText('Datei auswählen'), file);
       await user.click(screen.getByRole('button', { name: 'Prüfen' }));
       await screen.findByRole('heading', { name: 'Aktualität zuordnen' });

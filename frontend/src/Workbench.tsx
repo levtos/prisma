@@ -68,7 +68,8 @@ export function workbenchRoutes(onSetup: () => void): RouteObject[] {
     // The full lists with every function, reached through „Alle Einstellungen“.
     ...['drafts', 'versions'].map(section => ({ path: `changes/all/${section}`, element: lazyPage(() => import('@/features/registry/RegistryPage')) })),
         { path: 'changes/transfer', element: <LegacyRoute /> },
-        { path: 'import-export', element: lazyPage(() => import('@/features/registry/ImportExportPage')) },
+        { path: 'import-export', element: lazyPage(() => import('@/features/changes/FilesPage')) },
+        { path: 'import-export/read', element: lazyPage(() => import('@/features/registry/ImportExportPage')) },
         { path: 'catalog-care', element: lazyPage(() => import('@/features/catalog/CatalogPage')) },
         ...['classes', 'title-sync'].map(section => ({ path: `catalog-care/${section}`, element: lazyPage(() => import('@/features/catalog/CatalogToolsPage')) })),
         { path: 'day-phase', element: lazyPage(() => import('@/features/dayphase/DayPhasePage')) },
@@ -78,7 +79,7 @@ export function workbenchRoutes(onSetup: () => void): RouteObject[] {
         { path: 'events', element: lazyPage(() => import('@/features/overview/EventsPage')) },
         { path: 'arrange', element: lazyPage(() => import('@/features/overview/ArrangePage')) },
         { path: 'attention', element: lazyPage(() => import('@/features/attention/AttentionPage')) },
-        { path: 'jobs', element: lazyPage(() => import('@/features/jobs/JobsPage')) },
+        { path: 'jobs/:jobId?', element: lazyPage(() => import('@/features/jobs/JobsPage')) },
         { path: 'settings/catalog-care', element: lazyPage(() => import('@/features/catalog/CatalogPage')) },
         { path: 'changes/drafts/:draftId', element: lazyPage(() => import('@/features/changes/DraftView')) },
     { path: 'changes/drafts/:draftId/all', element: lazyPage(() => import('@/features/registry/DraftPage')) },

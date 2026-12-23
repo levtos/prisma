@@ -29,7 +29,7 @@ describe('P1: separate module routes and retained links', () => {
   });
   it.each([
     ['/contracts', '', '/contracts/list/all'],
-    ['/contracts/import/json', '?source=backup', '/import-export?source=backup'],
+    ['/contracts/import/json', '?source=backup', '/import-export/read?source=backup'], // #323: reading has its own page
     ['/changes/transfer', '?draft=example', '/import-export?draft=example'],
     ['/contracts/select/contract', '?filter=healthy', '/contracts/list/all?filter=healthy'],
     ['/contracts/mine', '', '/contracts/view/mine'],
@@ -77,8 +77,8 @@ describe('P1: separate module routes and retained links', () => {
     fake.routes.push({ match: /^portable\/preview$/, method: 'POST', respond: () => reply(200, { config: emptyRegistry(), plan_digest: 'synthetic', added: 0, reused: 0, conflicts: [], unresolved: [], editorial_versions: {}, package: { config: emptyRegistry(), editorial: [] } }) });
     fake.routes.push({ match: /^portable\/stage$/, method: 'POST', respond: () => { const draft = makeDraft('imported', emptyRegistry()); fake.drafts.set(draft.draft_id, draft); return reply(200, draft); } });
     app('#/contracts/import/json?source=backup');
-    await screen.findByRole('heading', { name: 'Import & Export', level: 1 });
-    expect(window.location.hash).toBe('#/import-export?source=backup');
+    await screen.findByRole('heading', { name: 'Datei einlesen', level: 1 }); // #323: the old import address leads to the reading page
+    expect(window.location.hash).toBe('#/import-export/read?source=backup');
     const text = JSON.stringify(emptyRegistry());
     const file = new File([text], 'vertraege.json', { type: 'application/json' });
     Object.defineProperty(file, 'text', { value: async () => text });

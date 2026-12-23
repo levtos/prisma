@@ -77,6 +77,23 @@ export function changeLines(before: JsonObject, after: JsonObject, types: TypeEn
   return lines;
 }
 
+/** One object a file carries differently: what it is called and, where it can be said plainly, what differs. */
+export function objectDifference(key: string, current: JsonObject, file: JsonObject, types: TypeEntry[]): { name: string; text: string } {
+  const at = key.indexOf(':'); const group = key.slice(0, at); const id = key.slice(at + 1);
+  if (group === 'contracts') {
+    const old = byId(current, 'contracts', 'contract_id').get(id); const next = byId(file, 'contracts', 'contract_id').get(id);
+    const sentences = old && next ? contractSentences(old, next, current, file, types).filter(sentence => sentence !== t('ux.changes.other')) : [];
+    return { name: old || next ? contractTitle(next ?? old, t('ux.changes.contract')) : '', text: sentences.join(' · ') };
+  }
+  if (group === 'sources' || group === 'bindings') {
+    const list = [file, current].find(config => byId(config, 'sources', 'source_id').has(id) || byId(config, 'bindings', 'source_id').has(id));
+    return { name: list ? sourceName(list, id) : '', text: '' };
+  }
+  const [plain, version] = id.split('@');
+  const row = asArray(file[group]).filter(isObject).find(item => Object.values(item).some(value => value === plain) && (!version || String(item.type_version) === version));
+  return { name: str(row?.display_name), text: '' };
+}
+
 /** One line for a whole state in a list: "Fenster hinzugefügt", "Wartezeit und 2 weitere geändert". */
 export function changeSummary(lines: ChangeLine[]): string {
   const [first] = lines;

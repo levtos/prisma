@@ -14,7 +14,7 @@ beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
 afterEach(cleanup);
 const config = example as unknown as JsonObject;
 const routes = [
-  ['/contracts/import/json', 'alpha10.transfer.description'], ['/contracts/relations/graph', 'alpha9.pages.graph'],
+  ['/contracts/relations/graph', 'alpha9.pages.graph'],
   ['/templates/own', 'alpha9.pages.templatesOwn'], ['/templates/built-in', 'alpha9.pages.templatesBuiltin'],
   [`/templates/details/${example.definitions[0]!.type_id}/1`, 'alpha9.pages.template'],
   ['/templates/details/missing/1', 'alpha9.pages.template'],
@@ -24,7 +24,8 @@ const routes = [
   ['/sources/catalogs/all', 'alpha9.pages.catalogs'],
   // #323: the full lists and the full editor moved to /changes/…/all; the new pages are checked below.
   ['/changes/all/drafts', 'alpha9.pages.drafts'], ['/changes/drafts/d1/all', 'alpha9.pages.draft'], ['/changes/drafts/missing/all', 'alpha9.pages.draft'],
-  ['/changes/all/versions', 'alpha9.pages.versions'], ['/changes/transfer', 'alpha10.transfer.description'], ['/import-export', 'alpha10.transfer.description'], ['/catalog-care', 'b17.catalogDescription'],
+  // #323: the file pages ask a question now; they are checked below (also under their former addresses).
+  ['/changes/all/versions', 'alpha9.pages.versions'], ['/catalog-care', 'b17.catalogDescription'],
   ['/settings/system', 'alpha9.system.description'],
   ...['installation', 'connections', 'keys', 'log', 'diagnostics'].map(section => [`/settings/${section}`, `alpha9.pages.${section}`]),
   ['/settings/notifications', 'alpha9.notifications.description'], ['/settings/retention', 'alpha9.retention.description'],
@@ -56,6 +57,11 @@ it.each(routes)('%s has a title, an everyday explanation and one primary page ac
 it.each([
   ['/changes/drafts', 'Was möchtest du ändern?', 'Ein Entwurf gilt erst, wenn du ihn übernimmst.', ['Neuer Entwurf']],
   ['/changes/versions', 'Was möchtest du ändern?', 'Ein Entwurf gilt erst, wenn du ihn übernimmst.', ['Vergleichen']],
+  ['/import-export', 'Was möchtest du ändern?', 'Ein Entwurf gilt erst, wenn du ihn übernimmst.', ['Sicherung prüfen']],
+  ['/changes/transfer', 'Was möchtest du ändern?', 'Ein Entwurf gilt erst, wenn du ihn übernimmst.', ['Sicherung prüfen']],
+  ['/import-export/read', 'Datei einlesen', 'Erst wird geprüft, dann geändert.', ['Prüfen']],
+  ['/contracts/import/json', 'Datei einlesen', 'Erst wird geprüft, dann geändert.', ['Prüfen']],
+  ['/jobs', 'Was möchtest du ändern?', 'Ein Entwurf gilt erst, wenn du ihn übernimmst.', []],
   ['/contracts/list/all', 'Was möchtest du wissen?', 'Jeder Vertrag beantwortet eine Frage über dein Zuhause.', ['Neuer Vertrag']],
   [`/contracts/view/${example.contracts[0]!.contract_id}`, example.contracts[0]!.contract_id, 'Zustand', []],
   ['/contracts/view/missing', 'Verträge', 'Diesen Vertrag gibt es nicht mehr', ['Alle zeigen']],
