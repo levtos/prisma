@@ -86,6 +86,21 @@ async def test_empty_claim_does_not_fork_and_next_claim_is_durable(runtime, conf
     assert await runtime.store.get("service_job", "shadow") == job
 
 
+def test_shipped_template_without_own_name_is_named_in_everyday_words(config):
+    contract = {**config["contracts"][0], "contract_id": "media.tv_usage"}
+    contract["type_id"], contract["display_name"] = "media.tv_usage", "media.tv_usage"
+    conf = document(config)
+    conf = conf.model_copy(update={"contracts": [conf.contracts[0].model_copy(update=contract)]})
+    state = State(epoch_id="epoch")
+    state.tables["contract_state_current"]["media.tv_usage"] = {"fields": {"bad": problem()}}
+    installation = str(uuid4())
+    plan_notices(state, conf, NOW, installation)
+    plan_notices(state, conf, NOW + timedelta(seconds=30), installation)
+    message = jobs(state)[0]["arguments"]["message"]
+    assert "- Nutzung des Fernsehers:" in message
+    assert "media.tv_usage" not in message
+
+
 def test_axes_debounce_individual_onsets_unchanged_digest_and_own_link(config):
     state = State(epoch_id="epoch")
     state.tables["contract_state_current"]["fixture.echo"] = {

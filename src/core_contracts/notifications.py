@@ -44,6 +44,19 @@ def problems(state: State, axis: str, order: Iterable[str]) -> dict[str, dict[st
     return found
 
 
+def _shipped_names(config: Any) -> dict[str, str]:
+    """Everyday names for shipped templates that carry no name of their own."""
+    from .user_text import user_text
+
+    found = {}
+    for item in config.contracts:
+        if not item.display_name or item.display_name == item.type_id:
+            key = f"ux.type.{item.type_id}.name"
+            if (name := user_text(key)) != key:
+                found[item.contract_id] = name
+    return found
+
+
 def plan_notices(
     state: State,
     config: Any,
@@ -115,6 +128,7 @@ def plan_notices(
                 item.contract_id: item.display_name or item.contract_id for item in config.contracts
             }
         )
+        names = {**names, **_shipped_names(config)}
         lines = []
         if digest:
             maximum = config.notifications.max_items if config.notifications else 10
