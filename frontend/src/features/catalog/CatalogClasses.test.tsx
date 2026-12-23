@@ -27,9 +27,9 @@ it('moves legacy classes through one row batch and recovers a lost save response
   await user.click(await screen.findByRole('button', { name: 'Klassen umziehen' }));
   const move = within(await screen.findByRole('dialog', { name: 'Klassen umziehen' }));
   await user.click(move.getByRole('button', { name: 'Prüfen' }));
-  const batch = within(await screen.findByRole('dialog', { name: 'Änderungen prüfen' }));
-  expect(await batch.findByRole('heading', { name: 'Was ändert sich?' })).toBeVisible();
-  const save = batch.getByRole('button', { name: 'Speichern' });
+  const batch = within(await screen.findByRole('dialog', { name: 'Was ändert sich?' }));
+  const save = batch.getByRole('button', { name: 'Jetzt speichern' });
+  await waitFor(() => expect(save).toBeEnabled());
   await user.click(save);
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 

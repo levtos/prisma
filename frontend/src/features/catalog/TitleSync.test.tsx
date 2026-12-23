@@ -247,7 +247,7 @@ it('opens the complete catalog page and bulk editor on an insecure context using
   const fake = installFakeApi();
   fake.routes.push({ match: /^catalogs$/, respond: () => reply(200, [{ catalog_id: 'synthetic.music', version: 1, classification_schema: { values: ['normal', 'other'] } }]) });
   fake.routes.push({ match: /^catalogs\/care\?/, respond: () => reply(200, { items: [{ identity: 'synthetic', key: 'Synthetic Track', display_name: 'Synthetic Track', scope: 'default', media_type: 'music', signal_type: 'title', classification: 'normal', master_key: null, note: '', complete: true, effective_classification: 'normal', semantic_digest: 'synthetic' }], content_revision: 1, next_cursor: null }) });
-  window.location.hash = '#/catalog-care';
+  window.location.hash = '#/catalog-care/all'; // #323: the full catalog page moved one level down
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={idleLive()} /></QueryClientProvider>);
   const user = userEvent.setup();
   await screen.findByRole('heading', { name: t('alpha10.catalog.title'), level: 1 });

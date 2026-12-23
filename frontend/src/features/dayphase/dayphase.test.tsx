@@ -42,67 +42,78 @@ it('maps each weight to the phase it shapes in every form', () => {
   expect(wallClock(-30)).toBe('23:30 am Vortag');
 });
 
-it('shows all twelve changes of the day in local time without a guessed phase when the live value is missing', async () => {
+it('says "Noch unbekannt" without a guessed bar when the live value is missing', async () => {
   setup();
   app('#/day-phase');
-  expect(await screen.findByText('Noch unbekannt')).toBeVisible();
-  expect(await screen.findAllByRole('listitem')).not.toHaveLength(0);
-  expect(screen.getByText('Frühmorgen')).toBeVisible();
-  expect(screen.getByText(/Sonnenaufgang 05:15/)).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'Warum?' }));
-  expect(screen.getByText(/Prisma misst keine Helligkeit/)).toBeVisible();
+  expect(await screen.findByText('Noch unbekannt', {}, { timeout: 5000 })).toBeVisible();
+  expect(screen.queryByRole('group', { name: 'Phasen des Tages' })).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Verbindung prüfen' })).toBeVisible();
 });
 
-it('reaches all 36 weights, says why zero is refused at the field and keeps the saved values', async () => {
+it('shows all twelve changes of a chosen day in local time', async () => {
+  setup();
+  app('#/day-phase/date?date=2027-06-21');
+  expect(await screen.findByText(/Sonnenaufgang um 05:16 Uhr/)).toBeVisible();
+  expect(screen.getByText('00:10 Uhr bis 01:10 Uhr')).toBeVisible();
+  for (const phase of ['Frühmorgen', 'Später Nachmittag', 'Nacht']) expect(screen.getAllByText(phase).length).toBeGreaterThan(0);
+  for (const day of ['21. März', '28. März', '31. Oktober', '21. Dezember']) expect(screen.getByRole('button', { name: day })).toBeVisible();
+});
+
+it('reaches all 36 weights, previews valid input at once and says why zero is refused at the field', async () => {
   const { bodies } = setup();
   const user = userEvent.setup();
   app('#/day-phase/edit');
-  const first = await screen.findByRole('textbox', { name: /^Frühmorgen · Teile/ });
-  expect(first).toHaveValue('110');
-  for (const form of ['Sommer', 'Übergang', 'Winter']) {
+  await user.click(await screen.findByRole('button', { name: 'Sommer' }));
+  const field = await screen.findByRole('textbox', { name: 'Teile für Frühmorgen' });
+  expect(field).toHaveValue('110');
+  for (const form of ['Übergang', 'Winter', 'Sommer']) {
     await user.click(screen.getByRole('button', { name: form }));
     expect(screen.getAllByRole('textbox')).toHaveLength(12);
   }
-  await user.click(screen.getByRole('button', { name: 'Sommer' }));
-  const field = await screen.findByRole('textbox', { name: /^Frühmorgen · Teile/ });
-  await user.clear(field); await user.type(field, '0');
-  expect(await screen.findAllByText('Diese Phase braucht Zeit – gib eine Zahl größer als null ein.')).not.toHaveLength(0);
-  expect(field).toHaveAttribute('aria-invalid', 'true');
-  expect(screen.getByRole('button', { name: 'Änderungen prüfen' })).toBeEnabled();
+  const input = screen.getByRole('textbox', { name: 'Teile für Frühmorgen' });
+  await user.clear(input); await user.type(input, '0');
+  expect(await screen.findByText('Diese Phase braucht Zeit – gib eine Zahl größer als null ein.')).toBeVisible();
+  expect(input).toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByText(/Die Leiste zeigt den letzten gültigen Stand/)).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Jahr prüfen' }));
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Teile für Frühmorgen' })).toHaveFocus());
   expect(bodies.every(body => body.kind === 'day')).toBe(true);
-  await user.clear(field); await user.type(field, '120,5');
-  await waitFor(() => expect(field).not.toHaveAttribute('aria-invalid'));
+  await user.clear(input); await user.type(input, '120,5');
+  await waitFor(() => expect(bodies.at(-1)).toMatchObject({ kind: 'day', parameters: { summer_0: 120.5 } }));
+  expect(String(bodies.at(-1)!.date)).toMatch(/-06-21$/);
   expect(screen.getByText(/Prüfe vor dem Speichern das ganze Jahr/)).toBeVisible();
 });
 
-it('checks the year with the unsaved values, lists every phase and offers the reference days', async () => {
+it('checks the year with the unsaved values before saving is offered and keeps them on the way back', async () => {
   const { bodies } = setup();
   const user = userEvent.setup();
   app('#/day-phase/edit');
-  const field = await screen.findByRole('textbox', { name: /^Frühmorgen · Teile/ });
+  await user.click(await screen.findByRole('button', { name: 'Sommer' }));
+  const field = await screen.findByRole('textbox', { name: 'Teile für Frühmorgen' });
   await user.clear(field); await user.type(field, '120');
-  await user.click(screen.getByRole('link', { name: 'Jahr prüfen' }));
-  await user.click(await screen.findByRole('button', { name: 'Jahr prüfen' }));
-  expect(await screen.findByText(/365 Tage geprüft/)).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Jahr prüfen' }));
+  expect(await screen.findByText('365 Tage im Blick')).toBeVisible();
   expect(screen.getByText(/Alle Phasen dauern mindestens 30 Minuten/)).toBeVisible();
-  expect(bodies.at(-1)).toMatchObject({ kind: 'year', parameters: { summer_0: 120 } });
-  expect(screen.getAllByRole('row')).toHaveLength(13);
-  await user.click(screen.getByRole('button', { name: 'Zeitumstellung 28.03.2027' }));
-  expect(await screen.findByText('Alle zwölf Wechsel am 28.03.2027')).toBeVisible();
-  await user.click(screen.getByRole('link', { name: 'Zur Stelle' }));
-  expect(await screen.findByRole('textbox', { name: /^Frühmorgen · Teile/ })).toHaveValue('120');
+  expect(bodies.find(body => body.kind === 'year')).toMatchObject({ parameters: { summer_0: 120 } });
+  expect(screen.getByRole('button', { name: 'Änderung ansehen' })).toBeEnabled();
+  expect(screen.getByRole('link', { name: '28. März' })).toHaveAttribute('href', '#/day-phase/date?date=2027-03-28');
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Phase' }), 'night');
+  expect(screen.getByRole('link', { name: /Spätester Beginn/ })).toHaveTextContent('01:00 Uhr am nächsten Tag');
+  await user.click(screen.getByRole('link', { name: 'Zeiten ändern' }));
+  await user.click(await screen.findByRole('button', { name: 'Sommer' }));
+  expect(await screen.findByRole('textbox', { name: 'Teile für Frühmorgen' })).toHaveValue('120');
 });
 
 it('asks before restoring the standard and keeps the values on Abbrechen', async () => {
   setup({ summer_0: 120 });
   const user = userEvent.setup();
   app('#/day-phase/edit');
-  expect(await screen.findByRole('textbox', { name: /^Frühmorgen · Teile/ })).toHaveValue('120');
+  await user.click(await screen.findByRole('button', { name: 'Sommer' }));
+  expect(await screen.findByRole('textbox', { name: 'Teile für Frühmorgen' })).toHaveValue('120');
   await user.click(screen.getByRole('button', { name: 'Standard wiederherstellen' }));
   await user.click(await screen.findByRole('button', { name: 'Abbrechen' }));
-  expect(screen.getByRole('textbox', { name: /^Frühmorgen · Teile/ })).toHaveValue('120');
+  expect(screen.getByRole('textbox', { name: 'Teile für Frühmorgen' })).toHaveValue('120');
   await user.click(screen.getByRole('button', { name: 'Standard wiederherstellen' }));
-  const dialog = await screen.findByRole('alertdialog');
-  await user.click(Array.from(dialog.querySelectorAll('button')).find(button => button.textContent === 'Standard wiederherstellen')!);
-  await waitFor(() => expect(screen.getByRole('textbox', { name: /^Frühmorgen · Teile/ })).toHaveValue('110'));
+  await user.click(await screen.findByRole('button', { name: 'Vorgaben ausprobieren' }));
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Teile für Frühmorgen' })).toHaveValue('110'));
 });

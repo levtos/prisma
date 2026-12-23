@@ -30,7 +30,7 @@ async function open(respond: (body: any) => Response | Promise<Response> = () =>
   fake.routes.push({ match: /^title-import\/preview$/, respond: (_, body) => respond(body) });
   fake.routes.push({ match: /^title-import\/stage$/, respond: () => { const draft = makeDraft('titles', config); fake.drafts.set('titles', draft); return reply(200, draft); } });
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  window.location.hash = '#/import-export';
+  window.location.hash = '#/import-export/read'; // #323: the title import sits on the reading page
   render(<QueryClientProvider client={cache}><Workbench onSetup={() => {}} live={idleLive()} /></QueryClientProvider>);
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Titelkataloge einlesen' }));

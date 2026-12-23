@@ -22,20 +22,28 @@ beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
 it('renders the import/export page and stages a checked import over HTTP without randomUUID', async () => {
   vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto), randomUUID: undefined });
   const { fake, user, stage } = await openImport();
-  expect(screen.getByRole('button', { name: 'Konfiguration sichern' })).toBeInTheDocument();
   fake.routes.push({ match: /^portable\/export$/, respond: () => reply(200, { synthetic: true }) });
   const create = vi.fn(() => 'blob:synthetic');
   const originalCreate = URL.createObjectURL; const originalRevoke = URL.revokeObjectURL;
   URL.createObjectURL = create; URL.revokeObjectURL = vi.fn();
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
   try {
-    await user.click(screen.getByRole('button', { name: 'Konfiguration sichern' }));
-    await user.click(await screen.findByRole('button', { name: t('alpha9.export.saveFile') }));
+    // #323: saving moved to „Dateien“ and shows what goes into the file before writing it.
+    await act(async () => { window.location.hash = '#/import-export'; });
+    await user.click(await screen.findByRole('button', { name: 'Sicherung prüfen' }));
+    await user.click(await screen.findByRole('button', { name: 'Als Datei sichern' }));
     await waitFor(() => expect(create).toHaveBeenCalledOnce());
     expect(fake.calls.find(call => call.path === 'portable/export')?.body).toEqual({ expected_active_revision: 4 });
     expect(click).toHaveBeenCalledOnce();
   } finally { URL.createObjectURL = originalCreate; URL.revokeObjectURL = originalRevoke; click.mockRestore(); }
-  await user.click(stage);
+  expect(stage).not.toBeInTheDocument();
+  await act(async () => { window.location.hash = '#/import-export/read'; });
+  const file = new File([packageText], 'synthetic-full-config.json', { type: 'application/json' });
+  Object.defineProperty(file, 'text', { value: async () => packageText });
+  await user.upload(await screen.findByLabelText('Datei auswählen'), file);
+  await user.click(screen.getByRole('button', { name: 'Prüfen' }));
+  await screen.findByText('28 bestehende Quellen bleiben unverändert');
+  await user.click(screen.getByRole('button', { name: 'Als Entwurf einlesen' }));
   await waitFor(() => expect(window.location.hash).toBe('#/changes/drafts/imported'));
   expect(fake.calls.find(call => call.path === 'portable/stage')?.body).toMatchObject({ request_id: expect.stringMatching(/^[0-9a-f-]{36}$/) });
   expect(fake.activations).toHaveLength(0);
@@ -61,7 +69,7 @@ async function openImport(respond: (body: any) => Response | Promise<Response> =
   const fake = installFakeApi({ revisions: [{ revision: 4, config: target, checksum: 'synthetic', created_at: '2026-10-26T00:00:00Z' }] });
   fake.routes.push({ match: /^portable\/preview$/, respond: (_, body) => respond(body) });
   fake.routes.push({ match: /^portable\/stage$/, respond: () => { const draft = makeDraft('imported', incoming); fake.drafts.set(draft.draft_id, draft); return reply(200, draft); } });
-  window.location.hash = '#/import-export';
+  window.location.hash = '#/import-export/read'; // #323: reading has its own page
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={idleLive()} /></QueryClientProvider>);
   const user = userEvent.setup();
   const file = new File([packageText], 'synthetic-full-config.json', { type: 'application/json' });
@@ -106,7 +114,7 @@ it('rechecks a first preview whose active revision arrives late before allowing 
   let count = 0;
   fake.routes.push({ match: /^portable\/preview$/, respond: () => ++count === 1 ? new Promise(resolve => { finish = resolve; }) : reply(200, preview('current-revision')) });
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  window.location.hash = '#/import-export';
+  window.location.hash = '#/import-export/read';
   render(<QueryClientProvider client={cache}><Workbench onSetup={() => {}} live={idleLive()} /></QueryClientProvider>);
   const user = userEvent.setup();
   const file = new File([packageText], 'synthetic-late-revision.json', { type: 'application/json' });
@@ -182,7 +190,7 @@ it('puts compact conflicts first, explains the blocked action with a working jum
   expect(scroll).toHaveBeenCalled(); expect(first).toHaveFocus();
   const conflicts = screen.getByRole('region', { name: 'Konflikte (2)' });
   expect(conflicts.compareDocumentPosition(screen.getByRole('heading', { name: 'Aktualität zuordnen' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  for (const select of within(conflicts).getAllByLabelText('Umgang mit dem vorhandenen Objekt')) await user.selectOptions(select, 'file');
+  for (const select of within(conflicts).getAllByLabelText('Was soll gelten?')) await user.selectOptions(select, 'file'); // #323: asked in plain words
   await user.click(screen.getByRole('button', { name: 'Erneut prüfen' }));
   await waitFor(() => expect(stage).toBeEnabled());
   expect(screen.queryByRole('link', { name: /Konflikte noch nicht entschieden/ })).not.toBeInTheDocument();
@@ -200,7 +208,8 @@ it('shows only changed or new organization rows among forty unchanged objects an
   expect(screen.queryByText(/same\.0 ·/)).not.toBeInTheDocument();
   expect(screen.getByText(/Vertrag: shared.name/)).toBeInTheDocument();
   expect(screen.getByText(/Vorlage: shared.name/)).toBeInTheDocument();
-  expect(screen.getAllByLabelText('Kategorie und Bereich')).toHaveLength(1);
+  // #323: every choice asks „Was soll gelten?“; the organization ones sit in their own region.
+  expect(within(screen.getByRole('region', { name: 'Kategorie und Bereich' })).getAllByLabelText('Was soll gelten?')).toHaveLength(1);
   await user.click(stage);
   await waitFor(() => expect(fake.calls.some(call => call.path === 'portable/stage')).toBe(true));
   expect(fake.calls.find(call => call.path === 'portable/stage')?.body).toMatchObject({ editorial_choices: {} });
@@ -221,8 +230,8 @@ it('sets bulk import choices only on explicit clicks, keeps each choice editable
     editorial_changed: { 'contract:shared.name': true, 'template:shared.name': true, 'contract:new.name': true, 'contract:unchanged.name': false },
     package: { config: incoming, editorial: rows },
   }));
-  const conflicts = within(screen.getByRole('region', { name: 'Konflikte (2)' })).getAllByLabelText('Umgang mit dem vorhandenen Objekt');
-  const editorial = screen.getAllByLabelText('Kategorie und Bereich');
+  const conflicts = within(screen.getByRole('region', { name: 'Konflikte (2)' })).getAllByLabelText('Was soll gelten?');
+  const editorial = within(screen.getByRole('region', { name: 'Kategorie und Bereich' })).getAllByLabelText('Was soll gelten?');
   expect(conflicts).toHaveLength(2); expect(editorial).toHaveLength(2);
   conflicts.forEach(select => expect(select).toHaveValue(''));
   editorial.forEach(select => expect(select).toHaveValue('keep'));

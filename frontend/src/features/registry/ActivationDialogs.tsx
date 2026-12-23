@@ -6,7 +6,7 @@ import { validationLabel } from '@/i18n/codes';
 import { t as uiText } from '@/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { Dialog } from '@/components/ui/dialog';
@@ -117,7 +117,8 @@ function StaleNotice({ message, onRecheck }: { message: string; onRecheck: () =>
   );
 }
 
-export function ActivateDialog({ draft, open, onOpenChange }: { draft: Draft; open: boolean; onOpenChange: (o: boolean) => void }) {
+/** `plain` is the everyday form: the changes in words, and the button itself is the confirmation. */
+export function ActivateDialog({ draft, open, onOpenChange, plain }: { draft: Draft; open: boolean; onOpenChange: (o: boolean) => void; plain?: ReactNode }) {
   const { activate } = useActivation();
   const rows = useObjectStorage();
   const doc = useOptionalWorkingDocument();
@@ -166,21 +167,21 @@ export function ActivateDialog({ draft, open, onOpenChange }: { draft: Draft; op
       open={open}
       onOpenChange={onOpenChange}
       size="lg"
-      title={uiText("features.registry.ActivationDialogs.registry_aktivieren_8c0eff")}
-      description={uiText("features.registry.ActivationDialogs.gespeicherter_draft_v0_v_v1_wird_als_neue_revisi_1cd2fe", { v0: (draft.display_name || uiText('alpha7.draft.unnamed')), v1: (draft.draft_version) })}
+      title={plain ? uiText('ux.changes.takeover.title') : uiText("features.registry.ActivationDialogs.registry_aktivieren_8c0eff")}
+      description={plain ? undefined : uiText("features.registry.ActivationDialogs.gespeicherter_draft_v0_v_v1_wird_als_neue_revisi_1cd2fe", { v0: (draft.display_name || uiText('alpha7.draft.unnamed')), v1: (draft.draft_version) })}
       footer={
         result ? (
           <><Button onClick={() => onOpenChange(false)}>{uiText('alpha7.draft.close')}</Button><Link to={`/changes/versions?revision=${result.revision}`}><Button variant="primary" onClick={() => { doc?.close(); onOpenChange(false); }}>{uiText('beta3.838cb6772119')}</Button></Link></>
         ) : (
           <>
-            <div className="w-full space-y-2">
+            {!plain && <div className="w-full space-y-2">
               {ready && <Checkbox checked={confirmed} onCheckedChange={(on) => setConfirmedFor(on ? key : null)} label={uiText('alpha9.configuration.confirm', { revision: expected + 1 })} />}
               {!confirmed && <p className="text-xs text-muted">{uiText("features.registry.ActivationDialogs.zum_ubernehmen_zuerst_die_auswirkungen_prufen_un_5ce543")}</p>}
-            </div>
+            </div>}
             <Button onClick={() => onOpenChange(false)}>{uiText("features.registry.ActivationDialogs.abbrechen_f7ff11")}</Button>
             <Button
               variant="primary"
-              disabled={!ready || !confirmed || !!preview?.retention.shortening.length && !retentionConfirmed || activate.isPending || uncertain}
+              disabled={!ready || !plain && !confirmed || !!preview?.retention.shortening.length && !retentionConfirmed || activate.isPending || uncertain}
               onClick={() => { if (preview) activate.mutate({ draft, expectedActiveRevision: expected, note, run: () => activateWithReceipt(draft, preview, requestId.current, note, preview.no_effect, () => setUncertain(true), rows ? setSavePhase : undefined) }, { onSuccess: revision => { setUncertain(false); setDone({ subject, revision }); if (doc?.draft?.draft_id === draft.draft_id) doc.close(); } }); }}
             >
               {uncertain ? uiText('beta3.3f9ccef22d20') : preview?.no_effect ? uiText('beta3.6ca558c11114') : uiText("features.registry.ActivationDialogs.jetzt_aktivieren_957b0a")}</Button>
@@ -188,15 +189,16 @@ export function ActivateDialog({ draft, open, onOpenChange }: { draft: Draft; op
         )
       }
     >
-      {result ? (
+      {result && plain ? <Notice tone="ok">{uiText('ux.changes.takeover.done')}</Notice> : result ? (
         <Notice tone="ok" title={uiText("features.registry.ActivationDialogs.revision_v0_ist_aktiv_ffe993", { v0: (result.revision) })}>
           {uiText('beta3.2ba3f51e3f35', { v0: (result.revision) })}
           <Collapsible title={uiText('alpha7.versions.advanced')}><p className="mono break-all text-xs">{result.checksum}</p></Collapsible>
         </Notice>
       ) : (
         <div className="flex flex-col gap-4">
-          <Notice tone="warn" title={uiText("features.registry.ActivationDialogs.aktivierung_andert_den_aktiven_zustand_5e5312")}>
-            {uiText(currentRevision ? 'alpha9.configuration.activateFrom' : 'alpha9.configuration.activateFirst', { revision: currentRevision })}</Notice>
+          {plain}
+          {plain ? !!preview?.context_effects.length && <Notice tone="warn">{uiText('ux.changes.takeover.restart')}</Notice> : <Notice tone="warn" title={uiText("features.registry.ActivationDialogs.aktivierung_andert_den_aktiven_zustand_5e5312")}>
+            {uiText(currentRevision ? 'alpha9.configuration.activateFrom' : 'alpha9.configuration.activateFirst', { revision: currentRevision })}</Notice>}
           {check.state === 'checking' && <Spinner label={uiText("features.registry.ActivationDialogs.server_pruft_den_gespeicherten_draft_afe932")} />}
           {check.state === 'error' && <Notice tone="bad" title={uiText("features.registry.ActivationDialogs.prufung_nicht_moglich_9c9bd1")}>{check.message}</Notice>}
           {check.state === 'cancelled' && <Button onClick={() => void restart()}>{uiText('features.registry.ActivationDialogs.erneut_prufen_7da626')}</Button>}
@@ -207,9 +209,9 @@ export function ActivateDialog({ draft, open, onOpenChange }: { draft: Draft; op
               <IssueList issues={check.issues} config={draft.config as JsonObject} />
             </>
           )}
-          {check.state === 'ok' && check.result.diff && <DiffView diff={check.result.diff} config={draft.config} against={uiText("features.registry.ActivationDialogs.aktive_revision_v0_d363db", { v0: (expected || '–') })} />}
+          {!plain && check.state === 'ok' && check.result.diff && <DiffView diff={check.result.diff} config={draft.config} against={uiText("features.registry.ActivationDialogs.aktive_revision_v0_d363db", { v0: (expected || '–') })} />}
           {preview?.no_effect && <Notice tone="info">{uiText('beta3.32d735e08ded')}</Notice>}
-          {preview && <Notice tone={preview.context_effects.length ? 'warn' : 'info'} title={uiText('activation.effects')}>
+          {!plain && preview && <Notice tone={preview.context_effects.length ? 'warn' : 'info'} title={uiText('activation.effects')}>
             {preview.context_effects.length ? <ul>{preview.context_effects.map((row, i) =>
               <li key={i} className="break-all">{row.contract_id} · {row.storage} {row.slot} · {row.case} · {row.reason}</li>)}</ul> : uiText('activation.none')}
           </Notice>}
@@ -220,8 +222,8 @@ export function ActivateDialog({ draft, open, onOpenChange }: { draft: Draft; op
           {!!preview?.retention.shortening.length && <Checkbox checked={retentionConfirmed} onCheckedChange={setRetentionConfirmed} label={uiText('beta3.525da4f813eb')} />}
           {uncertain && <Notice tone="info">{uiText('beta3.3f9ccef22d20')}</Notice>}
           {check.state === 'error' && <Link to={`/changes/drafts/${draft.draft_id}`} onClick={() => onOpenChange(false)}>{CONTINUE}</Link>}
-          <Field label={uiText('alpha7.versions.note')} hint={uiText('alpha7.versions.noteHelp')}>{(props) => <Input {...props} maxLength={256} value={note} disabled={activate.isPending} onChange={(e) => { setNote(e.target.value); setConfirmedFor(null); }} />}</Field>
-          {check.state === 'ok' && check.result.warnings?.map((warning) => <Notice key={warning.path} tone="warn" title={validationLabel(warning)}>{warning.object_id}</Notice>)}
+          {!plain && <Field label={uiText('alpha7.versions.note')} hint={uiText('alpha7.versions.noteHelp')}>{(props) => <Input {...props} maxLength={256} value={note} disabled={activate.isPending} onChange={(e) => { setNote(e.target.value); setConfirmedFor(null); }} />}</Field>}
+          {check.state === 'ok' && check.result.warnings?.map((warning) => <Notice key={warning.path} tone="warn" title={validationLabel(warning)}>{plain ? null : warning.object_id}</Notice>)}
           {!uncertain && <Outcome error={activate.error} draftId={draft.draft_id} close={() => onOpenChange(false)} onRecheck={() => { activate.reset(); requestId.current = uuid(); setPreview(null); setConfirmedFor(null); void restart(); }} />}
           {rows && activate.isPending && !preview?.no_effect && <p role="status">{uiText(`work.savePhase.${savePhase}`)}</p>}
         </div>

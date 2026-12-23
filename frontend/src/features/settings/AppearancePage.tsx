@@ -1,30 +1,47 @@
+import { useNavigate } from 'react-router';
+import { Actions, BackLink, Card, Grid, Hero, PageHead, Pill, Section, Stack, TextLink } from '@/components/ui/blocks';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/controls';
+import { Field, Select } from '@/components/ui/form';
+import { clockOf } from '@/features/dayphase/model';
+import { useToday } from '@/features/dayphase/useDay';
 import { t } from '@/i18n';
-import { PageHeader, Panel, PanelHeader } from '@/components/ui/layout';
 import { setAppearance, useAppearance, type Mode, type Palette } from '@/lib/appearance';
 
 const MODES: Mode[] = ['system', 'light', 'dark'];
 const PALETTES: Palette[] = ['poppy', 'graphit'];
 
-function Choice<T extends string>({ legend, name, values, current, label, onChange }: { legend: string; name: string; values: T[]; current: T; label: (value: T) => string; onChange: (value: T) => void }) {
-  return <fieldset className="space-y-1"><legend className="mb-1 text-sm font-medium">{legend}</legend>
-    {values.map(value => <label key={value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-[var(--radius)] px-2 text-sm hover:bg-raised">
-      <input type="radio" name={name} value={value} checked={current === value} onChange={() => onChange(value)} className="size-5 accent-[var(--primary)]" />{label(value)}
-    </label>)}
-  </fieldset>;
+/** Shows the chosen colours on today's real answer; the warning is named as a sample. */
+function Preview() {
+  const { plan, phase, index } = useToday();
+  const navigate = useNavigate();
+  const next = plan && index !== undefined ? plan.phases[index + 1] : undefined;
+  return <Section title={t('ux.look.preview')}>
+    <Card>
+      <Hero sub={next ? t('ux.look.next', { time: clockOf(next.start), phase: t(`dayphase.phase.${next.phase}`) }) : t('ux.look.sample')}>{phase ? t(`dayphase.phase.${phase}`) : t('ux.look.answer')}</Hero>
+      <p className="text-warn">{t('ux.look.warning')}</p>
+      <div><Button variant="primary" onClick={() => void navigate('/settings')}>{t('ux.look.done')}</Button></div>
+    </Card>
+  </Section>;
 }
 
 /** Display choices live only in this browser (Kaleido kit rules): no server round trip. */
 export default function AppearancePage() {
   const appearance = useAppearance();
   return <>
-    <PageHeader title={t('nav.appearance')} description={t('appearance.intro')} />
-    <Panel>
-      <PanelHeader title={t('appearance.title')} description={t('appearance.local')} />
-      <div className="grid gap-6 p-4 md:grid-cols-2">
-        <Choice legend={t('appearance.mode')} name="mode" values={MODES} current={appearance.mode} label={mode => t(`appearance.mode.${mode}`)} onChange={mode => setAppearance({ mode })} />
-        <Choice legend={t('appearance.palette')} name="palette" values={PALETTES} current={appearance.palette} label={palette => t(`appearance.palette.${palette}`)} onChange={palette => setAppearance({ palette })} />
-      </div>
-      <p role="status" className="border-t border-line px-4 py-3 text-sm text-muted">{t('appearance.now', { mode: t(`appearance.resolved.${appearance.resolved}`), palette: t(`appearance.palette.${appearance.palette}`) })}</p>
-    </Panel>
+    <BackLink to="/settings">{t('alpha7.nav.settings')}</BackLink>
+    <PageHead title={t('ux.look.title')} sub={t('ux.look.hint')} />
+    <Grid>
+      <Stack>
+        <Card>
+          <Field label={t('ux.look.colours')}>{props => <Select {...props} value={appearance.palette} onChange={event => setAppearance({ palette: event.target.value as Palette })}>{PALETTES.map(palette => <option key={palette} value={palette}>{t(`appearance.palette.${palette}`)}</option>)}</Select>}</Field>
+          <Actions><div role="group" aria-label={t('appearance.mode')} className="ux-actions">{MODES.map(mode => <Pill key={mode} pressed={appearance.mode === mode} onClick={() => setAppearance({ mode })}>{t(`ux.look.mode.${mode}`)}</Pill>)}</div></Actions>
+          <Checkbox checked={appearance.calm === true} onCheckedChange={calm => setAppearance({ calm })} label={t('ux.look.calm')} />
+          <p className="ux-small">{t('appearance.local')}</p>
+          <TextLink to="/arrange">{t('ux.look.arrange')}</TextLink>
+        </Card>
+      </Stack>
+      <Stack><Preview /></Stack>
+    </Grid>
   </>;
 }

@@ -17,10 +17,11 @@ export function DurationField({ label, value, onChange, min = 0, max = Number.MA
   const initial = (seconds: number, nextUnit: DurationUnit) => Number.isFinite(seconds) ? String(seconds / (nextUnit === 'hours' ? 3600 : 60)).replace('.', ',') : '';
   const [text, setText] = useState(initial(value, unit));
   const [precise, setPrecise] = useState(value > 0 && value < 60);
-  const [error, setError] = useState(Number.isFinite(value) ? '' : t('b4.time.required'));
+  const [error, setError] = useState('');
+  const mounted = useRef(false);
   const lastEmitted = useRef(value);
   useEffect(() => () => { invalidDurations.delete(id); }, [id]);
-  useEffect(() => { if (!Number.isFinite(value)) { invalidDurations.add(id); setError(t('b4.time.required')); } else if (!Object.is(value, lastEmitted.current)) { setText(initial(value, unit)); setError(''); invalidDurations.delete(id); lastEmitted.current = value; } }, [value, unit, id]);
+  useEffect(() => { const first = !mounted.current; mounted.current = true; if (!Number.isFinite(value)) { invalidDurations.add(id); if (!first) setError(t('b4.time.required')); } else if (!Object.is(value, lastEmitted.current)) { setText(initial(value, unit)); setError(''); invalidDurations.delete(id); lastEmitted.current = value; } }, [value, unit, id]);
   const change = (next: string) => {
     setText(next);
     const seconds = durationSeconds(next, unit);
@@ -29,7 +30,7 @@ export function DurationField({ label, value, onChange, min = 0, max = Number.MA
     if (message) invalidDurations.add(id); else { invalidDurations.delete(id); lastEmitted.current = seconds!; onChange(seconds!); }
   };
   return <div className="space-y-2">
-    {precise ? <><p>{label} · {durationText(value)}</p><p className="text-xs text-muted">{t('b4.time.preserve')}</p><Button disabled={disabled} onClick={() => setPrecise(false)}>{t('b4.time.change')}</Button><details><summary>{t('b4.technical')}</summary>{value} {t('b4.secondsTechnical')}</details></> : <Field label={label} hint={durationText(value)} pointer={pointer} errors={errors}>{props => <div className="flex flex-wrap gap-2"><Input {...props} className="min-h-11 w-36" inputMode="decimal" value={text} disabled={disabled} aria-invalid={props['aria-invalid'] || !!error} onChange={event => change(event.target.value)} /><Select aria-label={t('b4.time.unit')} className="min-h-11 w-40" disabled={disabled || !!error && text !== ''} value={unit} onChange={event => { const next = event.target.value as DurationUnit; setUnit(next); setText(initial(value, next)); }}>{(['minutes', 'hours'] as const).map(item => <option key={item} value={item}>{t(`b4.time.${item}`)}</option>)}</Select></div>}</Field>}
+    {precise ? <><p>{label} · {durationText(value)}</p><p className="text-xs text-muted">{t('b4.time.preserve')}</p><Button disabled={disabled} onClick={() => setPrecise(false)}>{t('b4.time.change')}</Button><details><summary>{t('b4.technical')}</summary>{value} {t('b4.secondsTechnical')}</details></> : <Field label={label} hint={Number.isFinite(value) ? durationText(value) : undefined} pointer={pointer} errors={errors}>{props => <div className="flex flex-wrap gap-2"><Input {...props} className="min-h-11 w-36" inputMode="decimal" value={text} disabled={disabled} aria-invalid={props['aria-invalid'] || !!error} onChange={event => change(event.target.value)} /><Select aria-label={t('b4.time.unit')} className="min-h-11 w-40" disabled={disabled || !!error && text !== ''} value={unit} onChange={event => { const next = event.target.value as DurationUnit; setUnit(next); setText(initial(value, next)); }}>{(['minutes', 'hours'] as const).map(item => <option key={item} value={item}>{t(`b4.time.${item}`)}</option>)}</Select></div>}</Field>}
     {precise && errors?.map(issue => <p key={issue.code} role="alert" className="text-sm text-bad">{issue.message}</p>)}
     {error && <p role="alert" className="text-sm text-bad">{error}</p>}
   </div>;

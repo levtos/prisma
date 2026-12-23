@@ -673,6 +673,30 @@ class Runtime:
     def _observations(self, state: State) -> ObservationRows:
         return ObservationRows(state.tables["source_observation_current"], self._observation)
 
+    def current_sources(self, state: State) -> list[dict[str, Any]]:
+        """Read-only: the newest stored report of each source, for the source list."""
+        newest: dict[str, Observation] = {}
+        for row in state.tables["source_observation_current"].values():
+            observation = self._observation(row)
+            previous = newest.get(observation.source_id)
+            if previous is None or observation.received_at > previous.received_at:
+                newest[observation.source_id] = observation
+        return [
+            {
+                "source_id": source_id,
+                "value": None if item.forecast else item.value,
+                "forecast_points": len(item.forecast),
+                "availability": item.availability,
+                "problem": item.transform_error,
+                "received_at": item.received_at.isoformat(),
+                "measured_at": item.measurement.isoformat() if item.measurement else None,
+                "valid_until": item.manual.valid_until.isoformat()
+                if item.manual and item.manual.valid_until
+                else None,
+            }
+            for source_id, item in sorted(newest.items())
+        ]
+
     def _field(self, key: str, row: dict[str, Any]) -> FieldValue:
         cached = self._field_models.get(key)
         if cached is not None and (row is cached[0] or row == cached[0]):

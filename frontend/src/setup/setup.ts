@@ -1,5 +1,5 @@
 import { t as uiText } from '@/i18n';
-import { coolDownRequests, reserveRequest } from '@/lib/request-budget';
+import { coolDownRequests, holdRequests, reserveRequest, retryDelay } from '@/lib/request-budget';
 import { browserSession } from '@/lib/browser-session';
 
 export interface Connection {
@@ -36,8 +36,10 @@ const errors: Record<string, string> = {
 export class SetupError extends Error {}
 export async function setupRequest<T>(path: string, body?: unknown, csrf = ''): Promise<T> {
   const session = browserSession.snapshotRequest();
-  const response = await browserSession.run(async () => {
-    await reserveRequest();
+  // Opening the page never waits for a budget slot; the server keeps an own allowance for it.
+  const start = body === undefined && path === 'status';
+  const send = () => browserSession.run(async () => {
+    if (!start) await reserveRequest();
     await browserSession.waitReady(undefined, session);
     const result = await fetch(`./api/v1/setup/${path}`, {
     method: body === undefined ? 'GET' : 'POST',
@@ -47,6 +49,11 @@ export async function setupRequest<T>(path: string, body?: unknown, csrf = ''): 
     browserSession.assertResponse(result, session, 'setup/status');
     return result;
   });
+  let response = await send();
+  if (start && response.status === 429) {
+    await holdRequests(retryDelay(response.headers.get('Retry-After')));
+    response = await send();
+  }
   if (response.status === 429) await coolDownRequests(response.headers.get('Retry-After'));
   const value = await response.json().catch(() => ({ error: 'invalid_response' }));
   if (!response.ok) throw new SetupError(errors[value.error] ?? uiText("setup.setup.einrichtung_nicht_verfugbar_ingress_sitzung_erne_14a439"));

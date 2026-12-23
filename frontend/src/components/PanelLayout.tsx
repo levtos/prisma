@@ -6,7 +6,7 @@ import { Button } from './ui/button';
 import { Select } from './ui/form';
 import { cn } from '@/lib/utils';
 
-const Installation = createContext<string | null>(null);
+export const Installation = createContext<string | null>(null);
 export const LayoutPreferencesProvider = Installation.Provider;
 export const layoutKey = (installation: string | null, view: string) => installation ? `terra.layout.v1:${encodeURIComponent(installation)}:${view}` : null;
 

@@ -1,14 +1,9 @@
-import set0 from '../../../../examples/solar-templates-v2.json';
-import set1 from '../../../../examples/sleep-templates-v3.json';
-import set2 from '../../../../examples/simulation-templates-v2.json';
-import set3 from '../../../../examples/lighting-templates-v1.json';
-import set4 from '../../../../examples/activity-templates-v1.json';
-import set5 from '../../../../examples/lead-templates-v3.json';
+import { BUNDLED } from './bundledTemplates';
 import { t as uiText } from '@/i18n';
 import { definitionHref, ObjectReadLink } from '@/features/authoring/ObjectReadLinks';
 import { createColumnHelper } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { DataTable } from '@/components/DataTable';
 import { LayoutPanel, PanelLayout } from '@/components/PanelLayout';
@@ -27,10 +22,10 @@ import { contractsUsingDefinition } from '@/features/authoring/usage';
 import { useAuthoringSource } from '@/features/authoring/useAuthoringSource';
 import { useWorkingDocument } from '@/features/authoring/WorkingDocument';
 import { DraftEditor } from '@/features/authoring/DraftEditor';
-import { isObject, type JsonObject } from '@/lib/json';
+import { isObject } from '@/lib/json';
 import { useActiveRevision, useCapabilities } from '@/lib/queries';
 import type { Registry } from '@/lib/types';
-import { ContractsTabs, NewContractDialog } from './ContractsPage';
+import { NewContractDialog } from './NewContractDialog';
 import { CategoryBadge, CategorySelect, EditorialPanel, useEditorial } from '@/features/editorial/Editorial';
 import { useRouteFilters } from '@/lib/route-filters';
 import { NO_ROOM, groupItems, type Category } from '@/features/editorial/model';
@@ -62,9 +57,9 @@ export default function DefinitionsPage() {
   const [category, setCategory] = useState<Category>('other');
   const route = useRouteFilters(); const [categoryFilter, setCategoryFilter] = route.field<Category | ''>('category', ''); const [groupValue, setGroupValue] = route.field('group', 'none'); const group = groupValue === 'category'; const setGroup = (value: boolean) => setGroupValue(value ? 'category' : 'none');
   const [creating, setCreating] = useState<Registry | null>(null);
+  const wantsNew = route.params.get('new') === '1';
   const [installing, setInstalling] = useState<Registry | null>(null);
-  const templates = [...set0, ...set1, ...set2, ...set3, ...set4, ...set5] as unknown as (JsonObject & {type_id: string; type_version: number; display_name: string})[];
-  const additions = templates.filter(template =>
+  const additions = BUNDLED.filter(template =>
     !asArray(installing?.definitions).filter(isObject).some(current => current.type_id === template.type_id && current.type_version === template.type_version));
   const [creatingContract, setCreatingContract] = useState(false);
   const [typeId, setTypeId] = useState('');
@@ -73,6 +68,10 @@ export default function DefinitionsPage() {
     setTypeId(''); setName(''); setCategory('other');
     setCreating(src.config ?? emptyRegistry());
   };
+
+  // The template start page opens the dialog for a new template directly.
+  const canStart = !doc.starting && active.isSuccess && !src.loading;
+  useEffect(() => { if (wantsNew && canStart && !builtin) { start(); route.update({ new: undefined }); } }, [wantsNew, canStart, builtin]);
 
   const definitions = asArray(src.config?.definitions).filter(isObject);
   const rows: Row[] = definitions.map((d, index) => ({
@@ -134,7 +133,6 @@ export default function DefinitionsPage() {
       </DraftEditor>}
       {doc.starting && <p role="status" className="mb-3 text-sm text-muted">{uiText('alpha7.draft.preparing')}</p>}
       <div className="mb-4 flex flex-wrap items-end gap-3"><div className="w-56"><CategorySelect value={categoryFilter} onChange={setCategoryFilter} all /></div><Field label={uiText('alpha9.editorial.group')}>{props => <Select {...props} value={group ? 'category' : 'none'} onChange={event => setGroup(event.target.value === 'category')}><option value="none">{uiText('alpha9.editorial.noGrouping')}</option><option value="category">{uiText('alpha9.category.group')}</option></Select>}</Field></div>
-      <ContractsTabs />
       <NewContractDialog initialManual open={creatingContract} onOpenChange={setCreatingContract} onCreated={id => navigate(`/contracts/view/${encodeURIComponent(id)}`)} />
       <ReadOnlyNotice what={uiText("features.contracts.DefinitionsPage.definitionen_871a91")} />
       <PanelLayout view={builtin ? 'templates.builtin' : 'templates.own'}>{!builtin && <LayoutPanel id="definitions" title={uiText("features.contracts.DefinitionsPage.deklarative_definitionen_3a5155")}><Panel>
@@ -146,7 +144,7 @@ export default function DefinitionsPage() {
           data={members}
           columns={columns}
           getRowId={(r) => r.key}
-          onRowClick={(r) => navigate(`/templates/details/${encodeURIComponent(r.typeId)}/${r.version}`)}
+          onRowClick={(r) => navigate(`/templates/details/${encodeURIComponent(r.typeId)}/${r.version}/all`)}
           empty={<Empty title={uiText("features.contracts.DefinitionsPage.noch_keine_definitionen_57fe40")}>{uiText("features.contracts.DefinitionsPage.legen_sie_in_einem_draft_die_erste_deklarative_d_063da9")}</Empty>}
         /></section>)}
       </Panel>
@@ -169,7 +167,7 @@ export default function DefinitionsPage() {
       </Panel>
       </LayoutPanel>}</PanelLayout>
       {creating && <DraftEditor templateDraft base={creating} dirty input={[fullId, name, category]} ready={validId && !exists && !metadata.isPending && !metadata.isError}
-        onClose={() => setCreating(null)} onSaved={() => navigate(`/templates/details/${encodeURIComponent(fullId)}/1`)}
+        onClose={() => setCreating(null)} onSaved={() => navigate(`/templates/details/${encodeURIComponent(fullId)}/1/all`)}
         title={uiText("features.contracts.DefinitionsPage.neue_definition_fcff16")}
         description={uiText("features.contracts.DefinitionsPage.beginnt_mit_einem_eingang_und_einem_ausgabefeld__b84536")}
         plan={() => {

@@ -9,14 +9,14 @@ import { cn } from '@/lib/utils';
 
 export function Switch({ checked, onCheckedChange, label, disabled }: { checked: boolean; onCheckedChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
-    <label className={cn('inline-flex items-center gap-2 text-sm', disabled && 'opacity-50')}>
+    <label className={cn('inline-flex min-h-11 cursor-pointer items-center gap-2.5', disabled && 'opacity-50')}>
       <BaseSwitch.Root
         checked={checked}
         disabled={disabled}
         onCheckedChange={onCheckedChange}
-        className="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-line-strong bg-sunken p-0.5 transition-colors data-[checked]:border-fg data-[checked]:bg-raised"
+        className="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-line-strong bg-sunken p-0.5 transition-colors data-[checked]:border-accent data-[checked]:bg-soft"
       >
-        <BaseSwitch.Thumb className="block size-3.5 rounded-full bg-muted transition-transform data-[checked]:translate-x-4 data-[checked]:bg-fg" />
+        <BaseSwitch.Thumb className="block size-3.5 rounded-full bg-muted transition-transform data-[checked]:translate-x-4 data-[checked]:bg-accent" />
       </BaseSwitch.Root>
       <span>{label}</span>
     </label>
@@ -25,15 +25,15 @@ export function Switch({ checked, onCheckedChange, label, disabled }: { checked:
 
 export function Checkbox({ checked, onCheckedChange, label, disabled }: { checked: boolean; onCheckedChange: (v: boolean) => void; label: ReactNode; disabled?: boolean }) {
   return (
-    <label className={cn('inline-flex cursor-pointer items-center gap-2 text-sm', disabled && 'opacity-50')}>
+    <label className={cn('inline-flex min-h-11 cursor-pointer items-center gap-2.5', disabled && 'opacity-50')}>
       <BaseCheckbox.Root
         checked={checked}
         disabled={disabled}
         onCheckedChange={onCheckedChange}
-        className="flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-line-strong bg-sunken data-[checked]:border-fg data-[checked]:bg-fg"
+        className="flex size-[21px] shrink-0 items-center justify-center rounded-[4px] border border-line-strong bg-canvas data-[checked]:border-accent data-[checked]:bg-accent"
       >
         <BaseCheckbox.Indicator className="text-canvas">
-          <Check size={12} strokeWidth={3} />
+          <Check size={15} strokeWidth={3} />
         </BaseCheckbox.Indicator>
       </BaseCheckbox.Root>
       <span>{label}</span>
@@ -55,20 +55,19 @@ export function Tabs({ items, value, onValueChange, defaultValue, className }: {
       onValueChange={onValueChange ? (v) => onValueChange(String(v)) : undefined}
       className={cn('flex min-h-0 flex-col', className)}
     >
-      <BaseTabs.List className="relative flex shrink-0 gap-1 overflow-x-auto border-b border-line">
+      <BaseTabs.List className="ux-seg">
         {items.map((item) => (
           <BaseTabs.Tab
             key={item.value}
             value={item.value}
-            className="cursor-pointer whitespace-nowrap rounded-t-[var(--radius-sm)] px-3.5 py-2 text-sm font-medium text-muted transition-colors hover:text-fg data-[active]:text-accent"
+            className="cursor-pointer"
           >
             {item.label}
           </BaseTabs.Tab>
         ))}
-        <BaseTabs.Indicator className="absolute bottom-0 left-[var(--active-tab-left)] h-0.5 w-[var(--active-tab-width)] bg-accent transition-all" />
       </BaseTabs.List>
       {items.map((item) => (
-        <BaseTabs.Panel key={item.value} value={item.value} className="min-h-0 flex-1 pt-4">
+        <BaseTabs.Panel key={item.value} value={item.value} className="min-h-0 flex-1">
           {item.content}
         </BaseTabs.Panel>
       ))}
@@ -98,8 +97,8 @@ export function Collapsible({ title, children, defaultOpen = false, aside, class
   const panelId = useId();
   return (
     <BaseCollapsible.Root open={open} onOpenChange={setOpen} className={cn('rounded-[var(--radius-md)] border border-line bg-panel', className)}>
-      <div className="flex items-center gap-2 px-3 py-2">
-        <div role="button" tabIndex={0} aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => setOpen(value => !value)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setOpen(value => !value); } }} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left text-sm font-medium">
+      <div className="flex items-center gap-2 px-3 py-1">
+        <div role="button" tabIndex={0} aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => setOpen(value => !value)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setOpen(value => !value); } }} className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 text-left font-medium">
           <ChevronRight size={14} className={cn('shrink-0 text-muted transition-transform', open && 'rotate-90')} />
           <span className="min-w-0 truncate">{title}</span>
         </div>

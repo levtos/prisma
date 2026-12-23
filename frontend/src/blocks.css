@@ -1,0 +1,120 @@
+/*
+ * Building blocks of the Prisma pages, taken over from the approved UX model
+ * (docs/ux/mockups/index.html). The React side lives in components/ui/blocks.tsx.
+ */
+@layer components {
+  .ux-page { max-width: 1180px; margin: 0 auto; padding: 34px clamp(24px, 4vw, 50px) 60px; }
+  .ux-h1, .ux-big { font-size: clamp(23px, 3vw, 29px); line-height: 1.23; font-weight: 680; letter-spacing: -0.04em; }
+  .ux-h2 { font-size: 17px; font-weight: 600; line-height: 1.5; }
+  .ux-h3 { font-size: 16px; font-weight: 600; line-height: 1.5; }
+  .ux-small { display: block; color: var(--muted-foreground); font-size: 14px; }
+
+  .ux-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 24px; margin-bottom: 26px; }
+  .ux-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .ux-grid > *, .ux-stack > * { min-width: 0; }
+  .ux-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-content: start; }
+
+  .ux-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); }
+  .ux-card-note { border-color: color-mix(in srgb, var(--warning) 52%, var(--border)); }
+  .ux-pad { padding: 22px; }
+  .ux-pad > * + * { margin-top: 14px; }
+
+  .ux-row { display: flex; align-items: center; width: 100%; min-height: 62px; padding: 13px 17px; gap: 13px; text-align: left; }
+  .ux-rows > * + * { border-top: 1px solid var(--border); }
+  .ux-rows > :first-child, .ux-rows > :first-child > .ux-row { border-radius: 11px 11px 0 0; }
+  .ux-rows > :last-child, .ux-rows > :last-child > .ux-row { border-radius: 0 0 11px 11px; }
+  .ux-rows > :only-child, .ux-rows > :only-child > .ux-row { border-radius: 11px; }
+  a.ux-row, button.ux-row { cursor: pointer; }
+  a.ux-row:hover, button.ux-row:hover, .ux-row-selected { background: var(--primary-soft); }
+  .ux-row-value { max-width: 50%; text-align: right; font-weight: 600; }
+  .ux-box { display: grid; place-items: center; width: 36px; height: 36px; flex: none; background: var(--raised); color: var(--muted-foreground); border-radius: 8px; }
+
+  .ux-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .ux-text { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; min-width: 44px; padding: 4px 0; color: var(--primary); font-weight: 500; cursor: pointer; }
+  .ux-text:hover { filter: brightness(1.09); }
+  .ux-pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px; padding: 8px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 30px; font-size: 14px; font-weight: 500; text-align: center; cursor: pointer; }
+  .ux-pill:hover { background: var(--primary-soft); }
+  .ux-pill[aria-pressed='true'], .ux-pill[aria-current] { background: var(--primary-soft); border-color: var(--primary); }
+  .ux-badge { display: inline-flex; align-items: center; gap: 7px; padding: 4px 9px; border-radius: 6px; font-size: 14px; color: var(--success); background: color-mix(in srgb, var(--success) 10%, transparent); }
+  .ux-hatch { background: repeating-linear-gradient(135deg, var(--border-strong) 0 3px, transparent 3px 7px); }
+  .ux-badge-warn { color: var(--warning); background: color-mix(in srgb, var(--warning) 10%, transparent); }
+
+  .ux-seg { display: flex; flex-wrap: wrap; gap: 3px; width: fit-content; max-width: 100%; padding: 3px; margin-bottom: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; }
+  .ux-seg > * { display: grid; place-items: center; min-height: 44px; padding: 0 20px; border-radius: 7px; font-size: 14px; white-space: nowrap; cursor: pointer; }
+  .ux-seg > :hover, .ux-seg > [aria-current], .ux-seg > [aria-selected='true'] { background: var(--primary-soft); }
+
+  .ux-search { position: relative; display: block; flex: 1; min-width: 0; }
+  .ux-search svg { position: absolute; left: 13px; top: 13px; color: var(--muted-foreground); }
+  .ux-search input { width: 100%; min-height: 44px; padding: 8px 14px 8px 40px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  .ux-search input::placeholder { color: var(--muted-foreground); }
+
+  .ux-module { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 3px 0; padding: 0 12px; border-radius: 8px; }
+  .ux-module:hover, .ux-module[aria-current] { background: var(--primary-soft); }
+  .ux-module[aria-current] { box-shadow: inset 3px 0 var(--primary); }
+  .ux-module-title { padding: 18px 12px 6px; color: var(--muted-foreground); font-size: 14px; }
+  .ux-area { display: flex; align-items: center; gap: 5px; min-height: 64px; color: var(--muted-foreground); font-weight: 500; white-space: nowrap; cursor: pointer; }
+  .ux-area:hover { color: var(--foreground); }
+  .ux-area[aria-current] { color: var(--foreground); box-shadow: inset 0 -3px var(--primary); font-weight: 600; }
+  .ux-icon-button { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 8px; cursor: pointer; }
+  .ux-icon-button:hover { background: var(--primary-soft); }
+
+  /* Day bar (UX §7.2a): people, sun times and the bar are three separate lanes. */
+  .ux-daybar { position: relative; margin-top: 22px; }
+  .ux-now { position: relative; color: var(--primary); font-weight: 650; }
+  .ux-now-time { position: relative; display: block; width: max-content; transform: translateX(-50%); font-size: 13px; line-height: 20px; }
+  .ux-crowd { display: flex; flex-wrap: wrap; row-gap: 6px; padding-bottom: 6px; }
+  .ux-person { position: relative; display: grid; place-items: center; width: 38px; height: 38px; margin: 0 4px; border: 2px solid var(--person); border-radius: 50%; background: var(--primary-soft); color: var(--person); }
+  .ux-person[data-state='away'] { border-style: dashed; background: transparent; }
+  .ux-person[data-state='away'] > svg, .ux-person[data-state='away'] > img { opacity: 0.65; }
+  .ux-person-image { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; }
+  .ux-person-state { position: absolute; right: -6px; bottom: -4px; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: var(--surface); color: var(--foreground); }
+  .ux-suns { position: relative; height: 36px; }
+  .ux-now-line { position: absolute; top: -6px; bottom: 0; margin-left: -1px; border-left: 2px solid var(--primary); }
+  .ux-sun { position: absolute; top: 4px; height: 24px; border-bottom: 1px solid var(--muted-foreground); }
+  .ux-sun-tick { position: absolute; top: 100%; height: 9px; border-left: 1px solid var(--muted-foreground); }
+  .ux-sun-label { position: absolute; top: 0; display: flex; align-items: center; gap: 4px; font-size: 13px; line-height: 22px; white-space: nowrap; }
+  .ux-track { display: flex; isolation: isolate; }
+  .ux-part { position: relative; min-width: 0; height: 44px; padding: 0; background: var(--phase); background-clip: padding-box; border: 0 solid transparent; border-right-width: 2px; border-radius: 5px; opacity: 0.48; }
+  button.ux-part { cursor: pointer; }
+  .ux-part[aria-pressed='true'], .ux-part[data-live], .ux-part[data-chosen], button.ux-part:hover, button.ux-part:focus-visible { opacity: 1; }
+  button.ux-part:focus-visible { z-index: 1; }
+  .ux-part[aria-pressed='true']::after, .ux-part[data-chosen]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -9px; height: 4px; border-radius: 4px; background: var(--foreground); }
+  .ux-ticks { position: relative; height: 28px; margin-top: 14px; color: var(--muted-foreground); font-size: 13px; }
+  .ux-ticks > span { position: absolute; white-space: nowrap; }
+  .ux-tick-middle { transform: translateX(-50%); }
+  .ux-legend { display: flex; flex-wrap: wrap; gap: 5px 22px; font-size: 14px; }
+  .ux-legend > li::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--phase); }
+  .ux-pick { display: flex; align-items: center; justify-content: space-between; padding: 5px 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--side); text-align: center; }
+  .ux-daylines { border-top: 1px solid var(--border); padding-top: 6px; }
+  .ux-daylines .ux-row { padding-inline: 0; }
+  .ux-mini { position: relative; display: flex; gap: 1px; height: 22px; margin: 20px 0 8px; }
+  .ux-mini > i { min-width: 0; border-radius: 2px; background: var(--phase); opacity: 0.5; }
+  .ux-mini > i[data-live] { opacity: 1; }
+  .ux-mini > span { position: absolute; top: -5px; height: 32px; margin-left: -1px; border-left: 3px solid var(--foreground); }
+  .ux-mini-thin { height: 12px; margin: 0; }
+
+  @media (max-width: 1050px) { .ux-area { font-size: 14px; } }
+  @media (max-width: 900px) {
+    .ux-page { padding: 24px; }
+    .ux-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    .ux-stack { gap: 20px; }
+    .ux-head { margin-bottom: 20px; }
+    .ux-area { min-height: 44px; }
+    .ux-wide { display: none !important; }
+  }
+  @media (min-width: 901px) { .ux-narrow { display: none !important; } }
+  @media (max-width: 600px) {
+    .ux-page { padding: 20px 15px 32px; }
+    .ux-pad { padding: 15px; }
+    .ux-row { padding: 12px; gap: 10px; }
+    .ux-head { display: grid; gap: 14px; }
+    .ux-seg { width: 100%; }
+    .ux-seg > * { flex: auto; padding: 0 6px; font-size: 13px; }
+    .ux-row-answer { flex-wrap: wrap; gap: 2px 10px; }
+    .ux-row-answer .ux-row-main { flex-basis: 70%; }
+    .ux-row-answer .ux-row-value { width: 100%; max-width: none; padding-left: 46px; text-align: left; color: var(--primary); }
+    .ux-pill { padding: 8px 11px; }
+    .ux-legend { justify-content: space-between; gap: 5px; font-size: 13px; }
+    .ux-box { width: 35px; height: 35px; }
+  }
+}

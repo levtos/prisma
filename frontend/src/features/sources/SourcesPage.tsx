@@ -10,6 +10,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/dialog';
 import { Empty, PageHeader } from '@/components/ui/layout';
+import { BackLink } from '@/components/ui/blocks';
+import { SectionTabs } from '@/components/SectionTabs';
 import { ReadOnlyNotice } from '@/features/authoring/DraftBar';
 import { useAllIssues } from '@/features/authoring/issues';
 import { asArray, asObject, str, uniqueName } from '@/features/authoring/model';
@@ -218,14 +220,14 @@ const chips = (label: string, ids: string[], to?: (id: string) => string) =>
   );
 
 function SourceSection({ items }: { items: { value: string; label: string; content: ReactNode }[] }) {
-  const section = useLocation().pathname.split('/')[2] ?? 'devices';
-  return <>{items.find(item => item.value === (section === 'devices' ? 'sources' : section))?.content}</>;
+  const section = useLocation().pathname.split('/')[2] ?? 'technical';
+  return <>{items.find(item => item.value === (section === 'technical' ? 'sources' : section))?.content}</>;
 }
 
 export default function SourcesPage() {
   const caps = useCapabilities();
   const location = useLocation();
-  const managed = useQuery({ queryKey: ['managed-catalogs'], staleTime: 30_000, queryFn: () => api<{ catalog_id: string; version: number; active_entry_count?: number }[]>('catalogs'), enabled: location.pathname === '/sources/catalogs' });
+  const managed = useQuery({ queryKey: ['managed-catalogs'], staleTime: 30_000, queryFn: () => api<{ catalog_id: string; version: number; active_entry_count?: number }[]>('catalogs'), enabled: location.pathname.startsWith('/sources/catalogs') });
   const [picker, setPicker] = useState<null | ((entityId: string, attributes: string[]) => void)>(null);
   const [addingDevice, setAddingDevice] = useState(false);
   const [addingCalendar, setAddingCalendar] = useState(false);
@@ -239,6 +241,12 @@ export default function SourcesPage() {
     setAddingDevice(false);
     setParams({ new: '1' }, { replace: true });
   };
+  const requestedAdd = params.get('add');
+  useEffect(() => {
+    if (requestedAdd !== 'calendar' || !active.isSuccess) return;
+    const next = new URLSearchParams(params); next.delete('add'); setParams(next, { replace: true });
+    setAddingCalendar(true);
+  }, [requestedAdd, active.isSuccess]);
   const requestedMove = params.get('move');
   useEffect(() => {
     if (!requestedMove || !active.isSuccess) return;
@@ -248,15 +256,23 @@ export default function SourcesPage() {
   const registrySchema = caps.data?.schemas.registry;
   return (
     <>
-      {location.pathname === '/sources/devices' && <PageHeader title={uiText('alpha7.nav.sources')} description={uiText('alpha9.pages.sources')} actions={<Button variant="primary" disabled={doc.starting || doc.saving || !active.isSuccess} onClick={() => setAddingDevice(true)}>{uiText('alpha9.actions.addSource')}</Button>} />}
-      {location.pathname === '/sources/devices' && <p className="mb-4 text-sm text-muted">{uiText('b26.sources.chain')}</p>}
+      {!location.state?.objectRead && ['/sources/technical', '/sources/bindings', '/sources/dependencies'].includes(location.pathname) && <BackLink to="/sources/devices">{uiText('ux.sources.toOverview')}</BackLink>}
+      {!location.state?.objectRead && location.pathname === '/sources/catalogs/all' && <BackLink to="/sources/catalogs">{uiText('ux.sources.tab.catalogs')}</BackLink>}
+      {/* The three full views keep their own tab row; the area itself shows none. */}
+      {['/sources/technical', '/sources/bindings', '/sources/dependencies'].includes(location.pathname) && <div className="mb-4"><SectionTabs activeId={location.pathname.split('/')[2]} sections={[
+        { id: 'technical', to: '/sources/technical', label: uiText('alpha7.nav.devices') },
+        { id: 'bindings', to: '/sources/bindings', label: uiText('alpha7.nav.bindings') },
+        { id: 'dependencies', to: '/sources/dependencies', label: uiText('alpha7.nav.dependencies') },
+      ]} /></div>}
+      {location.pathname === '/sources/technical' && <PageHeader title={uiText('alpha7.nav.sources')} description={uiText('alpha9.pages.sources')} actions={<Button variant="primary" disabled={doc.starting || doc.saving || !active.isSuccess} onClick={() => setAddingDevice(true)}>{uiText('alpha9.actions.addSource')}</Button>} />}
+      {location.pathname === '/sources/technical' && <p className="mb-4 text-sm text-muted">{uiText('b26.sources.chain')}</p>}
       <DeviceWizard open={addingDevice} onOpenChange={setAddingDevice} manualOption={leave => <><Button onClick={() => leave(() => { setAddingDevice(false); setAddingManual(true); })}>{uiText('alpha9.manual.title')}</Button><Button onClick={() => leave(() => { setAddingDevice(false); setAddingCalendar(true); })}>{uiText('alpha9.calendar.add')}</Button><Button onClick={() => leave(addWithoutDevice)}>{uiText('alpha7.device.withoutDevice')}</Button></>} onAdded={result => setParams({ tab: 'sources', item: String(result.sourceIndex) }, { replace: true })} />
       <ManualSourceDialog open={addingManual} onOpenChange={setAddingManual} onAdded={index => setParams({ tab: 'sources', item: String(index) }, { replace: true })} />
       <CalendarSourceDialog open={addingCalendar} onOpenChange={setAddingCalendar} onAdded={index => setParams({ tab: 'sources', item: String(index) }, { replace: true })} />
       {changingEntity && <SourceMigrationDialog {...changingEntity} entityOnly onClose={() => setChangingEntity(null)} />}
       {movingSource && <SourceMigrationDialog key={movingSource} sourceId={movingSource} onClose={() => setMovingSource(null)} />}
       <ObjectReadBack />
-      {location.pathname === '/sources/devices' && <ReadOnlyNotice what={uiText("features.sources.SourcesPage.sources_bindings_613cff")} />}
+      {location.pathname === '/sources/technical' && <ReadOnlyNotice what={uiText("features.sources.SourcesPage.sources_bindings_613cff")} />}
       <SourceSection
         items={[
           {

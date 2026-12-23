@@ -3,20 +3,20 @@ import { useId, type ButtonHTMLAttributes, type Ref } from 'react';
 import { cn } from '@/lib/utils';
 
 export const buttonVariants = cva(
-  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-normal break-words text-center rounded-[var(--radius-sm)] border text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-45 cursor-pointer select-none',
+  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-normal break-words text-center rounded-[var(--radius)] border font-medium transition-colors disabled:pointer-events-none disabled:opacity-55 cursor-pointer select-none',
   {
     variants: {
       variant: {
         primary:
-          'border-accent-strong bg-accent text-accent-fg hover:bg-accent-strong hover:border-accent',
-        secondary: 'border-line-strong bg-raised text-fg hover:border-fg/60 hover:bg-line',
-        ghost: 'border-transparent bg-transparent text-muted hover:bg-raised hover:text-fg',
+          'border-transparent bg-button font-semibold text-accent-fg hover:bg-accent-strong',
+        secondary: 'border-line bg-panel text-fg hover:bg-soft',
+        ghost: 'border-transparent bg-transparent text-muted hover:bg-soft hover:text-fg',
         danger: 'border-bad/40 bg-bad/10 text-bad hover:bg-bad/20 hover:border-bad',
-        outline: 'border-line-strong bg-transparent text-fg hover:border-fg/60',
+        outline: 'border-line bg-transparent text-fg hover:bg-soft',
       },
       size: {
-        sm: 'min-h-11 px-2.5 py-2 text-xs',
-        md: 'min-h-11 px-3.5 py-2',
+        sm: 'min-h-11 px-3 py-2 text-sm',
+        md: 'min-h-11 min-w-11 px-3.5 py-2 max-sm:px-[11px]',
         lg: 'min-h-11 px-5 py-2',
         icon: 'min-h-11 min-w-11 p-0',
       },

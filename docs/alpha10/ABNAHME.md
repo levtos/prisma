@@ -10,7 +10,7 @@ mit K1–K8; keine andere Freigabe wird vorausgesetzt. **Teil B bleibt gesperrt.
 |---|---|---|
 | Version zuerst, vier Komponenten 1.0.0a10 | 7d5f986 | [Versionsgate](versionsgate.json), Linie wuschel |
 | Namen, Traber, Protokoll 2, Hinweise und URLs | bf834e7 | Kanal-/Kerneltests, Namensinventar, docs/naming.md |
-| Herde, lokale Brands, 19 Übersetzungen | 6810aa4, f896c07 | [Manifest](herde-ableitungen.json), zweimal identische Hashes, CI herd-assets |
+| Herde, lokale Brands, 19 Übersetzungen | 6810aa4, f896c07 | Manifest (entfernt, siehe ADR 0024), zweimal identische Hashes, CI herd-assets |
 | Rein lesender Title-Classifier-Planer | 955c13c | [Öffentliche Summen](titelkatalog-probelauf-summen.json), nur synthetische Fixtures |
 | G4 und atomare portable Importpläne | 3d94ef4, f79d172 | Katalog-/Portable-/PostgreSQL-Regressionen, Migration 007 |
 | Pflegeoberfläche, Import & Export, Textkorrekturen | 262a8df, f896c07 | Frontend 355 bestanden, i18n-Scan 0, sechs Firefox-Bilder |

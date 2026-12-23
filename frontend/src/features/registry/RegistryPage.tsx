@@ -228,7 +228,7 @@ function RevisionsTab() {
         )}
       </Panel>
       {viewing && (
-        <Dialog open onOpenChange={(o) => { if (!o) { setViewing(null); navigate('/changes/versions', { replace: true }); } }} size="xl" title={uiText("features.registry.RegistryPage.revision_v0_5db9ad", { v0: (viewing.revision) })}>
+        <Dialog open onOpenChange={(o) => { if (!o) { setViewing(null); navigate('/changes/all/versions', { replace: true }); } }} size="xl" title={uiText("features.registry.RegistryPage.revision_v0_5db9ad", { v0: (viewing.revision) })}>
           <Collapsible title={uiText('alpha7.versions.advanced')}><p className="mb-2 text-sm text-muted">{uiText('alpha10.checksumHelp')}</p><p className="mono break-all text-xs">{viewing.checksum}</p></Collapsible>
           <ConfigurationContent config={viewing.config} />
           <Collapsible title={uiText('alpha10.technical')}><pre className="max-h-[60vh] overflow-auto rounded-[var(--radius-md)] bg-sunken p-3 text-xs">{canonicalJson(viewing.config)}</pre></Collapsible>
@@ -238,7 +238,7 @@ function RevisionsTab() {
       {copyOf && <CreateDraftDialog open onOpenChange={(o) => !o && setCopyOf(null)} copyOf={{ config: copyOf.config, name: uiText('alpha7.versions.name', { n: copyOf.revision }) }} onCreated={(d) => navigate(`/changes/drafts/${encodeURIComponent(d.draft_id)}`)} />}
       {comparing && pair && (
         <Dialog open onOpenChange={(o) => !o && setComparing(false)} size="lg" title={uiText("features.registry.RegistryPage.revision_v0_v1_1a2b5a", { v0: (pair[0]!.revision), v1: (pair[1]!.revision) })} description={uiText("features.registry.RegistryPage.strukturelle_differenz_der_konfigurationsdokumen_aee6e2")}>
-          <Comparison before={pair[0]!.config} after={pair[1]!.config} />
+          <Comparison before={pair[0]!.config} after={pair[1]!.config} onOther={() => { setComparing(false); setSelected([]); setSelecting(true); }} />
         </Dialog>
       )}
       <Dialog open={selecting} onOpenChange={setSelecting} title={uiText('alpha9.actions.compare')} description={uiText('alpha7.versions.selectTwo')} footer={<Button variant="primary" disabled={selected.length !== 2} onClick={() => { setSelecting(false); setComparing(true); }}>{uiText('alpha9.actions.compare')}</Button>}>
@@ -249,7 +249,7 @@ function RevisionsTab() {
 }
 
 export default function RegistryPage() {
-  const versions = useLocation().pathname === '/changes/versions';
+  const versions = useLocation().pathname.endsWith('/versions');
   return (
     <>
       {versions ? <RevisionsTab /> : <DraftsTab />}

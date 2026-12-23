@@ -186,7 +186,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     await expectSameAsActive(reimported.config);
 
     // 5. Semantic change through the UI: new immutable version of test.truth, migrate fixture.left.
-    await f.go('#/definitions/test.truth/1');
+    await f.go('#/templates/details/test.truth/1/all'); // #323: the rule editor sits below the plain template page
     await screen.findByText(/Übernommene Vorlagenversion/);
     await user.click(screen.getByRole('button', { name: /Neue Version/ }));
     const versioning = await screen.findByRole('dialog', { name: /Neue Version von test.truth/ });
@@ -216,7 +216,8 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     await waitFor(() => expect(store.getSnapshot().registryRevision).toBe(2), { timeout: 20_000 });
 
     // 6. Rollback to revision 1 through the UI: a NEW revision with the historical content.
-    await f.go('#/changes/versions');
+    // #323: the full lists and editors moved to /changes/…/all.
+    await f.go('#/changes/all/versions');
     const rev1 = (await within(await screen.findByRole('main', {}, { timeout: 65_000 })).findByText("Konfiguration 1", {}, { timeout: 65_000 })).closest('li')!;
     const rollbackButton = await within(rev1).findByRole('button', { name: 'Auf diese Konfiguration zurücksetzen' }, { timeout: 65_000 });
     await waitFor(() => expect(rollbackButton).toBeEnabled(), { timeout: 65_000 });
@@ -232,12 +233,12 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     await waitFor(() => expect(store.getSnapshot().registryRevision).toBe(3), { timeout: 20_000 });
 
     // 7. A new working draft is explicit; the completed original stays immutable.
-    await f.go('#/changes/drafts');
+    await f.go('#/changes/all/drafts');
     await f.createDraft('E2E-Weiterarbeit', 'Einlesen (JSON)', JSON.stringify(exportedActive));
     const working = (await raw<{ draft_id: string; display_name: string }[]>('registry/drafts')).body.find(d => d.display_name === 'E2E-Weiterarbeit')!.draft_id;
     await f.go('#/contracts');
-    await user.click(await screen.findByRole('button', { name: /Neuer Vertrag/ }));
-    await user.click(await screen.findByRole('button', { name: 'Ohne Gerät anlegen' }));
+    await user.click((await screen.findAllByRole('link', { name: 'Neuer Vertrag' }))[0]!);
+    await user.click(await screen.findByRole('button', { name: /^Alles selbst einstellen/ }));
     const create = await screen.findByRole('dialog', { name: "Neuer Vertrag" });
     await f.type(within(create).getByLabelText("Vertragskennung"), 'fixture.extra');
     await user.selectOptions(within(create).getByLabelText('Vorlage und Version'), 'test.truth@1');
@@ -265,7 +266,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={store} /></QueryClientProvider>);
     await f.createDraft('UX12 Geräteführung', 'Einlesen (JSON)', JSON.stringify(ux12));
     const imported = (await raw<{ draft_id: string; display_name: string }[]>('registry/drafts')).body.find(draft => draft.display_name === 'UX12 Geräteführung')!;
-    await f.go('#/sources/devices');
+    await f.go('#/sources/technical');
     for (const binding of ux12.bindings) {
       await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
       const wizard = await screen.findByRole('dialog', { name: 'Gerät aus Home Assistant hinzufügen' });
@@ -316,7 +317,8 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={store} /></QueryClientProvider>);
     await f.createDraft('P8 Quellenumzug', 'Leere Konfiguration');
     await f.go('#/contracts/list/all');
-    await user.click(await screen.findByRole('button', { name: 'Neuer Vertrag' }, { timeout: 65_000 }));
+    await user.click((await screen.findAllByRole('link', { name: 'Neuer Vertrag' }, { timeout: 65_000 }))[0]!);
+    await user.click(await screen.findByRole('button', { name: /^Von einem Gerät/ }));
     const adding = await screen.findByRole('dialog', { name: 'Neuer Vertrag' });
     await user.click(await within(adding).findByRole('radio', { name: ux12.sources[0]!.display_name }, { timeout: 65_000 }));
     await user.selectOptions(within(adding).getByLabelText('Wann gilt der Wert als aktuell?'), 'periodic_ttl');
@@ -333,13 +335,13 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     expect(guided.draft_version).toBeGreaterThan(1);
     const comparison = (await raw<Verdict>('registry/validate', json('POST', guided.config))).body;
     const objectCount = Object.values(comparison.diff.objects).reduce((total, group) => total + group.added.length + group.changed.length + group.removed.length, 0);
-    await f.go(`#/changes/drafts/${guided.draft_id}`);
+    await f.go(`#/changes/drafts/${guided.draft_id}/all`);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Änderungen prüfen' }) ?? screen.getByRole('button', { name: 'Übernehmen' })).toBeEnabled());
     const initialCheck = screen.queryByRole('button', { name: 'Änderungen prüfen' });
     if (initialCheck) await user.click(initialCheck);
     await waitFor(() => expect(screen.getAllByLabelText('Anzahl der Änderungen').map(node => node.textContent)).toEqual([`${objectCount} Änderungen`, `${objectCount} Änderungen`]), { timeout: 65_000 });
     const takeover = async () => {
-      const details = screen.queryByRole('link', { name: 'Änderungen ansehen' }); if (details) await user.click(details);
+      const details = screen.queryByRole('link', { name: 'Änderungen ansehen' }); if (details) { await user.click(details); await user.click(await screen.findByRole('link', { name: 'Alle Einstellungen' })); }
       const check = screen.queryByRole('button', { name: 'Änderungen prüfen' }); if (check) await user.click(check);
       const apply = await screen.findByRole('button', { name: 'Übernehmen' });
       await clickReadyButton(user, apply, 'Übernehmen');
@@ -410,7 +412,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     const draft = (await raw<{ draft_id: string; draft_version: number }>('registry/drafts', json('POST', { config: document }))).body;
     const activated = await raw<{ revision: number }>(`registry/drafts/${draft.draft_id}/activate`, json('POST', await activationInput(draft, active?.revision ?? 0)));
     expect(activated.status).toBe(200);
-    window.location.hash = '#/contracts/view/manueller_neustart';
+    window.location.hash = '#/contracts/view/manueller_neustart/details';
     const seen: boolean[] = [];
     const unsubscribe = store.subscribe(() => { const state = store.getSnapshot().contracts?.manueller_neustart?.state_machine; if (state) seen.push(state.manual_restart === true); });
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={store} /></QueryClientProvider>);
@@ -519,7 +521,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     const working = await raw<Draft>('registry/drafts', json('POST', { config: baseline.config, display_name: 'Synthetic b4 freshness' }));
     expect(working.status).toBe(200);
     sessionStorage.setItem('terra.workingDraft', working.body.draft_id);
-    window.location.hash = '#/sources/freshness';
+    window.location.hash = '#/sources/freshness/all';
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={store} /></QueryClientProvider>);
     const heading = await screen.findByRole('heading', { name: 'Aktualität', level: 1 });
     // The remembered ID is not an acknowledgement that the async reload has
@@ -569,11 +571,11 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     expect(exported.manifest.object_digests['freshness_templates:freshness.contact']).toBeTruthy();
     await user.click(within(confirmation).getAllByRole('button', { name: /Konfiguration ansehen|Schließen/ }).at(-1)!);
     const target = (await raw<Draft>('registry/drafts', json('POST', { config: activated.config, display_name: 'Synthetic b4 target' }))).body;
-    await f.go(`#/changes/drafts/${target.draft_id}`);
+    await f.go(`#/changes/drafts/${target.draft_id}/all`);
     await waitFor(() => expect(sessionStorage.getItem('terra.workingDraft')).toBe(target.draft_id));
     const initialImport = await raw('portable/preview', json('POST', { package: exported, target_draft_id: target.draft_id, target_draft_version: target.draft_version }));
     expect(initialImport.status, JSON.stringify(initialImport.body)).toBe(200);
-    await f.go('#/import-export');
+    await f.go('#/import-export/read'); // #323: reading has its own page
     const text = JSON.stringify(exported); const file = new File([text], 'synthetic-b4.json', { type: 'application/json' });
     Object.defineProperty(file, 'text', { value: async () => text });
     await user.upload(await screen.findByLabelText('Datei auswählen'), file);
@@ -586,7 +588,8 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     await screen.findByText('0 Quellen haben gegenüber der Datei eine andere wirksame Aktualitätsregel.');
     await user.click(screen.getByRole('button', { name: 'Als Entwurf einlesen' }));
     await waitFor(() => expect(window.location.hash).toBe(`#/changes/drafts/${target.draft_id}`));
-    await screen.findByText('Im Entwurf gespeichert');
+    // The import now lands on the plain draft page, which says it in its own words.
+    await screen.findByText('Dein Entwurf ist gespeichert.');
     const importedResponse = await raw<Draft>(`registry/drafts/${target.draft_id}`);
     expect(importedResponse.status).toBe(200);
     const imported = importedResponse.body;
@@ -637,7 +640,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
       if (String(input).endsWith('/portable/preview')) previews.push({ status: response.status, body: await response.clone().json() });
       return response;
     });
-    window.location.hash = '#/import-export';
+    window.location.hash = '#/import-export/read';
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={store} /></QueryClientProvider>);
     const text = JSON.stringify(exported.body);
     const file = new File([text], 'synthetic-b12-full.json', { type: 'application/json' });
@@ -649,10 +652,11 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     expect(Object.values(previews[0]!.body.editorial_changed).filter(changed => !changed)).toHaveLength(40);
     await screen.findByText('40 Objekte behalten Kategorie und Bereich');
     expect(screen.queryByText(/Vertrag: synthetic.b12.existing.1 ·/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Vertrag: synthetic.b12.shared/)).toBeVisible();
-    expect(screen.getByText(/Vorlage: synthetic.b12.shared/)).toBeVisible();
-    expect(screen.getByText(/Vertrag: synthetic.b12.new/)).toBeVisible();
-    expect(screen.getAllByLabelText('Kategorie und Bereich')).toHaveLength(2);
+    // #323: the technical identifier sits behind a fold for experts.
+    expect(screen.getByText(/Vertrag: synthetic.b12.shared/)).toBeInTheDocument();
+    expect(screen.getByText(/Vorlage: synthetic.b12.shared/)).toBeInTheDocument();
+    expect(screen.getByText(/Vertrag: synthetic.b12.new/)).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Kategorie und Bereich' })).getAllByLabelText('Was soll gelten?')).toHaveLength(2);
     const conflicts = screen.getByRole('region', { name: 'Konflikte (2)' });
     const stage = screen.getByRole('button', { name: 'Als Entwurf einlesen' });
     const recheck = screen.getByRole('button', { name: 'Erneut prüfen' });
@@ -665,7 +669,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     // Its rows remain visible while the jump link waits for that acknowledgement.
     await user.click(await screen.findByRole('link', { name: '2 Konflikte noch nicht entschieden' }));
     expect(first.scrollIntoView).toHaveBeenCalled(); expect(first).toHaveFocus();
-    for (const select of within(conflicts).getAllByLabelText('Umgang mit dem vorhandenen Objekt')) await user.selectOptions(select, 'file');
+    for (const select of within(conflicts).getAllByLabelText('Was soll gelten?')) await user.selectOptions(select, 'file');
     await clickReadyButton(user, recheck, 'Erneut prüfen');
     await waitFor(() => expect(stage).toBeEnabled());
     expect(screen.queryByRole('link', { name: /Konflikte noch nicht entschieden/ })).not.toBeInTheDocument();
@@ -694,7 +698,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     const active = (await raw<RevisionRow>('registry/active')).body;
     const working = (await raw<Draft>('registry/drafts', json('POST', { config: active.config, display_name: 'Synthetic b13 browser' }))).body;
     sessionStorage.setItem('terra.workingDraft', working.draft_id);
-    window.location.hash = `#/changes/drafts/${working.draft_id}`;
+    window.location.hash = `#/changes/drafts/${working.draft_id}/all`;
     const uiFetch = globalThis.fetch;
     const saves: string[] = [];
     vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
@@ -732,19 +736,25 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     window.location.hash = '#/contracts/list/all';
     store.start();
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={store} /></QueryClientProvider>);
-    await screen.findByRole('table', { name: 'Verträge' });
-    const contractRow = (name: string, value?: string) => waitFor(() => {
-      const row = screen.getByRole('link', { name }).closest('tr');
-      expect(row).toBeInTheDocument();
+    // #322: a row is one link with the question, the contract's name and its answer.
+    const contractRow = (id: string, name: string, value?: string) => waitFor(() => {
+      const row = screen.getAllByRole('link').find(link => link.getAttribute('href') === `#/contracts/view/${id}`)!;
+      expect(row).toHaveTextContent(name);
       if (value) expect(row).toHaveTextContent(value);
-      return row!;
-    });
-    const sleepRow = await contractRow('Schlafzustand', 'Zustand: Vor dem Schlaf');
+      return row;
+    }, { timeout: 65_000 });
+    const sleepRow = await contractRow('synthetic.b14.state', 'Schlafzustand', 'Ja, aber bald schläfst du');
     expect(sleepRow).not.toHaveTextContent(b14Episode);
-    const internal = await contractRow('Schlafablauf (intern)');
+    // The internal flow is no question of its own: it waits "Im Hintergrund" until someone looks for it.
+    expect(screen.queryByText('Schlafablauf (intern)')).not.toBeInTheDocument();
+    const search = screen.getByRole('searchbox'); await user.type(search, 'Schlafablauf');
+    const internal = await contractRow('synthetic.b14.internal', 'Schlafablauf (intern)');
     expect(internal).not.toHaveTextContent(b14Episode);
-    await user.click(within(sleepRow).getByRole('link', { name: 'Schlafzustand' }));
+    await user.clear(search);
+    await user.click(await contractRow('synthetic.b14.state', 'Schlafzustand'));
+    await user.click(await screen.findByRole('link', { name: /^Alle Einzelheiten/ }, { timeout: 65_000 }));
     await screen.findByRole('heading', { name: 'Wert jetzt' });
+    expect(screen.getByTestId('value-value')).toHaveTextContent('Vor dem Schlaf');
     // #97 P10: keep the identifier available only after opening technical details.
     expect(screen.queryByText(b14Episode)).not.toBeInTheDocument();
     expect(screen.getByTestId('value-entry_origin')).toHaveTextContent('Zu Beginn');
@@ -752,9 +762,11 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     await user.click(screen.getByText('Technische Details'));
     expect(await screen.findByTestId('value-episode_id')).toHaveTextContent(b14Episode);
     await f.go('#/contracts/list/all');
-    const wakeRow = await contractRow('Weckplan', 'Plan heute: Geplant');
-    await user.click(within(wakeRow).getByRole('link', { name: 'Weckplan' }));
+    const wakeRow = await contractRow('synthetic.b14.wake', 'Weckplan', 'um 09:00 Uhr');
+    await user.click(wakeRow);
+    await user.click(await screen.findByRole('link', { name: /^Alle Einzelheiten/ }, { timeout: 65_000 }));
     await screen.findByRole('heading', { name: 'Wert jetzt' });
+    expect(within(screen.getByRole('main')).getAllByText('Geplant')[0]).toBeVisible();
     expect(screen.getByTestId('value-decision')).toHaveTextContent('Weckregel');
     expect(screen.getByTestId('value-minimum_sleep_applied')).toHaveTextContent('Nein');
 
@@ -763,7 +775,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     const draft = (await raw<Draft>('registry/drafts', json('POST', { config: corrected }))).body;
     const exported = await raw<JsonObject>('portable/export', json('POST', { expected_active_revision: active.revision, draft_id: draft.draft_id, draft_version: draft.draft_version }));
     expect(exported.status).toBe(200);
-    await f.go('#/import-export');
+    await f.go('#/import-export/read');
     const text = JSON.stringify(exported.body);
     const file = new File([text], 'synthetic-b14-names.json', { type: 'application/json' });
     Object.defineProperty(file, 'text', { value: async () => text });
@@ -809,14 +821,15 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     });
     try {
       render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={store} /></QueryClientProvider>);
+      // #323: saving starts on the file page; the confirmation names what goes into the file.
       await f.go('#/import-export');
-      const backup = await screen.findByRole('button', { name: 'Konfiguration sichern' });
+      const backup = await screen.findByRole('button', { name: 'Sicherung prüfen' });
       expect(backup).toBeDisabled();
       releaseActive();
-      await clickReadyButton(user, backup, 'Konfiguration sichern');
-      const dialog = await screen.findByRole('dialog', { name: 'Konfiguration sichern' });
-      expect(within(dialog).getByLabelText('Was möchtest du sichern?')).toHaveValue('active');
-      await user.click(within(dialog).getByRole('button', { name: 'Datei sichern' }));
+      await waitFor(() => expect(screen.getByLabelText('Auswahl')).toHaveValue('active'));
+      await clickReadyButton(user, backup, 'Sicherung prüfen');
+      const dialog = await screen.findByRole('dialog', { name: 'Sicherung prüfen' });
+      await user.click(within(dialog).getByRole('button', { name: 'Als Datei sichern' }));
       await waitFor(() => expect(blobs).toHaveLength(1));
       const text = await blobs[0]!; const fileData = JSON.parse(text);
       expect(filenames[0]).toMatch(/^prisma-\d{4}-\d{2}-\d{2}\.json$/);
@@ -825,6 +838,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
       expect(fileData.editorial.some((row: { room: { name: string } }) => row.room.name === 'Synthetic Room')).toBe(true);
       const file = new File([text], filenames[0]!, { type: 'application/json' });
       Object.defineProperty(file, 'text', { value: async () => text });
+      await f.go('#/import-export/read');
       await user.upload(await screen.findByLabelText('Datei auswählen'), file);
       await user.click(screen.getByRole('button', { name: 'Prüfen' }));
       await screen.findByRole('heading', { name: 'Aktualität zuordnen' });

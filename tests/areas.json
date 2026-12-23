@@ -512,7 +512,6 @@
       "tests/test_completion_templates.py",
       "tests/test_ha_projection_reconnect.py",
       "tests/test_ha_request_ids.py",
-      "tests/test_herd_assets.py",
       "tests/test_image_distribution.py",
       "tests/test_load_projection.py",
       "tests/test_phase1a.py",

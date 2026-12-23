@@ -42,7 +42,6 @@ def verify(run, jobs, proof, tree, tested_tree):
     assert proof["tree"] == tested_tree == tree, "Tested source differs from selected main"
     required = {
         "scope",
-        "herd-assets",
         "platform",
         "frontend",
         "workbench-e2e",

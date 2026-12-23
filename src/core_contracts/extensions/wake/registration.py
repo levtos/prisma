@@ -7,7 +7,7 @@ from uuid import uuid4
 from core_contracts import declarative_models as dm
 from core_contracts import slots
 from core_contracts.extensions.wake import phases as phases
-from core_contracts.extensions.wake.day import check_day, evaluate_day
+from core_contracts.extensions.wake.day import check_day, day_preview, evaluate_day
 from core_contracts.extensions.wake.legacy import WakeSettings as LegacySettings
 from core_contracts.extensions.wake.operator import build_plan, local_start, manual_target
 from core_contracts.extensions.wake.settings import PhaseWakeSettings, WakeSettings
@@ -164,6 +164,11 @@ def manual(normalized: Any, end: datetime | None, now: datetime) -> tuple[Any, d
     return normalized, end
 
 
+def calendar_day(runtime: Any, state: Any, config: Any, query: Any) -> dict[str, Any]:
+    return day_preview(runtime, state, config, date.fromisoformat(query.get("date", "")))
+
+
+slots.VIEWS["sources/calendar-day"] = calendar_day
 slots.CONFIGURATION["sleep_upgrade"] = upgrade
 slots.RULES[dm.SleepParameterRule] = slots.Rule(
     check=check_day,

@@ -15,7 +15,11 @@ export function flow(user: UserEvent) {
     await waitFor(() => expect(window.location.hash).toBe(target));
   };
 
+  // #323: these flows drive the full editor, which now sits behind „Alle Einstellungen“ (/changes/…/all).
   const createDraft = async (name: string, origin: 'Leere Konfiguration' | 'Einlesen (JSON)', json?: string) => {
+    await go('#/changes/all/drafts');
+    // The new overview has a button of the same name; wait until the full page has taken its place.
+    await screen.findByText('Hier kannst du Änderungen sammeln und deine Entwürfe weiterführen.');
     await user.click((await screen.findAllByRole('button', { name: /Neuer Entwurf|Ersten Entwurf anlegen/ }))[0]!);
     const dialog = await screen.findByRole('dialog', { name: "Neuer Entwurf" });
     await steps.type(within(dialog).getByLabelText("Name (freiwillig)"), name);
@@ -53,7 +57,8 @@ export function flow(user: UserEvent) {
     const dependency = await screen.findByRole('dialog');
     await steps.type(within(dependency).getByLabelText('Kennung der Verbindung'), 'dep.test');
     await saveEditor(dependency);
-    await go('#/sources/devices');
+    // Every source setting lives on the full view; /sources/devices is the everyday overview (#323).
+    await go('#/sources/technical');
     for (const [id, key] of [['source.a', 'physical.a'], ['source.b', 'physical.b']] as const) {
       await user.click(await screen.findByRole('button', { name: "Quelle hinzufügen" }));
       await user.click(await screen.findByRole('button', { name: "Ohne Gerät anlegen" }));
@@ -87,7 +92,8 @@ export function flow(user: UserEvent) {
       ['test.flow', steps.buildFlow],
     ];
     for (const [index, [typeId, build]] of defs.entries()) {
-      await go('#/definitions');
+      // #323: /definitions opens the plain template page; the list with all functions is /templates/all.
+      await go('#/templates/all');
       await user.click(await screen.findByRole('button', { name: /Neue Vorlage/ }));
       const dialog = await screen.findByRole('dialog', { name: "Neue Vorlage" });
       await user.click(within(dialog).getByRole('button', { name: 'Erweitert' }));
@@ -112,8 +118,8 @@ export function flow(user: UserEvent) {
     ];
     for (const [id, type, refs] of contracts) {
       await go('#/contracts');
-      await user.click(await screen.findByRole('button', { name: /Neuer Vertrag/ }));
-      await user.click(await screen.findByRole('button', { name: 'Ohne Gerät anlegen' }));
+      await user.click((await screen.findAllByRole('link', { name: 'Neuer Vertrag' }))[0]!);
+      await user.click(await screen.findByRole('button', { name: /^Alles selbst einstellen/ }));
       const dialog = await screen.findByRole('dialog', { name: "Neuer Vertrag" });
       await steps.type(within(dialog).getByLabelText("Vertragskennung"), id);
       await user.selectOptions(within(dialog).getByLabelText("Vorlage und Version"), type);
@@ -132,7 +138,7 @@ export function flow(user: UserEvent) {
   /** Activation through the real dialog, after the debounced server validation has accepted the draft. */
   const activateOpenDraft = async (draftId: string) => {
     await screen.findByText('Im Entwurf gespeichert', {}, { timeout: 65_000 });
-    await go(`#/changes/drafts/${draftId}`);
+    await go(`#/changes/drafts/${draftId}/all`);
     await screen.findByText('Hier kannst du deinen Entwurf prüfen und die Änderungen übernehmen.');
     await waitFor(() => {
       const control = screen.queryByRole('button', { name: 'Übernehmen' }) ?? screen.getByRole('button', { name: 'Änderungen prüfen' });

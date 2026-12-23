@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { t } from '@/i18n';
+import { hasTranslation, t } from '@/i18n';
+import { Actions, BackLink, ButtonLink, Card, PageHead, Stack, TextButton } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { Field, FileInput, Input, Select } from '@/components/ui/form';
-import { Dialog } from '@/components/ui/dialog';
-import { Notice, PageHeader, Panel, PanelHeader } from '@/components/ui/layout';
-import { downloadText } from '@/features/authoring/importExport';
+import { Notice } from '@/components/ui/layout';
 import { useWorkingDocument } from '@/features/authoring/WorkingDocument';
-import { api, apiText, describeError } from '@/lib/api';
+import { api, describeError } from '@/lib/api';
 import { uuid } from '@/lib/uuid';
-import { useActiveExport, useActiveRevision, useInfo } from '@/lib/queries';
+import { useActiveExport, useActiveRevision, useCapabilities, useInfo } from '@/lib/queries';
 import { BatchSaveDialog, type BatchEdit } from '@/features/authoring/BatchSaveDialog';
+import { typeCatalog } from '@/features/authoring/catalog';
 import { ElapsedTime } from '@/components/ElapsedTime';
 import type { Draft } from '@/lib/types';
 import type { Registry } from '@/lib/types';
@@ -21,19 +21,33 @@ import { isObject } from '@/lib/json';
 import { currentDraft } from './authoring';
 import { importFreshnessSources } from '@/features/sources/freshness';
 import { TitleImport } from './TitleImport';
+import { objectDifference } from '@/features/changes/words';
+import { useEditorial } from '@/features/editorial/Editorial';
+import { categoryKeys, type Category, type ObjectRef } from '@/features/editorial/model';
+import { contractTitle } from '@/features/contracts/presentation';
 
 interface Preview { catalog_migrations?: { catalog_id: string; entries: number; before: Record<string, number>; after: Record<string, number> }[]; configuration_issues?: { message: string }[]; can_correct_origins?: boolean; config: Registry; display_name_changes?: { id: string; before: string; after: string }[]; freshness_changed_sources?: string[]; catalog_entries?: number; editorial_entries?: number; preview_id?: string; plan_digest: string; added: number; reused: number; conflicts: string[]; unresolved: string[]; editorial_versions: Record<string, number>; editorial_changed: Record<string, boolean>; package: { config: Registry; editorial: { object: { kind: string; id: string }; category: string; room: { name: string } }[] } }
 type Resolution = 'keep' | 'file' | { new_id: string };
 
+const categoryName = (value: string) => value in categoryKeys ? t(`alpha9.category.${categoryKeys[value as Category]}`) : value;
+const placeText = (row: { category: string; room: { name: string } }) =>
+  t('ux.changes.read.place', { room: row.room.name || t('ux.changes.read.noRoom'), group: categoryName(row.category) });
+const kindName = (key: string) => {
+  const name = `ux.changes.read.kind.${key.slice(0, key.indexOf(':'))}`;
+  return t(hasTranslation(name) ? name : 'ux.changes.read.kind.other');
+};
+
+/** Reading a file: look at what differs, decide per thing, and only then keep it. */
 export default function ImportExportPage() {
   const active = useActiveRevision(); const exported = useActiveExport(); const doc = useWorkingDocument(); const cache = useQueryClient(); const navigate = useNavigate();
   const rows = useInfo().data?.object_storage === true;
+  const caps = useCapabilities(); const editorial = useEditorial();
   const [batch, setBatch] = useState<{ edit: BatchEdit; revision: number } | null>(null);
   const [started, setStarted] = useState(Date.now);
   const [fileText, setFileText] = useState(''); const [filename, setFilename] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null); const [resolutions, setResolutions] = useState<Record<string, Resolution>>({});
   const [editorialChoices, setEditorialChoices] = useState<Record<string, string>>({}); const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false); const [backingUp, setBackingUp] = useState(false); const [scope, setScope] = useState('active');
+  const [busy, setBusy] = useState(false);
   const [intoDraft, setIntoDraft] = useState(false);
   const [requestId, setRequestId] = useState(''); const [stale, setStale] = useState(false);
   const [freshnessChoices, setFreshnessChoices] = useState<FreshnessChoices>({});
@@ -72,7 +86,8 @@ export default function ImportExportPage() {
     return () => window.clearTimeout(timer);
   }, [check, previewOutdated, targetUnavailable, !!preview]);
   useEffect(() => () => { requestSequence.current++; }, []);
-  const assignmentSources = preview ? importFreshnessSources(preview.package.config, draftTarget ? doc.draft?.config ?? {} : exported.data ?? {}) : [];
+  const current = draftTarget ? doc.draft?.config ?? {} : exported.data ?? {};
+  const assignmentSources = preview ? importFreshnessSources(preview.package.config, current) : [];
   const unchangedCount = preview ? asArray(preview.package.config.sources).filter(isObject).filter(source => source.origin !== 'manual').length - assignmentSources.length : 0;
   const editorialRows = preview?.package.editorial.filter(row => preview.editorial_changed[`${row.object.kind}:${row.object.id}`]) ?? [];
   const unchangedEditorial = preview ? preview.package.editorial.length - editorialRows.length : 0;
@@ -86,61 +101,106 @@ export default function ImportExportPage() {
     const draft = await api<Draft>('portable/stage', { method: 'POST', interactive: true, body: { ...(preview.preview_id ? { preview_id: preview.preview_id } : { ...body(), remove_unsupported_origins: removeUnsupportedOrigins, plan_digest: preview.plan_digest }), request_id: requestId } });
     await cache.invalidateQueries({ queryKey: ['registry', 'drafts'] }); if (draft.draft_id === doc.draft?.draft_id) doc.open(draft, { reload: true }); else doc.requestOpen(draft); navigate(`/changes/drafts/${encodeURIComponent(draft.draft_id)}`);
   } catch (failure) { setError(describeError(failure)); } finally { setBusy(false); } };
-  const backup = async () => { setBusy(true); setError(''); try {
-    const data = await apiText('portable/export', { method: 'POST', body: { expected_active_revision: active.data?.revision ?? 0,
-      ...(scope === 'draft' && doc.draft ? { draft_id: doc.draft.draft_id, draft_version: doc.draft.draft_version } : {}) } });
-    downloadText(`prisma-${new Date().toISOString().slice(0, 10)}.json`, data); setBackingUp(false);
-  } catch (failure) { setError(describeError(failure)); } finally { setBusy(false); } };
+  const types = preview ? typeCatalog(caps.data, preview.package.config) : [];
+  const fileName = (object: ObjectRef) => {
+    const list = object.kind === 'contract' ? 'contracts' : 'definitions';
+    const found = asArray(preview?.package.config[list]).filter(isObject).find(row => row[object.kind === 'contract' ? 'contract_id' : 'type_id'] === object.id);
+    return object.kind === 'contract' ? contractTitle(found, t('ux.changes.contract')) : String(found?.display_name || t('ux.changes.read.kind.definitions'));
+  };
+  const differing = preview ? preview.conflicts.length + editorialRows.filter(row => preview.editorial_versions[`${row.object.kind}:${row.object.id}`]).length : 0;
+  const reset = () => { requestSequence.current++; setChecking(false); setStale(false); setRequestId(''); setPreview(null); setError(''); setResolutions({}); setEditorialChoices({}); setFreshnessChoices({}); setRemoveUnsupportedOrigins(false); setIntoDraft(false); };
+  // Where a single contract goes; needed before and after the first look at the file.
+  const target = <>
+    {rows && isContract && doc.draft && <Field label={t('b40.import.target')}>{props => <Select {...props} value={intoDraft ? 'draft' : 'active'} disabled={busy || checking} onChange={event => {
+      setIntoDraft(event.target.value === 'draft'); setPreview(null); setCheckedKey(''); setStale(false); setError('');
+    }}><option value="active">{t('b40.import.active')}</option><option value="draft">{t('b40.import.draft')}</option></Select>}</Field>}
+    {!rows && isContract && <Notice tone="info">{doc.draft ? t('alpha10.transfer.target', { name: doc.displayName || doc.draft.draft_id }) : t('alpha10.transfer.targetRequired')}{!doc.draft && <Button onClick={() => void doc.ensureDraft().catch(failure => setError(describeError(failure)))}>{t('alpha10.transfer.createTarget')}</Button>}{doc.dirty && <p>{t('alpha10.transfer.targetSave')}</p>}</Notice>}
+  </>;
   return <>
-    <PageHeader title={t('alpha10.transfer.title')} description={t('alpha10.transfer.description')} actions={<Button variant="primary" disabled={!active.data && !doc.draft} onClick={() => { setScope(active.data ? 'active' : 'draft'); setBackingUp(true); }}>{t('alpha9.actions.backup')}</Button>} />
-    <Notice tone="info">{t('alpha10.transfer.history')}</Notice>
-    <div className="mt-4"><TitleImport /></div>
-    <Panel className="mt-5"><PanelHeader title={t('alpha10.transfer.read')} /><div className="space-y-4 p-5">
-      <Field label={t('alpha7.import.file')}>{p => <FileInput {...p} accept="application/json,.json" disabled={busy} onChange={async e => { const file = e.target.files?.[0]; if (!file) return; requestSequence.current++; setChecking(false); setStale(false); setRequestId(''); setPreview(null); setError(''); setResolutions({}); setEditorialChoices({}); setFreshnessChoices({}); setRemoveUnsupportedOrigins(false); setIntoDraft(false); setFilename(file.name); if (file.size > 50 * 1024 * 1024) { setError(t('alpha10.transfer.tooLarge')); setFileText(''); return; } setFileText(await file.text()); }} />}</Field>
-      <p className="text-sm text-muted">{filename || t('alpha10.transfer.choose')}</p>
-      {rows && isContract && doc.draft && <Field label={t('b40.import.target')}>{props => <Select {...props} value={intoDraft ? 'draft' : 'active'} disabled={busy || checking} onChange={event => {
-        setIntoDraft(event.target.value === 'draft'); setPreview(null); setCheckedKey(''); setStale(false); setError('');
-      }}><option value="active">{t('b40.import.active')}</option><option value="draft">{t('b40.import.draft')}</option></Select>}</Field>}
-      <Button disabled={!fileText || busy || checking || targetUnavailable} onClick={() => void check()}>{t('alpha10.transfer.preview')}</Button>
-      {checking && <ElapsedTime since={started} />}
-      {!rows && isContract && <Notice tone="info">{doc.draft ? t('alpha10.transfer.target', { name: doc.displayName || doc.draft.draft_id }) : t('alpha10.transfer.targetRequired')}{!doc.draft && <Button onClick={() => void doc.ensureDraft().catch(failure => setError(describeError(failure)))}>{t('alpha10.transfer.createTarget')}</Button>}{doc.dirty && <p>{t('alpha10.transfer.targetSave')}</p>}</Notice>}
-      {!preview && error && <Notice tone="bad">{error}</Notice>}
-      {preview && <section className="space-y-4" aria-live="polite">
-          {!!preview.configuration_issues?.length && <Notice tone="warn"><p>{t('b20.export.compatibility')}</p><ul>{preview.configuration_issues.map((issue, index) => <li key={index}>{issue.message}</li>)}</ul>{preview.can_correct_origins && <label><input type="checkbox" checked={removeUnsupportedOrigins} onChange={e => { setRemoveUnsupportedOrigins(e.target.checked); setStale(true); }} /> {t('b20.export.correct')}</label>}</Notice>}
-        {preview.conflicts.length > 0 && <section aria-label={t('b12.conflicts', { count: preview.conflicts.length })} className="space-y-2">
-          <h2>{t('b12.conflicts', { count: preview.conflicts.length })}</h2>
-          {!isContract && <Button disabled={busy || checking || targetUnavailable} onClick={() => { setResolutions(previous => ({ ...previous, ...Object.fromEntries(preview.conflicts.map(key => [key, 'file' as const])) })); setError(''); setStale(true); }}>{t('b17.allConflictsFile')}</Button>}
-          {preview.conflicts.map((key, index) => <div key={key} id={`import-conflict-${index}`} tabIndex={-1} className="scroll-mt-4 rounded-lg border border-line p-3"><p className="break-all text-sm">{key}</p><Field label={t('alpha10.transfer.collision')}>{p => <Select {...p} value={resolutions[key] === 'keep' ? 'keep' : resolutions[key] === 'file' ? 'file' : typeof resolutions[key] === 'object' ? 'new' : ''} onChange={e => { setResolutions(previous => { const next = { ...previous }; if (!e.target.value) delete next[key]; else next[key] = e.target.value === 'keep' ? 'keep' : e.target.value === 'file' ? 'file' : { new_id: '' }; return next; }); setError(''); setStale(true); }}><option value="">{t('alpha10.transfer.decide')}</option><option value="keep">{t('alpha10.transfer.keep')}</option>{!isContract && <option value="file">{t('b12.useFile')}</option>}{!key.startsWith('catalog-entry:') && <option value="new">{t('alpha10.transfer.new')}</option>}</Select>}</Field>{typeof resolutions[key] === 'object' && <Field label={t('alpha10.transfer.newId')}>{p => <Input {...p} value={(resolutions[key] as { new_id: string }).new_id} onChange={e => { setResolutions(previous => ({ ...previous, [key]: { new_id: e.target.value } })); setError(''); setStale(true); }} />}</Field>}</div>)}
+    <BackLink to="/import-export">{t('ux.changes.tab.files')}</BackLink>
+    <PageHead title={t('ux.changes.files.read')} sub={!preview ? t('ux.changes.read.intro') : t(differing === 0 ? 'ux.changes.read.same' : differing === 1 ? 'ux.changes.read.differsOne' : 'ux.changes.read.differs', { count: differing })} />
+    <Stack>
+      {!preview && <Card>
+        <Field label={t('alpha7.import.file')}>{p => <FileInput {...p} accept="application/json,.json" disabled={busy} onChange={async e => { const file = e.target.files?.[0]; if (!file) return; reset(); setFilename(file.name); if (file.size > 50 * 1024 * 1024) { setError(t('alpha10.transfer.tooLarge')); setFileText(''); return; } setFileText(await file.text()); }} />}</Field>
+        <p className="ux-small">{filename || t('ux.changes.read.choose')}</p>
+        {target}
+        <Actions>
+          <ButtonLink to="/import-export">{t('common.cancel')}</ButtonLink>
+          <Button variant="primary" disabled={!fileText || busy || checking || targetUnavailable} onClick={() => void check()}>{t('alpha10.transfer.preview')}</Button>
+        </Actions>
+        {checking && <ElapsedTime since={started} />}
+        {error && <Notice tone="bad">{error}</Notice>}
+      </Card>}
+      {preview && <section className="ux-stack" aria-live="polite">
+        {!!preview.configuration_issues?.length && <Notice tone="warn"><p>{t('b20.export.compatibility')}</p><ul>{preview.configuration_issues.map((issue, index) => <li key={index}>{issue.message}</li>)}</ul>{preview.can_correct_origins && <label><input type="checkbox" checked={removeUnsupportedOrigins} onChange={e => { setRemoveUnsupportedOrigins(e.target.checked); setStale(true); }} /> {t('b20.export.correct')}</label>}</Notice>}
+        {preview.conflicts.length > 0 && <section aria-label={t('b12.conflicts', { count: preview.conflicts.length })} className="ux-stack">
+          {!isContract && preview.conflicts.length > 1 && <div><Button disabled={busy || checking || targetUnavailable} onClick={() => { setResolutions(previous => ({ ...previous, ...Object.fromEntries(preview.conflicts.map(key => [key, 'file' as const])) })); setError(''); setStale(true); }}>{t('b17.allConflictsFile')}</Button></div>}
+          {preview.conflicts.map((key, index) => {
+            const known = objectDifference(key, current, preview.package.config, types);
+            const resolution = resolutions[key];
+            return <Card key={key} id={`import-conflict-${index}`} tabIndex={-1} className="scroll-mt-4">
+              <h2 className="ux-big">{known.name || kindName(key)}</h2>
+              <p>{known.text ? t('ux.changes.read.inFile', { text: known.text }) : t('ux.changes.read.otherInFile')}</p>
+              <Field label={t('ux.changes.read.which')}>{p => <Select {...p} value={resolution === 'keep' ? 'keep' : resolution === 'file' ? 'file' : typeof resolution === 'object' ? 'new' : ''} onChange={e => { setResolutions(previous => { const next = { ...previous }; if (!e.target.value) delete next[key]; else next[key] = e.target.value === 'keep' ? 'keep' : e.target.value === 'file' ? 'file' : { new_id: '' }; return next; }); setError(''); setStale(true); }}>
+                <option value="">{t('ux.changes.read.decide')}</option>
+                <option value="keep">{t('ux.changes.read.keep')}</option>
+                {!isContract && <option value="file">{t('ux.changes.read.take')}</option>}
+                {!key.startsWith('catalog-entry:') && <option value="new">{t('ux.changes.read.copy')}</option>}
+              </Select>}</Field>
+              {typeof resolution === 'object' && <Field label={t('alpha10.transfer.newId')}>{p => <Input {...p} value={resolution.new_id} onChange={e => { setResolutions(previous => ({ ...previous, [key]: { new_id: e.target.value } })); setError(''); setStale(true); }} />}</Field>}
+              <details className="ux-small"><summary>{t('ux.changes.read.technical')}</summary><p className="break-all">{key}</p></details>
+            </Card>;
+          })}
         </section>}
-        <h2>{t('b4.assignImport')}</h2>
-        {unchangedCount > 0 && <p>{t('b10.unchangedSources', { count: unchangedCount })}</p>}
-        {assignmentSources.length > 0 && <><p>{t('b10.optionalKind')}</p><FreshnessAssignment config={preview.package.config} target={preview.config} sourceIds={assignmentSources.map(source => String(source.source_id))} choices={freshnessChoices} onChange={next => { setFreshnessChoices(next); setError(''); setStale(true); }} /></>}
-        {!previewOutdated && preview.freshness_changed_sources && <p>{t(preview.freshness_changed_sources.length === 1 ? 'b4.fileChangeOne' : 'b4.fileChanges', { count: preview.freshness_changed_sources.length })}</p>}
-        <p>{t('alpha10.transfer.counts', { added: preview.added, reused: preview.reused, conflicts: preview.conflicts.length })}</p>
-        <p>{t('alpha10.transfer.contents', { n: preview.catalog_entries ?? 0, metadata: preview.editorial_entries ?? 0 })}</p>
-        {!!preview.catalog_migrations?.length && <Notice tone="warn"><h2>{t('b22.interface.migration')}</h2><p>{t('b22.interface.preserve')}</p><ul>{preview.catalog_migrations.map((row, index) => <li key={row.catalog_id}>{t('b22.interface.catalogCount', { n: index + 1, count: row.entries })}</li>)}</ul></Notice>}
-        {!!preview.display_name_changes?.length && <section aria-label={t('b14.import.names')}><h2>{t('b14.import.names')}</h2><ul>{preview.display_name_changes.map(change => <li key={change.id}>{t('b14.import.rename', { before: change.before || change.id, after: change.after || change.id })}</li>)}</ul></section>}
-        <Notice tone="warn">{t('alpha10.transfer.addresses')}</Notice>
-        <h2>{t('alpha10.transfer.metadata')}</h2>
-        {unchangedEditorial > 0 && <p>{t('b12.unchangedEditorial', { count: unchangedEditorial })}</p>}
-        {editorialRows.some(row => preview.editorial_versions[`${row.object.kind}:${row.object.id}`]) && <Button disabled={busy || checking || targetUnavailable} onClick={() => { setEditorialChoices(previous => ({ ...previous, ...Object.fromEntries(editorialRows.filter(row => preview.editorial_versions[`${row.object.kind}:${row.object.id}`]).map(row => [`${row.object.kind}:${row.object.id}`, 'file'])) })); setError(''); setStale(true); }}>{t('b17.allEditorialFile')}</Button>}
-        {editorialRows.map(row => { const key = `${row.object.kind}:${row.object.id}`; return <div key={key} className="rounded-lg border border-line p-3"><p>{t(row.object.kind === 'contract' ? 'b12.contract' : 'b12.template', { id: row.object.id })} · {row.category} · {row.room.name}</p>{preview.editorial_versions[key] ? <Field label={t('alpha10.transfer.metadata')}>{p => <Select {...p} value={editorialChoices[key] ?? 'keep'} onChange={e => { setEditorialChoices(previous => ({ ...previous, [key]: e.target.value })); setError(''); setStale(true); }}><option value="keep">{t('alpha10.transfer.keepMetadata')}</option><option value="file">{t('alpha10.transfer.fileMetadata')}</option></Select>}</Field> : <p>{t('alpha10.transfer.newMetadata')}</p>}</div>; })}
-        {(preview.package as { legacy?: boolean }).legacy && <Notice tone="info">{t('alpha10.transfer.legacy')}</Notice>}<p className="text-sm text-muted">{t(rows && !draftTarget ? 'b38.batch.description' : 'alpha10.transfer.draftHelp')}</p>
-        <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-line bg-panel p-3">
-          <Button disabled={busy || checking || targetUnavailable} onClick={() => void check()}>{t(checking ? 'b12.checking' : 'b12.recheck')}</Button>
-          {(!rows || draftTarget) && <Button aria-describedby="import-stage-reason" disabled={busy || checking || previewOutdated || !!error || targetUnavailable || preview.unresolved.length > 0} onClick={() => void save()}>{t(rows ? 'b39.preview.save' : 'alpha10.transfer.stage')}</Button>}
-          <div id="import-stage-reason" className="text-sm">
-            {error ? <Notice tone="bad">{error}<p>{t('b10.previewFailed')}</p></Notice> : blockedReason ? <p role="status">{blockedReason}</p> : preview.unresolved.length > 0 && <a className="underline" href={`#import-conflict-${firstConflictIndex}`} onClick={event => { event.preventDefault(); const first = document.getElementById(`import-conflict-${firstConflictIndex}`); first?.scrollIntoView({ block: 'center' }); first?.focus(); }}>{t('b12.unresolved', { count: preview.unresolved.length })}</a>}
+        {editorialRows.length > 0 && <section aria-label={t('alpha10.transfer.metadata')} className="ux-stack">
+          {editorialRows.some(row => preview.editorial_versions[`${row.object.kind}:${row.object.id}`]) && editorialRows.length > 1 && <div><Button disabled={busy || checking || targetUnavailable} onClick={() => { setEditorialChoices(previous => ({ ...previous, ...Object.fromEntries(editorialRows.filter(row => preview.editorial_versions[`${row.object.kind}:${row.object.id}`]).map(row => [`${row.object.kind}:${row.object.id}`, 'file'])) })); setError(''); setStale(true); }}>{t('b17.allEditorialFile')}</Button></div>}
+          {editorialRows.map(row => {
+            const key = `${row.object.kind}:${row.object.id}`;
+            const object = row.object as ObjectRef; const before = editorial.item(object);
+            return <Card key={key}>
+              <h2 className="ux-big">{fileName(object)}</h2>
+              <p>{t('ux.changes.read.inFile', { text: placeText(row) })}</p>
+              {!!preview.editorial_versions[key] && <p className="ux-small">{t('ux.changes.read.until', { text: placeText(before) })}</p>}
+              {preview.editorial_versions[key] ? <Field label={t('ux.changes.read.which')}>{p => <Select {...p} value={editorialChoices[key] ?? 'keep'} onChange={e => { setEditorialChoices(previous => ({ ...previous, [key]: e.target.value })); setError(''); setStale(true); }}><option value="keep">{t('ux.changes.read.keep')}</option><option value="file">{t('ux.changes.read.take')}</option></Select>}</Field> : <p className="ux-small">{t('alpha10.transfer.newMetadata')}</p>}
+              <details className="ux-small"><summary>{t('ux.changes.read.technical')}</summary><p>{t(row.object.kind === 'contract' ? 'b12.contract' : 'b12.template', { id: row.object.id })}</p></details>
+            </Card>;
+          })}
+        </section>}
+        <Card>
+          {(assignmentSources.length > 0 || unchangedCount > 0) && <h2 className="ux-h2">{t('b4.assignImport')}</h2>}
+          {assignmentSources.length > 0 && <><p>{t('b10.optionalKind')}</p><FreshnessAssignment config={preview.package.config} target={preview.config} sourceIds={assignmentSources.map(source => String(source.source_id))} choices={freshnessChoices} onChange={next => { setFreshnessChoices(next); setError(''); setStale(true); }} /></>}
+          {unchangedCount > 0 && <p>{t('b10.unchangedSources', { count: unchangedCount })}</p>}
+          {!previewOutdated && preview.freshness_changed_sources && <p>{t(preview.freshness_changed_sources.length === 1 ? 'b4.fileChangeOne' : 'b4.fileChanges', { count: preview.freshness_changed_sources.length })}</p>}
+          {unchangedEditorial > 0 && <p>{t('b12.unchangedEditorial', { count: unchangedEditorial })}</p>}
+          {!!preview.catalog_migrations?.length && <Notice tone="warn"><h2>{t('b22.interface.migration')}</h2><p>{t('b22.interface.preserve')}</p><ul>{preview.catalog_migrations.map((row, index) => <li key={row.catalog_id}>{t('b22.interface.catalogCount', { n: index + 1, count: row.entries })}</li>)}</ul></Notice>}
+          {!!preview.display_name_changes?.length && <section aria-label={t('b14.import.names')}><h2 className="ux-h2">{t('b14.import.names')}</h2><ul>{preview.display_name_changes.map(change => <li key={change.id}>{t('b14.import.rename', { before: change.before || change.id, after: change.after || change.id })}</li>)}</ul></section>}
+          {(preview.package as { legacy?: boolean }).legacy && <Notice tone="info">{t('alpha10.transfer.legacy')}</Notice>}
+          {target}
+          {checking && <ElapsedTime since={started} />}
+          <div className="ux-actions sticky bottom-0 z-10 bg-panel py-2">
+            <ButtonLink to="/import-export">{t('common.cancel')}</ButtonLink>
+            <Button variant={rows && !draftTarget ? 'primary' : 'secondary'} disabled={busy || checking || targetUnavailable} onClick={() => void check()}>{t(checking ? 'b12.checking' : rows && !draftTarget ? 'ux.changes.read.check' : 'b12.recheck')}</Button>
+            {(!rows || draftTarget) && <Button variant="primary" aria-describedby="import-stage-reason" disabled={busy || checking || previewOutdated || !!error || targetUnavailable || preview.unresolved.length > 0} onClick={() => void save()}>{t(rows ? 'b39.preview.save' : 'alpha10.transfer.stage')}</Button>}
+            <div id="import-stage-reason" className="text-sm">
+              {error ? <Notice tone="bad">{error}<p>{t('b10.previewFailed')}</p></Notice> : blockedReason ? <p role="status">{blockedReason}</p> : preview.unresolved.length > 0 && <a className="underline" href={`#import-conflict-${firstConflictIndex}`} onClick={event => { event.preventDefault(); const first = document.getElementById(`import-conflict-${firstConflictIndex}`); first?.scrollIntoView({ block: 'center' }); first?.focus(); }}>{t('b12.unresolved', { count: preview.unresolved.length })}</a>}
+            </div>
           </div>
-        </div>
+          <details className="ux-small"><summary>{t('ux.changes.read.more')}</summary>
+            <p>{t('alpha10.transfer.counts', { added: preview.added, reused: preview.reused, conflicts: preview.conflicts.length })}</p>
+            <p>{t('alpha10.transfer.contents', { n: preview.catalog_entries ?? 0, metadata: preview.editorial_entries ?? 0 })}</p>
+            <p>{t('alpha10.transfer.addresses')}</p>
+            <p>{t(rows && !draftTarget ? 'b38.batch.description' : 'alpha10.transfer.draftHelp')}</p>
+          </details>
+        </Card>
+        <div><TextButton onClick={() => { reset(); setFileText(''); setFilename(''); }}>{t('ux.changes.read.other')}</TextButton></div>
       </section>}
-    </div></Panel>
+      {!preview && <Card>
+        <p>{t('ux.changes.read.titlesOnly')}</p>
+        <div><TitleImport /></div>
+      </Card>}
+    </Stack>
     {batch && <BatchSaveDialog edit={batch.edit} revision={batch.revision} onClose={() => setBatch(null)} onSaved={() => {
       setBatch(null); setPreview(null); setFileText(''); setFilename('');
     }} />}
-    <Dialog open={backingUp} onOpenChange={setBackingUp} title={t('alpha9.actions.backup')} footer={<Button variant="primary" disabled={busy || (scope === 'draft' && !!doc.dirty)} onClick={() => void backup()}>{t('alpha9.export.saveFile')}</Button>}>
-      <Field label={t('alpha9.export.scope')}>{p => <Select {...p} value={scope} onChange={e => setScope(e.target.value)}><option value="active" disabled={!active.data}>{t('alpha7.export.active')}</option><option value="draft" disabled={!doc.draft}>{t('alpha7.export.draft')}</option></Select>}</Field>
-      <p className="mt-3 text-sm">{t('alpha10.transfer.savedOnly')}</p><p className="mt-3 text-sm">{t('alpha10.transfer.history')}</p>
-    </Dialog>
   </>;
 }

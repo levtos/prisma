@@ -3,6 +3,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Workbench } from '@/Workbench';
+import { fitting } from '@/lib/fitting';
 import { locate } from '@/lib/navigation';
 import { installFakeApi } from '../../test/fakeApi';
 import { idleLive } from '../../test/harness';
@@ -23,6 +24,8 @@ describe('locate', () => {
     ['/day-phase/year', 'day-phase', 'year'],
     ['/changes/versions', 'changes', 'versions'],
     ['/settings/appearance', 'settings', 'appearance'],
+    ['/settings', 'settings', 'home'],
+    ['/settings/people', 'settings', 'home'],
     ['/unknown/path', 'overview', undefined],
   ])('puts %s into module %s, section %s', (path, module, section) => {
     const place = locate(path);
@@ -43,23 +46,34 @@ describe('below 901 px', () => {
     const user = userEvent.setup();
     app('#/contracts/list/all');
     const opener = await screen.findByRole('button', { name: 'Menü' });
-    expect(screen.queryByRole('navigation', { name: 'Hauptnavigation' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Module und System' })).not.toBeInTheDocument();
     await user.click(opener);
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getAllByRole('link')).toHaveLength(7);
-    expect(within(dialog).getByRole('link', { name: 'Verträge' })).toHaveAttribute('aria-current', 'page');
+    expect(within(dialog).getAllByRole('link').map(link => link.textContent)).toEqual(['Prisma', 'Kaleido']);
+    expect(within(dialog).getByRole('link', { name: 'Prisma' })).toHaveAttribute('aria-current', 'true');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(opener).toHaveFocus();
   });
-  it('closes the menu after choosing a module and shows that module', async () => {
+  it('closes the menu after choosing the system access', async () => {
     width(600);
     const user = userEvent.setup();
     app('#/contracts/list/all');
     await user.click(await screen.findByRole('button', { name: 'Menü' }));
-    await user.click(within(await screen.findByRole('dialog')).getByRole('link', { name: 'Tagesphase' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('link', { name: 'Kaleido' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(window.location.hash).toBe('#/day-phase');
+    expect(window.location.hash).toBe('#/settings/appearance');
+  });
+});
+
+describe('the seven areas', () => {
+  const narrow = { widths: { overview: 80, contracts: 60, 'day-phase': 80, sources: 50, mailbox: 60, changes: 90, settings: 100, more: 60 }, gap: 12 };
+  const order = (active: string) => [active, ...['overview', 'contracts', 'day-phase', 'sources', 'mailbox', 'changes', 'settings'].filter(id => id !== active)];
+  it('keeps the active area visible in every width and shows all of them when they fit', () => {
+    expect([...fitting(narrow.widths, order('overview'), 340, 60, 12)]).toEqual(['overview', 'contracts', 'day-phase']);
+    expect(fitting(narrow.widths, order('settings'), 340, 60, 12).has('settings')).toBe(true);
+    expect([...fitting(narrow.widths, order('changes'), 40, 60, 12)]).toEqual(['changes']);
+    expect(fitting(narrow.widths, order('overview'), 900, 60, 12).size).toBe(7);
   });
 });
 
@@ -73,20 +87,28 @@ describe('section tabs', () => {
     Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, value: 300 });
     Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, value: 100 });
     const user = userEvent.setup();
-    app('#/settings/appearance');
+    // #323: the settings lead to each other from their start page; the tab row lives on for the technical source pages.
+    app('#/sources/bindings');
     const tabs = await screen.findByRole('navigation', { name: 'Bereiche' });
-    expect(within(tabs).getByRole('link', { name: 'Darstellung' })).toHaveAttribute('aria-current', 'page');
+    expect(within(tabs).getByRole('link', { name: 'Verknüpfungen' })).toHaveAttribute('aria-current', 'page');
     const more = within(tabs).getByRole('button', { name: /Mehr/ });
     await user.click(more);
     const menu = await screen.findByRole('menu');
-    expect(within(menu).getByRole('menuitem', { name: 'Expertenbereich' })).toBeVisible();
-    expect(within(menu).queryByRole('menuitem', { name: 'Darstellung' })).not.toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Abhängigkeiten' })).toBeVisible();
+    expect(within(menu).queryByRole('menuitem', { name: 'Verknüpfungen' })).not.toBeInTheDocument();
   });
   it('shows every section when there is room', async () => {
-    app('#/settings/appearance');
+    app('#/sources/bindings');
     const tabs = await screen.findByRole('navigation', { name: 'Bereiche' });
     expect(within(tabs).queryByRole('button', { name: /Mehr/ })).not.toBeInTheDocument();
-    expect(within(tabs).getAllByRole('link')).toHaveLength(6);
+    expect(within(tabs).getAllByRole('link')).toHaveLength(3);
+  });
+  it('leads to every settings page from the start page, without a tab row', async () => {
+    app('#/settings');
+    await screen.findByRole('heading', { level: 1, name: 'Was möchtest du einstellen?' });
+    const targets = within(screen.getByRole('main')).getAllByRole('link').map(link => link.getAttribute('href'));
+    for (const page of ['system', 'installation', 'connections', 'people', 'appearance', 'notifications', 'retention', 'extensions', 'keys', 'expert']) expect(targets, page).toContain(`#/settings/${page}`);
+    expect(screen.queryByRole('navigation', { name: 'Bereiche' })).not.toBeInTheDocument();
   });
 });
 
@@ -94,10 +116,10 @@ describe('Zurück', () => {
   it('focuses the link that opened the page again', async () => {
     const user = userEvent.setup();
     app('#/settings/expert');
-    const opener = await screen.findByRole('link', { name: 'Protokoll: Öffnen' });
+    const opener = await screen.findByRole('link', { name: /^Protokoll/ }); // #323: rows carry their question in the name
     await user.click(opener);
-    await screen.findByRole('link', { name: 'Zurück zum Expertenbereich' });
+    await screen.findByRole('link', { name: 'Expertenbereich' }); // #323: back link named after its target
     act(() => window.history.back());
-    await waitFor(() => expect(screen.getByRole('link', { name: 'Protokoll: Öffnen' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('link', { name: /^Protokoll/ })).toHaveFocus());
   });
 });

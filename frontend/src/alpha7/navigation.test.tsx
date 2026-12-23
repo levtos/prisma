@@ -29,7 +29,7 @@ describe('P1: separate module routes and retained links', () => {
   });
   it.each([
     ['/contracts', '', '/contracts/list/all'],
-    ['/contracts/import/json', '?source=backup', '/import-export?source=backup'],
+    ['/contracts/import/json', '?source=backup', '/import-export/read?source=backup'], // #323: reading has its own page
     ['/changes/transfer', '?draft=example', '/import-export?draft=example'],
     ['/contracts/select/contract', '?filter=healthy', '/contracts/list/all?filter=healthy'],
     ['/contracts/mine', '', '/contracts/view/mine'],
@@ -46,17 +46,19 @@ describe('P1: separate module routes and retained links', () => {
   ])('redirects %s and preserves the query', (path, query, target) => expect(legacyTarget(path, query)).toBe(target));
   it('opens templates in the expert area and separates own from built-in ones', async () => {
     installFakeApi(); app('#/templates/own');
-    await screen.findByRole('heading', { name: 'Eigene Vorlagen', level: 1 });
-    const modules = screen.getByRole('navigation', { name: 'Hauptnavigation' });
+    // #323: the plain page shows shipped and own templates side by side and is called „Vorlagen“.
+    await screen.findByRole('heading', { name: 'Vorlagen', level: 1 });
+    const modules = screen.getByRole('navigation', { name: 'Bereiche von Prisma' });
     await waitFor(() => expect(within(modules).getByRole('link', { name: 'Einstellungen' })).toHaveAttribute('aria-current', 'page'));
     expect(within(modules).queryByRole('link', { name: 'Eingebaute Vorlagen' })).not.toBeInTheDocument();
-    const sections = screen.getByRole('navigation', { name: 'Bereiche' });
-    expect(within(sections).getByRole('link', { name: 'Expertenbereich' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: 'Zurück zum Expertenbereich' })).toHaveAttribute('href', '#/settings/expert');
-    await userEvent.click(screen.getByRole('link', { name: 'Zurück zum Expertenbereich' }));
+    // #323: the settings have no second tab row; the way back to the expert area stands on the page.
+    expect(screen.queryByRole('navigation', { name: 'Bereiche' })).not.toBeInTheDocument();
+    // #323: the way back is named after the page it opens, as in the mockups.
+    expect(screen.getByRole('link', { name: 'Expertenbereich' })).toHaveAttribute('href', '#/settings/expert');
+    await userEvent.click(screen.getByRole('link', { name: 'Expertenbereich' }));
     await screen.findByRole('heading', { name: 'Expertenbereich', level: 1 });
-    await userEvent.click(screen.getByRole('link', { name: 'Vorlagen: Öffnen' }));
-    await screen.findByRole('heading', { name: 'Eigene Vorlagen', level: 1 });
+    await userEvent.click(screen.getByRole('link', { name: /^Vorlagen/ }));
+    await screen.findByRole('heading', { name: 'Vorlagen', level: 1 });
   });
   it('redirects a source selection to the separate binding page', async () => {
     installFakeApi(); app('#/sources?tab=bindings&item=0');
@@ -66,7 +68,7 @@ describe('P1: separate module routes and retained links', () => {
   });
   it.each(['#/contracts/select/contract', '#/contracts/view/wohnzimmer'])('keeps the contract list selected for %s without a duplicate chooser entry', async hash => {
     installFakeApi(); app(hash);
-    const modules = screen.getByRole('navigation', { name: 'Hauptnavigation' });
+    const modules = screen.getByRole('navigation', { name: 'Bereiche von Prisma' });
     await waitFor(() => expect(within(modules).getByRole('link', { name: 'Verträge' })).toHaveAttribute('aria-current', 'page'));
     expect(within(modules).queryByRole('link', { name: 'Vertrag' })).not.toBeInTheDocument();
     if (hash.includes('select')) await waitFor(() => expect(window.location.hash).toBe('#/contracts/list/all'));
@@ -77,8 +79,8 @@ describe('P1: separate module routes and retained links', () => {
     fake.routes.push({ match: /^portable\/preview$/, method: 'POST', respond: () => reply(200, { config: emptyRegistry(), plan_digest: 'synthetic', added: 0, reused: 0, conflicts: [], unresolved: [], editorial_versions: {}, package: { config: emptyRegistry(), editorial: [] } }) });
     fake.routes.push({ match: /^portable\/stage$/, method: 'POST', respond: () => { const draft = makeDraft('imported', emptyRegistry()); fake.drafts.set(draft.draft_id, draft); return reply(200, draft); } });
     app('#/contracts/import/json?source=backup');
-    await screen.findByRole('heading', { name: 'Import & Export', level: 1 });
-    expect(window.location.hash).toBe('#/import-export?source=backup');
+    await screen.findByRole('heading', { name: 'Datei einlesen', level: 1 }); // #323: the old import address leads to the reading page
+    expect(window.location.hash).toBe('#/import-export/read?source=backup');
     const text = JSON.stringify(emptyRegistry());
     const file = new File([text], 'vertraege.json', { type: 'application/json' });
     Object.defineProperty(file, 'text', { value: async () => text });

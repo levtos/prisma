@@ -1,0 +1,653 @@
+[
+ {
+  "type_id": "opening.dual_contact",
+  "type_version": 1,
+  "schema": {
+   "fields": {
+    "value": {
+     "type": "enum",
+     "required": true,
+     "physical_state": true,
+     "value_catalog": [
+      "closed",
+      "tilted",
+      "open"
+     ],
+     "unit": null
+    }
+   },
+   "available_projection": [
+    "value"
+   ],
+   "grace_capable": true,
+   "grace_parameter": "grace_s",
+   "fixture": false
+  },
+  "producer": "fusion",
+  "parameter_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "grace_s": {
+     "exclusiveMinimum": 0,
+     "maximum": 31536000,
+     "title": "grace_s",
+     "type": "number"
+    }
+   },
+   "required": [
+    "grace_s"
+   ],
+   "title": "OpeningParameters",
+   "type": "object"
+  },
+  "inputs": [
+   {
+    "name": "open",
+    "required": true
+   },
+   {
+    "name": "tilt",
+    "required": true
+   }
+  ],
+  "restore": [
+   "temporal"
+  ],
+  "editable_copy": {
+   "type_id": "opening.dual_contact",
+   "type_version": 1,
+   "language_version": 2,
+   "display_name": "",
+   "description": "",
+   "inputs": [
+    {
+     "name": "open",
+     "schema": {
+      "type": "bool",
+      "required": true,
+      "physical_state": false,
+      "value_catalog": [],
+      "unit": null
+     }
+    },
+    {
+     "name": "tilt",
+     "schema": {
+      "type": "bool",
+      "required": true,
+      "physical_state": false,
+      "value_catalog": [],
+      "unit": null
+     }
+    }
+   ],
+   "refresh_inputs": [],
+   "schema": {
+    "fields": {
+     "value": {
+      "type": "enum",
+      "required": true,
+      "physical_state": true,
+      "value_catalog": [
+       "closed",
+       "tilted",
+       "open"
+      ],
+      "unit": null
+     }
+    },
+    "available_projection": [
+     "value"
+    ],
+    "grace_capable": false,
+    "grace_parameter": null,
+    "fixture": false
+   },
+   "rules": {},
+   "outputs": {
+    "value": {
+     "op": "opening_contact",
+     "id": "contact",
+     "args": [
+      {
+       "op": "input",
+       "name": "open"
+      },
+      {
+       "op": "input",
+       "name": "tilt"
+      }
+     ],
+     "duration_s": {
+      "op": "parameter",
+      "name": "grace_s"
+     }
+    }
+   },
+   "machine": null,
+   "parameter_schema": {
+    "grace_s": {
+     "schema": {
+      "type": "number",
+      "required": true,
+      "physical_state": false,
+      "value_catalog": [],
+      "unit": "s"
+     },
+     "minimum": 5e-324,
+     "maximum": 31536000.0,
+     "label": "",
+     "description": "",
+     "display": "duration"
+    }
+   }
+  }
+ },
+ {
+  "type_id": "opening.single_contact",
+  "type_version": 1,
+  "schema": {
+   "fields": {
+    "value": {
+     "type": "enum",
+     "required": true,
+     "physical_state": true,
+     "value_catalog": [
+      "closed",
+      "tilted",
+      "open"
+     ],
+     "unit": null
+    }
+   },
+   "available_projection": [
+    "value"
+   ],
+   "grace_capable": true,
+   "grace_parameter": "grace_s",
+   "fixture": false
+  },
+  "producer": "fusion",
+  "parameter_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "grace_s": {
+     "exclusiveMinimum": 0,
+     "maximum": 31536000,
+     "title": "grace_s",
+     "type": "number"
+    }
+   },
+   "required": [
+    "grace_s"
+   ],
+   "title": "OpeningParameters",
+   "type": "object"
+  },
+  "inputs": [
+   {
+    "name": "contact",
+    "required": true
+   }
+  ],
+  "restore": [
+   "temporal"
+  ],
+  "editable_copy": {
+   "type_id": "opening.single_contact",
+   "type_version": 1,
+   "language_version": 2,
+   "display_name": "",
+   "description": "",
+   "inputs": [
+    {
+     "name": "contact",
+     "schema": {
+      "type": "bool",
+      "required": true,
+      "physical_state": false,
+      "value_catalog": [],
+      "unit": null
+     }
+    }
+   ],
+   "refresh_inputs": [],
+   "schema": {
+    "fields": {
+     "value": {
+      "type": "enum",
+      "required": true,
+      "physical_state": true,
+      "value_catalog": [
+       "closed",
+       "tilted",
+       "open"
+      ],
+      "unit": null
+     }
+    },
+    "available_projection": [
+     "value"
+    ],
+    "grace_capable": false,
+    "grace_parameter": null,
+    "fixture": false
+   },
+   "rules": {},
+   "outputs": {
+    "value": {
+     "op": "opening_contact",
+     "id": "contact",
+     "args": [
+      {
+       "op": "input",
+       "name": "contact"
+      }
+     ],
+     "duration_s": {
+      "op": "parameter",
+      "name": "grace_s"
+     }
+    }
+   },
+   "machine": null,
+   "parameter_schema": {
+    "grace_s": {
+     "schema": {
+      "type": "number",
+      "required": true,
+      "physical_state": false,
+      "value_catalog": [],
+      "unit": "s"
+     },
+     "minimum": 5e-324,
+     "maximum": 31536000.0,
+     "label": "",
+     "description": "",
+     "display": "duration"
+    }
+   }
+  }
+ },
+ {
+  "type_id": "opening_zone.facts",
+  "type_version": 1,
+  "schema": {
+   "fields": {
+    "any_open": {
+     "type": "bool",
+     "required": true,
+     "physical_state": false,
+     "value_catalog": [],
+     "unit": null
+    },
+    "any_tilted": {
+     "type": "bool",
+     "required": true,
+     "physical_state": false,
+     "value_catalog": [],
+     "unit": null
+    },
+    "unclear": {
+     "type": "bool",
+     "required": true,
+     "physical_state": false,
+     "value_catalog": [],
+     "unit": null
+    },
+    "any_held": {
+     "type": "bool",
+     "required": true,
+     "physical_state": false,
+     "value_catalog": [],
+     "unit": null
+    },
+    "all_closed": {
+     "type": "bool",
+     "required": true,
+     "physical_state": false,
+     "value_catalog": [],
+     "unit": null
+    }
+   },
+   "available_projection": [
+    "unclear"
+   ],
+   "grace_capable": false,
+   "grace_parameter": null,
+   "fixture": false
+  },
+  "producer": "resolver",
+  "parameter_schema": {
+   "additionalProperties": false,
+   "properties": {},
+   "title": "ZoneParameters",
+   "type": "object"
+  },
+  "inputs": [
+   {
+    "name": "member_1",
+    "required": true
+   },
+   {
+    "name": "member_2",
+    "required": false
+   },
+   {
+    "name": "member_3",
+    "required": false
+   },
+   {
+    "name": "member_4",
+    "required": false
+   }
+  ],
+  "restore": [
+   "facts"
+  ],
+  "editable_copy": {
+   "type_id": "opening_zone.facts",
+   "type_version": 1,
+   "language_version": 2,
+   "display_name": "",
+   "description": "",
+   "inputs": [
+    {
+     "name": "member_1",
+     "schema": {
+      "type": "enum",
+      "required": true,
+      "physical_state": true,
+      "value_catalog": [
+       "closed",
+       "tilted",
+       "open"
+      ],
+      "unit": null
+     }
+    },
+    {
+     "name": "member_2",
+     "schema": {
+      "type": "enum",
+      "required": false,
+      "physical_state": true,
+      "value_catalog": [
+       "closed",
+       "tilted",
+       "open"
+      ],
+      "unit": null
+     }
+    },
+    {
+     "name": "member_3",
+     "schema": {
+      "type": "enum",
+      "required": false,
+      "physical_state": true,
+      "value_catalog": [
+       "closed",
+       "tilted",
+       "open"
+      ],
+      "unit": null
+     }
+    },
+    {
+     "name": "member_4",
+     "schema": {
+      "type": "enum",
+      "required": false,
+      "physical_state": true,
+      "value_catalog": [
+       "closed",
+       "tilted",
+       "open"
+      ],
+      "unit": null
+     }
+    }
+   ],
+   "refresh_inputs": [],
+   "schema": {
+    "fields": {
+     "any_open": {
+      "type": "bool",
+      "required": true,
+      "physical_state": false,
+      "value_catalog": [],
+      "unit": null
+     },
+     "any_tilted": {
+      "type": "bool",
+      "required": true,
+      "physical_state": false,
+      "value_catalog": [],
+      "unit": null
+     },
+     "unclear": {
+      "type": "bool",
+      "required": true,
+      "physical_state": false,
+      "value_catalog": [],
+      "unit": null
+     },
+     "any_held": {
+      "type": "bool",
+      "required": true,
+      "physical_state": false,
+      "value_catalog": [],
+      "unit": null
+     },
+     "all_closed": {
+      "type": "bool",
+      "required": true,
+      "physical_state": false,
+      "value_catalog": [],
+      "unit": null
+     }
+    },
+    "available_projection": [
+     "unclear"
+    ],
+    "grace_capable": false,
+    "grace_parameter": null,
+    "fixture": false
+   },
+   "rules": {},
+   "outputs": {
+    "any_open": {
+     "op": "opening_zone",
+     "field": "any_open",
+     "args": [
+      {
+       "op": "input",
+       "name": "member_1"
+      },
+      {
+       "op": "input",
+       "name": "member_2"
+      },
+      {
+       "op": "input",
+       "name": "member_3"
+      },
+      {
+       "op": "input",
+       "name": "member_4"
+      }
+     ]
+    },
+    "any_tilted": {
+     "op": "opening_zone",
+     "field": "any_tilted",
+     "args": [
+      {
+       "op": "input",
+       "name": "member_1"
+      },
+      {
+       "op": "input",
+       "name": "member_2"
+      },
+      {
+       "op": "input",
+       "name": "member_3"
+      },
+      {
+       "op": "input",
+       "name": "member_4"
+      }
+     ]
+    },
+    "unclear": {
+     "op": "opening_zone",
+     "field": "unclear",
+     "args": [
+      {
+       "op": "input",
+       "name": "member_1"
+      },
+      {
+       "op": "input",
+       "name": "member_2"
+      },
+      {
+       "op": "input",
+       "name": "member_3"
+      },
+      {
+       "op": "input",
+       "name": "member_4"
+      }
+     ]
+    },
+    "any_held": {
+     "op": "opening_zone",
+     "field": "any_held",
+     "args": [
+      {
+       "op": "input",
+       "name": "member_1"
+      },
+      {
+       "op": "input",
+       "name": "member_2"
+      },
+      {
+       "op": "input",
+       "name": "member_3"
+      },
+      {
+       "op": "input",
+       "name": "member_4"
+      }
+     ]
+    },
+    "all_closed": {
+     "op": "opening_zone",
+     "field": "all_closed",
+     "args": [
+      {
+       "op": "input",
+       "name": "member_1"
+      },
+      {
+       "op": "input",
+       "name": "member_2"
+      },
+      {
+       "op": "input",
+       "name": "member_3"
+      },
+      {
+       "op": "input",
+       "name": "member_4"
+      }
+     ]
+    }
+   },
+   "machine": null
+  }
+ },
+ {
+  "type_id": "ha.manual_change",
+  "type_version": 1,
+  "schema": {
+   "fields": {
+    "value": {
+     "type": "bool",
+     "required": true,
+     "physical_state": false,
+     "value_catalog": [],
+     "unit": null
+    },
+    "origin": {
+     "type": "enum",
+     "required": true,
+     "physical_state": false,
+     "value_catalog": [
+      "engine",
+      "ha_automation",
+      "ha_user",
+      "unattributed"
+     ],
+     "unit": null
+    },
+    "changed_at": {
+     "type": "timestamp",
+     "required": true,
+     "physical_state": false,
+     "value_catalog": [],
+     "unit": null
+    },
+    "producer_id": {
+     "type": "text",
+     "required": false,
+     "physical_state": false,
+     "value_catalog": [],
+     "unit": null
+    },
+    "automation_id": {
+     "type": "text",
+     "required": false,
+     "physical_state": false,
+     "value_catalog": [],
+     "unit": null
+    }
+   },
+   "available_projection": [
+    "value"
+   ],
+   "grace_capable": false,
+   "grace_parameter": null,
+   "fixture": false
+  },
+  "producer": "resolver",
+  "parameter_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "attribution_wait_s": {
+     "default": 5,
+     "description": "So viele Sekunden wartet Prisma auf einen Automatikbeleg.",
+     "display": "plain",
+     "maximum": 60,
+     "minimum": 1,
+     "title": "Zuordnungsfrist",
+     "type": "integer",
+     "unit": "s"
+    }
+   },
+   "title": "ManualChangeParameters",
+   "type": "object"
+  },
+  "inputs": [
+   {
+    "name": "source",
+    "required": true
+   }
+  ],
+  "restore": []
+ }
+]

@@ -75,16 +75,16 @@ for (const next of ['Bearbeiten', 'Neuer Vertrag']) test(`after X, ${next} start
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await installRegistry(page);
-  await page.goto('/#/contracts/view/synthetic.first');
-  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
+  await page.goto('/#/contracts/view/synthetic.first/details');
+  await page.getByRole('button', { name: 'Genauer einstellen', exact: true }).click();
   await renameAndApply(page, 'Erster neuer Name', 2);
   if (next === 'Bearbeiten') {
-    await page.evaluate(() => { window.location.hash = '#/contracts/view/synthetic.second'; });
-    await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
+    await page.evaluate(() => { window.location.hash = '#/contracts/view/synthetic.second/details'; });
+    await page.getByRole('button', { name: 'Genauer einstellen', exact: true }).click();
   } else {
     await page.evaluate(() => { window.location.hash = '#/contracts/list/all'; });
-    await page.getByRole('button', { name: 'Neuer Vertrag', exact: true }).click();
-    await page.getByRole('button', { name: 'Ohne Gerät anlegen' }).click();
+    await page.getByRole('link', { name: 'Neuer Vertrag', exact: true }).click();
+    await page.getByRole('button', { name: /^Alles selbst einstellen/ }).click();
     const create = page.getByRole('dialog', { name: 'Neuer Vertrag' });
     await create.getByRole('textbox').fill('synthetic.new');
     await create.getByRole('button', { name: 'In Entwurf speichern', exact: true }).click();

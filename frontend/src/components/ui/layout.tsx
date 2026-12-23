@@ -2,7 +2,6 @@ import { t as uiText } from '@/i18n';
 import { AlertTriangle, CircleAlert, Info, Loader2 } from 'lucide-react';
 import type { HTMLAttributes, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { HerdFigure } from '@/components/Herd';
 
 export function Panel({ className, ...props }: HTMLAttributes<HTMLElement>) {
   return <section className={cn('rounded-[var(--radius-lg)] border border-line bg-panel', className)} {...props} />;
@@ -10,10 +9,10 @@ export function Panel({ className, ...props }: HTMLAttributes<HTMLElement>) {
 
 export function PanelHeader({ title, aside, description }: { title: ReactNode; aside?: ReactNode; description?: ReactNode }) {
   return (
-    <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
+    <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-[22px] py-4 max-sm:px-[15px]">
       <div className="min-w-0">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        {description && <p className="mt-0.5 text-xs text-muted">{description}</p>}
+        <h2 className="ux-h2">{title}</h2>
+        {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
       </div>
       {aside && <div className="flex flex-wrap items-center gap-2">{aside}</div>}
     </header>
@@ -22,15 +21,12 @@ export function PanelHeader({ title, aside, description }: { title: ReactNode; a
 
 export function PageHeader({ title, description, actions, pinAction = false }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; pinAction?: boolean }) {
   return (
-    <header data-page-header className={cn('mb-5 gap-3 pr-12', pinAction ? 'grid grid-cols-[minmax(0,1fr)_auto] items-start' : 'flex flex-wrap items-end justify-between')}>
-      <div className="flex min-w-0 items-center gap-4">
-        <HerdFigure />
-        <div>
-        <h1 className="text-xl font-semibold tracking-tight [overflow-wrap:anywhere]">{title}</h1>
-        {description && <p className="mt-1 max-w-3xl text-sm text-muted">{description}</p>}
-        </div>
+    <header data-page-header className={cn('ux-head', pinAction && 'max-sm:!grid-cols-[minmax(0,1fr)_auto] max-sm:!items-start')}>
+      <div className="min-w-0">
+        <h1 className="ux-h1">{title}</h1>
+        {description && <p className="ux-small mt-[5px] max-w-3xl">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="ux-actions shrink-0">{actions}</div>}
     </header>
   );
 }

@@ -3,6 +3,7 @@ import { fieldLabel } from '@/i18n/codes';
 import { asArray, asObject, str, type FieldSchema } from '@/features/authoring/model';
 import type { TypeEntry } from '@/features/authoring/catalog';
 import { resolveRef } from '@/features/authoring/usage';
+import { typeName } from '@/features/ask/shipped';
 import { contractHref, sourceHref } from '@/features/authoring/ObjectReadLinks';
 import { isObject, type JsonObject } from '@/lib/json';
 import { displayValue, FIELD_STATUS } from '@/lib/status';
@@ -49,7 +50,7 @@ export function contractTypeId(envelope: Envelope): string {
 }
 
 export function contractTitle(contract: JsonObject | undefined, fallback = ''): string {
-  return contract?.type_id === 'sleep.flow' ? t('b14.sleep.internal') : str(contract?.display_name) || fallback;
+  return contract?.type_id === 'sleep.flow' ? t('b14.sleep.internal') : typeName(str(contract?.type_id), str(contract?.display_name)) || fallback;
 }
 
 export function contractFieldLabel(typeId: string | undefined, name: string): string {

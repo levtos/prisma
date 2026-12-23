@@ -7,7 +7,8 @@ import { installFakeApi, reply } from '../../test/fakeApi';
 import type { UserEvent } from '@testing-library/user-event';
 import { idleLive } from '../../test/harness';
 
-function app(hash = '#/sources/devices') {
+// #323: the editor these tests drive moved unchanged to /sources/technical.
+function app(hash = '#/sources/technical') {
   window.location.hash = hash;
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={idleLive()} /></QueryClientProvider>);
 }
@@ -25,8 +26,10 @@ async function beginDraft(user: UserEvent) {
   await user.type(within(dialog).getByLabelText('Name'), 'Synthetic source');
   await saveSource(user, dialog);
 }
+// #323: the bar leads to the new draft page; the full editor is one step further, behind „Alle Einstellungen“.
 async function draftPage(user: UserEvent) {
   await user.click(await screen.findByRole('link', { name: 'Änderungen ansehen' }));
+  await user.click(await screen.findByRole('link', { name: 'Alle Einstellungen' }));
 }
 async function review(user: UserEvent) {
   await draftPage(user);
@@ -38,11 +41,12 @@ async function review(user: UserEvent) {
 beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
 
 it.each([
-  ['#/contracts/list/all', 'Neuer Vertrag'],
-  ['#/templates/own', 'Neue Vorlage'],
-])('opens creation on %s without writing a draft or changing route', async (hash, name) => {
+  ['#/contracts/new', /^Von einem Gerät/, 'Neuer Vertrag'],
+  ['#/contracts/new', /^Alles selbst einstellen/, 'Neuer Vertrag'],
+  ['#/templates/all', 'Neue Vorlage', 'Neue Vorlage'], // #323: the full list moved here
+] as [string, string | RegExp, string][])('opens creation on %s without writing a draft or changing route', async (hash, action, name) => {
   const user = userEvent.setup(); const fake = installFakeApi(); app(hash);
-  await user.click(await screen.findByRole('button', { name }, { timeout: 5000 }));
+  await user.click(await screen.findByRole('button', { name: action }, { timeout: 5000 }));
   expect(await screen.findByRole('dialog', { name })).toBeVisible();
   expect(fake.drafts.size).toBe(0);
   expect(fake.calls.some(call => call.method !== 'GET')).toBe(false);
@@ -65,7 +69,7 @@ it('starts a named draft at explicit save and stays on the source page', async (
   await saveSource(user, editor);
   expect(fake.drafts.size).toBe(1);
   expect([...fake.drafts.values()][0]?.display_name).toMatch(/^Änderungen vom /);
-  expect(window.location.hash).toMatch(/^#\/sources\/devices(?:\?|$)/);
+  expect(window.location.hash).toMatch(/^#\/sources\/technical(?:\?|$)/);
   expect(screen.queryByRole('group', { name: 'Ansicht' })).not.toBeInTheDocument();
   expect(await screen.findByLabelText('Name')).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Änderungen übernehmen' })).toBeVisible();

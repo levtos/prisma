@@ -1,7 +1,10 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { browserSession } from '@/lib/browser-session';
+
+// Pages load on demand; on a busy machine that takes longer than the default second. Only the upper limit.
+configure({ asyncUtilTimeout: 4000 });
 
 // General component suites focus on their feature. The shared real IndexedDB
 // scheduler is exercised separately with two React clients and controlled time.

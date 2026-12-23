@@ -36,6 +36,7 @@ from .registry_objects import (
     ObjectSave,
     SaveObject,
     current_identifier,
+    earlier_identifiers,
     resolve_identifier,
 )
 from .retention import EvidenceOutsideRetention
@@ -88,7 +89,9 @@ LOGICAL_ROUTES = frozenset(
         "snapshot",
         "sources",
         "button-events",
+        "sources/calendar-day",
         "sources/calendar-status",
+        "sources/current",
         "system/state",
         "tokens",
         "tokens/rotate",
@@ -140,6 +143,28 @@ def logical_route(pattern: str, path: str) -> str:
     return pattern.removeprefix("/api/v1/")
 
 
+def ingress_client(request: web.Request) -> str:
+    """One rate-limit key per device behind Ingress, where all peers share one address.
+
+    The Supervisor rejects an unknown session cookie and sets the user header itself,
+    so a browser cannot pick either. The global ceiling still bounds everything.
+    """
+    token = request.cookies.get("ingress_session") or request.headers.get("X-Remote-User-Id")
+    return "ingress:" + (checksum(token) if token else "unknown")
+
+
+def ingress_lane(request: web.Request) -> str:
+    """Opening the page and regular polls never spend each other's allowance."""
+    path = request.path
+    if not path.startswith("/api/") or path in ("/api/v1/setup/status", "/api/v1/ws"):
+        return "start"
+    return "poll" if request.method == "GET" and path == "/api/v1/system/state" else "page"
+
+
+def too_many(limiter: RateLimiter, key: str) -> web.HTTPTooManyRequests:
+    return web.HTTPTooManyRequests(headers={"Retry-After": str(limiter.retry_after(key))})
+
+
 class API:
     def __init__(
         self,
@@ -164,6 +189,11 @@ class API:
         self.limiter = RateLimiter(runtime.clock)
         # Several accepted jobs can be polled concurrently for their lifetime.
         self.job_poll_limiter = RateLimiter(runtime.clock, limit=1800)
+        # Ingress: each device has its own allowance per lane, plus one ceiling for all.
+        self.ingress_limiters = {
+            lane: RateLimiter(runtime.clock, limit=600) for lane in ("start", "poll", "page")
+        }
+        self.ingress_ceiling = RateLimiter(runtime.clock, limit=6000)
         self.setup = setup
         self.operations = operations or OperationsFile(active=runtime.operations)
         runtime.configuration_error = bool(setup and setup.configuration_error)
@@ -207,14 +237,14 @@ class API:
             else:
                 auth_key = f"auth:{request.remote}"
                 if not job_poll and not self.auth_limiter.allow(auth_key):
-                    raise web.HTTPTooManyRequests()
+                    raise too_many(self.auth_limiter, auth_key)
                 role = (
                     (self.tokens.role(request.headers.get("Authorization", "")) or "")
                     if self.tokens
                     else ""
                 )
                 if job_poll and role != "admin" and not self.auth_limiter.allow(auth_key):
-                    raise web.HTTPTooManyRequests()
+                    raise too_many(self.auth_limiter, auth_key)
                 if (
                     not role
                     and request.method == "POST"
@@ -231,8 +261,15 @@ class API:
                 if not role:
                     raise web.HTTPUnauthorized()
             limiter = self.job_poll_limiter if job_poll and role == "admin" else self.limiter
-            if role != "health" and not limiter.allow(f"{request.remote}:{role}"):
-                raise web.HTTPTooManyRequests()
+            key = f"{request.remote}:{role}"
+            if ingress and work_actor is None:
+                key = ingress_client(request)
+                if limiter is self.limiter:
+                    limiter = self.ingress_limiters[ingress_lane(request)]
+            if role != "health" and not limiter.allow(key):
+                raise too_many(limiter, key)
+            if ingress and work_actor is None and not self.ingress_ceiling.allow("all"):
+                raise too_many(self.ingress_ceiling, "all")
             request["role"] = role
             # No client identity header is accepted. The ingress peer is checked
             # above; bearer identities are represented by their authenticated role.
@@ -675,7 +712,7 @@ class API:
         self.authorize(request, path, method)
         runtime = self.runtime
         if match := re.fullmatch(
-            r"registry/objects/(contract|source|binding|dependency|definition)/([^/]+)/identity(?:/(preview|save))?",
+            r"registry/objects/(contract|source|binding|dependency|definition)/([^/]+)/identity(?:/(preview|save|names))?",
             path,
         ):
             if getattr(runtime.store, "object_storage", False) is not True:
@@ -686,7 +723,9 @@ class API:
                 return web.json_response(
                     {"identifier": current_identifier(runtime.state, kind, key)}
                 )
-            if action is None or method != "POST":
+            if action == "names" and method == "GET":
+                return web.json_response({"names": earlier_identifiers(runtime.state, kind, key)})
+            if action in {None, "names"} or method != "POST":
                 raise web.HTTPNotFound()
             if request.headers.get("X-Authoring-Protocol") != "2":
                 raise AuthoringError("authoring_upgrade_required")
@@ -1050,10 +1089,14 @@ class API:
                 )
             else:
                 result = runtime.read_buttons(request.query.get("after"))
+        elif path == "sources/current" and method == "GET":
+            result = runtime.current_sources(state)
         elif path == "sources/calendar-status" and method == "GET":
             from .service_jobs import calendar_status
 
             result = calendar_status(state, config, runtime.clock.now_utc())
+        elif method == "GET" and path in slots.VIEWS:
+            result = slots.VIEWS[path](runtime, state, config, request.query)
         elif path == "diagnostics/problems" and method == "GET":
             result = {
                 "configuration_problems": [

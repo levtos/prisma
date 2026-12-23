@@ -23,19 +23,20 @@ it('names selected entries changed since preview and blocks another apply until 
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: t('b20.cleanup.title') }));
   const dialog = await screen.findByRole('dialog');
-  const confirmation = await within(dialog).findByRole('checkbox', { name: t('b20.cleanup.confirm', { n: 1 }) });
-  await user.click(confirmation);
-  const apply = within(dialog).getByRole('button', { name: 'Aufräumen' });
-  await waitFor(() => expect(apply).toBeEnabled());
-  await user.click(apply);
+  // #323: a separate question replaces the confirmation checkbox.
+  await user.click(await within(dialog).findByRole('button', { name: 'Aufräumen' }));
+  await user.click(within(await screen.findByRole('alertdialog', { name: 'Eintrag entfernen?' })).getByRole('button', { name: 'Eintrag löschen' }));
   expect(await within(dialog).findByText(t('b20.cleanup.changed'))).toBeVisible();
   expect(within(dialog).getByText('Synthetic Artist – Synthetic Changed Title')).toBeVisible();
   expect(within(dialog).queryByRole('button', { name: 'Aufräumen' })).not.toBeInTheDocument();
-  expect(confirmation).not.toBeChecked();
+  expect(screen.queryByRole('alertdialog', { name: 'Eintrag entfernen?' })).not.toBeInTheDocument();
   expect(fake.calls.filter(call => call.path === 'catalogs/cleanup/apply')).toHaveLength(1);
   await user.click(within(dialog).getByRole('button', { name: t('b39.preview.check') }));
   await waitFor(() => expect(within(dialog).queryByText(t('b20.cleanup.changed'))).not.toBeInTheDocument());
-  expect(within(dialog).getByRole('button', { name: 'Aufräumen' })).toBeDisabled();
+  // The new preview removes nothing until the question is answered again.
+  await user.click(within(dialog).getByRole('button', { name: 'Aufräumen' }));
+  await user.click(within(await screen.findByRole('alertdialog', { name: 'Eintrag entfernen?' })).getByRole('button', { name: 'Abbrechen' }));
+  expect(fake.calls.filter(call => call.path === 'catalogs/cleanup/apply')).toHaveLength(1);
 });
 
 it('offers filtered bulk selection for unclear rows but never selects protected rows and requires confirmation', async () => {
@@ -58,18 +59,20 @@ it('offers filtered bulk selection for unclear rows but never selects protected 
   const protectedBox = within(dialog).getByRole('checkbox', { name: /Synthetic protected title/ });
   expect(protectedBox).toBeDisabled(); expect(protectedBox).not.toBeChecked();
   expect(within(dialog).getByRole('checkbox', { name: /Synthetic unclear title/ })).not.toBeChecked();
-  expect(within(dialog).getByRole('button', { name: 'Aufräumen' })).toBeDisabled();
   await user.selectOptions(within(dialog).getByLabelText(t('b20.cleanup.kind')), 'unclear');
   await user.click(within(dialog).getByRole('checkbox', { name: t('b20.cleanup.one') }));
   await user.click(within(dialog).getByRole('button', { name: t('b20.cleanup.selectFiltered') }));
   await waitFor(() => expect(within(dialog).getByRole('checkbox', { name: /Synthetic unclear title/ })).toBeChecked());
   const apply = within(dialog).getByRole('button', { name: 'Aufräumen' });
-  expect(protectedBox).not.toBeChecked(); expect(apply).toBeDisabled();
+  expect(protectedBox).not.toBeChecked();
   const previewCalls = fake.calls.filter(call => call.path === 'catalogs/cleanup/preview');
   expect(previewCalls.at(-1)?.body).toMatchObject({ select_filtered: true, filters: { kind: 'unclear', one: true, unmaintained: true } });
   expect(fake.calls.some(call => call.path === 'catalogs/cleanup/apply')).toBe(false);
-  await user.click(within(dialog).getByRole('checkbox', { name: t('b20.cleanup.confirm', { n: 1 }) }));
-  await waitFor(() => expect(apply).toBeEnabled()); await user.click(apply);
+  // #323: the button only asks; nothing is removed before the answer.
+  await user.click(apply);
+  const question = await screen.findByRole('alertdialog', { name: 'Eintrag entfernen?' });
+  expect(fake.calls.some(call => call.path === 'catalogs/cleanup/apply')).toBe(false);
+  await user.click(within(question).getByRole('button', { name: 'Eintrag löschen' }));
   await waitFor(() => expect(fake.calls.filter(call => call.path === 'catalogs/cleanup/apply')).toHaveLength(1));
   expect(fake.calls.find(call => call.path === 'catalogs/cleanup/apply')?.body).toMatchObject({ plan_digest: 'selected-digest', confirmed: true });
 });

@@ -13,7 +13,8 @@ import { Empty, Notice, PageHeader, Panel, PanelHeader } from '@/components/ui/l
 import { DefinitionEditor, LockBadge } from '@/editors/DefinitionEditor';
 import { ReadOnlyNotice } from '@/features/authoring/DraftBar';
 import { IdentityDialog } from '@/features/authoring/IdentityDialog';
-import { asArray, asObject, definitionKey, emptyRegistry, nextVersionOf, str, uniqueName } from '@/features/authoring/model';
+import { asArray, asObject, definitionKey, nextVersionOf, str } from '@/features/authoring/model';
+import { TakeCopy } from './TakeCopy';
 import { declarativeParameterSchema } from '@/features/authoring/catalog';
 import { TemplateParameters } from './ContractParameters';
 import { contractsUsingDefinition } from '@/features/authoring/usage';
@@ -23,12 +24,10 @@ import { DraftEditor } from '@/features/authoring/DraftEditor';
 import { clone, deepEqual, isObject, setAt } from '@/lib/json';
 import type { Registry } from '@/lib/types';
 import { useCapabilities, useObjectStorage } from '@/lib/queries';
-import { ContractsTabs } from './ContractsPage';
 import { EditorialPanel } from '@/features/editorial/Editorial';
 import { ObjectReadBack } from '@/features/authoring/ObjectReadLinks';
 import { codeLabel, fieldLabel } from '@/i18n/codes';
 import { BuiltInTemplateReading } from './BuiltInTemplateReading';
-import type { JsonObject } from '@/lib/json';
 
 export default function DefinitionDetailPage() {
   const { typeId = '', version = '' } = useParams();
@@ -44,8 +43,7 @@ export default function DefinitionDetailPage() {
   const [migration, setMigration] = useState<{ base: Registry; version: number } | null>(null);
   const [removing, setRemoving] = useState(false);
   const [migrate, setMigrate] = useState<string[]>([]);
-  const [packageCopy, setPackageCopy] = useState<{ base: Registry; definition: JsonObject } | null>(null);
-  useEffect(() => { setEditing(null); setVersioning(null); setMigration(null); setRemoving(false); setMigrate([]); setPackageCopy(null); }, [typeId, version]);
+  useEffect(() => { setEditing(null); setVersioning(null); setMigration(null); setRemoving(false); setMigrate([]); }, [typeId, version]);
 
   const config = editing?.base ?? versioning?.base ?? migration?.base ?? src.config;
   const definitions = asArray(config?.definitions).filter(isObject);
@@ -58,13 +56,7 @@ export default function DefinitionDetailPage() {
     <ObjectReadBack fallback={{ to: '/templates/built-in', label: uiText('alpha7.nav.builtinTemplates') }} />
     <PageHeader title={fieldLabel(typeId)} description={uiText('a2.read.packageTemplate')} actions={<>
       <Badge>{uiText('a2.read.version', { version })}</Badge>
-      {packageType.editable_copy && <Button variant="primary" disabled={src.loading || doc.starting || doc.saving} onClick={() => {
-        if (!packageType.editable_copy) return;
-        const base = src.config ?? emptyRegistry();
-        const ids = [...asArray(base.definitions).map(raw => str(asObject(raw).type_id)), ...(caps.data?.types ?? []).map(type => type.type_id)];
-        const id = uniqueName('vertrag.' + typeId.replaceAll('.', '_'), ids);
-        setPackageCopy({ base, definition: { ...clone(packageType.editable_copy), type_id: id, type_version: 1, display_name: fieldLabel(typeId) } });
-      }}><GitBranchPlus size={14} />{uiText('a2.rules.takeCopy')}</Button>}
+      <TakeCopy typeId={typeId} version={version} />
     </>} />
     <Panel className="max-w-4xl">
       <PanelHeader title={uiText('features.contracts.ContractDetailPage.eingange_53fb39')} />
@@ -74,12 +66,6 @@ export default function DefinitionDetailPage() {
     </Panel>
     <BuiltInTemplateReading typeId={typeId} />
     {packageType.parameter_schema && Object.keys(asObject(packageType.parameter_schema.properties)).length > 0 && <Panel className="mt-4 space-y-3 p-4"><h2 className="font-medium">{uiText('a2.parameters.templateTitle')}</h2><TemplateParameters root={packageType.parameter_schema} /></Panel>}
-    {packageCopy && <DraftEditor templateDraft base={packageCopy.base} input={packageCopy.definition} dirty
-      plan={() => ({ config: setAt(packageCopy.base, '/definitions', [...asArray(packageCopy.base.definitions), packageCopy.definition]) })}
-      title={uiText('a2.rules.takeCopy')} onClose={() => setPackageCopy(null)}
-      onSaved={() => navigate('/templates/details/' + encodeURIComponent(str(packageCopy.definition.type_id)) + '/1')}>
-      <p>{uiText('a2.rules.takeCopyHelp', { name: fieldLabel(typeId) })}</p>
-    </DraftEditor>}
   </>;
   if (!definition) {
     return (
@@ -99,7 +85,7 @@ export default function DefinitionDetailPage() {
   const openVersion = () => { if (config) setVersioning({ base: config, copy: nextVersionOf(definition, definitions) }); };
   const finishMigration = (target: number) => {
     setMigration(null); setMigrate([]);
-    navigate(`/templates/details/${encodeURIComponent(typeId)}/${target}`);
+    navigate(`/templates/details/${encodeURIComponent(typeId)}/${target}/all`);
   };
 
   return (
@@ -143,7 +129,7 @@ export default function DefinitionDetailPage() {
       {editing && <DraftEditor templateDraft base={editing.base} input={editing.config} dirty={!deepEqual(editing.base, editing.config)} plan={() => ({ config: editing.config })} title={uiText('a2.edit.template')} size="xl" onClose={() => setEditing(null)} onSaved={() => {
         const row = asArray(editing.config.definitions)[editing.index];
         if (editing.removed) navigate('/templates/own');
-        else if (isObject(row) && (str(row.type_id) !== typeId || String(row.type_version) !== version)) navigate(`/templates/details/${encodeURIComponent(str(row.type_id))}/${String(row.type_version)}`);
+        else if (isObject(row) && (str(row.type_id) !== typeId || String(row.type_version) !== version)) navigate(`/templates/details/${encodeURIComponent(str(row.type_id))}/${String(row.type_version)}/all`);
       }} footer={!editing.removed && <Button size="sm" variant="danger" onClick={() => setRemoving(true)}><Trash2 size={14} />{uiText('features.contracts.DefinitionDetailPage.entfernen_382837')}</Button>}>
         {editing.removed ? <p>{uiText('a2.edit.removalPending')}</p> : <DefinitionEditor identityLocked value={asArray(editing.config.definitions).filter(isObject)[editing.index]!} pointer={editingPointer} caps={caps.data} registry={editing.config} initialTab={params.get('tab') ?? undefined} locked={editing.lockedSince !== null} onChange={next => setEditing(current => current && { ...current, config: { ...setAt(current.config, editingPointer, next), ...(Number(next.language_version) === 4 ? { config_schema_version: Math.max(3, Number(current.config.config_schema_version ?? 1)), fingerprint_version: Math.max(3, Number(current.config.fingerprint_version ?? 1)) } : Number(next.language_version) >= 3 ? { config_schema_version: Math.max(2, Number(current.config.config_schema_version ?? 1)) } : {}) } })} />}
       </DraftEditor>}
@@ -181,7 +167,6 @@ function Back() {
   return (
     <>
       <ObjectReadBack fallback={{ to: '/templates/own', label: uiText('features.contracts.DefinitionDetailPage.alle_definitionen_bd3333') }} />
-      <ContractsTabs />
     </>
   );
 }

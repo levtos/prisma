@@ -49,7 +49,6 @@ jobs:
       workbench-e2e: ${{ steps.plan.outputs['workbench-e2e'] }}
       ha-bridge: ${{ steps.plan.outputs['ha-bridge'] }}
       images: ${{ steps.plan.outputs['images'] }}
-      herd-assets: ${{ steps.plan.outputs['herd-assets'] }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -71,23 +70,6 @@ jobs:
           name: ci-source
           path: ci-source.json
           retention-days: 7
-  herd-assets:
-    needs: scope
-    if: needs.scope.outputs['herd-assets'] == 'true'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          repository: levtos/control
-          ref: 70b6e83b26a930632c7b2430fb6d5b955ec63158
-          path: herd-originals
-          sparse-checkout: assets/herde
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
-        with:
-          python-version: '3.14.5'
-      - run: uv sync --frozen
-      - run: uv run python dev/verify_herd_rebuild.py herd-originals/assets/herde
   platform:
     needs: scope
     if: needs.scope.outputs['platform'] == 'true'
@@ -427,7 +409,7 @@ jobs:
   ci-result:
     name: CI result
     if: always()
-    needs: [scope, source-proof, area-map, herd-assets, platform, frontend, workbench-e2e, ha-bridge, images]
+    needs: [scope, source-proof, area-map, platform, frontend, workbench-e2e, ha-bridge, images]
     runs-on: ubuntu-24.04
     steps:
       - name: Require all selected jobs to succeed

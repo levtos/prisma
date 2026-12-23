@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { t } from '@/i18n';
 import { apiText, describeError } from '@/lib/api';
 import { useActiveRevision } from '@/lib/queries';
@@ -9,7 +9,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Notice } from '@/components/ui/layout';
 
 interface Package { config: Record<string, unknown>; manifest: { roots: string[] }; [key: string]: unknown }
-export function ContractExport({ contractId, source }: { contractId: string; source: 'active' | 'draft' }) {
+export function ContractExport({ contractId, source, trigger }: { contractId: string; source: 'active' | 'draft'; /** Draws the way in; the plain button otherwise. */ trigger?: (open: () => void) => ReactNode }) {
   const active = useActiveRevision(); const doc = useWorkingDocument();
   const [open, setOpen] = useState(false); const [data, setData] = useState<Package | null>(null); const [error, setError] = useState('');
   const [fileText, setFileText] = useState('');
@@ -19,7 +19,7 @@ export function ContractExport({ contractId, source }: { contractId: string; sou
     setData(JSON.parse(text) as Package); setFileText(text);
   } catch (failure) { setError(describeError(failure)); } };
   return <>
-    <Button size="sm" disabled={source === 'draft' && doc.dirty} disabledReason={t('alpha10.transfer.savedOnly')} onClick={() => void load()}>{t('alpha10.transfer.contractExport')}</Button>
+    {trigger ? trigger(() => void load()) : <Button size="sm" disabled={source === 'draft' && doc.dirty} disabledReason={t('alpha10.transfer.savedOnly')} onClick={() => void load()}>{t('alpha10.transfer.contractExport')}</Button>}
     <Dialog open={open} onOpenChange={setOpen} title={t('alpha10.transfer.contractExport')} footer={<Button variant="primary" disabled={!data} onClick={() => { if (data) downloadText(`prisma-${contractId}.json`, fileText); setOpen(false); }}>{t('alpha9.export.saveFile')}</Button>}>
       <p>{contractId} · {t(source === 'draft' ? 'alpha7.export.draft' : 'alpha7.export.active')}</p>
       {error && <Notice tone="bad">{error}</Notice>}

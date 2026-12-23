@@ -63,17 +63,15 @@ it('invalidates cleanup confirmation when only a filter changes', async () => {
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: t('b20.cleanup.title') }));
   const dialog = within(await screen.findByRole('dialog'));
-  const confirmation = await dialog.findByRole('checkbox', { name: t('b20.cleanup.confirm', { n: 0 }) });
-  await user.click(confirmation);
+  // #323: a separate question replaces the confirmation checkbox. It is only offered for a current preview.
+  await dialog.findByRole('button', { name: 'Aufräumen' });
   await user.selectOptions(dialog.getByLabelText(t('b20.cleanup.kind')), 'unclear');
   expect(dialog.getByText(t('b39.preview.outdated'))).toBeVisible();
-  expect(confirmation).toBeDisabled();
   expect(dialog.queryByRole('button', { name: 'Aufräumen' })).not.toBeInTheDocument();
   await user.click(dialog.getByRole('button', { name: 'Prüfen' }));
-  await waitFor(() => expect(confirmation).toBeEnabled());
-  expect(confirmation).not.toBeChecked();
-  await user.click(confirmation);
-  await user.click(dialog.getByRole('button', { name: 'Aufräumen' }));
+  await user.click(await dialog.findByRole('button', { name: 'Aufräumen' }));
+  expect(fake.calls.some(call => call.path === 'catalogs/cleanup/apply')).toBe(false);
+  await user.click(within(await screen.findByRole('alertdialog', { name: 'Zähler zurücksetzen?' })).getByRole('button', { name: 'Zurücksetzen' }));
   expect(await dialog.findByText(t('b20.cleanup.done', { n: 0 }))).toBeVisible();
   expect(fake.calls.filter(call => call.path === 'catalogs/cleanup/apply').map(call => call.body))
     .toEqual([expect.objectContaining({ plan_digest: '2', confirmed: true })]);
@@ -89,7 +87,7 @@ it('keeps the catalog view between pages and shows the selected rows behind the 
       master_key: null, note: '', complete: true, effective_classification: 'example', semantic_digest: 'synthetic' }],
     content_revision: 1, next_cursor: null,
   }) });
-  window.location.hash = '#/catalog-care';
+  window.location.hash = '#/catalog-care/all'; // #323: the full catalog page moved one level down
   sessionStorage.removeItem('wuschel.catalogCareView');
   try {
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -104,11 +102,14 @@ it('keeps the catalog view between pages and shows the selected rows behind the 
     expect(screen.getByRole('heading', { name: /1 ausgewählt/ })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Klasse setzen' })).toBeVisible();
     const page = within(document.body);
-    await user.click(page.getByRole('link', { name: 'Zurück zum Expertenbereich' }));
-    await user.click(await page.findByRole('link', { name: 'Übertragen: Öffnen' }));
-    expect(await screen.findByRole('heading', { name: 'Titel abgleichen', level: 1 })).toBeVisible();
-    await user.click(page.getByRole('link', { name: 'Zurück zum Expertenbereich' }));
-    await user.click(await page.findByRole('link', { name: 'Katalogpflege: Öffnen' }));
+    // #323: one level up is the plain care page, then the expert area.
+    await user.click(page.getByRole('link', { name: 'Katalogpflege' }));
+    await user.click(await page.findByRole('link', { name: 'Expertenbereich' }));
+    await user.click(await page.findByRole('link', { name: /^Übertragen/ }));
+    expect(await screen.findByRole('heading', { name: 'Einträge übertragen', level: 1 })).toBeVisible();
+    await user.click(page.getByRole('link', { name: 'Expertenbereich' }));
+    await user.click(await page.findByRole('link', { name: /^Katalogpflege/ }));
+    await user.click(await page.findByRole('link', { name: 'Alle Einzelheiten' }));
     expect(await screen.findByRole('button', { name: 'Geprüft' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Bearbeiten (0)' })).toBeDisabled();
   } finally {

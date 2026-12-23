@@ -1,108 +1,118 @@
 /*
- * Central design tokens (control#17, ADR 0001). Semantic names follow the
- * Kaleido kit so that both entry points look the same; no component owns a
- * colour. Palette (poppy | graphit) and mode (light | dark) are set on <html>
- * as data-palette and data-mode by src/lib/appearance.ts.
+ * Central design tokens (control#17, ADR 0001) with the values of the approved
+ * UX model (docs/ux/mockups/index.html). No component owns a colour. Palette
+ * (poppy | graphit) and mode (light | dark) are set on <html> as data-palette
+ * and data-mode by src/lib/appearance.ts.
  *
- * Contrast notes: text tokens are at least 4.5:1 against --background and
- * --surface; status colours never carry meaning alone (icon + word is rendered
- * by the components).
+ * Status colours never carry meaning alone: the components always render a word.
  */
 
 :root,
 :root[data-palette='poppy'][data-mode='light'] {
-  --background: #f7f7fb;
-  --foreground: #14161f;
+  --background: #fcfcfd;
+  --side: #f4f5f8;
+  --foreground: #191a22;
   --surface: #ffffff;
-  --sunken: #eef0f6;
-  --raised: #e9ebf3;
+  --sunken: #fcfcfd;
+  --raised: #f2f4f8;
   --popover: #ffffff;
-  --muted-foreground: #4b5266;
-  --faint: #5d6579;
-  --border: #d5d8e4;
-  --border-strong: #8d94a8;
+  --bar: #d6dae4;
+  --muted-foreground: #595e70;
+  --faint: #595e70;
+  --border: #dce0e8;
+  --border-strong: #858d9f;
   --primary: #4f46e5;
+  --button: #4f46e5;
   --primary-strong: #4338ca;
   --primary-foreground: #ffffff;
-  --primary-soft: #e6e5fb;
-  --success: #0a6430;
-  --warning: #754d00;
-  --error: #b42323;
+  --primary-soft: #efefff;
+  --success: #13704f;
+  --warning: #925000;
+  --error: #b52c38;
   --info: #1d4fbf;
-  --ring: #14161f;
-  --shadow-popover: 0 12px 40px -8px rgb(20 22 31 / 0.25), 0 0 0 1px var(--border-strong);
+  --ring: #4f46e5;
+  --shadow-popover: 0 12px 40px -8px rgb(20 22 31 / 0.25), 0 0 0 1px var(--border);
   color-scheme: light;
 }
 
 :root[data-palette='poppy'][data-mode='dark'] {
-  --background: #11121a;
-  --foreground: #eceef7;
-  --surface: #181a25;
-  --sunken: #0e0f16;
-  --raised: #232636;
-  --popover: #1e2030;
-  --muted-foreground: #b6bacd;
-  --faint: #9ba0b6;
-  --border: #2d3042;
-  --border-strong: #6b7092;
-  --primary: #818cf8;
-  --primary-strong: #6f7cf0;
-  --primary-foreground: #0c1030;
-  --primary-soft: #272a4a;
-  --success: #7cdb96;
-  --warning: #edc55c;
-  --error: #ff9191;
+  --background: #111419;
+  --side: #161a21;
+  --foreground: #f2f3f7;
+  --surface: #1a212b;
+  --sunken: #111419;
+  --raised: #242c38;
+  --popover: #1a212b;
+  --bar: #404c63;
+  --muted-foreground: #b2b9c6;
+  --faint: #b2b9c6;
+  --border: #333c49;
+  --border-strong: #727d92;
+  --primary: #a5b4fc;
+  --button: #8995ff;
+  --primary-strong: #9aa5ff;
+  --primary-foreground: #0b0d14;
+  --primary-soft: #252d49;
+  --success: #5ee1ba;
+  --warning: #ffcc77;
+  --error: #ff9eab;
   --info: #9ec4ff;
-  --ring: #eceef7;
-  --shadow-popover: 0 12px 40px -8px rgb(0 0 0 / 0.65), 0 0 0 1px var(--border-strong);
+  --ring: #a5b4fc;
+  --shadow-popover: 0 12px 40px -8px rgb(0 0 0 / 0.65), 0 0 0 1px var(--border);
   color-scheme: dark;
 }
 
 :root[data-palette='graphit'][data-mode='light'] {
-  --background: #f3f6f8;
-  --foreground: #101a21;
+  --background: #fcfcfd;
+  --side: #f4f5f8;
+  --foreground: #191a22;
   --surface: #ffffff;
-  --sunken: #e9eff2;
-  --raised: #e1e9ed;
+  --sunken: #fcfcfd;
+  --raised: #f2f4f8;
   --popover: #ffffff;
-  --muted-foreground: #3f5260;
-  --faint: #52667a;
-  --border: #cbd7de;
-  --border-strong: #7f94a3;
-  --primary: #0a6f86;
-  --primary-strong: #075a6d;
+  --bar: #d6dae4;
+  --muted-foreground: #595e70;
+  --faint: #595e70;
+  --border: #dce0e8;
+  --border-strong: #858d9f;
+  --primary: #465369;
+  --button: #465369;
+  --primary-strong: #364256;
   --primary-foreground: #ffffff;
-  --primary-soft: #d9eef3;
-  --success: #0a6430;
-  --warning: #754d00;
-  --error: #b42323;
-  --info: #075a6d;
-  --ring: #101a21;
-  --shadow-popover: 0 12px 40px -8px rgb(16 26 33 / 0.25), 0 0 0 1px var(--border-strong);
+  --primary-soft: #e2e7ee;
+  --success: #13704f;
+  --warning: #925000;
+  --error: #b52c38;
+  --info: #1d4fbf;
+  --ring: #465369;
+  --shadow-popover: 0 12px 40px -8px rgb(20 22 31 / 0.25), 0 0 0 1px var(--border);
   color-scheme: light;
 }
 
 :root[data-palette='graphit'][data-mode='dark'] {
-  --background: #0d151d;
-  --foreground: #e7edf4;
-  --surface: #121c25;
-  --sunken: #0a1118;
-  --raised: #20323d;
-  --popover: #182630;
-  --muted-foreground: #aab7c6;
-  --faint: #8d9cae;
-  --border: #2b4653;
-  --border-strong: #39758a;
-  --primary: #61d8e6;
-  --primary-strong: #2cb8d8;
-  --primary-foreground: #04222a;
-  --primary-soft: #173440;
-  --success: #7dd7ad;
-  --warning: #f4d37b;
-  --error: #ff8b8b;
-  --info: #61d8e6;
-  --ring: #a9f4fb;
-  --shadow-popover: 0 12px 40px -8px rgb(0 0 0 / 0.65), 0 0 0 1px var(--border-strong);
+  --background: #111419;
+  --side: #161a21;
+  --foreground: #f2f3f7;
+  --surface: #1a212b;
+  --sunken: #111419;
+  --raised: #242c38;
+  --popover: #1a212b;
+  --bar: #404c63;
+  --muted-foreground: #b2b9c6;
+  --faint: #b2b9c6;
+  --border: #333c49;
+  --border-strong: #727d92;
+  --primary: #ced8e7;
+  --button: #ced8e7;
+  --primary-strong: #e2e9f3;
+  --primary-foreground: #0b0d14;
+  --primary-soft: #354255;
+  --success: #5ee1ba;
+  --warning: #ffcc77;
+  --error: #ff9eab;
+  --info: #9ec4ff;
+  --ring: #ced8e7;
+  --shadow-popover: 0 12px 40px -8px rgb(0 0 0 / 0.65), 0 0 0 1px var(--border);
   color-scheme: dark;
 }
 
@@ -113,4 +123,10 @@
   --space: 4px;
   --control: 44px;
   --text-sm: 14px;
+
+  /* Parts of the day: the same four colours in every palette and mode. */
+  --phase-morning: #ffc867;
+  --phase-day: #42d1bf;
+  --phase-evening: #b9a2ff;
+  --phase-night: #98aed4;
 }

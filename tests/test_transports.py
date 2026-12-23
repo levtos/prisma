@@ -66,6 +66,28 @@ async def test_ingress_does_not_trust_forwarding_headers(runtime, aiohttp_client
     ).status == 403
 
 
+async def test_ingress_devices_do_not_share_one_limit(runtime, aiohttp_client, tmp_path):
+    api = API(runtime, Tokens(tmp_path), str(uuid4()), ingress_address="127.0.0.1")
+    for limiter in api.ingress_limiters.values():
+        limiter.limit = 3
+    client = await aiohttp_client(api.application(ingress=True))
+    one = {"Cookie": "ingress_session=synthetic-device-one"}
+    two = {"Cookie": "ingress_session=synthetic-device-two"}
+    for _ in range(3):
+        assert (await client.get("/api/v1/info", headers=one)).status == 200
+    refused = await client.get("/api/v1/info", headers=one)
+    assert refused.status == 429 and 1 <= int(refused.headers["Retry-After"]) <= 60
+    assert (await client.get("/api/v1/info", headers=two)).status == 200
+    # A spent page allowance blocks neither the start nor the regular state poll.
+    assert (await client.get("/api/v1/setup/status", headers=one)).status != 429
+    assert (await client.get("/api/v1/system/state", headers=one)).status == 200
+    # Nothing a browser may set freely opens a new allowance.
+    forged = {**one, "X-Forwarded-For": "192.0.2.1", "X-Device": "another"}
+    assert (await client.get("/api/v1/info", headers=forged)).status == 429
+    api.ingress_ceiling.limit = 0
+    assert (await client.get("/api/v1/info", headers=two)).status == 429
+
+
 async def test_real_client_snapshot_subscription_command(runtime, config, aiohttp_server, tmp_path):
     await activate(runtime, config)
     tokens = Tokens(tmp_path)

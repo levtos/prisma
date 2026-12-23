@@ -1,8 +1,8 @@
 import { t } from '@/i18n';
 
 /**
- * Navigation of Prisma 2.0 (UX-Lastenheft §3.1): seven modules in a collapsible
- * rail (a dialog below 901 px), the sections of a module as horizontal tabs.
+ * Navigation of Prisma 2.0 (UX-Lastenheft §3.1): the seven areas are tabs above
+ * the page, the rail on the left holds Kaleido modules only.
  * Existing page addresses stay valid; only their grouping changed.
  */
 export interface NavSection {
@@ -12,12 +12,18 @@ export interface NavSection {
   /** More paths that keep this section active (detail pages, legacy variants). */
   also?: string[];
 }
-export interface NavModule { id: string; label: string; to: string; sections: NavSection[] }
+export interface NavModule {
+  id: string;
+  label: string;
+  to: string;
+  /** Which pages belong to the area. The pages lead to each other themselves; there is no second row of tabs. */
+  sections: NavSection[];
+}
 export interface ExpertTool { id: string; to: string; label: string; description: string; also?: string[] }
 
 export const EXPERT_TOOLS: ExpertTool[] = [
   { id: 'templates', to: '/templates/own', label: t('alpha7.nav.templates'), description: t('expert.templates.description'), also: ['/templates'] },
-  { id: 'relations', to: '/contracts/relations/graph', label: t('alpha7.nav.relations'), description: t('expert.relations.description') },
+  { id: 'relations', to: '/contracts/relations/graph', label: t('alpha7.nav.relations'), description: t('expert.relations.description'), also: ['/contracts/relations'] },
   { id: 'diagnostics', to: '/settings/diagnostics', label: t('alpha7.nav.diagnostics'), description: t('expert.diagnostics.description'), also: ['/settings/diagnostics'] },
   { id: 'log', to: '/settings/log', label: t('alpha7.nav.log'), description: t('expert.log.description') },
   { id: 'transfer', to: '/catalog-care/title-sync', label: t('expert.transfer.label'), description: t('expert.transfer.description'), also: ['/catalog-care/classes'] },
@@ -29,13 +35,22 @@ export const EXPERT_TOOLS: ExpertTool[] = [
 
 const expertPaths = EXPERT_TOOLS.flatMap(tool => [tool.to, ...(tool.also ?? [])]);
 
+/** The way back from an expert page: one level up, named after that page. */
+export function expertBack(pathname: string): { to: string; label: string } {
+  if (pathname === '/templates/all' || pathname === '/templates/built-in' || pathname.startsWith('/templates/details/')) return { to: '/templates/own', label: t('alpha7.nav.templates') };
+  if (pathname.startsWith('/settings/diagnostics/')) return { to: '/settings/diagnostics', label: t('alpha7.nav.diagnostics') };
+  // A full view sits next to its plain page; the picture of the relations is named after the graph address.
+  const full = EXPERT_TOOLS.find(tool => pathname === `${tool.to.replace('/graph', '')}/all`);
+  return full ? { to: full.to, label: full.label } : { to: '/settings/expert', label: t('expert.title') };
+}
+
 export const NAVIGATION: NavModule[] = [
   { id: 'overview', label: t('alpha7.nav.overview'), to: '/', sections: [] },
   { id: 'contracts', label: t('alpha7.nav.contracts'), to: '/contracts/list/all', sections: [
-    { id: 'list', to: '/contracts/list/all', label: t('alpha7.nav.mine'), also: ['/contracts/view', '/contracts/select'] },
+    { id: 'list', to: '/contracts/list/all', label: t('alpha7.nav.mine'), also: ['/contracts/view', '/contracts/new', '/contracts/select'] },
   ] },
   { id: 'sources', label: t('alpha7.nav.sources'), to: '/sources/devices', sections: [
-    { id: 'devices', to: '/sources/devices', label: t('alpha7.nav.devices') },
+    { id: 'devices', to: '/sources/devices', label: t('alpha7.nav.devices'), also: ['/sources/technical', '/sources/link', '/sources/needs', '/sources/edit', '/sources/move', '/sources/manual', '/sources/device'] },
     { id: 'freshness', to: '/sources/freshness', label: t('b4.title') },
     { id: 'catalogs', to: '/sources/catalogs', label: t('nav.catalogsAndLists') },
     { id: 'bindings', to: '/sources/bindings', label: t('alpha7.nav.bindings') },
@@ -50,12 +65,13 @@ export const NAVIGATION: NavModule[] = [
     { id: 'year', to: '/day-phase/year', label: t('nav.yearPreview') },
   ] },
   { id: 'changes', label: t('nav.changes'), to: '/changes/drafts', sections: [
-    { id: 'drafts', to: '/changes/drafts', label: t('alpha7.nav.drafts'), also: ['/changes/drafts'] },
-    { id: 'versions', to: '/changes/versions', label: t('nav.versionsWhole') },
+    { id: 'drafts', to: '/changes/drafts', label: t('alpha7.nav.drafts'), also: ['/changes/drafts', '/changes/all/drafts'] },
+    { id: 'versions', to: '/changes/versions', label: t('nav.versionsWhole'), also: ['/changes/all/versions'] },
     { id: 'files', to: '/import-export', label: t('nav.files') },
     { id: 'jobs', to: '/jobs', label: t('nav.jobs') },
   ] },
-  { id: 'settings', label: t('alpha7.nav.settings'), to: '/settings/system', sections: [
+  { id: 'settings', label: t('alpha7.nav.settings'), to: '/settings', sections: [
+    { id: 'home', to: '/settings', label: t('alpha7.nav.settings'), also: ['/settings/people'] },
     { id: 'system', to: '/settings/system', label: t('nav.health') },
     { id: 'installation', to: '/settings/installation', label: t('nav.setupAndConnections'), also: ['/settings/connections'] },
     { id: 'notifications', to: '/settings/notifications', label: t('alpha9.notifications.title') },
@@ -87,8 +103,9 @@ export function locate(pathname: string): { module: NavModule; section?: NavSect
 export function legacyTarget(path: string, search = ''): string {
   const query = new URLSearchParams(search);
   let target = path;
-  if (path === '/contracts/import/json' || path === '/changes/transfer') return '/import-export' + search;
-  if (['/contracts/list/all', '/contracts/relations/graph'].includes(path)) return path + search;
+  if (path === '/contracts/import/json') return '/import-export/read' + search;
+  if (path === '/changes/transfer') return '/import-export' + search;
+  if (['/contracts/list/all', '/contracts/new', '/contracts/relations/graph'].includes(path)) return path + search;
   if (path === '/contracts' || path === '/contracts/select/contract') target = '/contracts/list/all';
   else if (/^\/contracts\/[^/]+$/.test(path)) target = path.replace('/contracts/', '/contracts/view/');
   else if (path === '/definitions') target = '/templates/own';

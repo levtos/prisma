@@ -14,7 +14,7 @@ import { POLL_MS, useActiveRevision } from '@/lib/queries';
 import type { Registry } from '@/lib/types';
 import { contractTitle } from '@/features/contracts/presentation';
 
-interface CalendarStatus {
+export interface CalendarStatus {
   binding_id: string;
   source_id: string;
   fetched_at: string | null;
@@ -23,7 +23,7 @@ interface CalendarStatus {
   coverage?: { covered: boolean; message: string | null; max_gap_months?: number; gap?: { start: string; end: string } | null };
 }
 
-function useCalendarStatus(enabled = true) {
+export function useCalendarStatus(enabled = true) {
   return useQuery({ queryKey: ['sources', 'calendar-status'], queryFn: () => api<CalendarStatus[]>('sources/calendar-status'), enabled, refetchInterval: POLL_MS });
 }
 

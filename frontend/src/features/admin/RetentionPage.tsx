@@ -1,13 +1,16 @@
 import { useState } from 'react';
-import { t } from '@/i18n';
+import { BackLink, Card, PageHead, Row, Rows } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
 import { Field, Input } from '@/components/ui/form';
 import { Collapsible } from '@/components/ui/controls';
-import { PageHeader, Panel, Spinner } from '@/components/ui/layout';
+import { Spinner } from '@/components/ui/layout';
 import { SecondsField } from '@/components/SecondsField';
 import { DraftEditor } from '@/features/authoring/DraftEditor';
+import { useEditorGuard } from '@/features/authoring/EditorGuard';
 import { useAuthoringSource } from '@/features/authoring/useAuthoringSource';
 import { asObject, emptyRegistry } from '@/features/authoring/model';
+import { t } from '@/i18n';
 import { deepEqual, type JsonObject } from '@/lib/json';
 import { durationText } from '@/lib/duration';
 
@@ -17,6 +20,7 @@ function retentionValues(config: JsonObject | null) {
 }
 
 type Retention = ReturnType<typeof retentionValues>;
+const SPANS = [['raw_days', 'raw'], ['rollup_days', 'rollup']] as const;
 
 function retentionErrors(values: Retention) {
   const rawError = !Number.isInteger(values.raw_days) || values.raw_days < 1 || values.raw_days > 3650;
@@ -28,36 +32,47 @@ function retentionErrors(values: Retention) {
 
 export default function RetentionPage() {
   const src = useAuthoringSource();
+  const [edited, setEdited] = useState<Retention | null>(null);
+  const [asking, setAsking] = useState(false);
   const [base, setBase] = useState<JsonObject | null>(null);
-  const [values, setValues] = useState(() => retentionValues(null));
   const [saved, setSaved] = useState(false);
+  const set = Boolean(src.config?.history_retention);
+  const current = retentionValues(src.config);
+  const values = edited ?? current;
+  const { rawError, rollupError, relationError, advancedError, invalid } = retentionErrors(values);
+  const dirty = !set || !deepEqual(values, current);
+  const shorter = set ? SPANS.filter(([key]) => values[key] < current[key]) : [];
+  const change = (key: keyof Retention, value: number) => { setEdited({ ...values, [key]: value }); setSaved(false); };
+  const relation = relationError ? [{ code: 'relation', message: t('a2.edit.relation.ge', { left: `${t('alpha9.retention.rollupDays')} (${durationText(values.rollup_days * 86_400)})`, right: `${t('alpha9.retention.rawDays')} (${durationText(values.raw_days * 86_400)})` }) }] : [];
+  const save = () => { setAsking(false); setBase(src.config ?? emptyRegistry()); };
+  // Leaving the page with unsaved entries asks first; the save dialog has its own guard.
+  const guard = useEditorGuard(edited !== null && !deepEqual(edited, current) && !base, () => setEdited(null));
   return <>
-    <PageHeader title={t('alpha9.retention.title')} description={t('alpha9.retention.description')} actions={<Button variant="primary" disabled={src.loading} onClick={() => { setBase(src.config ?? emptyRegistry()); setValues(retentionValues(src.config)); setSaved(false); }}>{t('alpha7.mode.edit')}</Button>} />
-    {src.loading ? <Spinner /> : <Panel className="max-w-4xl space-y-5 p-5">
-      {!src.config?.history_retention && <p className="text-sm text-muted">{t('alpha9.retention.suggestion')}</p>}
-      <RetentionFields values={retentionValues(src.config)} />
-      <p className="text-sm text-muted">{t('alpha9.retention.deleteEffect')}</p>
-    </Panel>}
-    {base && <DraftEditor base={base} input={values} dirty={!base.history_retention || !deepEqual(values, retentionValues(base))} ready={!retentionErrors(values).invalid} title={t('alpha9.retention.title')} size="lg" onClose={() => setBase(null)} onSaved={() => setSaved(true)} plan={() => ({ config: { ...base, history_retention: { ...asObject(base.history_retention), ...values } } })}>
-      <RetentionFields values={values} onChange={setValues} />
+    <BackLink to="/settings">{t('alpha7.nav.settings')}</BackLink>
+    <PageHead title={t('ux.retention.question')} sub={t('ux.retention.hint')} />
+    {src.loading ? <Card><Spinner /></Card> : <Card>
+      <Field label={t('ux.retention.raw')} errors={rawError ? [{ code: 'range', message: t('alpha9.retention.rawRange') }] : relation}>{props => <Input {...props} type="number" min={1} max={3650} step={1} value={values.raw_days || ''} onChange={event => change('raw_days', event.target.value === '' ? 0 : event.target.valueAsNumber)} />}</Field>
+      <Field label={t('ux.retention.rollup')} errors={rollupError ? [{ code: 'range', message: t('alpha9.retention.rollupRange') }] : relation}>{props => <Input {...props} type="number" min={1} max={36500} step={1} value={values.rollup_days || ''} onChange={event => change('rollup_days', event.target.value === '' ? 0 : event.target.valueAsNumber)} />}</Field>
+      {!set && <p className="ux-small">{t('ux.retention.unset')}</p>}
+      {shorter.map(([key, name]) => <p key={key} className="text-warn">{t(`ux.retention.before.${name}`, { days: current[key] })}</p>)}
+      <Collapsible title={t('ux.retention.expert')}><div className="grid gap-5 sm:grid-cols-2">
+        <Field label={t('alpha9.retention.batch')}>{props => <Input {...props} type="number" min={1} max={10000} step={1} value={values.batch_size || ''} onChange={event => change('batch_size', event.target.value === '' ? 0 : event.target.valueAsNumber)} />}</Field>
+        <SecondsField label={t('alpha9.retention.interval')} min={60} max={86400} value={values.interval_s} onChange={value => change('interval_s', value)} />
+      </div>{advancedError && <p role="alert" className="mt-3 text-sm text-bad">{t('alpha9.retention.advancedError')}</p>}</Collapsible>
+      <div><Button variant="primary" disabled={!dirty || invalid} disabledReason={t(dirty ? 'ux.retention.invalid' : 'ux.looks.unchanged')} onClick={() => { if (shorter.length) setAsking(true); else save(); }}>{t(shorter.length ? 'ux.retention.checkShorter' : 'ux.settings.check')}</Button></div>
+      {saved && <p role="status" className="text-ok">{t('alpha9.retention.pending')}</p>}
+    </Card>}
+    {guard.confirmation}
+    <Dialog open={asking} onOpenChange={setAsking} title={t('ux.retention.lose.title')} footer={<>
+      <Button onClick={() => setAsking(false)}>{t('common.cancel')}</Button>
+      <Button variant="primary" onClick={save}>{shorter.length === 1 ? t('ux.retention.lose.confirm', { days: values[shorter[0]![0]] }) : t('ux.retention.lose.both')}</Button>
+    </>}>
+      <Rows>{shorter.map(([key, name]) => <Row key={key} title={t(`ux.retention.lose.${name}`)} sub={t('ux.retention.lose.span', { before: current[key], after: values[key] })} />)}</Rows>
+      {shorter.map(([key, name]) => <p key={key} className="mt-3 text-warn">{t(shorter.length === 1 ? 'ux.retention.lose.warn' : `ux.retention.lose.warn.${name}`, { days: current[key] - values[key] })}</p>)}
+    </Dialog>
+    {base && <DraftEditor base={base} input={values} dirty title={t('ux.retention.check')} onClose={() => setBase(null)} onSaved={() => { setEdited(null); setSaved(true); }} plan={() => ({ config: { ...base, history_retention: { ...asObject(base.history_retention), ...values } } })}>
+      <Rows>{SPANS.map(([key, name]) => <Row key={key} title={t(`ux.retention.lose.${name}`)} sub={t('ux.retention.days', { days: values[key] })} />)}</Rows>
       <p className="mt-3 text-sm text-muted">{t('alpha9.retention.deleteEffect')}</p>
     </DraftEditor>}
-    {saved && <p role="status" className="mt-4 text-sm text-ok">{t('alpha9.retention.pending')}</p>}
   </>;
-}
-
-function RetentionFields({ values, onChange }: { values: Retention; onChange?: (values: Retention) => void }) {
-  const { rawError, rollupError, relationError, advancedError } = retentionErrors(values);
-  const change = (key: keyof Retention, value: number) => onChange?.({ ...values, [key]: value });
-  const relation = relationError ? [{ code: 'relation', message: t('a2.edit.relation.ge', { left: `${t('alpha9.retention.rollupDays')} (${durationText(values.rollup_days * 86_400)})`, right: `${t('alpha9.retention.rawDays')} (${durationText(values.raw_days * 86_400)})` }) }] : [];
-  return <fieldset disabled={!onChange} className="space-y-5">
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Field label={t('alpha9.retention.rawDays')} hint={t('alpha9.retention.rawHelp')} errors={rawError ? [{ code: 'range', message: t('alpha9.retention.rawRange') }] : relation}>{props => <Input {...props} type="number" min={1} max={3650} step={1} value={values.raw_days} onChange={event => change('raw_days', event.target.value === '' ? 0 : event.target.valueAsNumber)} />}</Field>
-          <Field label={t('alpha9.retention.rollupDays')} hint={t('alpha9.retention.rollupHelp')} errors={rollupError ? [{ code: 'range', message: t('alpha9.retention.rollupRange') }] : relation}>{props => <Input {...props} type="number" min={1} max={36500} step={1} value={values.rollup_days} onChange={event => change('rollup_days', event.target.value === '' ? 0 : event.target.valueAsNumber)} />}</Field>
-        </div>
-        <Collapsible title={t('alpha7.contract.advanced')}><div className="grid gap-5 sm:grid-cols-2">
-          <Field label={t('alpha9.retention.batch')}>{props => <Input {...props} type="number" min={1} max={10000} step={1} value={values.batch_size} onChange={event => change('batch_size', event.target.value === '' ? 0 : event.target.valueAsNumber)} />}</Field>
-          <SecondsField label={t('alpha9.retention.interval')} min={60} max={86400} value={values.interval_s} onChange={value => change('interval_s', value)} />
-        </div>{advancedError && <p role="alert" className="mt-3 text-sm text-bad">{t('alpha9.retention.advancedError')}</p>}</Collapsible>
-      </fieldset>;
 }

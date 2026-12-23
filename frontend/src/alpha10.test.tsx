@@ -34,7 +34,7 @@ it('keeps an unsent catalog assignment through a 409 and requires an explicit co
   fake.routes.push({ match: /^catalogs\/(?:entries|care)\?/, respond: () => reply(200, { items: [entry], content_revision: 1, next_cursor: null }) });
   fake.routes.push({ match: /^catalogs\/entry\?/, respond: () => reply(200, { content_revision: 2, active_revision: 0, effective_classification: 'other', entry }) });
   fake.routes.push({ match: /^catalogs\/entries$/, method: 'POST', respond: () => reply(200, { content_revision: 3 }) });
-  app('/catalog-care');
+  app('/catalog-care/all'); // #323: the full catalog page moved one level down
   await user.click(await screen.findByRole('button', { name: t('b22.object.edit') }));
   const dialog = screen.getByRole('dialog');
   await user.selectOptions(within(dialog).getByLabelText(t('alpha10.catalog.class')), 'example');
@@ -69,7 +69,7 @@ it('rejects a late preview after the assignment form changes', async () => {
   fake.routes.push({ match: /^catalogs$/, respond: () => reply(200, [{ catalog_id: 'example.titles', version: 1, classification_schema: { values: ['other', 'example'] } }]) });
   fake.routes.push({ match: /^catalogs\/(?:entries|care)\?/, respond: () => reply(200, { items: [{ identity: 'synthetic', key: 'Synthetic Title', scope: 'default', media_type: 'music', signal_type: 'title', classification: null, master_key: null, display_name: '', note: '', effective_classification: 'other', complete: false, semantic_digest: 'synthetic' }], content_revision: 1, next_cursor: null }) });
   fake.routes.push({ match: /^catalogs\/preview$/, method: 'POST', respond: () => pending });
-  app('/catalog-care');
+  app('/catalog-care/all'); // #323: the full catalog page moved one level down
   await user.click(await screen.findByRole('button', { name: t('b22.object.edit') }));
   const dialog = screen.getByRole('dialog');
   await user.click(within(dialog).getByRole('button', { name: t('alpha10.catalog.preview') }));

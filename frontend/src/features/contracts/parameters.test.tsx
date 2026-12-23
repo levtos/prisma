@@ -39,12 +39,12 @@ function app(path: string) {
 }
 
 it('groups contract settings and stores clock minutes, duration seconds and weekday booleans', async () => {
-  const api = app('/contracts/view/synthetic.settings?tab=config');
+  const api = app('/contracts/view/synthetic.settings/details');
   const user = userEvent.setup();
   const group = await screen.findByRole('heading', { name: 'Synthetische Zeiten' });
   expect(within(group.closest('section')!).getByText('08:00')).toBeVisible();
   expect(within(group.closest('section')!).getByText('07:00')).toBeVisible();
-  await user.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+  await user.click(await screen.findByRole('button', { name: 'Genauer einstellen' }));
   const editor = within(await screen.findByRole('dialog', { name: 'Vertrag bearbeiten' }));
   expect(editor.getByText(/Was dieser Vertrag berechnet/)).toHaveTextContent('Die Berechnung änderst du über eine neue Vorlagenversion.');
   expect(editor.getByRole('link', { name: 'Vorlage ansehen' })).toHaveAttribute('href', '#/templates/details/test.settings/1');
@@ -73,13 +73,13 @@ it('groups contract settings and stores clock minutes, duration seconds and week
 });
 
 it('links to the output calculation when the contract has no settings', async () => {
-  app('/contracts/view/synthetic.simple?tab=config');
+  app('/contracts/view/synthetic.simple/details');
   expect(await screen.findByText(/Dieser Vertrag hat keine eigenen Einstellungen/)).toHaveTextContent('Synthetische Vorlage');
   expect(screen.getByRole('link', { name: 'Regel ansehen' })).toHaveAttribute('href', '#/templates/details/test.simple/1?tab=outputs');
 });
 
 it('shows the template parameters as a labelled table with technical details collapsed', async () => {
-  app('/templates/details/test.settings/1');
+  app('/templates/details/test.settings/1/all'); // #323: the parameter table is on the full view
   const table = within(await screen.findByRole('table', { name: 'Parameter der Vorlage' }));
   for (const column of ['Name', 'Erklärung', 'Typ', 'Einheit', 'Standard', 'Bereich', 'Gruppe', 'Darstellung']) {
     expect(table.getByRole('columnheader', { name: column })).toBeVisible();

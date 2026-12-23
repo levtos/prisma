@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Actions, Card } from '@/components/ui/blocks';
 import { useQueryClient } from '@tanstack/react-query';
 import { previewBatch, saveBatch, type BatchPreview } from '@/features/authoring/BatchSaveDialog';
 import { ElapsedTime } from '@/components/ElapsedTime';
@@ -30,9 +31,10 @@ import { migrationSourceId, objects, planSourceMigration, sourceSchema, SourceMi
 import { planEntityChange } from './sourceMigration';
 import { EntityPicker } from '@/editors/RegistryObjects';
 import type { ValidationResult } from '@/lib/types';
+import { contractTitle } from '@/features/contracts/presentation';
 
 /** Mounted for one source and one draft; no writes until its exact candidate has passed validation. */
-export function SourceMigrationDialog(props: { sourceId: string; bindingId?: string; entityOnly?: boolean; onClose: () => void }) {
+export function SourceMigrationDialog(props: { sourceId: string; bindingId?: string; entityOnly?: boolean; page?: boolean; entity?: string; onClose: () => void }) {
   return props.entityOnly ? <EntityChangeDialog {...props} /> : <MigrationDialog {...props} />;
 }
 
@@ -48,7 +50,7 @@ async function saveMigration(doc: WorkingDocument, base: JsonObject, checked: Js
   });
 }
 
-function EntityChangeDialog({ sourceId, bindingId, onClose }: { sourceId: string; bindingId?: string; onClose: () => void }) {
+function EntityChangeDialog({ sourceId, bindingId, entity: offered = '', onClose }: { sourceId: string; bindingId?: string; entity?: string; onClose: () => void }) {
   const doc = useWorkingDocument(); const base = useEditorBase(); const owner = useRef({ id: doc.draft?.draft_id, config: doc.config });
   const rows = useInfo().data?.object_storage === true;
   const cache = useQueryClient();
@@ -56,7 +58,7 @@ function EntityChangeDialog({ sourceId, bindingId, onClose }: { sourceId: string
   const latest = useRef(doc); latest.current = doc;
   const bindings = objects(base.bindings).filter(row => row.source_id === sourceId && str(asObject(row.adapter).kind).startsWith('ha_'));
   const [selectedBinding, setSelectedBinding] = useState(bindingId || str(bindings[0]?.binding_id));
-  const [entity, setEntity] = useState(''); const [picker, setPicker] = useState(false);
+  const [entity, setEntity] = useState(offered); const [picker, setPicker] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [issues, setIssues] = useState<Issue[]>([]);
   const [review, setReview] = useState<{ config: JsonObject; binding: string; entity: string; diff?: ValidationResult['diff']; rowPlan?: { item: PlannedObject; preview: ObjectPreview; requestId: string } } | null>(null);
   const [opened, setOpened] = useState<{ id: string; row: ObjectRow<JsonObject> } | null>(null);
@@ -132,7 +134,7 @@ function EntityChangeDialog({ sourceId, bindingId, onClose }: { sourceId: string
   }} /></>;
 }
 
-function MigrationDialog({ sourceId, onClose }: { sourceId: string; onClose: () => void }) {
+function MigrationDialog({ sourceId, onClose, page = false }: { sourceId: string; onClose: () => void; page?: boolean }) {
   const doc = useWorkingDocument();
   const rows = useInfo().data?.object_storage === true;
   const active = useActiveRevision();
@@ -202,11 +204,15 @@ function MigrationDialog({ sourceId, onClose }: { sourceId: string; onClose: () 
     finally { setBusy(false); }
   };
   const definitions = objects(base.definitions);
-  return <><Dialog open onOpenChange={open => !open && guard.requestClose()} size="xl" title={t('alpha7.move.title')} description={t('alpha7.move.explanation')} footer={<>
+  // Called, not mounted as a component, so typing never remounts the fields.
+  const frame = (actions: ReactNode, children: ReactNode) => page
+    ? <><Card className="space-y-4">{children}<Actions>{actions}</Actions></Card>{guard.confirmation}</>
+    : <><Dialog open onOpenChange={open => !open && guard.requestClose()} size="xl" title={t('alpha7.move.title')} description={t('alpha7.move.explanation')} footer={actions}>{children}</Dialog>{guard.confirmation}</>;
+  return frame(<>
     <Button disabled={busy} disabledReason={t('alpha7.copy.inProgress')} onClick={() => guard.requestClose()}>{t('common.cancel')}</Button>
     <Button disabled={!!disabledReason} onClick={() => void check()}>{t(rows ? 'b38.objects.preview' : 'a2.edit.check')}</Button>
     <Button variant="primary" disabled={!fresh || !!disabledReason} onClick={() => void apply()}>{t(rows ? 'b38.objects.save' : 'a2.edit.save')}</Button>
-  </>}>
+  </>, <>
     <EffectStrip effect={rows ? 'catalog' : 'draft'} />
     {busy && <ElapsedTime since={started} />}
     <fieldset disabled={busy} className="space-y-4">
@@ -226,7 +232,7 @@ function MigrationDialog({ sourceId, onClose }: { sourceId: string; onClose: () 
       <section className="space-y-3"><h3 className="text-sm font-semibold">{t('alpha7.move.contracts')}</h3>
         {!users.length && <p className="text-sm text-muted">{t('alpha7.move.noContracts')}</p>}
         {objects(base.contracts).filter(contract => users.includes(str(contract.contract_id))).map(contract => {
-          const contractId = str(contract.contract_id); const label = str(contract.display_name) || contractId;
+          const contractId = str(contract.contract_id); const label = contractTitle(contract, contractId);
           return <div key={contractId} className="space-y-2 rounded-lg border border-line p-3">
             <Checkbox label={label} checked={chosen.includes(contractId)} onCheckedChange={on => setChosen(previous => on ? [...previous, contractId] : previous.filter(id => id !== contractId))} />
             {chosen.includes(contractId) && <Collapsible title={t('alpha7.move.templateAdvanced')}><Field label={t('alpha7.move.templateFor', { name: label })}>{props => <Select {...props} value={templates[contractId] ? `${templates[contractId].type_id}@${templates[contractId].type_version}` : ''} onChange={event => { const next = { ...templates }; const definition = definitions.find(definition => `${str(definition.type_id)}@${String(definition.type_version)}` === event.target.value); if (definition) next[contractId] = { type_id: str(definition.type_id), type_version: Number(definition.type_version) }; else delete next[contractId]; setTemplates(next); }}><option value="">{t('alpha7.move.keepTemplate')}</option>{definitions.map(definition => <option key={`${str(definition.type_id)}@${String(definition.type_version)}`} value={`${str(definition.type_id)}@${String(definition.type_version)}`}>{str(definition.display_name) || str(definition.type_id)} · {t('alpha7.move.version', { version: String(definition.type_version) })}</option>)}</Select>}</Field></Collapsible>}
@@ -252,5 +258,5 @@ function MigrationDialog({ sourceId, onClose }: { sourceId: string; onClose: () 
     {fresh && <div role="status" className="mt-4 space-y-2 rounded-lg border border-line p-3 text-sm"><p>{t('alpha7.move.checked', { direct: review!.result.direct.length, indirect: review!.result.indirect.length, versions: review!.result.newVersions })}</p><p>{t('alpha7.move.retained')}</p><p>{t('alpha7.move.onlyDraft')}</p></div>}
     {!fresh && !disabledReason && <p className="mt-3 text-sm text-muted">{t('alpha7.move.reviewFirst')}</p>}
     {fresh && review?.diff && <DiffView diff={review.diff} config={review.result.config} />}
-  </Dialog>{guard.confirmation}</>;
+  </>);
 }
