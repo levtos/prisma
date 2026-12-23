@@ -72,6 +72,7 @@ def test_route_manifest_matches_core_and_extensions(runtime, tmp_path):
         "snapshot",
         "sources",
         "button-events",
+        "sources/calendar-day",
         "sources/calendar-status",
         "sources/current",
         "system/state",

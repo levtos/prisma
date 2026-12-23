@@ -5,6 +5,7 @@ import logging
 import re
 import secrets
 from collections.abc import Awaitable, Callable
+from datetime import date
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -88,6 +89,7 @@ LOGICAL_ROUTES = frozenset(
         "snapshot",
         "sources",
         "button-events",
+        "sources/calendar-day",
         "sources/calendar-status",
         "sources/current",
         "system/state",
@@ -1096,6 +1098,11 @@ class API:
             from .service_jobs import calendar_status
 
             result = calendar_status(state, config, runtime.clock.now_utc())
+        elif path == "sources/calendar-day" and method == "GET":
+            from .extensions.wake.day import day_preview
+
+            day = date.fromisoformat(request.query.get("date", ""))
+            result = day_preview(runtime, state, config, day)
         elif path == "diagnostics/problems" and method == "GET":
             result = {
                 "configuration_problems": [
