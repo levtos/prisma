@@ -1,0 +1,122 @@
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { History, Radio, ShieldCheck } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useParams } from 'react-router';
+import { BackLink, Card, Grid, Hero, PageHead, Row, Rows, Stack, TextLink } from '@/components/ui/blocks';
+import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/dialog';
+import { Notice, Spinner } from '@/components/ui/layout';
+import { extensions } from '@/features/changes/library';
+import { t } from '@/i18n';
+import { uuid } from '@/lib/uuid';
+import { whenLabel, whenText } from '@/lib/when';
+import { gapLines, protectionLines } from './EffectsView';
+import { accessName, refusalText, type Budget, type Plan } from './server';
+
+interface Switched { id: string; name: string | null; before: number | null; after: number | null }
+interface Activation {
+  request_id: string; at: string; ai: boolean; by: string; prepared_by: string; reason: string;
+  name: string; version: number; contracts: Switched[]; undo: 'done' | 'none' | 'possible' | 'newer';
+}
+interface Page { items: Activation[]; next_offset: number | null; budget: Budget }
+
+const useActivity = () => useInfiniteQuery({
+  queryKey: ['extensions', 'activity'], retry: false, initialPageParam: 0,
+  queryFn: ({ pageParam }) => extensions<Page>('activity', { offset: pageParam }),
+  getNextPageParam: page => page.next_offset ?? undefined,
+});
+
+const names = (row: Activation) => row.contracts.map(contract => contract.name ?? t('ux.decide.newContract')).join(', ') || row.name;
+const step = (contract: Switched) => contract.before === null ? t('ux.ai.step.added', { after: contract.after ?? 0 })
+  : contract.after === null ? t('ux.ai.step.removed') : t('ux.ai.step.changed', { before: contract.before, after: contract.after });
+
+function Undo({ row }: { row: Activation }) {
+  const client = useQueryClient();
+  const [plan, setPlan] = useState<Plan>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState(false);
+  const request = useRef(uuid());
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true); setError('');
+    try { await fn(); } catch (failure) { setPlan(undefined); setError(refusalText(failure)); }
+    finally { setBusy(false); }
+  };
+  const look = () => run(async () => { request.current = uuid(); setPlan(await extensions<Plan>('preview', { receipt: row.request_id })); });
+  const undo = () => run(async () => {
+    await extensions('rollback', { plan_id: plan!.plan_id, plan_digest: plan!.plan_digest, request_id: request.current });
+    setPlan(undefined); setDone(true); await client.invalidateQueries();
+  });
+  if (done) return <p role="status" className="text-ok">{t('ux.ai.undone')}</p>;
+  if (row.undo !== 'possible') return <p className="ux-small">{t(`ux.ai.undo.${row.undo}`)}</p>;
+  return <>
+    {error && <Notice tone="bad">{error}</Notice>}
+    <div><Button variant="primary" disabled={busy} onClick={() => void look()}>{t('ux.ai.undo.action')}</Button></div>
+    <ConfirmDialog open={!!plan} onOpenChange={open => !open && setPlan(undefined)} title={t('ux.ai.undo.title')} description={t('ux.ai.undo.help')} confirmLabel={t('ux.ai.undo.confirm')} busy={busy} onConfirm={() => void undo()}>
+      {plan && <div className="space-y-2">
+        <p>{row.contracts.map(contract => t('ux.ai.undo.line', { name: contract.name ?? t('ux.decide.newContract'), step: contract.before === null ? t('ux.ai.step.removed') : step({ ...contract, before: contract.after, after: contract.before }) })).join(' ')}</p>
+        {[...gapLines(plan), ...protectionLines(plan)].map(line => <p key={line} className="text-warn">{line}</p>)}
+      </div>}
+    </ConfirmDialog>
+  </>;
+}
+
+export default function AiPage() {
+  const { requestId } = useParams();
+  const activity = useActivity();
+  const rows = activity.data?.pages.flatMap(page => page.items) ?? [];
+  const found = rows.find(row => row.request_id === requestId);
+  const budget = activity.data?.pages[0]?.budget;
+  // A linked entry may lie behind the first page.
+  useEffect(() => { if (requestId && !found && activity.hasNextPage && !activity.isFetching) void activity.fetchNextPage(); }, [requestId, found, activity]);
+  if (activity.isError) return <Notice tone="bad">{refusalText(activity.error)}</Notice>;
+  if (!activity.data) return <Spinner />;
+
+  if (requestId) {
+    if (!found) return <>
+      <BackLink to="/changes/ai">{t('ux.ai.title')}</BackLink>
+      {activity.hasNextPage ? <Spinner /> : <Card><p>{t('ux.ai.gone')}</p></Card>}
+    </>;
+    return <>
+      <BackLink to="/changes/ai">{t('ux.ai.title')}</BackLink>
+      <PageHead title={t('ux.ai.by', { access: accessName(found.by) })} sub={t('ux.ai.taken', { when: whenText(found.at, Date.now()) })} />
+      <Grid>
+        <Stack>
+          <Card>
+            {found.contracts.map(contract => <Hero key={contract.id} as="h2" sub={contract.name ?? t('ux.decide.newContract')}>{step(contract)}</Hero>)}
+            <p>{t('ux.ai.blueprint', { name: found.name, version: found.version })}</p>
+            {found.reason && <p className="ux-small">{t('ux.decide.reason', { reason: found.reason })}</p>}
+            <Undo key={found.request_id} row={found} />
+          </Card>
+        </Stack>
+        <Stack>
+          <Rows>
+            {found.contracts.filter(contract => contract.after !== null).map(contract => <Row key={contract.id} icon={Radio} title={contract.name ?? t('ux.decide.newContract')} to={`/contracts/view/${encodeURIComponent(contract.id)}`} />)}
+            <Row icon={ShieldCheck} title={t('ux.ai.brake')} sub={t('ux.ai.brakeHelp')} to="/settings/keys" />
+          </Rows>
+        </Stack>
+      </Grid>
+    </>;
+  }
+
+  const own = rows.filter(row => row.ai);
+  return <>
+    <BackLink to="/changes/drafts">{t('ux.decide.backChanges')}</BackLink>
+    <PageHead title={t('ux.ai.title')} sub={t('ux.ai.intro')} />
+    <Grid>
+      <Stack>
+        {own.length ? <Rows>{own.map(row => <Row key={row.request_id} icon={History} title={t('ux.ai.row', { time: whenLabel(row.at, Date.now()), access: accessName(row.by) })}
+          sub={row.reason ? t('ux.ai.rowSub', { names: names(row), reason: row.reason }) : names(row)} to={`/changes/ai/${row.request_id}`} />)}</Rows>
+          : <Card><p>{t(activity.hasNextPage ? 'ux.ai.noneYet' : 'ux.ai.none')}</p></Card>}
+        {activity.hasNextPage && <div><Button disabled={activity.isFetching} onClick={() => void activity.fetchNextPage()}>{t('ux.ai.older')}</Button></div>}
+      </Stack>
+      <Stack>
+        {budget && <Card>
+          <h2 className="ux-h2">{t(budget.used === 1 ? 'ux.ai.usedOne' : 'ux.ai.used', { count: budget.used })}</h2>
+          <p>{t('ux.ai.limit', { limit: budget.limit })}</p>
+          <div><TextLink to="/settings/keys">{t('ux.ai.access')}</TextLink></div>
+        </Card>}
+      </Stack>
+    </Grid>
+  </>;
+}
