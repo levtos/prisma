@@ -1,6 +1,6 @@
 import { hasTranslation, t as uiText } from '@/i18n';
 import type { Json } from './json';
-import { coolDownRequests, reserveRequest } from './request-budget';
+import { coolDownRequests, reserveRequest, type Lane } from './request-budget';
 import { browserSession, SessionExpired } from './browser-session';
 
 interface LoadMeasurement {
@@ -110,6 +110,20 @@ export interface RequestOptions {
   onWork?: (phase: string) => void;
 }
 
+/** Following a job has its own allowance; the regular state poll yields to everything else. */
+function laneOf(path: string, method: string): Lane | 'job' {
+  if (method !== 'GET') return 'page';
+  if (path.startsWith('work/jobs/')) return 'job';
+  return path === 'system/state' ? 'background' : 'page';
+}
+
+const workListeners = new Set<() => void>();
+/** The server accepted a job: views of running work look now, not at their next slow poll. */
+export function onWorkAccepted(listener: () => void): () => void {
+  workListeners.add(listener);
+  return () => { workListeners.delete(listener); };
+}
+
 /** Same-origin call below the (relative) Ingress prefix. No credentials are kept in the browser. */
 async function request(path: string, options: RequestOptions, reserved = false): Promise<Response> {
   const method = options.method ?? 'GET';
@@ -117,8 +131,10 @@ async function request(path: string, options: RequestOptions, reserved = false):
   let response: Response;
   const session = browserSession.snapshotRequest();
   try {
+    const lane = laneOf(path, method);
+    // Wait for a free slot outside the queue, so a waiting poll never holds back the page.
+    if (!reserved && lane !== 'job') await reserveRequest(options.signal, 1, lane);
     const send = async () => {
-      if (!reserved) await reserveRequest(options.signal);
       await browserSession.waitReady(options.signal, session);
       const result = await fetch(`./api/v1/${path}`, {
         method,
@@ -136,7 +152,7 @@ async function request(path: string, options: RequestOptions, reserved = false):
       browserSession.assertResponse(result, session, 'info');
       return result;
     };
-    response = concurrentDraftRead ? await send() : await browserSession.run(send, options.signal);
+    response = concurrentDraftRead || lane !== 'page' ? await send() : await browserSession.run(send, options.signal);
   } catch (error) {
     if (error instanceof SessionExpired) {
       const message = error.phase === 'reload' ? 'b22.connection.reload' :
@@ -147,7 +163,8 @@ async function request(path: string, options: RequestOptions, reserved = false):
     throw new ApiError(0, 'network_error', [], uiText("lib.api.der_dienst_ist_nicht_erreichbar_793240"));
   }
   if (!response.ok) {
-    if (response.status === 429) await coolDownRequests(response.headers.get('Retry-After'));
+    const lane = laneOf(path, method);
+    if (response.status === 429 && lane !== 'job') await coolDownRequests(response.headers.get('Retry-After'), lane);
     const body = (await response.json().catch(() => null)) as ErrorBody | null;
     const code = body?.error ?? 'invalid_response';
     const error = new ApiError(response.status, code, issuesFromBody(body), `${code} (${response.status})`,
@@ -172,6 +189,7 @@ async function awaitWork(response: Response, signal?: AbortSignal, onWork?: (pha
   if (response.status !== 202 || response.headers.get('Preference-Applied') !== 'respond-async') return response;
   const path = response.headers.get('Location') ?? '';
   if (!/^work\/jobs\/[a-f0-9-]{36}$/i.test(path)) throw new ApiError(202, 'invalid_response', [], '');
+  workListeners.forEach((listener) => listener());
   for (;;) {
     signal?.throwIfAborted();
     try {

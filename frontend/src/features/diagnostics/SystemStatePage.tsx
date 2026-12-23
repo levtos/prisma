@@ -15,7 +15,7 @@ const measurement = (value: number | null | undefined) => value == null ? t('b26
 const name = (kind: string, key: string) => hasTranslation(`b26.system.${kind}.${key}`) ? t(`b26.system.${kind}.${key}`) : key;
 
 export default function SystemStatePage() {
-  const query = useOperatingState();
+  const query = useOperatingState({ watch: true });
   const state = query.data;
   const probe = state?.isolation_probe;
   const yesNo = (value: boolean | null) => t(value == null ? 'b26.system.unknown' : value ? 'b26.system.yes' : 'b26.system.no');

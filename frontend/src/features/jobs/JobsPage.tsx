@@ -38,7 +38,7 @@ const failureReasons = new Map(Object.entries({
 }));
 
 export default function JobsPage() {
-  const query = useOperatingState();
+  const query = useOperatingState({ watch: true });
   const work = query.data?.work;
   const cancel = useMutation({
     mutationFn: (id: string) => api(`work/jobs/${id}`, { method: 'DELETE' }),

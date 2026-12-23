@@ -82,7 +82,7 @@ export class BrowserSession {
     const timeout = setTimeout(() => probe.abort(), Math.min(remaining, PROBE_TIMEOUT));
     let recovered = false;
     try {
-      await reserveRequest(probe.signal);
+      if (this.endpoint !== 'setup/status') await reserveRequest(probe.signal);
       const response = await fetch(`./api/v1/${this.endpoint}`, {
         method: 'GET', cache: 'no-store', redirect: 'error', headers: { Accept: 'application/json' }, signal: probe.signal,
       });

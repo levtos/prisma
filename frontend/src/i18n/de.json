@@ -4845,6 +4845,7 @@
   "ux.shell.theme": "Hell oder dunkel",
   "ux.shell.search": "Suchen",
   "ux.shell.jobs": "Aufträge laufen: {count}",
+  "ux.wait.busy": "Gerade ist viel los. In {seconds} Sekunden geht es von allein weiter.",
   "ux.time.hour": "{value} Uhr",
   "ux.time.oneHour": "1 Stunde",
   "ux.time.hours": "{count} Stunden",

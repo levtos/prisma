@@ -222,6 +222,8 @@ async def test_local_routes_and_loop_remain_responsive_with_a_busy_subprocess(
         ingress_address="127.0.0.1",
     )
     api.auth_limiter.limit = api.job_poll_limiter.limit = api.limiter.limit = 2000
+    for limiter in api.ingress_limiters.values():
+        limiter.limit = 2000
     client = await aiohttp_client(api.application(ingress=True))
     draft = await runtime.submit("draft_create", {"config": config, "expected_active_revision": 1})
     draft_id = draft["draft_id"]
