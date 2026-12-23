@@ -345,10 +345,10 @@ async def sweep(runtime, appointment=None, outcome="completed"):
             },
             outcome=outcome,
         )
-        coverage = calendar_status(runtime.state, runtime.config, runtime.clock.now_utc())[0][
-            "coverage"
-        ]
-        if coverage["complete"] or outcome != "completed":
+        # The last proof still counts while the calendar is asked again (#327):
+        # only the row itself says that this sweep has finished.
+        row = runtime.state.tables["service_state"]["calendar_coverage:binding.a"]
+        if row["complete"] or outcome != "completed":
             return job
     raise AssertionError("bounded coverage sweep did not finish")
 

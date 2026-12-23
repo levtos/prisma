@@ -104,6 +104,9 @@ def calendar_key(binding: Binding, source: Source, now: datetime) -> tuple[str, 
     )
 
 
+FETCHED = ("window_start", "window_end", "fetched_at", "expires_at", "events")
+
+
 def plan_calendars(
     state: State,
     config: RegistryConfig,
@@ -140,7 +143,21 @@ def plan_calendars(
             last_event_end = (
                 row.get("last_event_end") if row.get("binding_signature") == signature else None
             )
+            # Only the window moved, as at midnight: what was fetched counts until its own end.
+            evidence = checksum(
+                {
+                    "binding": binding.model_dump(mode="json"),
+                    "source": structure.sources[binding.source_id].model_dump(mode="json"),
+                }
+            )
+            kept = (
+                {name: row[name] for name in FETCHED if name in row}
+                if row.get("evidence_key") == evidence
+                else {}
+            )
             row = rows[identity] = {
+                **kept,
+                "evidence_key": evidence,
                 "cache_key": key,
                 "binding_id": binding.binding_id,
                 "next_at": now.isoformat(),

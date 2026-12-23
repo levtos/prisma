@@ -15,6 +15,7 @@
 - Unter Werkzeuge liest du Baupläne ein, probierst sie aus und siehst die Folgen, bevor sich etwas ändert.
 - Unter Zugänge legst du fest, was Kommandozeile und KI dürfen. Mit der Notbremse sperrst du sie sofort.
 - Manche Geräte vermuten ihren Zustand nur, zum Beispiel ein Fernseher. Bei der Quelle erlaubst du jetzt, dass die Vermutung zählt. Ohne deine Erlaubnis bleibt alles wie bisher. [#326](https://github.com/Levtos/prisma/issues/326)
+- Während Prisma den Feiertagskalender neu abfragt, gilt die letzte Prüfung weiter, bis sie abläuft. Weckplan, Arbeitstag und Vor-Schlaf werden nicht mehr kurz „unbekannt“. Fällt die Weckzeit genau darauf, weckt Prisma trotzdem. [#327](https://github.com/Levtos/prisma/issues/327)
 
 ## 1.3.0
 

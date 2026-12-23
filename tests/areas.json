@@ -11,7 +11,9 @@
       "tests/test_beta_sleep_boundaries.py",
       "tests/test_beta_sleep_calendars.py",
       "tests/test_beta_wake.py",
+      "tests/test_calendar_refresh.py",
       "tests/test_replay.py",
+      "tests/test_sleep_night.py",
       "tests/test_wake_port.py"
     ]
   },
@@ -34,7 +36,9 @@
       "tests/test_beta_sleep_boundaries.py",
       "tests/test_beta_sleep_calendars.py",
       "tests/test_calendar_inputs.py",
+      "tests/test_calendar_refresh.py",
       "tests/test_calendar_rules.py",
+      "tests/test_sleep_night.py",
       "tests/test_time_templates.py",
       "tests/test_workbench_api.py"
     ]
