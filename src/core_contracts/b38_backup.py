@@ -180,10 +180,12 @@ async def restore_b37(
                     return previous
             raise ValueError("b38_restore_checkpoint_missing")
         expected = list(range(1, B38_OBJECT_MIGRATION + 1))
-        from .persistence import EXTENSION_TABLES, IDENTITY_TABLES
+        from .persistence import DISPLAY_TABLES, EXTENSION_TABLES, IDENTITY_TABLES
 
         extra: tuple[str, ...] = ()
-        if versions == [*expected, 13, 14]:
+        if versions == [*expected, 13, 14, 15]:
+            extra = EXTENSION_TABLES + IDENTITY_TABLES + DISPLAY_TABLES
+        elif versions == [*expected, 13, 14]:
             extra = EXTENSION_TABLES + IDENTITY_TABLES
         elif versions == [*expected, 13]:
             extra = EXTENSION_TABLES

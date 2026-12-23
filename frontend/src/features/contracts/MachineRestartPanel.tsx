@@ -4,11 +4,11 @@ import { Link } from 'react-router';
 import { hasTranslation, t } from '@/i18n';
 import { reasonLabel } from '@/i18n/codes';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/controls';
+import { Checkbox, Collapsible } from '@/components/ui/controls';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Textarea } from '@/components/ui/form';
 import { Panel, PanelHeader } from '@/components/ui/layout';
-import { Row, Rows } from '@/components/ui/blocks';
+import { Row, Rows, Step } from '@/components/ui/blocks';
 import { contractName } from '@/features/overview/overviewModel';
 import { api, apiWithFreshServerTime, describeError } from '@/lib/api';
 import { deepEqual } from '@/lib/json';
@@ -69,12 +69,19 @@ export function MachineRestartPanel({ contractId, row = false }: { contractId: s
       <Button disabled={send.isPending} disabledReason={t('alpha7.copy.inProgress')} onClick={() => setSubject(null)}>{t('alpha7.restart.close')}</Button>
       <Button variant="danger" disabled={!!disabledReason} onClick={() => send.mutate()}>{t('alpha7.restart.execute')}</Button>
     </>}>
-      {subject && <div className="space-y-4">
-        <p className="text-sm">{t('alpha7.restart.target', { name: contractName(active.data, subject.contract_id), state: stateName(subject.initial), version: subject.registry_revision })}</p>
-        <div className="grid gap-4 sm:grid-cols-2">{(['direct_contracts', 'indirect_contracts'] as const).map(key => <section key={key}><h3 className="text-sm font-semibold">{t(`alpha7.restart.${key}`)}</h3>{subject[key].length ? <ul className="mt-2 space-y-1 text-sm">{subject[key].map(id => <li key={id}><Link className="text-fg hover:underline" to={`/contracts/view/${encodeURIComponent(id)}`}>{contractName(active.data, id)}</Link></li>)}</ul> : <p className="mt-2 text-sm text-muted">{t('alpha7.restart.noContracts')}</p>}</section>)}</div>
-        <p className="text-sm">{t('alpha7.restart.external')}</p>
-        <Field label={t('alpha7.restart.reason')}>{props => <Textarea {...props} value={reason} maxLength={256} disabled={send.isPending || !!sent} onChange={event => setReason(event.target.value)} />}</Field>
-        <Checkbox label={t('alpha7.restart.confirm')} checked={checked} disabled={send.isPending || !!sent} onCheckedChange={setChecked} />
+      {subject && <div className="space-y-5">
+        <Step n={1} title={t('alpha7.restart.step.effect')}>
+          <p className="text-sm">{t('alpha7.restart.target', { name: contractName(active.data, subject.contract_id), state: stateName(subject.initial) })}</p>
+          <div className="grid gap-4 sm:grid-cols-2">{(['direct_contracts', 'indirect_contracts'] as const).map(key => <section key={key}><h4 className="text-sm font-semibold">{t(`alpha7.restart.${key}`)}</h4>{subject[key].length ? <ul className="mt-2 space-y-1 text-sm">{subject[key].map(id => <li key={id}><Link className="text-fg hover:underline" to={`/contracts/view/${encodeURIComponent(id)}`}>{contractName(active.data, id)}</Link></li>)}</ul> : <p className="mt-2 text-sm text-muted">{t('alpha7.restart.noContracts')}</p>}</section>)}</div>
+          <p className="text-sm">{t('alpha7.restart.external')}</p>
+        </Step>
+        <Step n={2} title={t('alpha7.restart.step.reason')}>
+          <Field label={t('alpha7.restart.reason')}>{props => <Textarea {...props} value={reason} maxLength={256} disabled={send.isPending || !!sent} onChange={event => setReason(event.target.value)} />}</Field>
+        </Step>
+        <Step n={3} title={t('alpha7.restart.step.confirm')}>
+          <Checkbox label={t('alpha7.restart.confirm')} checked={checked} disabled={send.isPending || !!sent} onCheckedChange={setChecked} />
+        </Step>
+        <Collapsible title={t('ux.changes.read.technical')}><p className="text-sm">{t('alpha7.restart.version', { version: subject.registry_revision })}</p><p className="text-sm text-muted"><code className="break-all">{subject.contract_id}</code></p></Collapsible>
         {disabledReason && <p role="status" className="text-sm text-muted">{disabledReason}</p>}
         {sent?.result && <p role="status" className="text-sm">{sent.result.status === 'accepted' ? t('alpha7.restart.success') : t('alpha7.restart.rejected', { reason: reasonLabel(sent.result.reason ?? sent.result.status) })}</p>}
         {sent?.error && <p role="alert" className="text-sm text-bad">{sent.error}</p>}

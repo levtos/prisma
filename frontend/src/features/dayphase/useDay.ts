@@ -36,7 +36,7 @@ export function useToday() {
   const contract = useDayContract();
   const live = useLive();
   const now = useNow();
-  const looks = useLooks();
+  const { looks } = useLooks();
   const calendar = useDayPlan(berlinDate(now), contract.saved, { enabled: !contract.loading, keep: true });
   // Before the first phase begins, yesterday's operating day is still running.
   const early = calendar.data?.available === true && now < barStart(calendar.data);

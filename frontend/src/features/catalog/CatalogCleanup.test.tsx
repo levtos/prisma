@@ -59,6 +59,8 @@ it('offers filtered bulk selection for unclear rows but never selects protected 
   const protectedBox = within(dialog).getByRole('checkbox', { name: /Synthetic protected title/ });
   expect(protectedBox).toBeDisabled(); expect(protectedBox).not.toBeChecked();
   expect(within(dialog).getByRole('checkbox', { name: /Synthetic unclear title/ })).not.toBeChecked();
+  // #309: the filters stand behind "Genauer suchen".
+  await user.click(within(dialog).getByRole('button', { name: t('b20.cleanup.search') }));
   await user.selectOptions(within(dialog).getByLabelText(t('b20.cleanup.kind')), 'unclear');
   await user.click(within(dialog).getByRole('checkbox', { name: t('b20.cleanup.one') }));
   await user.click(within(dialog).getByRole('button', { name: t('b20.cleanup.selectFiltered') }));

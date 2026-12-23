@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Actions, Card } from '@/components/ui/blocks';
+import { Actions, Card, Step } from '@/components/ui/blocks';
 import { useQueryClient } from '@tanstack/react-query';
 import { previewBatch, saveBatch, type BatchPreview } from '@/features/authoring/BatchSaveDialog';
 import { ElapsedTime } from '@/components/ElapsedTime';
@@ -169,7 +169,7 @@ function MigrationDialog({ sourceId, onClose, page = false }: { sourceId: string
   let plan: ReturnType<typeof planSourceMigration> | null = null; let problem = '';
   try { plan = planSourceMigration(base, revisions.data ?? [], sourceId, options); }
   catch (failure) { problem = failure instanceof SourceMigrationError ? failure.message : describeError(failure); }
-  const disabledReason = busy ? t('alpha7.move.checking') : !unchanged() ? t('alpha7.move.changed') : !source ? t('alpha7.move.sourceGone') : revisions.isPending ? t('alpha7.move.loadingHistory') : revisions.isError ? t('alpha7.move.historyUnavailable') : !id.startsWith('source.') || !validIdentifier(id) ? t('alpha7.device.badIdentifier') : schema.type === 'enum' && (!Array.isArray(schema.value_catalog) || !schema.value_catalog.length) ? t('alpha7.move.catalogRequired') : problem;
+  const disabledReason = busy ? t('alpha7.move.checking') : !unchanged() ? t('alpha7.move.changed') : !source ? t('alpha7.move.sourceGone') : revisions.isPending ? t('alpha7.move.loadingHistory') : revisions.isError ? t('alpha7.move.historyUnavailable') : !id.startsWith('source.') || !validIdentifier(id) ? t('alpha7.move.badIdentifier') : schema.type === 'enum' && (!Array.isArray(schema.value_catalog) || !schema.value_catalog.length) ? t('alpha7.move.catalogRequired') : problem;
   const fresh = !!review && unchanged() && deepEqual(review.options, options);
   const check = async () => {
     if (disabledReason || !plan) return;
@@ -204,6 +204,10 @@ function MigrationDialog({ sourceId, onClose, page = false }: { sourceId: string
     finally { setBusy(false); }
   };
   const definitions = objects(base.definitions);
+  const moving = objects(base.contracts).filter(contract => users.includes(str(contract.contract_id)))
+    .map(contract => ({ contractId: str(contract.contract_id), label: contractTitle(contract, str(contract.contract_id)) }));
+  // Steps are numbered in the order they appear; an MQTT source has no device step.
+  let step = 0; const next = () => ++step;
   // Called, not mounted as a component, so typing never remounts the fields.
   const frame = (actions: ReactNode, children: ReactNode) => page
     ? <><Card className="space-y-4">{children}<Actions>{actions}</Actions></Card>{guard.confirmation}</>
@@ -215,8 +219,9 @@ function MigrationDialog({ sourceId, onClose, page = false }: { sourceId: string
   </>, <>
     <EffectStrip effect={rows ? 'catalog' : 'draft'} />
     {busy && <ElapsedTime since={started} />}
-    <fieldset disabled={busy} className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
+    <fieldset disabled={busy} className="space-y-5">
+      <Step n={next()} title={t('alpha7.move.step.kind')}>
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t('alpha7.move.name')}>{props => <Input {...props} value={name} onChange={event => setName(event.target.value)} maxLength={128} />}</Field>
         <Field label={t('alpha7.move.type')}>{props => <Select {...props} value={schema.type} onChange={event => { const type = event.target.value as FieldSchema['type']; setSchema({ type, required: schema.required, physical_state: schema.physical_state, ...(type === 'enum' ? { value_catalog: [] } : {}) }); setTransform(type === 'enum' ? { kind: 'map_ref', catalog_id: '' } : undefined); }}>
           {['number', 'bool', 'text', 'enum'].map(type => <option key={type} value={type}>{codeLabel(type)}</option>)}
@@ -224,24 +229,23 @@ function MigrationDialog({ sourceId, onClose, page = false }: { sourceId: string
       </div>
       {schema.type === 'number' && <Field label={t('alpha7.move.unit')} hint={t('alpha7.move.unitHelp')}>{props => <Input {...props} value={str(schema.unit)} onChange={event => { const next = { ...schema }; if (event.target.value) next.unit = event.target.value; else delete next.unit; setSchema(next); }} />}</Field>}
       {schema.type === 'enum' && <StringListEditor label={t('alpha7.move.catalog')} pointer="/migration/catalog" value={(schema.value_catalog ?? []) as string[]} onChange={value => setSchema({ ...schema, value_catalog: value })} />}
-      {adapter && adapter.kind !== 'mqtt' && <Field label={t('alpha7.move.device')} hint={t('alpha7.move.deviceHelp')}>{props => <Select {...props} value={str(adapter.ha_entity_id)} onChange={event => setAdapter({ ...adapter, ha_entity_id: event.target.value })}>
+      {transform?.kind === 'map_ref' && <Field label={t('alpha7.move.mapping')}>{props => <Select {...props} value={str(transform.catalog_id)} onChange={event => setTransform({ ...transform, catalog_id: event.target.value })}><option value="">{t('alpha7.move.chooseMapping')}</option>{objects(base.catalogs).map(catalog => <option key={str(catalog.catalog_id)} value={str(catalog.catalog_id)}>{str(catalog.display_name) || str(catalog.catalog_id)}</option>)}</Select>}</Field>}
+      </Step>
+      {adapter && adapter.kind !== 'mqtt' && <Step n={next()} title={t('alpha7.move.step.device')}><Field label={t('alpha7.move.device')} hint={t('alpha7.move.deviceHelp')}>{props => <Select {...props} value={str(adapter.ha_entity_id)} onChange={event => setAdapter({ ...adapter, ha_entity_id: event.target.value })}>
         {!ha.entities.some(entity => entity.entity_id === adapter.ha_entity_id) && <option value={str(adapter.ha_entity_id)}>{t('alpha7.move.currentDevice')}</option>}
         {ha.entities.map(entity => <option key={entity.entity_id} value={entity.entity_id}>{entity.display_name} · {deviceValue(entity)}</option>)}
-      </Select>}</Field>}
+      </Select>}</Field></Step>}
       {ha.isError && adapter?.kind !== 'mqtt' && <p className="text-sm text-muted">{t('alpha7.move.devicesUnavailable')}</p>}
-      <section className="space-y-3"><h3 className="text-sm font-semibold">{t('alpha7.move.contracts')}</h3>
+      <Step n={next()} title={t('alpha7.move.contracts')}>
         {!users.length && <p className="text-sm text-muted">{t('alpha7.move.noContracts')}</p>}
-        {objects(base.contracts).filter(contract => users.includes(str(contract.contract_id))).map(contract => {
-          const contractId = str(contract.contract_id); const label = contractTitle(contract, contractId);
-          return <div key={contractId} className="space-y-2 rounded-lg border border-line p-3">
-            <Checkbox label={label} checked={chosen.includes(contractId)} onCheckedChange={on => setChosen(previous => on ? [...previous, contractId] : previous.filter(id => id !== contractId))} />
-            {chosen.includes(contractId) && <Collapsible title={t('alpha7.move.templateAdvanced')}><Field label={t('alpha7.move.templateFor', { name: label })}>{props => <Select {...props} value={templates[contractId] ? `${templates[contractId].type_id}@${templates[contractId].type_version}` : ''} onChange={event => { const next = { ...templates }; const definition = definitions.find(definition => `${str(definition.type_id)}@${String(definition.type_version)}` === event.target.value); if (definition) next[contractId] = { type_id: str(definition.type_id), type_version: Number(definition.type_version) }; else delete next[contractId]; setTemplates(next); }}><option value="">{t('alpha7.move.keepTemplate')}</option>{definitions.map(definition => <option key={`${str(definition.type_id)}@${String(definition.type_version)}`} value={`${str(definition.type_id)}@${String(definition.type_version)}`}>{str(definition.display_name) || str(definition.type_id)} · {t('alpha7.move.version', { version: String(definition.type_version) })}</option>)}</Select>}</Field></Collapsible>}
-          </div>;
-        })}
+        {moving.map(({ contractId, label }) => <div key={contractId} className="rounded-lg border border-line p-3">
+          <Checkbox label={label} checked={chosen.includes(contractId)} onCheckedChange={on => setChosen(previous => on ? [...previous, contractId] : previous.filter(id => id !== contractId))} />
+        </div>)}
+      </Step>
+      <Collapsible title={t('ux.changes.read.technical')}><div className="space-y-3">
+        {moving.filter(({ contractId }) => chosen.includes(contractId)).map(({ contractId, label }) => <Field key={contractId} label={t('alpha7.move.templateFor', { name: label })}>{props => <Select {...props} value={templates[contractId] ? `${templates[contractId].type_id}@${templates[contractId].type_version}` : ''} onChange={event => { const copy = { ...templates }; const definition = definitions.find(definition => `${str(definition.type_id)}@${String(definition.type_version)}` === event.target.value); if (definition) copy[contractId] = { type_id: str(definition.type_id), type_version: Number(definition.type_version) }; else delete copy[contractId]; setTemplates(copy); }}><option value="">{t('alpha7.move.keepTemplate')}</option>{definitions.map(definition => <option key={`${str(definition.type_id)}@${String(definition.type_version)}`} value={`${str(definition.type_id)}@${String(definition.type_version)}`}>{str(definition.display_name) || str(definition.type_id)} · {t('alpha7.move.version', { version: String(definition.type_version) })}</option>)}</Select>}</Field>)}
         <Checkbox checked={adapt} onCheckedChange={setAdapt} label={t('alpha7.move.adaptTemplate')} />
         <p className="text-xs text-muted">{t('alpha7.move.templateHelp')} <Link to="/templates/own" className="text-fg hover:underline">{t('alpha7.nav.ownTemplates')}</Link></p>
-      </section>
-      <Collapsible title={t('alpha7.device.advanced')}><div className="space-y-3">
         <Field label={t('alpha7.device.sourceId')}>{props => <Input {...props} value={id} onChange={event => setId(event.target.value)} maxLength={128} />}</Field>
         {adapter?.kind === 'ha_attribute' && <Field label={t('editors.RegistryObjects.attribut_ac1f2f')}>{props => <Input {...props} value={str(adapter.ha_attribute)} onChange={event => setAdapter({ ...adapter, ha_attribute: event.target.value })} />}</Field>}
         {adapter?.kind === 'mqtt' && <><Field label={t('editors.RegistryObjects.topic_7b08c3')}>{props => <Input {...props} value={str(adapter.mqtt_topic)} onChange={event => setAdapter({ ...adapter, mqtt_topic: event.target.value })} />}</Field><Field label={t('editors.RegistryObjects.wertpfad_optional_bf35e4')}>{props => <Input {...props} value={str(adapter.mqtt_value_path)} onChange={event => { const next = { ...adapter }; if (event.target.value) next.mqtt_value_path = event.target.value; else delete next.mqtt_value_path; setAdapter(next); }} />}</Field></>}
@@ -249,13 +253,13 @@ function MigrationDialog({ sourceId, onClose, page = false }: { sourceId: string
           {schema.type !== 'enum' && <option value="type_cast">{t('editors.RegistryObjects.typumwandlung_8e7b19')}</option>}{schema.type === 'number' && <option value="unit_scale">{t('editors.RegistryObjects.einheit_skalieren_f57b15')}</option>}<option value="map_ref">{t('editors.RegistryObjects.katalog_zuordnung_b96c20')}</option>
         </Select>}</Field>
         {transform?.kind === 'unit_scale' && <div className="grid grid-cols-2 gap-3">{['factor', 'offset'].map(key => <Field key={key} label={t(key === 'factor' ? 'editors.RegistryObjects.faktor_105199' : 'editors.RegistryObjects.offset_b1a1e8')}>{props => <Input {...props} type="number" step="any" value={Number(transform[key])} onChange={event => setTransform({ ...transform, [key]: Number(event.target.value) })} />}</Field>)}</div>}
-        {transform?.kind === 'map_ref' && <Field label={t('alpha7.move.mapping')}>{props => <Select {...props} value={str(transform.catalog_id)} onChange={event => setTransform({ ...transform, catalog_id: event.target.value })}><option value="">{t('alpha7.move.chooseMapping')}</option>{objects(base.catalogs).map(catalog => <option key={str(catalog.catalog_id)} value={str(catalog.catalog_id)}>{str(catalog.display_name) || str(catalog.catalog_id)}</option>)}</Select>}</Field>}
       </div></Collapsible>
     </fieldset>
+    <div className="mt-5"><Step n={next()} title={t('alpha7.move.step.check')}><p className="text-sm text-muted">{t('alpha7.move.step.checkHelp')}</p></Step></div>
     {disabledReason && disabledReason !== error && <p role="status" className="mt-4 text-sm text-muted">{disabledReason}</p>}
     {error && <p role="alert" className="mt-4 text-sm text-bad">{error}</p>}
     {issues.length > 0 && <div className="mt-4 space-y-2"><p className="text-sm">{t('alpha7.move.fixBeforeMove')}</p><IssueList issues={issues} config={plan?.config ?? base} /></div>}
-    {fresh && <div role="status" className="mt-4 space-y-2 rounded-lg border border-line p-3 text-sm"><p>{t('alpha7.move.checked', { direct: review!.result.direct.length, indirect: review!.result.indirect.length, versions: review!.result.newVersions })}</p><p>{t('alpha7.move.retained')}</p><p>{t('alpha7.move.onlyDraft')}</p></div>}
+    {fresh && <div role="status" className="mt-4 space-y-2 rounded-lg border border-line p-3 text-sm"><p>{t('alpha7.move.checked', { direct: review!.result.direct.length, indirect: review!.result.indirect.length, versions: review!.result.newVersions })}</p><p>{t('alpha7.move.retained')}</p>{!rows && <p>{t('alpha7.move.onlyDraft')}</p>}</div>}
     {!fresh && !disabledReason && <p className="mt-3 text-sm text-muted">{t('alpha7.move.reviewFirst')}</p>}
     {fresh && review?.diff && <DiffView diff={review.diff} config={review.result.config} />}
   </>);

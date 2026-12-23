@@ -5,14 +5,14 @@ import { api, ApiError, describeError, type ChangedEntry } from '@/lib/api';
 import { refreshRevisionViews } from '@/lib/queries';
 import { uuid } from '@/lib/uuid';
 import { Button } from '@/components/ui/button';
+import { Step } from '@/components/ui/blocks';
+import { Collapsible } from '@/components/ui/controls';
 import { ConfirmDialog, Dialog } from '@/components/ui/dialog';
 import { catalogLabel } from './catalogLabels';
-import { EffectStrip } from '@/features/authoring/DraftEditor';
 import { useEditorGuard } from '@/features/authoring/EditorGuard';
 import { deepEqual } from '@/lib/json';
 import { Field, Input, Select } from '@/components/ui/form';
 import { ElapsedTime } from '@/components/ElapsedTime';
-import { PreviewSections } from '@/components/PreviewSections';
 import { Notice } from '@/components/ui/layout';
 import { titleLabel } from './titleLabel';
 import type { Catalog } from './CatalogPage';
@@ -72,13 +72,14 @@ export function CatalogCleanup({ catalog, empty = false, label, primary = false 
       {canApply && plan ? <Button variant="danger" onClick={() => setAsking(true)}>{t('b39.cleanup.apply')}</Button> :
         <Button variant="primary" disabled={busy} onClick={() => result ? guard.requestClose() : void inspect(!plan || !!error)}>{t(result ? 'alpha7.restart.close' : 'b39.preview.check')}</Button>}
     </>}>
-      <EffectStrip effect="catalog" />
       <div className="space-y-4">
         {busy && <div role="status">{t('b39.cleanup.busy')} <ElapsedTime since={started} /></div>}{error && <Notice tone="bad">{error}</Notice>}{result && <Notice tone="info">{result}</Notice>}
         {changedEntries.length > 0 && <Notice tone="warn"><p>{t('b20.cleanup.changed')}</p><ul>{changedEntries.map(row => <li key={row.identity}>{titleLabel(row)}</li>)}</ul></Notice>}
         {plan && <>
-          <h3 className="font-semibold">{t('b39.cleanup.selection')}</h3>
+          <Step n={1} title={t('b39.cleanup.selection')}>
+          <p className="text-sm text-muted">{t('b20.cleanup.explain')}</p>
           <p>{t('b20.cleanup.counts', { total: plan.total, transition: plan.counts.transition ?? 0, unclear: plan.counts.unclear ?? 0, protected: plan.counts.protected ?? 0 })}</p>
+          <Collapsible title={t('b20.cleanup.search')}><div className="space-y-3">
           <div className="grid gap-3 md:grid-cols-2">
             <Field label={t('b20.cleanup.kind')}>{p => <Select {...p} value={filters.kind} onChange={e => setFilters({ ...filters, kind: e.target.value })}><option value="">{t('b20.cleanup.all')}</option>{['transition', 'unclear', 'protected'].map(kind => <option key={kind} value={kind}>{t(`b20.cleanup.${kind}`)}</option>)}</Select>}</Field>
             <Field label={t('b20.cleanup.source')}>{p => <Select {...p} value={filters.source} onChange={e => setFilters({ ...filters, source: e.target.value })}><option value="">{t('b20.cleanup.all')}</option>{plan.sources.map((source, index) => <option key={source} value={source}>{source === 'historical' ? t('b20.cleanup.unknownSource') : t('b20.cleanup.sourceNumber', { n: index + 1 })}</option>)}</Select>}</Field>
@@ -87,18 +88,23 @@ export function CatalogCleanup({ catalog, empty = false, label, primary = false 
           </div>
           <label className="block"><input type="checkbox" checked={filters.one} onChange={e => setFilters({ ...filters, one: e.target.checked })} /> {t('b20.cleanup.one')}</label>
           <label className="block"><input type="checkbox" checked={filters.unmaintained} onChange={e => setFilters({ ...filters, unmaintained: e.target.checked })} /> {t('b20.cleanup.unmaintained')}</label>
-          <Button disabled={busy} onClick={() => void inspect(false, 0, true)}>{t('b20.cleanup.selectFiltered')}</Button>
-          <Button disabled={busy} onClick={() => setSelected([])}>{t('b20.cleanup.clear')}</Button>
+          </div></Collapsible>
+          <div className="ux-actions">
+            <Button disabled={busy} onClick={() => void inspect(false, 0, true)}>{t('b20.cleanup.selectFiltered')}</Button>
+            <Button disabled={busy} onClick={() => setSelected([])}>{t('b20.cleanup.clear')}</Button>
+          </div>
           <p>{t('b20.cleanup.selection', { n: selected.length, filtered: plan.filtered })}</p>
           <ul className="max-h-80 space-y-2 overflow-auto">{plan.items.map(row => <li key={row.identity}><label><input type="checkbox" disabled={busy || row.protected} checked={selected.includes(row.identity)} onChange={e => setSelected(e.target.checked ? [...selected, row.identity] : selected.filter(id => id !== row.identity))} /> {titleLabel({ key: row.key })} · {t(`b20.cleanup.${row.kind}`)} · {t('b20.cleanup.observations', { n: row.seen_count })}</label></li>)}</ul>
-          <Button disabled={busy} onClick={() => void inspect(false, 0)}>{t('alpha10.catalog.first')}</Button>
-          <Button disabled={busy || plan.next_offset === null} onClick={() => void inspect(false, plan.next_offset ?? 0)}>{t('alpha10.catalog.next')}</Button>
+          <div className="ux-actions">
+            <Button disabled={busy} onClick={() => void inspect(false, 0)}>{t('alpha10.catalog.first')}</Button>
+            <Button disabled={busy || plan.next_offset === null} onClick={() => void inspect(false, plan.next_offset ?? 0)}>{t('alpha10.catalog.next')}</Button>
+          </div>
+          </Step>
           {!busy && checked !== key && <Notice tone="warn">{t('b39.preview.outdated')}</Notice>}
-          <PreviewSections changes={<>
-            <p className="font-medium">{t('b39.cleanup.effects')}</p>
-            <p>{t('b39.cleanup.impact', { count: selected.length })}</p>
-            <label className="block"><input type="checkbox" checked={reset} disabled={busy} onChange={e => setReset(e.target.checked)} /> {t('b20.cleanup.reset', { n: plan.catalog_count, before: plan.counters_before })}</label>
-          </>} warnings={<Notice tone="warn">{t('b20.cleanup.explain')}</Notice>} />
+          <Step n={2} title={t('b39.cleanup.effects')}>
+          <p>{t('b39.cleanup.impact', { count: selected.length })}</p>
+          <label className="block"><input type="checkbox" checked={reset} disabled={busy} onChange={e => setReset(e.target.checked)} /> {t('b20.cleanup.reset', { n: plan.catalog_count, before: plan.counters_before })}</label>
+          </Step>
         </>}
       </div>
     </Dialog>

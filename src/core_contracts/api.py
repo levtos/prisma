@@ -408,6 +408,14 @@ class API:
                         "editorial_object_not_found",
                         "editorial_draft_limit",
                         "editorial_restore_conflict",
+                        "person_look_conflict",
+                        "person_look_limit",
+                        "person_look_name",
+                        "person_image_type",
+                        "person_image_size",
+                        "person_image_square",
+                        "person_image_unsafe",
+                        "person_image_broken",
                         "draft_limit",
                         "draft_identity_conflict",
                         "cycle",
@@ -453,7 +461,9 @@ class API:
             response.headers.setdefault("Cache-Control", "no-store")
             response.headers["X-Content-Type-Options"] = "nosniff"
             response.headers["Content-Security-Policy"] = (
-                "default-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'"
+                # Person pictures are data addresses; a picture in <img> never runs code.
+                "default-src 'self'; connect-src 'self'; img-src 'self' data:; "
+                "style-src 'self' 'unsafe-inline'; frame-ancestors 'self'"
             )
             return response
 
@@ -974,6 +984,12 @@ class API:
         elif path == "editorial" and method == "PUT":
             result = await runtime.submit(
                 "editorial_put", {"request": await request.json(), "_actor": request["actor"]}
+            )
+        elif path == "people/looks" and method == "GET":
+            result = {"items": list(state.tables["person_look"].values())}
+        elif path == "people/looks" and method == "PUT":
+            result = await runtime.submit(
+                "person_look_put", {"request": await request.json(), "_actor": request["actor"]}
             )
         elif path == "ha/contexts" and method == "GET":
             result = {
