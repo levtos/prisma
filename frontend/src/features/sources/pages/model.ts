@@ -7,7 +7,8 @@ import { isObject } from '@/lib/json';
 import { POLL_MS } from '@/lib/queries';
 import type { HaEntity, Registry } from '@/lib/types';
 import { spanOf, whenText } from '@/lib/when';
-import { asArray, asObject, str } from '@/features/authoring/model';
+import { asArray, asObject, str, type FieldSchema } from '@/features/authoring/model';
+import { valueText } from '@/lib/valueText';
 import { consumersOfSource } from '@/features/authoring/usage';
 import { contractTitle } from '@/features/contracts/presentation';
 import type { CalendarStatus } from '../CalendarSourceStatus';
@@ -52,7 +53,9 @@ export interface SourceItem {
   line: string;
 }
 
-export function valueText(value: unknown, kind: string | undefined, unit: string, now: number): string {
+export function sourceValue(value: unknown, kind: string | undefined, schema: FieldSchema, now: number): string {
+  const unit = str(schema.unit);
+  if (value !== null && value !== undefined && schema.type === 'enum') return valueText(value, schema);
   if (value === null || value === undefined || value === '') return t('ux.sources.noValue');
   if (typeof value === 'boolean') {
     if (kind === 'contact') return t(value ? 'ux.sources.open' : 'ux.sources.closed');
@@ -90,7 +93,7 @@ export function sourceItems(config: Registry | null | undefined, current: Curren
     const bounded = rule.mode === 'periodic_ttl' || rule.mode === 'report_heartbeat';
     const until = report?.valid_until ? Date.parse(report.valid_until) : at !== null && bounded && Number(rule.interval_s) > 0 ? at + Number(rule.interval_s) * 1000 : null;
     const status = calendars?.find(item => item.source_id === id);
-    const value = report && !calendar ? report.forecast_points ? t('alpha9.valueOrigin.series', { count: report.forecast_points }) : valueText(report.value, sensorKind || undefined, str(asObject(source.value_schema).unit), now) : null;
+    const value = report && !calendar ? report.forecast_points ? t('alpha9.valueOrigin.series', { count: report.forecast_points }) : sourceValue(report.value, sensorKind || undefined, asObject(source.value_schema) as unknown as FieldSchema, now) : null;
     const problem = calendar
       ? status?.error_code ? t('ux.sources.problem.calendar') : status?.coverage?.gap ? t('ux.sources.problem.coverage') : undefined
       : current === undefined ? undefined
