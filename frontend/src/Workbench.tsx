@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { createHashRouter, Navigate, RouterProvider, useLocation, type RouteObject } from 'react-router';
 import { legacyTarget } from '@/lib/navigation';
 import { RouteError } from '@/components/RouteError';
@@ -12,6 +13,9 @@ import { LiveProvider } from '@/lib/live-context';
 import { CapabilitySchemaProvider } from '@/lib/schema-context';
 import { SetupContext } from '@/lib/setup-context';
 import { OverviewPage } from '@/features/overview/OverviewPage';
+
+// Lets a filter field see its own address change at once (see useRouteFilters).
+const applyNow = (change: () => unknown) => { flushSync(change); return undefined; };
 
 const lazyPage = (load: () => Promise<{ default: React.ComponentType }>) => {
   const Page = lazy(load);
@@ -123,7 +127,7 @@ export function Workbench({ onSetup, live }: { onSetup: () => void; live?: LiveS
         <CapabilitySchemaProvider>
           <WorkingDocumentProvider>
             <RestartRecovery />
-            <RouterProvider router={router} />
+            <RouterProvider router={router} flushSync={applyNow} />
           </WorkingDocumentProvider>
         </CapabilitySchemaProvider>
       </SetupContext.Provider>

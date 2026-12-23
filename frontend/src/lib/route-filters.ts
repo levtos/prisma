@@ -15,7 +15,9 @@ export function useRouteFilters() {
     const next = new URLSearchParams(latest.current);
     for (const [key, value] of Object.entries(patch)) { if (!value) next.delete(key); else next.set(key, value); }
     latest.current = next;
-    setParams(next, { replace: true });
+    // A field that reads its value from the address must see it at once. In a
+    // transition, fast typing in a long list loses letters.
+    setParams(next, { replace: true, flushSync: true });
   };
   const field = <T extends string = string>(key: string, fallback: NoInfer<T>): [T, (value: T) => void] => [
     (params.get(key) ?? fallback) as T,
