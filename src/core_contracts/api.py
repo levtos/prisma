@@ -5,7 +5,6 @@ import logging
 import re
 import secrets
 from collections.abc import Awaitable, Callable
-from datetime import date
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -1098,11 +1097,8 @@ class API:
             from .service_jobs import calendar_status
 
             result = calendar_status(state, config, runtime.clock.now_utc())
-        elif path == "sources/calendar-day" and method == "GET":
-            from .extensions.wake.day import day_preview
-
-            day = date.fromisoformat(request.query.get("date", ""))
-            result = day_preview(runtime, state, config, day)
+        elif method == "GET" and path in slots.VIEWS:
+            result = slots.VIEWS[path](runtime, state, config, request.query)
         elif path == "diagnostics/problems" and method == "GET":
             result = {
                 "configuration_problems": [

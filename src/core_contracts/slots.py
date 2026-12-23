@@ -79,6 +79,8 @@ RULES: dict[type[BaseModel], Rule] = {}
 PARAMETER_MODELS: dict[str, type[BaseModel]] = {}
 SOURCE_PROFILES: dict[str, SourceProfile] = {}
 ROUTES: list[Callable[..., None]] = []
+# Read-only GET answers of a cartridge: ``(runtime, state, config, query) -> result``.
+VIEWS: dict[str, Callable[..., Any]] = {}
 PORTABLE: dict[str, Callable[..., Any]] = {}
 VALIDATION: dict[str, Callable[..., Any]] = {}
 AUTHORING: dict[str, Callable[..., Any]] = {}
