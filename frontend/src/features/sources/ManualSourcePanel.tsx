@@ -4,8 +4,9 @@ import { t } from '@/i18n';
 import { uuid } from '@/lib/uuid';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
+import { ConfirmDialog } from '@/components/ui/dialog';
 import { Field, Input } from '@/components/ui/form';
-import { Panel, PanelHeader } from '@/components/ui/layout';
+import { Actions, Card } from '@/components/ui/blocks';
 import { TypedValueEditor } from '@/editors/common';
 import { asArray, asObject, str, type FieldSchema } from '@/features/authoring/model';
 import { ApiError, api, describeError } from '@/lib/api';
@@ -17,7 +18,7 @@ import { ForecastValuesEditor, newForecastPoint, OriginIntervalFields } from '@/
 import { effectiveRule } from './freshness';
 import { contractTitle } from '@/features/contracts/presentation';
 
-export function ManualSourcePanel({ sourceId }: { sourceId: string }) {
+export function ManualSourcePanel({ sourceId, heading = true }: { sourceId: string; heading?: boolean }) {
   const active = useActiveRevision(); const client = useQueryClient(); const config = active.data?.config;
   const source = asArray(config?.sources).filter(isObject).find(item => item.source_id === sourceId && item.origin === 'manual');
   const schema = asObject(source?.value_schema) as FieldSchema;
@@ -32,7 +33,7 @@ export function ManualSourcePanel({ sourceId }: { sourceId: string }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const next = Math.min(...[start, end].filter(at => Number.isFinite(at) && at > now)); if (!Number.isFinite(next)) return; const timer = window.setTimeout(() => setNow(Date.now()), Math.min(2147483647, next-Date.now()+10)); return () => window.clearTimeout(timer); }, [start, end, now]);
   const [value, setValue] = useState<Json>(schema.type === 'number' ? 0 : schema.type === 'bool' ? false : schema.type === 'object' ? {} : '');
-  const [from, setFrom] = useState(''); const [until, setUntil] = useState(''); const [confirm, setConfirm] = useState(false); const [busy, setBusy] = useState(false);
+  const [from, setFrom] = useState(''); const [until, setUntil] = useState(''); const [ask, setAsk] = useState<'set' | 'unbounded' | 'retract' | null>(null); const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<JsonObject | null>(null); const [result, setResult] = useState('');
   const [retryAvailable, setRetryAvailable] = useState(false);
   useEffect(() => { setValue(schema.type === 'number' ? 0 : schema.type === 'bool' ? false : schema.type === 'object' ? {} : schema.type === 'enum' ? String(asArray(schema.value_catalog)[0] ?? '') : schema.type === 'timestamp' ? new Date().toISOString() : ''); }, [schema.type]);
@@ -58,9 +59,9 @@ export function ManualSourcePanel({ sourceId }: { sourceId: string }) {
       else setResult(t('alpha9.manual.unknownResult'));
     } finally { setBusy(false); }
   };
-  const send = async (action: 'set' | 'retract') => {
+  const send = async (action: 'set' | 'retract', confirmed = false) => {
     if (busy || pending) return; setBusy(true); setResult('');
-    const body: JsonObject = { request_id: uuid(), expected_active_revision: active.data!.revision, action, value: action === 'set' ? value : null, confirm_unbounded: confirm,
+    const body: JsonObject = { request_id: uuid(), expected_active_revision: active.data!.revision, action, value: action === 'set' ? value : null, confirm_unbounded: confirmed,
       ...(action === 'set' && originMetadata.kind && !Array.isArray(value) ? { value_origin: originMetadata } : {}),
       ...(from && action === 'set' ? { valid_from: new Date(from).toISOString() } : {}), ...(until && action === 'set' ? { valid_until: new Date(until).toISOString() } : {}) };
     setPending(body);
@@ -72,24 +73,39 @@ export function ManualSourcePanel({ sourceId }: { sourceId: string }) {
     catch (error) { const missing = error instanceof ApiError && error.status === 404; setRetryAvailable(missing); setResult(t(missing ? 'alpha9.manual.notRecorded' : 'alpha9.manual.unknownResult')); }
     finally { setBusy(false); }
   };
-  return <Panel><PanelHeader title={str(source.display_name) || t('alpha9.manual.origin')} description={t('alpha9.manual.description')} /><div className="space-y-4 p-5">
-    <p className="flex gap-2 text-xs text-muted">{t('alpha9.manual.origin')}{!!entry.recorded_at && <time>{formatTime(str(entry.recorded_at))}</time>}</p>
-    {!!entry.request_id && entry.revoked !== true && <p>{t('alpha9.manual.value')}: {asArray(current.data?.[0]?.forecast).length ? t('alpha9.valueOrigin.series', { count: asArray(current.data?.[0]?.forecast).length }) : displayValue({ status: 'valid', quality: 'healthy', value: current.data?.[0]?.value_raw ?? null, evidence: [], reasons: [] }, typeof schema.unit === 'string' ? schema.unit : undefined)}</p>}
-    {start > now && <p>{t('alpha9.manual.notYet', { time: formatTime(str(entry.valid_from)) })}</p>}
-    {entry.revoked === true || end <= now ? <p>{t('alpha9.manual.expired')}</p> : null}
-    <p className="text-sm text-muted">{affected.length ? t('alpha9.manual.affected', { names: affected.map(item => contractTitle(item, str(item.contract_id))).join(', ') }) : t('alpha9.manual.inactive')}</p>
-    <fieldset disabled={busy || !!pending || !affected.length} className="space-y-3">
-      {wakeException ? <WakeExceptionFields value={asObject(value)} onChange={setValue} /> : declaredOrigin.kind === 'forecast' ? <ForecastValuesEditor value={value} schema={schema} origin={declaredOrigin} onChange={setValue} /> : <><TypedValueEditor label={t('alpha9.manual.value')} pointer="/manual/value" schema={schema} value={value} onChange={setValue} />{!!declaredOrigin.kind && <OriginIntervalFields value={originMetadata} onChange={setOriginMetadata} />}</>}
-      {typeof schema.unit === 'string' && schema.unit && <p className="text-xs text-muted">{t('alpha9.manual.unit')}: {schema.unit}</p>}
-      {source.manual_allow_future === true && <Field label={t('alpha9.manual.validFrom')}>{props => <Input {...props} type="datetime-local" value={from} onChange={event => setFrom(event.target.value)} />}</Field>}
-      {!wakeException && <Field label={t('alpha9.manual.validUntil')}>{props => <Input {...props} type="datetime-local" value={until} onChange={event => setUntil(event.target.value)} />}</Field>}
-      {unbounded && <Checkbox checked={confirm} onCheckedChange={setConfirm} label={t('alpha9.manual.unboundedConfirm')} />}
-      <div className="flex gap-3"><Button disabled={unbounded && !confirm} onClick={() => void send('set')}>{t('alpha9.manual.enter')}</Button><Button disabled={!entry.request_id} onClick={() => void send('retract')}>{t('alpha9.manual.retract')}</Button></div>
+  const name = str(source.display_name);
+  const unit = typeof schema.unit === 'string' ? schema.unit : '';
+  const label = !name ? t('alpha9.manual.value') : unit ? t('ux.manual.valueUnit', { name, unit }) : name;
+  const locked = busy || !!pending || !affected.length;
+  const confirmAsked = () => {
+    const asked = ask; setAsk(null);
+    if (asked) void send(asked === 'retract' ? 'retract' : 'set', asked === 'unbounded');
+  };
+  return <Card role="group" aria-label={name || t('alpha9.manual.origin')} className="space-y-3">
+    {heading && <h2 className="ux-h2">{name || t('alpha9.manual.origin')}</h2>}
+    <fieldset disabled={locked} className="space-y-3">
+      {wakeException ? <WakeExceptionFields value={asObject(value)} onChange={setValue} /> : declaredOrigin.kind === 'forecast' ? <ForecastValuesEditor value={value} schema={schema} origin={declaredOrigin} onChange={setValue} /> : <><TypedValueEditor label={label} pointer="/manual/value" schema={schema} value={value} onChange={setValue} />{!!declaredOrigin.kind && <OriginIntervalFields value={originMetadata} onChange={setOriginMetadata} />}</>}
+      {source.manual_allow_future === true && <Field label={t('ux.manual.from')}>{props => <Input {...props} type="datetime-local" value={from} onChange={event => setFrom(event.target.value)} />}</Field>}
+      {!wakeException && <Field label={t('ux.manual.until')}>{props => <Input {...props} type="datetime-local" value={until} onChange={event => setUntil(event.target.value)} />}</Field>}
+      <Actions>
+        {rule.mode === 'event_stateful' && !wakeException && <Button onClick={() => { setUntil(''); setAsk('unbounded'); }}>{t('ux.manual.forever')}</Button>}
+        <Button disabled={!entry.request_id} onClick={() => setAsk('retract')}>{t('ux.manual.retract')}</Button>
+        <Button variant="primary" onClick={() => setAsk(unbounded ? 'unbounded' : 'set')}>{t('ux.manual.check')}</Button>
+      </Actions>
     </fieldset>
-    {pending && <Button disabled={busy} onClick={() => void check()}>{t('alpha9.manual.checkResult')}</Button>}
-    {pending && retryAvailable && <Button disabled={busy} onClick={() => { setBusy(true); void submit(pending); }}>{t('alpha9.manual.retrySame')}</Button>}
+    <div className="space-y-1">
+      {!!entry.request_id && entry.revoked !== true && <p className="ux-small">{t('alpha9.manual.value')}: {asArray(current.data?.[0]?.forecast).length ? t('alpha9.valueOrigin.series', { count: asArray(current.data?.[0]?.forecast).length }) : displayValue({ status: 'valid', quality: 'healthy', value: current.data?.[0]?.value_raw ?? null, evidence: [], reasons: [] }, unit || undefined)}{!!entry.recorded_at && <> · <time>{formatTime(str(entry.recorded_at))}</time></>}</p>}
+      {start > now && <p className="ux-small">{t('alpha9.manual.notYet', { time: formatTime(str(entry.valid_from)) })}</p>}
+      {entry.revoked === true || end <= now ? <p className="ux-small">{t('alpha9.manual.expired')}</p> : null}
+      <p className="ux-small">{affected.length ? t('alpha9.manual.affected', { names: affected.map(item => contractTitle(item, str(item.contract_id))).join(', ') }) : t('alpha9.manual.inactive')}</p>
+    </div>
+    {pending && <Actions><Button disabled={busy} onClick={() => void check()}>{t('alpha9.manual.checkResult')}</Button>{retryAvailable && <Button disabled={busy} onClick={() => { setBusy(true); void submit(pending); }}>{t('alpha9.manual.retrySame')}</Button>}</Actions>}
     {result && <p role="status">{result}</p>}
-  </div></Panel>;
+    <ConfirmDialog open={ask !== null} onOpenChange={open => !open && setAsk(null)}
+      title={t(`ux.manual.ask.${ask ?? 'set'}`)}
+      description={ask === 'unbounded' ? t('ux.manual.ask.unbounded.text') : ask === 'retract' ? t('ux.manual.ask.retract.text', { name: name || t('ux.manual.thisValue') }) : t(until ? 'ux.manual.ask.set.until' : 'ux.manual.ask.set.rule', { time: until ? formatTime(new Date(until).toISOString()) : '' })}
+      confirmLabel={t('ux.manual.confirm')} onConfirm={confirmAsked} />
+  </Card>;
 }
 
 export function WakeExceptionFields({ value, onChange }: { value: JsonObject; onChange: (value: Json) => void }) {

@@ -1,0 +1,74 @@
+import { useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { BackLink, ButtonLink, Card, Grid, Hero, PageHead, Row, Rows, Section, Stack } from '@/components/ui/blocks';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/layout';
+import { ReadOnlyNotice } from '@/features/authoring/DraftBar';
+import { t } from '@/i18n';
+import { clockOf } from '@/lib/when';
+import { useActiveRevision } from '@/lib/queries';
+import { isObject } from '@/lib/json';
+import { asArray } from '@/features/authoring/model';
+import { CalendarSourceStatus } from '../CalendarSourceStatus';
+import { SourceMigrationDialog } from '../SourceMigrationDialog';
+import { agoText } from './model';
+import { useSources } from './useSources';
+
+/** One source: its answer, how old it is and what can be changed. */
+export default function SourceView({ sourceId }: { sourceId: string }) {
+  const { config, loading, items, current, ha, calendars, now } = useSources();
+  const active = useActiveRevision();
+  const [params] = useSearchParams();
+  const [connect, setConnect] = useState(false);
+  const [checked, setChecked] = useState(false);
+  const item = items.find(entry => entry.id === sourceId);
+  const back = <BackLink to="/sources/devices">{t('ux.sources.tab.mine')}</BackLink>;
+  if (loading) return <>{back}<Spinner /></>;
+  if (!item) return <>{back}<PageHead title={t('ux.sources.gone')} sub={t('ux.sources.gone.text')} /></>;
+  const entity = ha.entities.find(entry => entry.entity_id === item.entityId);
+  const reachable = !!entity && !['unavailable', 'unknown'].includes(entity.current_value ?? '');
+  const checkedAt = ha.dataUpdatedAt;
+  const activeCalendar = item.calendar && asArray(active.data?.config?.sources).filter(isObject).some(row => row.source_id === sourceId);
+  const check = async () => {
+    await Promise.all([ha.refetch(), current.refetch(), ...(item.calendar ? [calendars.refetch()] : [])]);
+    setChecked(true);
+  };
+  const deadline = item.until !== null ? t('ux.sources.until', { time: clockOf(item.until) }) : t('ux.sources.untilNext');
+  const move = `/sources/move/${encodeURIComponent(sourceId)}`;
+  const path = (part: string) => `/sources/${part}/${encodeURIComponent(sourceId)}`;
+  return <>
+    {back}
+    <PageHead title={item.name} sub={[item.kind, item.room].filter(Boolean).join(' · ')} />
+    <ReadOnlyNotice what={t('features.sources.SourcesPage.sources_bindings_613cff')} />
+    <Grid>
+      <Stack>
+        <Card className="space-y-3">
+          <Hero sub={item.at !== null ? <p>{t('ux.sources.lastReport', { time: clockOf(item.at) })} · {deadline}</p> : <p>{t('ux.sources.neverReported')}</p>}>{item.calendar ? item.problem ?? t('ux.sources.calendarAnswers') : item.value ?? t('ux.sources.noValue')}</Hero>
+          {item.problem && !item.calendar && <p className="text-warn">{item.problem}</p>}
+          {item.entityId && checkedAt > 0 && !ha.isError && <p role="status" className={reachable ? 'text-ok' : 'text-warn'}>{t(reachable ? 'ux.sources.reachable' : 'ux.sources.unreachable')} · {t('ux.sources.checked', { when: agoText(checkedAt, Math.max(now, checkedAt)) })}</p>}
+          {item.entityId && ha.isError && <p role="alert" className="text-warn">{t('ux.sources.checkFailed')}</p>}
+          {item.manual
+            ? <ButtonLink primary to={path('manual')}>{t('ux.sources.enter')}</ButtonLink>
+            : <Button variant="primary" disabled={ha.isFetching || current.isFetching} onClick={() => void check()}>{t('ux.sources.check')}</Button>}
+          {checked && !item.entityId && !item.manual && <p role="status" className="ux-small">{t('ux.sources.reloaded')}</p>}
+        </Card>
+        {activeCalendar && <CalendarSourceStatus sourceId={sourceId} config={active.data?.config} focus={params.get('panel') === 'calendar'} />}
+        <Rows>
+          {!item.manual && !item.calendar && <Row title={t('ux.sources.howLong')} to={`/sources/freshness/source/${encodeURIComponent(sourceId)}`} />}
+          {item.contracts.length > 0
+            ? <Row title={item.contracts.length === 1 ? t('ux.sources.linkedOne', { name: item.contracts[0]!.name }) : t('ux.sources.linkedMany', { count: item.contracts.length })} to={path('link')} />
+            : <Row title={t('ux.sources.linkedNone')} to={path('link')} />}
+          <Row title={t('ux.sources.needs')} to={path('needs')} />
+        </Rows>
+      </Stack>
+      <Section title={t('ux.sources.change')}>
+        <Rows>
+          {item.entityId && !!config && <Row title={t('ux.sources.reconnect')} sub={t('ux.sources.reconnect.sub')} onClick={() => setConnect(true)} />}
+          {!item.manual && !item.calendar && <Row title={t('ux.sources.otherKind')} sub={t('ux.sources.otherKind.sub')} to={move} />}
+          <Row title={t('ux.sources.edit')} to={path('edit')} />
+        </Rows>
+      </Section>
+    </Grid>
+    {connect && <SourceMigrationDialog sourceId={sourceId} entityOnly onClose={() => setConnect(false)} />}
+  </>;
+}

@@ -41,8 +41,8 @@ export const NAVIGATION: NavModule[] = [
   { id: 'contracts', label: t('alpha7.nav.contracts'), to: '/contracts/list/all', ownLinks: true, sections: [
     { id: 'list', to: '/contracts/list/all', label: t('alpha7.nav.mine'), also: ['/contracts/view', '/contracts/new', '/contracts/select'] },
   ] },
-  { id: 'sources', label: t('alpha7.nav.sources'), to: '/sources/devices', sections: [
-    { id: 'devices', to: '/sources/devices', label: t('alpha7.nav.devices') },
+  { id: 'sources', label: t('alpha7.nav.sources'), to: '/sources/devices', ownLinks: true, sections: [
+    { id: 'devices', to: '/sources/devices', label: t('alpha7.nav.devices'), also: ['/sources/technical', '/sources/link', '/sources/needs', '/sources/edit', '/sources/move', '/sources/manual'] },
     { id: 'freshness', to: '/sources/freshness', label: t('b4.title') },
     { id: 'catalogs', to: '/sources/catalogs', label: t('nav.catalogsAndLists') },
     { id: 'bindings', to: '/sources/bindings', label: t('alpha7.nav.bindings') },

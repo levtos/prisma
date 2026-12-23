@@ -89,6 +89,7 @@ LOGICAL_ROUTES = frozenset(
         "sources",
         "button-events",
         "sources/calendar-status",
+        "sources/current",
         "system/state",
         "tokens",
         "tokens/rotate",
@@ -1089,6 +1090,8 @@ class API:
                 )
             else:
                 result = runtime.read_buttons(request.query.get("after"))
+        elif path == "sources/current" and method == "GET":
+            result = runtime.current_sources(state)
         elif path == "sources/calendar-status" and method == "GET":
             from .service_jobs import calendar_status
 

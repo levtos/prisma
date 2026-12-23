@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Actions, Card } from '@/components/ui/blocks';
 import { useQueryClient } from '@tanstack/react-query';
 import { previewBatch, saveBatch, type BatchPreview } from '@/features/authoring/BatchSaveDialog';
 import { ElapsedTime } from '@/components/ElapsedTime';
@@ -33,7 +34,7 @@ import type { ValidationResult } from '@/lib/types';
 import { contractTitle } from '@/features/contracts/presentation';
 
 /** Mounted for one source and one draft; no writes until its exact candidate has passed validation. */
-export function SourceMigrationDialog(props: { sourceId: string; bindingId?: string; entityOnly?: boolean; onClose: () => void }) {
+export function SourceMigrationDialog(props: { sourceId: string; bindingId?: string; entityOnly?: boolean; page?: boolean; onClose: () => void }) {
   return props.entityOnly ? <EntityChangeDialog {...props} /> : <MigrationDialog {...props} />;
 }
 
@@ -133,7 +134,7 @@ function EntityChangeDialog({ sourceId, bindingId, onClose }: { sourceId: string
   }} /></>;
 }
 
-function MigrationDialog({ sourceId, onClose }: { sourceId: string; onClose: () => void }) {
+function MigrationDialog({ sourceId, onClose, page = false }: { sourceId: string; onClose: () => void; page?: boolean }) {
   const doc = useWorkingDocument();
   const rows = useInfo().data?.object_storage === true;
   const active = useActiveRevision();
@@ -203,11 +204,15 @@ function MigrationDialog({ sourceId, onClose }: { sourceId: string; onClose: () 
     finally { setBusy(false); }
   };
   const definitions = objects(base.definitions);
-  return <><Dialog open onOpenChange={open => !open && guard.requestClose()} size="xl" title={t('alpha7.move.title')} description={t('alpha7.move.explanation')} footer={<>
+  // Called, not mounted as a component, so typing never remounts the fields.
+  const frame = (actions: ReactNode, children: ReactNode) => page
+    ? <><Card className="space-y-4">{children}<Actions>{actions}</Actions></Card>{guard.confirmation}</>
+    : <><Dialog open onOpenChange={open => !open && guard.requestClose()} size="xl" title={t('alpha7.move.title')} description={t('alpha7.move.explanation')} footer={actions}>{children}</Dialog>{guard.confirmation}</>;
+  return frame(<>
     <Button disabled={busy} disabledReason={t('alpha7.copy.inProgress')} onClick={() => guard.requestClose()}>{t('common.cancel')}</Button>
     <Button disabled={!!disabledReason} onClick={() => void check()}>{t(rows ? 'b38.objects.preview' : 'a2.edit.check')}</Button>
     <Button variant="primary" disabled={!fresh || !!disabledReason} onClick={() => void apply()}>{t(rows ? 'b38.objects.save' : 'a2.edit.save')}</Button>
-  </>}>
+  </>, <>
     <EffectStrip effect={rows ? 'catalog' : 'draft'} />
     {busy && <ElapsedTime since={started} />}
     <fieldset disabled={busy} className="space-y-4">
@@ -253,5 +258,5 @@ function MigrationDialog({ sourceId, onClose }: { sourceId: string; onClose: () 
     {fresh && <div role="status" className="mt-4 space-y-2 rounded-lg border border-line p-3 text-sm"><p>{t('alpha7.move.checked', { direct: review!.result.direct.length, indirect: review!.result.indirect.length, versions: review!.result.newVersions })}</p><p>{t('alpha7.move.retained')}</p><p>{t('alpha7.move.onlyDraft')}</p></div>}
     {!fresh && !disabledReason && <p className="mt-3 text-sm text-muted">{t('alpha7.move.reviewFirst')}</p>}
     {fresh && review?.diff && <DiffView diff={review.diff} config={review.result.config} />}
-  </Dialog>{guard.confirmation}</>;
+  </>);
 }
