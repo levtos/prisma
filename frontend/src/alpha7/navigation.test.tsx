@@ -50,12 +50,12 @@ describe('P1: separate module routes and retained links', () => {
     const modules = screen.getByRole('navigation', { name: 'Bereiche von Prisma' });
     await waitFor(() => expect(within(modules).getByRole('link', { name: 'Einstellungen' })).toHaveAttribute('aria-current', 'page'));
     expect(within(modules).queryByRole('link', { name: 'Eingebaute Vorlagen' })).not.toBeInTheDocument();
-    const sections = screen.getByRole('navigation', { name: 'Bereiche' });
-    expect(within(sections).getByRole('link', { name: 'Expertenbereich' })).toHaveAttribute('aria-current', 'page');
+    // #323: the settings have no second tab row; the way back to the expert area stands on the page.
+    expect(screen.queryByRole('navigation', { name: 'Bereiche' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Zurück zum Expertenbereich' })).toHaveAttribute('href', '#/settings/expert');
     await userEvent.click(screen.getByRole('link', { name: 'Zurück zum Expertenbereich' }));
     await screen.findByRole('heading', { name: 'Expertenbereich', level: 1 });
-    await userEvent.click(screen.getByRole('link', { name: 'Vorlagen: Öffnen' }));
+    await userEvent.click(screen.getByRole('link', { name: /^Vorlagen/ }));
     await screen.findByRole('heading', { name: 'Eigene Vorlagen', level: 1 });
   });
   it('redirects a source selection to the separate binding page', async () => {

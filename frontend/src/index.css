@@ -90,6 +90,13 @@ pre,
   }
 }
 
+/* The same, chosen in Prisma itself („Weniger Bewegung“). */
+:root[data-motion='reduced'] * {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
 /* React Flow nutzt dieselben Token. */
 .react-flow {
   --xy-edge-stroke-default: var(--color-line-strong);

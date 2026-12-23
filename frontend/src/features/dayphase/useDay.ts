@@ -7,6 +7,7 @@ import { useLive } from '@/lib/live-context';
 import { useNow } from '@/lib/now';
 import { useActiveExport } from '@/lib/queries';
 import { barStart, dayAfter } from './barModel';
+import { useLooks, withLooks } from './looks';
 import { numbers, type Plan, type YearReport } from './model';
 import { peopleOf } from './people';
 
@@ -35,6 +36,7 @@ export function useToday() {
   const contract = useDayContract();
   const live = useLive();
   const now = useNow();
+  const looks = useLooks();
   const calendar = useDayPlan(berlinDate(now), contract.saved, { enabled: !contract.loading, keep: true });
   // Before the first phase begins, yesterday's operating day is still running.
   const early = calendar.data?.available === true && now < barStart(calendar.data);
@@ -52,7 +54,7 @@ export function useToday() {
     siteMissing: query.data?.available === false,
     index: index < 0 ? undefined : index,
     start: value('start'), end: value('end'),
-    people: peopleOf(contract.config, live.contracts, live.stale),
+    people: withLooks(peopleOf(contract.config, live.contracts, live.stale), looks),
   };
 }
 export type Today = ReturnType<typeof useToday>;

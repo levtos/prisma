@@ -105,10 +105,10 @@ it('keeps the catalog view between pages and shows the selected rows behind the 
     expect(screen.getByRole('button', { name: 'Klasse setzen' })).toBeVisible();
     const page = within(document.body);
     await user.click(page.getByRole('link', { name: 'Zurück zum Expertenbereich' }));
-    await user.click(await page.findByRole('link', { name: 'Übertragen: Öffnen' }));
+    await user.click(await page.findByRole('link', { name: /^Übertragen/ }));
     expect(await screen.findByRole('heading', { name: 'Titel abgleichen', level: 1 })).toBeVisible();
     await user.click(page.getByRole('link', { name: 'Zurück zum Expertenbereich' }));
-    await user.click(await page.findByRole('link', { name: 'Katalogpflege: Öffnen' }));
+    await user.click(await page.findByRole('link', { name: /^Katalogpflege/ }));
     expect(await screen.findByRole('button', { name: 'Geprüft' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Bearbeiten (0)' })).toBeDisabled();
   } finally {

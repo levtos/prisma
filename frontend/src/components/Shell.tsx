@@ -24,7 +24,6 @@ import { WorkStatus } from '@/features/jobs/WorkStatus';
 import { RouteScrollRestoration } from './RouteScrollRestoration';
 import { FocusRestoration } from './FocusRestoration';
 import { SavedCard } from './SavedCard';
-import { SectionTabs } from './SectionTabs';
 import { SaveJobRecovery } from '@/features/jobs/SaveJobRecovery';
 
 const CONNECTION_GRACE_MS = 10_000;
@@ -66,7 +65,7 @@ export function Shell(_props: { onSetup: () => void }) {
   const appearance = useAppearance();
   const [collapsed, setCollapsed] = useCollapsedNavigation(info.data?.installation_id ?? null);
   const { pathname } = useLocation();
-  const { module, section, tool } = locate(pathname);
+  const { module, tool } = locate(pathname);
   const [menu, setMenu] = useState(false);
   useEffect(() => { if (wide) setMenu(false); }, [wide]);
   const label = info.data?.installation_label || uiText('components.Shell.core_contracts_57c8c1');
@@ -106,7 +105,6 @@ export function Shell(_props: { onSetup: () => void }) {
             <RouteScrollRestoration />
             <FocusRestoration />
             {tool && pathname !== '/settings/expert' && <BackLink to="/settings/expert">{uiText('nav.backToExpert')}</BackLink>}
-            {module.sections.length > 1 && !module.ownLinks && <SectionTabs sections={module.sections} activeId={section?.id} />}
             <div id="route-content"><LayoutPreferencesProvider value={info.data?.installation_id ?? null}><Outlet /></LayoutPreferencesProvider></div>
             <IssueFocus />
           </div>

@@ -26,9 +26,10 @@ const routes = [
   ['/changes/all/drafts', 'alpha9.pages.drafts'], ['/changes/drafts/d1/all', 'alpha9.pages.draft'], ['/changes/drafts/missing/all', 'alpha9.pages.draft'],
   // #323: the file pages ask a question now; they are checked below (also under their former addresses).
   ['/changes/all/versions', 'alpha9.pages.versions'], ['/catalog-care', 'b17.catalogDescription'],
-  ['/settings/system', 'alpha9.system.description'],
-  ...['installation', 'connections', 'keys', 'log', 'diagnostics'].map(section => [`/settings/${section}`, `alpha9.pages.${section}`]),
-  ['/settings/notifications', 'alpha9.notifications.description'], ['/settings/retention', 'alpha9.retention.description'],
+  // #323: the technical views moved to /settings/…/all; the pages in everyday words are checked below.
+  ['/settings/system/all', 'alpha9.system.description'],
+  ['/settings/installation/all', 'alpha9.pages.installation'], ['/settings/connections/all', 'alpha9.pages.connections'],
+  ...['keys', 'log', 'diagnostics'].map(section => [`/settings/${section}`, `alpha9.pages.${section}`]),
   ['/settings/operations', 'b26.operations.description'], ['/settings/diagnostics/system-state', 'b26.system.description'],
 ];
 function app(path: string) {
@@ -68,6 +69,14 @@ it.each([
   ['/sources/devices', 'Woher kommen die Antworten?', 'Eine Quelle liefert eine Angabe für deine Verträge.', ['Hinzufügen']],
   ['/sources/freshness', 'Woher kommen die Antworten?', 'Eine Quelle liefert eine Angabe für deine Verträge.', ['Hinzufügen']],
   ['/sources/catalogs', 'Woher kommen die Antworten?', 'Eine Quelle liefert eine Angabe für deine Verträge.', ['Hinzufügen']],
+  ['/settings', 'Was möchtest du einstellen?', 'Hier siehst du auch, ob Prisma Hilfe braucht.', ['Wie geht es Prisma?']],
+  ['/settings/system', 'Wie geht es Prisma?', 'Offene Aufgaben', []],
+  ['/settings/installation', 'Prisma einrichten', 'Deine Angaben bleiben erhalten.', ['Weiter zur Ablage']],
+  ['/settings/connections', 'Verbindungen', 'Wann kam die letzte Antwort?', []],
+  ['/settings/notifications', 'Wann soll ich Bescheid sagen?', 'Fehlende Antworten und fehlende Einstellungen sind zwei verschiedene Dinge.', ['Prüfen']],
+  ['/settings/retention', 'Wie lange bleiben deine Werte?', 'Ältere Messungen lassen sich später nicht zurückholen.', ['Prüfen']],
+  ['/settings/appearance', 'Aussehen', 'Du kannst die Farben jederzeit wieder ändern.', ['Fertig']],
+  ['/settings/expert', 'Expertenbereich', 'Wobei brauchst du Hilfe?', []],
 ])('%s has a title, a plain sentence and at most one primary action', async (path, title, sentence, primary) => {
   const api = app(path);
   expect(await screen.findByText(sentence, {}, { timeout: 8000 })).toBeVisible();
@@ -76,7 +85,8 @@ it.each([
   // The same action may appear twice in the markup: beside the title and, on a phone, below the search.
   const actions = [...screen.getByRole('main').querySelectorAll('[data-variant="primary"]')].map(action => action.textContent?.trim());
   expect([...new Set(actions)]).toEqual(primary);
-  expect(api.calls.filter(call => call.method !== 'GET')).toEqual([]);
+  // #323: the appearance preview shows today's answer; `day-phase/plan` only calculates and writes nothing.
+  expect(api.calls.filter(call => call.method !== 'GET' && call.path !== 'day-phase/plan')).toEqual([]);
 }, 15_000);
 
 it('retains the page rule while loading, without offering a premature action', () => {
@@ -87,7 +97,7 @@ it('retains the page rule while loading, without offering a premature action', (
 });
 
 it('the connection action performs a read only check and never configures Home Assistant', async () => {
-  const api = app('/settings/connections');
+  const api = app('/settings/connections/all'); // #323: the check button lives on the technical view
   const button = await screen.findByRole('button', { name: t('alpha9.actions.checkConnections') });
   await userEvent.click(button);
   await waitFor(() => expect(api.calls.some(call => call.path === 'ha/entities?limit=1')).toBe(true));

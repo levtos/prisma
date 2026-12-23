@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { JsonObject } from '@/lib/json';
 import NotificationsPage from './NotificationsPage';
@@ -11,14 +12,20 @@ vi.mock('@/features/authoring/useAuthoringSource', () => ({ useAuthoringSource: 
 
 describe('notification settings', () => {
   it('shows separate axes, minute hints and a preview; edits only the working draft', async () => {
-    const user = userEvent.setup(); render(<QueryClientProvider client={new QueryClient()}><NotificationsPage /></QueryClientProvider>);
-    expect(screen.getByRole('heading', { level: 1, name: 'Benachrichtigungen' })).toBeInTheDocument();
-    expect(screen.getAllByText('= 5 Minuten')).toHaveLength(2);
-    expect(screen.getByText('So sieht der Hinweis aus. Es wird keine Nachricht gesendet.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Bearbeiten' }));
-    const editor = screen.getByRole('dialog', { name: 'Benachrichtigungen' });
-    const delay = within(editor).getAllByLabelText('Erst melden, wenn das Problem so lange besteht (Sekunden)')[0]!;
-    await user.clear(delay); await user.type(delay, '120');
+    const user = userEvent.setup(); render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><NotificationsPage /></MemoryRouter></QueryClientProvider>);
+    // #323: one reason at a time, in minutes, edited on the page; the example replaces the old preview.
+    expect(screen.getByRole('heading', { level: 1, name: 'Wann soll ich Bescheid sagen?' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Frühestens wieder nach Minuten')).toHaveValue(5);
+    expect(screen.getByText('Es wird dabei keine Nachricht gesendet.')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Grund'), 'configuration');
+    expect(screen.getByLabelText('Frühestens wieder nach Minuten')).toHaveValue(5);
+    expect(screen.getByRole('checkbox', { name: 'Bescheid sagen' })).not.toBeChecked();
+    await user.selectOptions(screen.getByLabelText('Grund'), 'signal');
+    const delay = screen.getByLabelText('Zuerst warten · Minuten');
+    await user.clear(delay); await user.type(delay, '2');
+    expect(mocks.ensureDraft).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Prüfen' }));
+    const editor = screen.getByRole('dialog', { name: 'Meldungen prüfen' });
     expect(mocks.ensureDraft).not.toHaveBeenCalled();
     await user.click(within(editor).getByRole('button', { name: 'In Entwurf speichern' }));
     expect(mocks.ensureDraft).toHaveBeenCalledOnce();

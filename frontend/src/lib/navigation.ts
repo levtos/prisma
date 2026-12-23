@@ -16,9 +16,8 @@ export interface NavModule {
   id: string;
   label: string;
   to: string;
+  /** Which pages belong to the area. The pages lead to each other themselves; there is no second row of tabs. */
   sections: NavSection[];
-  /** The pages of this area lead to each other themselves; no second row of tabs. */
-  ownLinks?: boolean;
 }
 export interface ExpertTool { id: string; to: string; label: string; description: string; also?: string[] }
 
@@ -38,10 +37,10 @@ const expertPaths = EXPERT_TOOLS.flatMap(tool => [tool.to, ...(tool.also ?? [])]
 
 export const NAVIGATION: NavModule[] = [
   { id: 'overview', label: t('alpha7.nav.overview'), to: '/', sections: [] },
-  { id: 'contracts', label: t('alpha7.nav.contracts'), to: '/contracts/list/all', ownLinks: true, sections: [
+  { id: 'contracts', label: t('alpha7.nav.contracts'), to: '/contracts/list/all', sections: [
     { id: 'list', to: '/contracts/list/all', label: t('alpha7.nav.mine'), also: ['/contracts/view', '/contracts/new', '/contracts/select'] },
   ] },
-  { id: 'sources', label: t('alpha7.nav.sources'), to: '/sources/devices', ownLinks: true, sections: [
+  { id: 'sources', label: t('alpha7.nav.sources'), to: '/sources/devices', sections: [
     { id: 'devices', to: '/sources/devices', label: t('alpha7.nav.devices'), also: ['/sources/technical', '/sources/link', '/sources/needs', '/sources/edit', '/sources/move', '/sources/manual', '/sources/device'] },
     { id: 'freshness', to: '/sources/freshness', label: t('b4.title') },
     { id: 'catalogs', to: '/sources/catalogs', label: t('nav.catalogsAndLists') },
@@ -51,18 +50,19 @@ export const NAVIGATION: NavModule[] = [
   { id: 'mailbox', label: t('somnus.mailbox'), to: '/mailbox/calendar', sections: [
     { id: 'calendar', to: '/mailbox/calendar', label: t('somnus.calendar') },
   ] },
-  { id: 'day-phase', label: t('nav.dayPhase'), to: '/day-phase', ownLinks: true, sections: [
+  { id: 'day-phase', label: t('nav.dayPhase'), to: '/day-phase', sections: [
     { id: 'today', to: '/day-phase', label: t('nav.today') },
     { id: 'edit', to: '/day-phase/edit', label: t('nav.editTimes') },
     { id: 'year', to: '/day-phase/year', label: t('nav.yearPreview') },
   ] },
-  { id: 'changes', label: t('nav.changes'), to: '/changes/drafts', ownLinks: true, sections: [
+  { id: 'changes', label: t('nav.changes'), to: '/changes/drafts', sections: [
     { id: 'drafts', to: '/changes/drafts', label: t('alpha7.nav.drafts'), also: ['/changes/drafts', '/changes/all/drafts'] },
     { id: 'versions', to: '/changes/versions', label: t('nav.versionsWhole'), also: ['/changes/all/versions'] },
     { id: 'files', to: '/import-export', label: t('nav.files') },
     { id: 'jobs', to: '/jobs', label: t('nav.jobs') },
   ] },
-  { id: 'settings', label: t('alpha7.nav.settings'), to: '/settings/system', sections: [
+  { id: 'settings', label: t('alpha7.nav.settings'), to: '/settings', sections: [
+    { id: 'home', to: '/settings', label: t('alpha7.nav.settings'), also: ['/settings/people'] },
     { id: 'system', to: '/settings/system', label: t('nav.health') },
     { id: 'installation', to: '/settings/installation', label: t('nav.setupAndConnections'), also: ['/settings/connections'] },
     { id: 'notifications', to: '/settings/notifications', label: t('alpha9.notifications.title') },

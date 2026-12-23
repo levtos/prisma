@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { t } from '@/i18n';
+import { BackLink, Card, Grid, PageHead, Row, Rows, Section, Stack } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
-import { Field, Input } from '@/components/ui/form';
-import { Switch } from '@/components/ui/controls';
-import { PageHeader, Panel, PanelHeader } from '@/components/ui/layout';
+import { Checkbox } from '@/components/ui/controls';
+import { Field, Input, Select } from '@/components/ui/form';
+import { Spinner } from '@/components/ui/layout';
 import { DraftEditor } from '@/features/authoring/DraftEditor';
-import { SecondsField } from '@/components/SecondsField';
+import { useEditorGuard } from '@/features/authoring/EditorGuard';
 import { useAuthoringSource } from '@/features/authoring/useAuthoringSource';
 import { asObject, emptyRegistry } from '@/features/authoring/model';
+import { t } from '@/i18n';
 import { deepEqual, type JsonObject } from '@/lib/json';
 
 export function noticeSettings(config: JsonObject | null) {
@@ -15,29 +16,72 @@ export function noticeSettings(config: JsonObject | null) {
   return { ...notices, signal: { enabled: true, debounce_s: 30, clear_after_s: 10, min_update_s: 300, ...asObject(notices.signal) },
     configuration: { enabled: false, debounce_s: 60, clear_after_s: 10, min_update_s: 300, ...asObject(notices.configuration) }, max_items: notices.max_items ?? 10 };
 }
-export default function NotificationsPage() {
-  const source = useAuthoringSource();
-  const [base, setBase] = useState<JsonObject | null>(null);
-  const [settings, setSettings] = useState(() => noticeSettings(null));
-  return <>
-    <PageHeader title={t('alpha9.notifications.title')} description={t('alpha9.notifications.description')} actions={<Button variant="primary" disabled={source.loading} onClick={() => { setBase(source.config ?? emptyRegistry()); setSettings(noticeSettings(source.config)); }}>{t('alpha7.mode.edit')}</Button>} />
-    <NoticeFields settings={noticeSettings(source.config)} />
-    <Panel className="mt-4"><PanelHeader title={t('alpha9.notifications.preview')} /><div className="space-y-3 p-4 text-sm"><p>{t('alpha9.notifications.signalTitle')}</p><p>{t('alpha9.notifications.signalSummary', { count: 3 })}</p><p>{t('alpha9.notifications.configTitle')}</p><p>{t('alpha9.notifications.configSummary', { count: 2 })}</p></div></Panel>
-    {base && <DraftEditor base={base} input={settings} dirty={!deepEqual(settings, noticeSettings(base))} title={t('alpha9.notifications.title')} size="lg" onClose={() => setBase(null)} plan={() => ({ config: { ...base, config_schema_version: Math.max(2, Number(base.config_schema_version ?? 1)), notifications: settings } })}>
-      <NoticeFields settings={settings} change={setSettings} />
-    </DraftEditor>}
-  </>;
+type Settings = ReturnType<typeof noticeSettings>;
+type Axis = 'signal' | 'configuration';
+
+/** The server keeps seconds; people think in minutes. Taking a notice away is a matter of seconds. */
+const minutes = (seconds: unknown) => Math.round(Number(seconds) / 60 * 100) / 100;
+const TIMES = [['debounce_s', 'wait', 60], ['min_update_s', 'again', 60], ['clear_after_s', 'clear', 1]] as const;
+const valid = (settings: Settings) => (['signal', 'configuration'] as const).every(axis => TIMES.every(([key]) => { const value = Number(settings[axis][key]); return Number.isInteger(value) && value >= 0 && value <= 86400; }))
+  && Number.isInteger(settings.max_items) && Number(settings.max_items) >= 1 && Number(settings.max_items) <= 10;
+
+/** What happens from eight o'clock on with these choices. */
+function Example({ settings, axis }: { settings: Settings; axis: Axis }) {
+  const policy = settings[axis];
+  // An emptied field is not a number yet: show no time instead of failing.
+  const clock = (after: number) => Number.isFinite(after) ? new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', ...(after % 60 && { second: '2-digit' }), timeZone: 'UTC' }).format(Date.UTC(2000, 0, 1, 8) + after * 1000) : '–';
+  const first = Number(policy.debounce_s);
+  return <Section title={t('ux.notices.example')}>
+    <Rows>
+      <Row title={t('ux.notices.at', { time: clock(0) })} sub={t(`ux.notices.example.${axis}`)} />
+      {policy.enabled ? <>
+        <Row title={t('ux.notices.at', { time: clock(first) })} sub={t('ux.notices.example.first')} />
+        <Row title={t('ux.notices.at', { time: clock(first + Number(policy.min_update_s)) })} sub={t('ux.notices.example.later')} />
+      </> : <Row title={t('ux.notices.example.off')} />}
+    </Rows>
+    <p className="ux-small">{t('ux.notices.example.note')}</p>
+  </Section>;
 }
 
-function NoticeFields({ settings, change }: { settings: ReturnType<typeof noticeSettings>; change?: (value: ReturnType<typeof noticeSettings>) => void }) {
-  return <fieldset disabled={!change} className="space-y-4">
-      {(['signal', 'configuration'] as const).map(axis => <Panel key={axis}><PanelHeader title={t(`alpha9.notifications.${axis}`)} /><div className="space-y-4 p-4">
-        <Switch label={t(`alpha9.notifications.${axis}`)} checked={Boolean(settings[axis].enabled)} disabled={!change} onCheckedChange={enabled => change?.({ ...settings, [axis]: { ...settings[axis], enabled } })} />
-        {axis === 'configuration' && <p className="text-sm text-muted">{t('alpha9.notifications.configurationHelp')}</p>}
-        <div className="grid gap-4 sm:grid-cols-3">{([
-          ['debounce_s', 'delay'], ['clear_after_s', 'clearDelay'], ['min_update_s', 'updateDelay'],
-        ] as const).map(([key, label]) => <SecondsField key={key} label={t(`alpha9.notifications.${label}`)} value={Number(settings[axis][key])} onChange={value => change?.({ ...settings, [axis]: { ...settings[axis], [key]: value } })} />)}</div>
-      </div></Panel>)}
-      <Field label={t('alpha9.notifications.maxItems')}>{props => <Input {...props} type="number" min={1} max={10} step={1} value={Number(settings.max_items)} onChange={event => change?.({ ...settings, max_items: event.target.value === '' ? 0 : event.target.valueAsNumber })} />}</Field>
-    </fieldset>;
+export default function NotificationsPage() {
+  const source = useAuthoringSource();
+  const [axis, setAxis] = useState<Axis>('signal');
+  const [edited, setEdited] = useState<Settings | null>(null);
+  const [base, setBase] = useState<JsonObject | null>(null);
+  const [saved, setSaved] = useState(false);
+  const current = noticeSettings(source.config);
+  const settings = edited ?? current;
+  const change = (next: Settings) => { setEdited(next); setSaved(false); };
+  const policy = settings[axis];
+  const set = (key: string, value: unknown) => change({ ...settings, [axis]: { ...policy, [key]: value } });
+  const dirty = !deepEqual(settings, current);
+  // Leaving the page with unsaved entries asks first; the save dialog has its own guard.
+  const guard = useEditorGuard(dirty && !base, () => setEdited(null));
+  return <>
+    <BackLink to="/settings">{t('alpha7.nav.settings')}</BackLink>
+    <PageHead title={t('ux.settings.notices.sub')} sub={t('ux.notices.hint')} />
+    {source.loading ? <Card><Spinner /></Card> : <Grid>
+      <Stack>
+        <Card>
+          <Field label={t('ux.notices.reason')}>{props => <Select {...props} value={axis} onChange={event => setAxis(event.target.value as Axis)}>
+            <option value="signal">{t('ux.notices.reason.signal')}</option>
+            <option value="configuration">{t('ux.notices.reason.configuration')}</option>
+          </Select>}</Field>
+          <Checkbox checked={Boolean(policy.enabled)} onCheckedChange={enabled => set('enabled', enabled)} label={t('ux.notices.tell')} />
+          {TIMES.map(([key, label, unit]) => <Field key={`${axis}-${key}`} label={t(`ux.notices.${label}`)}>{props => <Input {...props} type="number" min={0} max={86400 / unit} step="any" value={Number.isNaN(Number(policy[key])) ? '' : Math.round(Number(policy[key]) / unit * 100) / 100} onChange={event => set(key, event.target.value === '' ? Number.NaN : Math.round(event.target.valueAsNumber * unit))} />}</Field>)}
+          <Field label={t('ux.notices.items')}>{props => <Input {...props} type="number" min={1} max={10} step={1} value={Number(settings.max_items) || ''} onChange={event => change({ ...settings, max_items: event.target.value === '' ? 0 : event.target.valueAsNumber })} />}</Field>
+          {!valid(settings) && <p role="alert" className="text-bad">{t('ux.notices.invalid')}</p>}
+          <div><Button variant="primary" disabled={!dirty || !valid(settings)} disabledReason={t(dirty ? 'ux.notices.invalid' : 'ux.looks.unchanged')} onClick={() => setBase(source.config ?? emptyRegistry())}>{t('ux.settings.check')}</Button></div>
+          {saved && <p role="status" className="text-ok">{t('ux.settings.saved')}</p>}
+        </Card>
+      </Stack>
+      <Stack><Example settings={settings} axis={axis} /></Stack>
+    </Grid>}
+    {guard.confirmation}
+    {base && <DraftEditor base={base} input={settings} dirty={!deepEqual(settings, noticeSettings(base))} title={t('ux.notices.check')} onClose={() => setBase(null)} onSaved={() => { setEdited(null); setSaved(true); }} plan={() => ({ config: { ...base, config_schema_version: Math.max(2, Number(base.config_schema_version ?? 1)), notifications: settings } })}>
+      <Rows>
+        {(['signal', 'configuration'] as const).map(item => <Row key={item} title={t(`ux.notices.reason.${item}`)} sub={settings[item].enabled ? t('ux.notices.summary', { wait: minutes(settings[item].debounce_s), again: minutes(settings[item].min_update_s), clear: Number(settings[item].clear_after_s) }) : t('ux.notices.example.off')} />)}
+      </Rows>
+    </DraftEditor>}
+  </>;
 }

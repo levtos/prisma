@@ -167,7 +167,8 @@ export default function ImportExportPage() {
           })}
         </section>}
         <Card>
-          {assignmentSources.length > 0 && <><h2 className="ux-h2">{t('b4.assignImport')}</h2><p>{t('b10.optionalKind')}</p><FreshnessAssignment config={preview.package.config} target={preview.config} sourceIds={assignmentSources.map(source => String(source.source_id))} choices={freshnessChoices} onChange={next => { setFreshnessChoices(next); setError(''); setStale(true); }} /></>}
+          {(assignmentSources.length > 0 || unchangedCount > 0) && <h2 className="ux-h2">{t('b4.assignImport')}</h2>}
+          {assignmentSources.length > 0 && <><p>{t('b10.optionalKind')}</p><FreshnessAssignment config={preview.package.config} target={preview.config} sourceIds={assignmentSources.map(source => String(source.source_id))} choices={freshnessChoices} onChange={next => { setFreshnessChoices(next); setError(''); setStale(true); }} /></>}
           {unchangedCount > 0 && <p>{t('b10.unchangedSources', { count: unchangedCount })}</p>}
           {!previewOutdated && preview.freshness_changed_sources && <p>{t(preview.freshness_changed_sources.length === 1 ? 'b4.fileChangeOne' : 'b4.fileChanges', { count: preview.freshness_changed_sources.length })}</p>}
           {unchangedEditorial > 0 && <p>{t('b12.unchangedEditorial', { count: unchangedEditorial })}</p>}
