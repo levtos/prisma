@@ -82,7 +82,8 @@ export function ConfirmDialog({
   return (
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialog.Portal>
-        <AlertDialog.Backdrop className={backdrop} />
+        {/* A question over an open dialog dims that dialog too. */}
+        <AlertDialog.Backdrop className={cn(backdrop, 'z-50')} forceRender />
         <AlertDialog.Popup className={cn(popup, widths.md)}>
           <div className="min-h-0 flex-1 overflow-auto px-6 pb-2 pt-6 max-sm:px-[15px] max-sm:pt-[15px]">
             <AlertDialog.Title className="text-[21px] font-semibold leading-7">{title}</AlertDialog.Title>

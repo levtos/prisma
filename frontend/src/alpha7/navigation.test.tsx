@@ -46,17 +46,19 @@ describe('P1: separate module routes and retained links', () => {
   ])('redirects %s and preserves the query', (path, query, target) => expect(legacyTarget(path, query)).toBe(target));
   it('opens templates in the expert area and separates own from built-in ones', async () => {
     installFakeApi(); app('#/templates/own');
-    await screen.findByRole('heading', { name: 'Eigene Vorlagen', level: 1 });
+    // #323: the plain page shows shipped and own templates side by side and is called „Vorlagen“.
+    await screen.findByRole('heading', { name: 'Vorlagen', level: 1 });
     const modules = screen.getByRole('navigation', { name: 'Bereiche von Prisma' });
     await waitFor(() => expect(within(modules).getByRole('link', { name: 'Einstellungen' })).toHaveAttribute('aria-current', 'page'));
     expect(within(modules).queryByRole('link', { name: 'Eingebaute Vorlagen' })).not.toBeInTheDocument();
     // #323: the settings have no second tab row; the way back to the expert area stands on the page.
     expect(screen.queryByRole('navigation', { name: 'Bereiche' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Zurück zum Expertenbereich' })).toHaveAttribute('href', '#/settings/expert');
-    await userEvent.click(screen.getByRole('link', { name: 'Zurück zum Expertenbereich' }));
+    // #323: the way back is named after the page it opens, as in the mockups.
+    expect(screen.getByRole('link', { name: 'Expertenbereich' })).toHaveAttribute('href', '#/settings/expert');
+    await userEvent.click(screen.getByRole('link', { name: 'Expertenbereich' }));
     await screen.findByRole('heading', { name: 'Expertenbereich', level: 1 });
     await userEvent.click(screen.getByRole('link', { name: /^Vorlagen/ }));
-    await screen.findByRole('heading', { name: 'Eigene Vorlagen', level: 1 });
+    await screen.findByRole('heading', { name: 'Vorlagen', level: 1 });
   });
   it('redirects a source selection to the separate binding page', async () => {
     installFakeApi(); app('#/sources?tab=bindings&item=0');

@@ -31,7 +31,7 @@ const SECTIONS: { key: string; label: string; to: string }[] = [
   { key: 'sources', label: uiText("features.registry.DraftPage.sources_caf85b"), to: "/sources/devices" },
   { key: 'bindings', label: uiText("features.registry.DraftPage.bindings_7697ab"), to: "/sources/bindings?tab=bindings" },
   { key: 'catalogs', label: uiText("features.registry.DraftPage.kataloge_daf282"), to: "/sources/catalogs?tab=catalogs" },
-  { key: 'definitions', label: uiText("features.registry.DraftPage.definitionen_871a91"), to: "/templates/own" },
+  { key: 'definitions', label: uiText("features.registry.DraftPage.definitionen_871a91"), to: "/templates/all" },
   { key: 'contracts', label: uiText("features.registry.DraftPage.contracts_0488ac"), to: "/contracts/list/all" },
 ];
 

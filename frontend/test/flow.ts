@@ -92,7 +92,8 @@ export function flow(user: UserEvent) {
       ['test.flow', steps.buildFlow],
     ];
     for (const [index, [typeId, build]] of defs.entries()) {
-      await go('#/definitions');
+      // #323: /definitions opens the plain template page; the list with all functions is /templates/all.
+      await go('#/templates/all');
       await user.click(await screen.findByRole('button', { name: /Neue Vorlage/ }));
       const dialog = await screen.findByRole('dialog', { name: "Neue Vorlage" });
       await user.click(within(dialog).getByRole('button', { name: 'Erweitert' }));

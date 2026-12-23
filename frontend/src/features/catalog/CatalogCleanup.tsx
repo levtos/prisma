@@ -5,7 +5,8 @@ import { api, ApiError, describeError, type ChangedEntry } from '@/lib/api';
 import { refreshRevisionViews } from '@/lib/queries';
 import { uuid } from '@/lib/uuid';
 import { Button } from '@/components/ui/button';
-import { Dialog } from '@/components/ui/dialog';
+import { ConfirmDialog, Dialog } from '@/components/ui/dialog';
+import { catalogLabel } from './catalogLabels';
 import { EffectStrip } from '@/features/authoring/DraftEditor';
 import { useEditorGuard } from '@/features/authoring/EditorGuard';
 import { deepEqual } from '@/lib/json';
@@ -20,23 +21,23 @@ interface Row { identity: string; key: string; kind: string; protected: boolean;
 interface Plan { plan_id: string; plan_digest: string; counts: Record<string, number>; items: Row[]; total: number; filtered: number; selected: string[]; reset_counters: boolean; next_offset: number | null; counters_before: number; catalog_count: number; sources: string[] }
 interface Filters { kind: string; since: string; until: string; one: boolean; unmaintained: boolean; source: string }
 const initialFilters: Filters = { kind: '', since: '', until: '', one: false, unmaintained: true, source: '' };
-export function CatalogCleanup({ catalog }: { catalog: Catalog }) {
+export function CatalogCleanup({ catalog, empty = false, label, primary = false }: { catalog: Catalog; empty?: boolean; label?: string; primary?: boolean }) {
   const cache = useQueryClient();
   const [open, setOpen] = useState(false); const [plan, setPlan] = useState<Plan | null>(null);
   const [filters, setFilters] = useState(initialFilters);
   const [selected, setSelected] = useState<string[]>([]); const [reset, setReset] = useState(true);
   const [started, setStarted] = useState(Date.now);
-  const [checked, setChecked] = useState(''); const [confirmed, setConfirmed] = useState(false);
+  const [checked, setChecked] = useState(''); const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [result, setResult] = useState('');
   const [requestId, setRequestId] = useState(''); const sequence = useRef(0);
   const [changedEntries, setChangedEntries] = useState<ChangedEntry[]>([]);
-  const guard = useEditorGuard(open && !result && (selected.length > 0 || !reset || confirmed || !deepEqual(filters, initialFilters)), () => {
-    setOpen(false); setFilters(initialFilters); setSelected([]); setReset(true); setConfirmed(false); sequence.current++;
+  const guard = useEditorGuard(open && !result && (selected.length > 0 || !reset || !deepEqual(filters, initialFilters)), () => {
+    setOpen(false); setFilters(initialFilters); setSelected([]); setReset(true); setAsking(false); sequence.current++;
   }, busy);
   const key = JSON.stringify([filters, selected, reset]);
   const canApply = !busy && checked === key && !error && (selected.length > 0 || reset);
   const inspect = async (fresh = false, offset = 0, selectFiltered = false) => {
-    const seq = ++sequence.current; setStarted(Date.now()); setBusy(true); setError(''); setChangedEntries([]); setConfirmed(false); setChecked('');
+    const seq = ++sequence.current; setStarted(Date.now()); setBusy(true); setError(''); setChangedEntries([]); setAsking(false); setChecked('');
     try {
       const answer = await api<Plan>('catalogs/cleanup/preview', { method: 'POST', interactive: true, body: {
         catalog_id: catalog.catalog_id, definition_version: catalog.version,
@@ -50,20 +51,25 @@ export function CatalogCleanup({ catalog }: { catalog: Catalog }) {
     finally { if (seq === sequence.current) setBusy(false); }
   };
   const apply = async () => {
-    if (!plan || !confirmed || !canApply) return;
+    if (!plan || !canApply) return;
+    setAsking(false);
     setStarted(Date.now()); setBusy(true); setError('');
     try {
       const answer = await api<{ removed: number; reset_counters: boolean }>('catalogs/cleanup/apply', { method: 'POST', interactive: true, body: { plan_id: plan.plan_id, plan_digest: plan.plan_digest, request_id: requestId, confirmed: true } });
-      setResult(t(answer.reset_counters ? 'b20.cleanup.done' : 'b20.cleanup.removed', { n: answer.removed })); setPlan(null); setConfirmed(false);
+      setResult(t(answer.reset_counters ? 'b20.cleanup.done' : 'b20.cleanup.removed', { n: answer.removed })); setPlan(null);
       await refreshRevisionViews(cache, 'catalog');
-    } catch (failure) { setError(describeError(failure)); setChangedEntries(failure instanceof ApiError ? failure.changedEntries : []); setChecked(''); setConfirmed(false); }
+    } catch (failure) { setError(describeError(failure)); setChangedEntries(failure instanceof ApiError ? failure.changedEntries : []); setChecked(''); }
     finally { setBusy(false); }
   };
+  // Emptying an area picks every unprotected entry; maintained ones stay.
+  const everything = empty && !!plan && selected.length === plan.total - (plan.counts.protected ?? 0);
+  const question = everything ? t('ux.care.emptyQ') : !selected.length ? t('ux.care.resetQ') : selected.length === 1 ? t('ux.care.removeOne') : t('ux.care.removeMany', { n: selected.length });
+  const names = (plan?.items ?? []).filter(row => selected.includes(row.identity)).slice(0, 3).map(row => titleLabel({ key: row.key }));
   return <>
-    <Button onClick={() => { setOpen(true); setResult(''); setPlan(null); setSelected([]); void inspect(true); }}>{t('b20.cleanup.title')}</Button>
-    <Dialog open={open} onOpenChange={value => !value && guard.requestClose()} title={t('b20.cleanup.title')} footer={<>
+    <Button variant={primary ? 'primary' : 'secondary'} onClick={() => { setOpen(true); setResult(''); setPlan(null); setSelected([]); void inspect(true, 0, empty); }}>{label ?? t('b20.cleanup.title')}</Button>
+    <Dialog open={open} onOpenChange={value => !value && guard.requestClose()} title={empty ? t('ux.care.empty') : t('b20.cleanup.title')} footer={<>
       {!result && <Button disabled={busy} onClick={() => guard.requestClose()}>{t('common.cancel')}</Button>}
-      {canApply && plan ? <Button variant="danger" disabled={!confirmed} onClick={() => void apply()}>{t('b39.cleanup.apply')}</Button> :
+      {canApply && plan ? <Button variant="danger" onClick={() => setAsking(true)}>{t('b39.cleanup.apply')}</Button> :
         <Button variant="primary" disabled={busy} onClick={() => result ? guard.requestClose() : void inspect(!plan || !!error)}>{t(result ? 'alpha7.restart.close' : 'b39.preview.check')}</Button>}
     </>}>
       <EffectStrip effect="catalog" />
@@ -82,21 +88,28 @@ export function CatalogCleanup({ catalog }: { catalog: Catalog }) {
           <label className="block"><input type="checkbox" checked={filters.one} onChange={e => setFilters({ ...filters, one: e.target.checked })} /> {t('b20.cleanup.one')}</label>
           <label className="block"><input type="checkbox" checked={filters.unmaintained} onChange={e => setFilters({ ...filters, unmaintained: e.target.checked })} /> {t('b20.cleanup.unmaintained')}</label>
           <Button disabled={busy} onClick={() => void inspect(false, 0, true)}>{t('b20.cleanup.selectFiltered')}</Button>
-          <Button disabled={busy} onClick={() => { setSelected([]); setConfirmed(false); }}>{t('b20.cleanup.clear')}</Button>
+          <Button disabled={busy} onClick={() => setSelected([])}>{t('b20.cleanup.clear')}</Button>
           <p>{t('b20.cleanup.selection', { n: selected.length, filtered: plan.filtered })}</p>
-          <ul className="max-h-80 space-y-2 overflow-auto">{plan.items.map(row => <li key={row.identity}><label><input type="checkbox" disabled={busy || row.protected} checked={selected.includes(row.identity)} onChange={e => { setSelected(e.target.checked ? [...selected, row.identity] : selected.filter(id => id !== row.identity)); setConfirmed(false); }} /> {titleLabel({ key: row.key })} · {t(`b20.cleanup.${row.kind}`)} · {t('b20.cleanup.observations', { n: row.seen_count })}</label></li>)}</ul>
+          <ul className="max-h-80 space-y-2 overflow-auto">{plan.items.map(row => <li key={row.identity}><label><input type="checkbox" disabled={busy || row.protected} checked={selected.includes(row.identity)} onChange={e => setSelected(e.target.checked ? [...selected, row.identity] : selected.filter(id => id !== row.identity))} /> {titleLabel({ key: row.key })} · {t(`b20.cleanup.${row.kind}`)} · {t('b20.cleanup.observations', { n: row.seen_count })}</label></li>)}</ul>
           <Button disabled={busy} onClick={() => void inspect(false, 0)}>{t('alpha10.catalog.first')}</Button>
           <Button disabled={busy || plan.next_offset === null} onClick={() => void inspect(false, plan.next_offset ?? 0)}>{t('alpha10.catalog.next')}</Button>
           {!busy && checked !== key && <Notice tone="warn">{t('b39.preview.outdated')}</Notice>}
           <PreviewSections changes={<>
             <p className="font-medium">{t('b39.cleanup.effects')}</p>
             <p>{t('b39.cleanup.impact', { count: selected.length })}</p>
-            <label className="block"><input type="checkbox" checked={reset} disabled={busy} onChange={e => { setReset(e.target.checked); setConfirmed(false); }} /> {t('b20.cleanup.reset', { n: plan.catalog_count, before: plan.counters_before })}</label>
-          <label className="block"><input type="checkbox" checked={confirmed} disabled={!canApply} onChange={e => setConfirmed(e.target.checked)} /> {t('b20.cleanup.confirm', { n: selected.length })}</label>
+            <label className="block"><input type="checkbox" checked={reset} disabled={busy} onChange={e => setReset(e.target.checked)} /> {t('b20.cleanup.reset', { n: plan.catalog_count, before: plan.counters_before })}</label>
           </>} warnings={<Notice tone="warn">{t('b20.cleanup.explain')}</Notice>} />
         </>}
       </div>
     </Dialog>
+    <ConfirmDialog open={asking && canApply} onOpenChange={setAsking} title={question} tone="danger" onConfirm={() => void apply()}
+      confirmLabel={t(!selected.length ? 'ux.care.reset' : selected.length === 1 ? 'ux.care.deleteOne' : 'ux.care.deleteMany')}
+      description={<>
+        <span className="block font-medium text-fg">{t(selected.length === 1 ? 'ux.care.boxOne' : 'ux.care.box', { area: catalogLabel(catalog), n: selected.length })}</span>
+        {names.length > 0 && <span className="block">{names.join(', ')}{selected.length > names.length ? ' …' : ''}</span>}
+        {selected.length > 0 && <span className="mt-2 block">{t(selected.length === 1 ? 'ux.care.goneOne' : 'ux.care.gone')}</span>}
+        {reset && <span className="mt-2 block">{t('ux.care.countersReset')}</span>}
+      </>} />
     {guard.confirmation}
   </>;
 }

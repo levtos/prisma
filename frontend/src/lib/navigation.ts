@@ -23,7 +23,7 @@ export interface ExpertTool { id: string; to: string; label: string; description
 
 export const EXPERT_TOOLS: ExpertTool[] = [
   { id: 'templates', to: '/templates/own', label: t('alpha7.nav.templates'), description: t('expert.templates.description'), also: ['/templates'] },
-  { id: 'relations', to: '/contracts/relations/graph', label: t('alpha7.nav.relations'), description: t('expert.relations.description') },
+  { id: 'relations', to: '/contracts/relations/graph', label: t('alpha7.nav.relations'), description: t('expert.relations.description'), also: ['/contracts/relations'] },
   { id: 'diagnostics', to: '/settings/diagnostics', label: t('alpha7.nav.diagnostics'), description: t('expert.diagnostics.description'), also: ['/settings/diagnostics'] },
   { id: 'log', to: '/settings/log', label: t('alpha7.nav.log'), description: t('expert.log.description') },
   { id: 'transfer', to: '/catalog-care/title-sync', label: t('expert.transfer.label'), description: t('expert.transfer.description'), also: ['/catalog-care/classes'] },
@@ -34,6 +34,15 @@ export const EXPERT_TOOLS: ExpertTool[] = [
 ];
 
 const expertPaths = EXPERT_TOOLS.flatMap(tool => [tool.to, ...(tool.also ?? [])]);
+
+/** The way back from an expert page: one level up, named after that page. */
+export function expertBack(pathname: string): { to: string; label: string } {
+  if (pathname === '/templates/all' || pathname === '/templates/built-in' || pathname.startsWith('/templates/details/')) return { to: '/templates/own', label: t('alpha7.nav.templates') };
+  if (pathname.startsWith('/settings/diagnostics/')) return { to: '/settings/diagnostics', label: t('alpha7.nav.diagnostics') };
+  // A full view sits next to its plain page; the picture of the relations is named after the graph address.
+  const full = EXPERT_TOOLS.find(tool => pathname === `${tool.to.replace('/graph', '')}/all`);
+  return full ? { to: full.to, label: full.label } : { to: '/settings/expert', label: t('expert.title') };
+}
 
 export const NAVIGATION: NavModule[] = [
   { id: 'overview', label: t('alpha7.nav.overview'), to: '/', sections: [] },

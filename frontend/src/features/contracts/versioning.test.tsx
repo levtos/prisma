@@ -31,7 +31,8 @@ function Harness({ draft, path }: { draft: Draft; path: string }) {
         <WorkingDocumentProvider validateDebounceMs={3_600_000}>
           <Open />
           <Routes>
-          <Route path="/templates/details/:typeId/:version" element={<DefinitionDetailPage />} />
+          {/* #323: the editor view moved below the plain template page. */}
+            <Route path="/templates/details/:typeId/:version/all" element={<DefinitionDetailPage />} />
           <Route path="/templates/own" element={<p>Liste</p>} />
           </Routes>
         </WorkingDocumentProvider>
@@ -44,7 +45,7 @@ const config = () => JSON.parse(screen.getByTestId('cfg').textContent!) as { def
 describe('definition versions are immutable once activated', () => {
   it('locks an activated version, keeps editorial fields editable and creates a new version with instance migration', async () => {
     const api = installFakeApi({ revisions: [{ revision: 3, config: registry(), checksum: 'c'.repeat(64), created_at: 'x' }], drafts: [makeDraft('d1', registry(), { base_revision: 3 })] });
-    render(<Harness draft={api.drafts.get('d1') as unknown as Draft} path="/templates/details/test.truth/1" />);
+    render(<Harness draft={api.drafts.get('d1') as unknown as Draft} path="/templates/details/test.truth/1/all" />);
     await user.click(screen.getByText('open-draft'));
     await screen.findByText(/Übernommene Vorlagenversion/);
 
@@ -74,7 +75,7 @@ describe('definition versions are immutable once activated', () => {
     expect(within(migration).getByText(/laufende Timer/)).toBeVisible();
     await user.click(within(migration).getByRole('checkbox', { name: 'fixture.left' }));
     await user.click(within(migration).getByRole('button', { name: 'In Entwurf speichern' }));
-    await waitFor(() => expect(screen.getByTestId('loc').textContent).toBe('/templates/details/test.truth/2'));
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).toBe('/templates/details/test.truth/2/all'));
     const next = config();
     const versions = next.definitions.filter((d) => d.type_id === 'test.truth').map((d) => d.type_version);
     expect(versions).toEqual([1, 2]);
@@ -91,7 +92,7 @@ describe('definition versions are immutable once activated', () => {
     const defs = cfg.definitions as JsonObject[];
     defs.push({ ...clone(defs[0]!), type_version: 2 });
     api.drafts.set('d2', makeDraft('d2', cfg, { base_revision: 1 }));
-    render(<Harness draft={api.drafts.get('d2') as unknown as Draft} path="/templates/details/test.truth/2" />);
+    render(<Harness draft={api.drafts.get('d2') as unknown as Draft} path="/templates/details/test.truth/2/all" />);
     await user.click(screen.getByText('open-draft'));
     await user.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
     const editor = await screen.findByRole('dialog', { name: 'Vorlage bearbeiten' });

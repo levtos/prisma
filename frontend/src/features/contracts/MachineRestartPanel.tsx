@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { t } from '@/i18n';
+import { hasTranslation, t } from '@/i18n';
 import { reasonLabel } from '@/i18n/codes';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Textarea } from '@/components/ui/form';
 import { Panel, PanelHeader } from '@/components/ui/layout';
+import { Row, Rows } from '@/components/ui/blocks';
 import { contractName } from '@/features/overview/overviewModel';
 import { api, apiWithFreshServerTime, describeError } from '@/lib/api';
 import { deepEqual } from '@/lib/json';
@@ -23,10 +24,12 @@ export interface RestartPreview {
   direct_contracts: string[]; indirect_contracts: string[];
   external_automations_known: false; server_time: string;
 }
+/** The states of the sleep flow have everyday names; a state of your own keeps yours. */
+const stateName = (state: string | null) => state === null ? t('alpha7.restart.unknown') : hasTranslation(`ux.flow.state.${state}`) ? t(`ux.flow.state.${state}`) : state;
 const subjectKey = (value: RestartPreview | undefined) => value && { id: value.contract_id, allowed: value.allowed, revision: value.registry_revision, token: value.state_token };
 
 /** Active server capability only; editing a draft never grants permission to restart. */
-export function MachineRestartPanel({ contractId }: { contractId: string }) {
+export function MachineRestartPanel({ contractId, row = false }: { contractId: string; row?: boolean }) {
   const live = useLive(); const active = useActiveExport(); const client = useQueryClient();
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -62,18 +65,12 @@ export function MachineRestartPanel({ contractId }: { contractId: string }) {
   const recover = useMutation({ retry: false, mutationFn: (id: string) => api<CommandResult>(`commands/${encodeURIComponent(id)}`), onSuccess: result => setSent(previous => previous ? { id: previous.id, result } : null), onError: error => setSent(previous => previous ? { ...previous, error: describeError(error) } : null) });
   const disabledReason = send.isPending ? t('alpha7.restart.sending') : sent ? t('alpha7.restart.sent') : !matches ? t('alpha7.restart.changed') : !checked ? t('alpha7.restart.confirmFirst') : !reason.trim() ? t('alpha7.restart.reasonRequired') : '';
   const open = () => { if (!preview.data?.allowed || blocked) return; setSubject(preview.data); setChecked(false); setReason(''); setSent(null); };
-  return <Panel><PanelHeader title={t('alpha7.restart.title')} description={t('alpha7.restart.scope')} />
-    <div className="space-y-3 p-5">
-      {machine?.manual_restart === true && <p role="status" className="text-sm text-info">{t('alpha7.restart.marker')}</p>}
-      <Button disabled={!!blocked || send.isPending} onClick={open}>{t('alpha7.restart.title')}</Button>
-      {blocked && <p className="text-sm text-muted">{blocked}</p>}
-    </div>
-    <Dialog open={!!subject} onOpenChange={value => !value && !send.isPending && setSubject(null)} title={t('alpha7.restart.title')} description={t('alpha7.restart.warning')} size="lg" footer={<>
+  const dialog = <Dialog open={!!subject} onOpenChange={value => !value && !send.isPending && setSubject(null)} title={row ? t('ux.restart.title', { name: contractName(active.data, contractId) }) : t('alpha7.restart.title')} description={t('alpha7.restart.warning')} size="lg" footer={<>
       <Button disabled={send.isPending} disabledReason={t('alpha7.copy.inProgress')} onClick={() => setSubject(null)}>{t('alpha7.restart.close')}</Button>
       <Button variant="danger" disabled={!!disabledReason} onClick={() => send.mutate()}>{t('alpha7.restart.execute')}</Button>
     </>}>
       {subject && <div className="space-y-4">
-        <p className="text-sm">{t('alpha7.restart.target', { name: contractName(active.data, subject.contract_id), state: subject.initial ?? t('alpha7.restart.unknown'), version: subject.registry_revision })}</p>
+        <p className="text-sm">{t('alpha7.restart.target', { name: contractName(active.data, subject.contract_id), state: stateName(subject.initial), version: subject.registry_revision })}</p>
         <div className="grid gap-4 sm:grid-cols-2">{(['direct_contracts', 'indirect_contracts'] as const).map(key => <section key={key}><h3 className="text-sm font-semibold">{t(`alpha7.restart.${key}`)}</h3>{subject[key].length ? <ul className="mt-2 space-y-1 text-sm">{subject[key].map(id => <li key={id}><Link className="text-fg hover:underline" to={`/contracts/view/${encodeURIComponent(id)}`}>{contractName(active.data, id)}</Link></li>)}</ul> : <p className="mt-2 text-sm text-muted">{t('alpha7.restart.noContracts')}</p>}</section>)}</div>
         <p className="text-sm">{t('alpha7.restart.external')}</p>
         <Field label={t('alpha7.restart.reason')}>{props => <Textarea {...props} value={reason} maxLength={256} disabled={send.isPending || !!sent} onChange={event => setReason(event.target.value)} />}</Field>
@@ -83,6 +80,16 @@ export function MachineRestartPanel({ contractId }: { contractId: string }) {
         {sent?.error && <p role="alert" className="text-sm text-bad">{sent.error}</p>}
         {sent && !sent.result && !send.isPending && <div className="space-y-2"><p className="text-sm text-muted">{t('alpha7.restart.lostResponse')}</p><Button disabled={recover.isPending} disabledReason={t('alpha7.copy.inProgress')} onClick={() => recover.mutate(sent.id)}>{t('alpha7.restart.recover')}</Button>{recover.isPending && <p className="text-sm text-muted">{t('alpha7.restart.recovering')}</p>}</div>}
       </div>}
-    </Dialog>
+    </Dialog>;
+  const marker = machine?.manual_restart === true ? t('alpha7.restart.marker') : '';
+  // As one line of a list, or as its own block on the full view.
+  if (row) return <><Rows><Row title={t('alpha7.restart.title')} sub={blocked || marker || undefined} onClick={blocked || send.isPending ? undefined : open} /></Rows>{dialog}</>;
+  return <Panel><PanelHeader title={t('alpha7.restart.title')} description={t('alpha7.restart.scope')} />
+    <div className="space-y-3 p-5">
+      {marker && <p role="status" className="text-sm text-info">{marker}</p>}
+      <Button disabled={!!blocked || send.isPending} onClick={open}>{t('alpha7.restart.title')}</Button>
+      {blocked && <p className="text-sm text-muted">{blocked}</p>}
+    </div>
+    {dialog}
   </Panel>;
 }

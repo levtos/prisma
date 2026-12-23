@@ -46,7 +46,7 @@ const date = (value?: string) => value ? new Date(value).toLocaleString('de-DE',
 const sessionKey = ['title-sync-session'] as const;
 const idle: SyncSession = { runId: '', requestId: '', expected: 0, preview: null, complete: false, error: '', message: '' };
 
-export function TitleSync({ catalogs, page = false }: { catalogs: SyncCatalog[]; page?: boolean }) {
+export function TitleSync({ catalogs, page = false, label }: { catalogs: SyncCatalog[]; page?: boolean; label?: string }) {
   const active = useActiveRevision();
   const rows = useObjectStorage();
   const cache = useQueryClient();
@@ -154,7 +154,7 @@ export function TitleSync({ catalogs, page = false }: { catalogs: SyncCatalog[];
   const contextName = (key: string) => { const target = mapping?.mappings[key]; const named = catalogs.find(c => c.catalog_id === target?.catalog_id); const row = preview?.contexts.find(row => row.key === key); return named ? catalogLabel(named) : row ? contextLabel(row.key) : t('b15.withoutContext'); };
   const recheck = legacyStandChanged || session.needsRecheck || !preview || complete;
   const trigger = <Button variant="primary" disabled={!session.runId && (!catalogs.length || !active.isSuccess)}
-    onClick={() => { if (session.runId) setOpen(true); else void read(); }}>{t(session.runId && !open ? 'b38.showSync' : 'b17.sync')}</Button>;
+    onClick={() => { if (session.runId) setOpen(true); else void read(); }}>{session.runId && !open ? t('b38.showSync') : label ?? t('b17.sync')}</Button>;
   return <>
     {page ? <PageHeader title={t('b39.nav.titleSync')} description={t('b17.syncDescription')} actions={trigger} /> : trigger}
     <Dialog open={open} onOpenChange={setOpen} title={t('b17.sync')} description={t('b17.syncDescription')} size="xl" footer={<>

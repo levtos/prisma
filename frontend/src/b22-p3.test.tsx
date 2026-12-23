@@ -182,9 +182,11 @@ it('keeps contracts as a main module and reaches templates and catalog care thro
   await userEvent.click(within(modules).getByRole('link', { name: 'Einstellungen' }));
   await userEvent.click(await screen.findByRole('link', { name: /^Expertenbereich/ })); // #323: rows carry their question in the name
   await userEvent.click(await screen.findByRole('link', { name: /^Vorlagen/ }));
-  expect(await screen.findByRole('heading', { name: 'Eigene Vorlagen', level: 1 })).toBeVisible();
-  await userEvent.click(screen.getByRole('link', { name: 'Zurück zum Expertenbereich' }));
+  // #323: the expert tools open a plain page first; its back link is named after the page it opens.
+  expect(await screen.findByRole('heading', { name: 'Vorlagen', level: 1 })).toBeVisible();
+  await userEvent.click(screen.getByRole('link', { name: 'Expertenbereich' }));
   await userEvent.click(await screen.findByRole('link', { name: /^Katalogpflege/ }));
+  await userEvent.click(await screen.findByRole('link', { name: 'Alle Einzelheiten' }));
   await waitFor(() => expect(fake.calls.some(call => call.path.startsWith('catalogs/care?'))).toBe(true));
 });
 

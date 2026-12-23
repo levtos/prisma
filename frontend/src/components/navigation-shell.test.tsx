@@ -118,7 +118,7 @@ describe('Zurück', () => {
     app('#/settings/expert');
     const opener = await screen.findByRole('link', { name: /^Protokoll/ }); // #323: rows carry their question in the name
     await user.click(opener);
-    await screen.findByRole('link', { name: 'Zurück zum Expertenbereich' });
+    await screen.findByRole('link', { name: 'Expertenbereich' }); // #323: back link named after its target
     act(() => window.history.back());
     await waitFor(() => expect(screen.getByRole('link', { name: /^Protokoll/ })).toHaveFocus());
   });

@@ -1,7 +1,7 @@
 import { t as uiText } from '@/i18n';
 import { Menu as MenuIcon, Search, SunMoon } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { locate } from '@/lib/navigation';
+import { expertBack, locate } from '@/lib/navigation';
 import { setAppearance, useAppearance } from '@/lib/appearance';
 import { LayoutPreferencesProvider, useCollapsedNavigation } from './PanelLayout';
 import { Link, Outlet, useLocation } from 'react-router';
@@ -104,7 +104,7 @@ export function Shell(_props: { onSetup: () => void }) {
             </div>
             <RouteScrollRestoration />
             <FocusRestoration />
-            {tool && pathname !== '/settings/expert' && <BackLink to="/settings/expert">{uiText('nav.backToExpert')}</BackLink>}
+            {tool && pathname !== '/settings/expert' && <BackLink to={expertBack(pathname).to}>{expertBack(pathname).label}</BackLink>}
             <div id="route-content"><LayoutPreferencesProvider value={info.data?.installation_id ?? null}><Outlet /></LayoutPreferencesProvider></div>
             <IssueFocus />
           </div>

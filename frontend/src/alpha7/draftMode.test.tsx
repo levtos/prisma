@@ -43,7 +43,7 @@ beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
 it.each([
   ['#/contracts/new', /^Von einem Gerät/, 'Neuer Vertrag'],
   ['#/contracts/new', /^Alles selbst einstellen/, 'Neuer Vertrag'],
-  ['#/templates/own', 'Neue Vorlage', 'Neue Vorlage'],
+  ['#/templates/all', 'Neue Vorlage', 'Neue Vorlage'], // #323: the full list moved here
 ] as [string, string | RegExp, string][])('opens creation on %s without writing a draft or changing route', async (hash, action, name) => {
   const user = userEvent.setup(); const fake = installFakeApi(); app(hash);
   await user.click(await screen.findByRole('button', { name: action }, { timeout: 5000 }));
