@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Ban, Check, CircleHelp, CircleX, Clock, Lock, type LucideIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { StateCard } from '@/components/StateCard';
@@ -11,24 +10,9 @@ import { extensions } from '@/features/changes/library';
 import { t } from '@/i18n';
 import { uuid } from '@/lib/uuid';
 import { clockOf, whenText } from '@/lib/when';
-import { contractName, EffectsView, gapLines, protectionLines } from './EffectsView';
-import { accessName, cardKind, cardNames, refusalText, useOverview, type Card as Waiting, type CardKind, type Overview } from './server';
-
-export const CARD_ICON: Record<CardKind, LucideIcon> = { locked: Ban, failed: CircleX, gaps: CircleHelp, protected: Lock, limit: Clock, ready: Check };
-
-/** What is to happen, in one sentence: which blueprint, which edition, for whom. */
-export function intent(card: Waiting): string {
-  if (card.remove) return t('ux.decide.intent.remove', { names: card.remove.map(id => contractName(card, id)).join(', ') });
-  const version = Number(card.target.split('@')[1]);
-  const names = cardNames(card); const name = card.form.text.name || t('ux.decide.unnamed');
-  if (!version) return t('ux.decide.intent.broken', { name });
-  return names.length ? t('ux.decide.intent.for', { name, version, names: names.join(', ') }) : t('ux.decide.intent.store', { name, version });
-}
-export function cardLine(card: Waiting, overview: Overview): string {
-  const kind = cardKind(card, overview.budget);
-  const what = kind === 'failed' ? card.failure?.message ?? intent(card) : kind === 'limit' ? t('ux.decide.used', { count: overview.budget.used }) : intent(card);
-  return t('ux.decide.line', { access: accessName(card.origin), what });
-}
+import { CARD_ICON, cardLine, intent } from './cards';
+import { EffectsView, gapLines, protectionLines } from './EffectsView';
+import { accessName, cardKind, refusalText, useOverview, type Card as Waiting, type Overview } from './server';
 
 function List({ overview }: { overview: Overview }) {
   return <>

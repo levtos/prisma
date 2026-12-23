@@ -22,7 +22,7 @@ export function protectionLines(plan: Plan): string[] {
  * "Folgen": what would change now, what the history says and who depends on it.
  * Three separate blocks, so a page can place its own decision next to them.
  */
-export function EffectsView({ plan, children, aside }: { plan: Plan; children?: ReactNode; aside?: ReactNode }) {
+export function EffectsView({ plan, children, aside, now }: { plan: Plan; children?: ReactNode; aside?: ReactNode; now?: ReactNode }) {
   const compared = Object.entries(plan.comparison);
   const past = compared.filter(([, change]) => change.history?.compared !== undefined);
   const readers = Object.values(plan.effects.readers ?? {}).reduce((sum, rows) => sum + rows.length, 0);
@@ -42,7 +42,7 @@ export function EffectsView({ plan, children, aside }: { plan: Plan; children?: 
       <Section title={t('ux.decide.now')}>
         {compared.length ? <Rows>{compared.map(([id, change]) => <Row key={id} icon={Radio} title={contractName(plan, id)}
           sub={<><span className="block">{t('ux.decide.before', { answer: answerText(plan.form, change.before) })}</span><span className="block">{t('ux.decide.after', { answer: answerText(plan.form, change.after) })}</span></>} />)}</Rows>
-          : <Card><p>{t('ux.decide.noNow')}</p></Card>}
+          : now ?? <Card><p>{t('ux.decide.noNow')}</p></Card>}
       </Section>
       <Section title={t('ux.decide.past')}>
         <Rows>

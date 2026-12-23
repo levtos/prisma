@@ -109,7 +109,8 @@ const PORT_KIND: Record<string, FieldModel['kind']> = { integer: 'integer', numb
 export function portLeaf(path: Path, value: unknown, port: Port, nullable = false): Leaf {
   const model = { kind: PORT_KIND[port.type ?? 'text'] ?? 'text', label: port.label, help: port.help, unit: port.unit ?? undefined, minimum: port.minimum ?? undefined, maximum: port.maximum ?? undefined, required: !nullable && port.required !== false };
   const result = leaf(path, value, model);
-  return nullable ? { ...result, write: raw => result.write(raw) ?? null } : result;
+  // An expected empty text stays an empty text; it is not "no value".
+  return nullable ? { ...result, write: raw => result.write(raw) ?? (value === '' ? '' : null) } : result;
 }
 
 /** A value that may be a number, a word or yes/no keeps the kind it has. */

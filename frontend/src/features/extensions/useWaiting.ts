@@ -3,7 +3,7 @@ import type { NeedItem } from '@/features/attention/attention';
 import { extensions } from '@/features/changes/library';
 import { t } from '@/i18n';
 import { cardKind, useOverview, type Overview } from './server';
-import { CARD_ICON, cardLine } from './WaitingPage';
+import { CARD_ICON, cardLine } from './cards';
 
 export function waitingItems(overview: Overview): NeedItem[] {
   return overview.pending.map(card => {
