@@ -73,9 +73,13 @@ it('keeps metadata on a new draft contract and offers category and room filters 
   await waitFor(() => expect(screen.queryByRole('link', { name: /Temperatur/, hidden: true })).not.toBeInTheDocument());
   await user.selectOptions(screen.getByLabelText('Gruppe'), 'climate');
   expect(await screen.findByRole('link', { name: /Temperatur/, hidden: true })).toBeInTheDocument();
-  await user.click(screen.getByRole('checkbox', { name: 'Nach Bereich gruppieren' }));
+  // #309: rooms are the standard order; a list this small stays whole, the room stays a filter.
+  expect(screen.getByLabelText('Liste ordnen')).toHaveValue('rooms');
+  expect(within(screen.getByLabelText('Bereich')).getByRole('option', { name: 'Büro' })).toBeInTheDocument();
+  await user.selectOptions(screen.getByLabelText('Liste ordnen'), 'topics');
+  expect(localStorage.getItem('prisma.contracts.order.v1')).toBe('topics');
   await user.keyboard('{Escape}');
-  expect(await screen.findByRole('heading', { name: 'Büro', level: 2 })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Klima', level: 2 })).toBeVisible();
   await user.click(screen.getAllByRole('link', { name: 'Neuer Vertrag' })[0]!);
   await user.click(await screen.findByRole('button', { name: /^Von einem Gerät/ }));
   const wizard = await screen.findByRole('dialog', { name: 'Neuer Vertrag' });
