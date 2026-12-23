@@ -54,7 +54,7 @@ export function LimitsPage({ detail }: { detail: Detail }) {
         {pairs.length > 1 && <Collapsible title={t('ux.limits.more')} defaultOpen={pairs.slice(1).some(index => errors[`lower_${index}`] || errors[`upper_${index}`])}><div className="grid gap-5">{pairs.slice(1).map((index, position) => <div key={index} className="grid gap-2">
           <h3 className="ux-h3">{t('ux.limits.pair', { from: fieldLabel(classes[position + 1] ?? ''), to: fieldLabel(classes[position + 2] ?? '') })}</h3>{pair(index)}</div>)}</div></Collapsible>}
       </>}
-      <Actions><Button onClick={() => guard.requestClose()}>{t('ux.set.cancel')}</Button><Button variant="primary" disabled={failing || !pairs.length} disabledReason={Object.values(errors)[0]} onClick={check}>{t('ux.set.check')}</Button></Actions>
+      <Actions><Button onClick={() => guard.requestClose()}>{t('ux.set.cancel')}</Button><Button variant="primary" disabled={failing || !pairs.length} disabledReason={failing ? t('ux.limits.fix') : undefined} onClick={check}>{t('ux.set.check')}</Button></Actions>
     </Card>
     {dialog}{guard.confirmation}
   </>;

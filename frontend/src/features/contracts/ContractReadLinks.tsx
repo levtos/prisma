@@ -1,6 +1,7 @@
 import { t } from '@/i18n';
 import { asArray, str } from '@/features/authoring/model';
 import { bindingHref, definitionHref, ObjectReadLink } from '@/features/authoring/ObjectReadLinks';
+import { typeName } from '@/features/ask/shipped';
 import { isObject, type JsonObject } from '@/lib/json';
 import type { Registry } from '@/lib/types';
 import type { ContractSource } from './presentation';
@@ -11,7 +12,7 @@ export function ContractTemplateLink({ contract, config, showVersion = false }: 
   if (!id || !version) return null;
   const definition = asArray(config?.definitions).filter(isObject).find(row => row.type_id === id && row.type_version === version);
   return <span className="inline-flex flex-wrap items-center gap-x-2">
-    <ObjectReadLink to={definitionHref(id, version)}>{showVersion ? t('a2.read.templateVersion', { name: str(definition?.display_name) || id, version }) : t('a2.read.viewTemplate')}</ObjectReadLink>
+    <ObjectReadLink to={definitionHref(id, version)}>{showVersion ? t('a2.read.templateVersion', { name: typeName(id, str(definition?.display_name)) || id, version }) : t('a2.read.viewTemplate')}</ObjectReadLink>
     {showVersion && <span className="text-xs text-muted">{t(definition ? 'a2.read.ownTemplate' : 'a2.read.packageTemplate')}</span>}
   </span>;
 }

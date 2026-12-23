@@ -11,6 +11,7 @@ import { asArray, asObject, str } from '@/features/authoring/model';
 import { definitionHref, ObjectReadLink } from '@/features/authoring/ObjectReadLinks';
 import { codeLabel, fieldLabel } from '@/i18n/codes';
 import { hasTranslation, t } from '@/i18n';
+import { typeName } from '@/features/ask/shipped';
 import { deref } from '@/lib/capabilities';
 import { durationText } from '@/lib/duration';
 import { formatNumber } from '@/lib/format';
@@ -134,16 +135,18 @@ function ParameterControl({ parameter, root, value, pointer, change }: {
   return <SchemaForm root={root} node={spec} label={caption} required={required} value={value} pointer={pointer} onChange={change} />;
 }
 
-export function ContractParameters({ entry, value, pointer, onChange }: {
+export function ContractParameters({ entry, value, pointer, onChange, plain = false }: {
   entry?: TypeEntry;
   value: JsonObject;
   pointer: string;
   onChange?: (value: JsonObject) => void;
+  /** Everyday pages: the controls alone, without units, defaults and ranges. */
+  plain?: boolean;
 }) {
   const root = entry?.parameterSchema ?? {}; const rowsMode = useObjectStorage();
   const items = parameters(root);
   if (!items.length) return <div className="space-y-2 text-sm">
-    <p>{entry ? t('a2.parameters.noSettings', { name: entry.displayName || entry.type_id }) : t('editors.RegistryObjects.keine_parameter_bekannt_272f5e')}</p>
+    <p>{entry ? t('a2.parameters.noSettings', { name: typeName(entry.type_id, entry.displayName ?? '') || entry.type_id }) : t('editors.RegistryObjects.keine_parameter_bekannt_272f5e')}</p>
     {entry && <ObjectReadLink to={definitionHref(entry.type_id, entry.type_version) + '?tab=outputs'}>{t('a2.parameters.openRule')}</ObjectReadLink>}
   </div>;
 
@@ -156,11 +159,11 @@ export function ContractParameters({ entry, value, pointer, onChange }: {
   const groups = new Map<string, Parameter[]>();
   for (const item of items) groups.set(item.group, [...(groups.get(item.group) ?? []), item]);
   return <div className="space-y-4">
-    {onChange && !rowsMode && <p className="text-xs text-muted">{t('alpha8.parameters.draftHint')}</p>}
+    {onChange && !rowsMode && !plain && <p className="text-xs text-muted">{t('alpha8.parameters.draftHint')}</p>}
     {solar && onChange && <Button onClick={() => onChange({})}>{t('solar.reset')}</Button>}
     {[...groups].map(([group, rows]) => <section key={group}>
       {group && <h4 className="mb-2 font-medium">{group}</h4>}
-      <ul className="divide-y divide-line rounded-md border border-line">
+      <ul className={plain ? 'space-y-4' : 'divide-y divide-line rounded-md border border-line'}>
         {rows.map(row => {
           const fieldPointer = join(pointer, row.name);
           const stored = value[row.name];
@@ -169,7 +172,7 @@ export function ContractParameters({ entry, value, pointer, onChange }: {
             .reduce((sum, item) => sum + Number(value[item.name] ?? item.standard), 0) : 0;
           const change = onChange ? (next: Json | undefined) => onChange(setAt(value, join('', row.name), next)) : undefined;
           const unit = row.unit === 'minute_of_day' ? t('a2.parameters.clockUnit') : row.unit;
-          return <li key={row.name} className="space-y-2 p-3">
+          return <li key={row.name} className={plain ? 'space-y-2' : 'space-y-2 p-3'}>
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1"><ParameterControl parameter={row} root={root} value={current} pointer={fieldPointer} change={change} /></div>
               {row.description && <Tip label={row.description}><span tabIndex={0} aria-label={t('a2.parameters.help', { name: row.label })} className="inline-flex rounded p-1"><Info size={16} aria-hidden="true" /></span></Tip>}
@@ -177,11 +180,11 @@ export function ContractParameters({ entry, value, pointer, onChange }: {
             {solar && (Number(current) > 0 && total > 0
               ? <p>{t('solar.share', { value: formatNumber(Number(current) * 100 / total) })}</p>
               : <p role="alert">{t('solar.positive')}</p>)}
-            <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+            {!plain && <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
               {unit && <div><dt className="inline">{t('a2.parameters.unit')}</dt>{' '}<dd className="inline">{unit}</dd></div>}
               <div><dt className="inline">{t('a2.parameters.default')}</dt>{' '}<dd className="inline">{row.standard === undefined ? t('a2.parameters.noDefault') : parameterValue(row, row.standard)}</dd></div>
               <div><dt className="inline">{t('a2.parameters.allowed')}</dt>{' '}<dd className="inline">{parameterRange(row)}</dd></div>
-            </dl>
+            </dl>}
             {change && row.standard !== undefined && <Button size="sm" disabled={stored === undefined || deepEqual(stored, row.standard)} onClick={() => change(undefined)}>{t('a2.parameters.reset')}</Button>}
           </li>;
         })}

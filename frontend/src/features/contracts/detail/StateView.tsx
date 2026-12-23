@@ -6,12 +6,11 @@ import { problemSources } from '@/features/overview/overviewModel';
 import { useNeeds } from '@/features/attention/useNeeds';
 import { str } from '@/features/authoring/model';
 import { sentence } from '@/features/ask/words';
-import { t } from '@/i18n';
+import { hasTranslation, t } from '@/i18n';
 import { api } from '@/lib/api';
 import { historyPath } from '@/lib/queries';
 import type { HistoryPage } from '@/lib/types';
 import { sinceText, whenText } from '@/lib/when';
-import { contractFieldValue } from '../presentation';
 import { AnswerBlock, manyReports, MembersBlock, MoreBlock, sinceClock, TodayBlock, UsersBlock, WhenceBlock, WhyBlock } from './blocks';
 import { flowOf, wakePlanOf } from './sleep';
 import { detailHref, type Detail } from './useDetail';
@@ -56,10 +55,11 @@ function SwitchedOff({ detail }: { detail: Detail }) {
 
 function SleepBlock({ detail }: { detail: Detail }) {
   const fields = detail.envelope!.fields; const value = str(fields.value?.value); const since = str(fields.since_at?.value) || detail.asked.since; const flow = flowOf(detail);
-  const origin = fields.last_action_origin ?? fields.entry_origin; const name = fields.last_action_origin ? 'last_action_origin' : 'entry_origin';
-  const why = origin && ['valid', 'held'].includes(origin.status) && origin.value ? contractFieldValue('sleep.state_view', name, origin, detail.fields[name]) : '';
+  const origin = fields.last_action_origin ?? fields.entry_origin; const because = `ux.sleep.because.${str(origin?.value)}`;
+  const why = origin && ['valid', 'held'].includes(origin.status) && hasTranslation(because) ? t(because) : '';
+  const began = since ? sentence(t('ux.need.why.since', { when: sinceClock(since, detail.now) })) : '';
   return <Card>
-    <Hero as="h2" sub={[since && sentence(t('ux.need.why.since', { when: sinceClock(since, detail.now) })), why && sentence(why)].filter(Boolean).join(' · ')}>{t(detail.asked.known && ['awake', 'pre_sleep', 'sleep', 'waking'].includes(value) ? `ux.sleep.${value}` : 'ux.sleep.unknown')}</Hero>
+    <Hero as="h2" sub={began && why ? `${began}. ${why}` : began || why}>{t(detail.asked.known && ['awake', 'pre_sleep', 'sleep', 'waking'].includes(value) ? `ux.sleep.${value}` : 'ux.sleep.unknown')}</Hero>
     {flow && <div><TextLink to={detailHref(flow, 'details')}>{t('ux.contract.sourceLink')}</TextLink></div>}
   </Card>;
 }

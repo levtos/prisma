@@ -15,6 +15,7 @@ import { formatTime } from '@/lib/format';
 import { displayValue } from '@/lib/status';
 import { ForecastValuesEditor, newForecastPoint, OriginIntervalFields } from '@/editors/ValueOriginEditor';
 import { effectiveRule } from './freshness';
+import { contractTitle } from '@/features/contracts/presentation';
 
 export function ManualSourcePanel({ sourceId }: { sourceId: string }) {
   const active = useActiveRevision(); const client = useQueryClient(); const config = active.data?.config;
@@ -76,7 +77,7 @@ export function ManualSourcePanel({ sourceId }: { sourceId: string }) {
     {!!entry.request_id && entry.revoked !== true && <p>{t('alpha9.manual.value')}: {asArray(current.data?.[0]?.forecast).length ? t('alpha9.valueOrigin.series', { count: asArray(current.data?.[0]?.forecast).length }) : displayValue({ status: 'valid', quality: 'healthy', value: current.data?.[0]?.value_raw ?? null, evidence: [], reasons: [] }, typeof schema.unit === 'string' ? schema.unit : undefined)}</p>}
     {start > now && <p>{t('alpha9.manual.notYet', { time: formatTime(str(entry.valid_from)) })}</p>}
     {entry.revoked === true || end <= now ? <p>{t('alpha9.manual.expired')}</p> : null}
-    <p className="text-sm text-muted">{affected.length ? t('alpha9.manual.affected', { names: affected.map(item => str(item.display_name) || str(item.contract_id)).join(', ') }) : t('alpha9.manual.inactive')}</p>
+    <p className="text-sm text-muted">{affected.length ? t('alpha9.manual.affected', { names: affected.map(item => contractTitle(item, str(item.contract_id))).join(', ') }) : t('alpha9.manual.inactive')}</p>
     <fieldset disabled={busy || !!pending || !affected.length} className="space-y-3">
       {wakeException ? <WakeExceptionFields value={asObject(value)} onChange={setValue} /> : declaredOrigin.kind === 'forecast' ? <ForecastValuesEditor value={value} schema={schema} origin={declaredOrigin} onChange={setValue} /> : <><TypedValueEditor label={t('alpha9.manual.value')} pointer="/manual/value" schema={schema} value={value} onChange={setValue} />{!!declaredOrigin.kind && <OriginIntervalFields value={originMetadata} onChange={setOriginMetadata} />}</>}
       {typeof schema.unit === 'string' && schema.unit && <p className="text-xs text-muted">{t('alpha9.manual.unit')}: {schema.unit}</p>}

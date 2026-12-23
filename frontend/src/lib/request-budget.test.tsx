@@ -89,7 +89,6 @@ it('reserves clock and restart together before constructing the unchanged 30s wi
     calls.push({ path, at: Date.now(), body });
     return new Response(JSON.stringify(body ? { status: Date.parse(body.valid_until) <= Date.now() ? 'expired' : 'accepted' } : { server_time: new Date().toISOString() }));
   }));
-  const flush = async () => { for (let i = 0; i < 800; i++) await new Promise(resolve => setImmediate(resolve)); };
   const initial = fill(479);
   await flush(); await initial;
   const prepare = vi.fn((serverTime: string) => ({ issued_at: serverTime, valid_until: new Date(Date.parse(serverTime) + 30_000).toISOString() }));
@@ -118,7 +117,7 @@ it('reserves clock and restart together before constructing the unchanged 30s wi
 
 it('cancels a queued clock/restart pair without reading the clock or constructing a request', async () => {
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
-  const { api, apiWithFreshServerTime } = await import('./api');
+  const { apiWithFreshServerTime } = await import('./api');
   const fetch = vi.fn(async () => new Response('{}'));
   vi.stubGlobal('fetch', fetch);
   const initial = fill(479);

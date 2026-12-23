@@ -5,6 +5,7 @@ import { theThing, sentence } from '@/features/ask/words';
 import { str } from '@/features/authoring/model';
 import { problemAdvice } from '@/features/overview/overviewModel';
 import { t } from '@/i18n';
+import { typeName } from '@/features/ask/shipped';
 import { clockOf, whenText } from '@/lib/when';
 import { contractFieldValue, groupedInputs, type ContractSource } from '../presentation';
 import { inputSchema } from '../inputPresentation';
@@ -42,9 +43,9 @@ export function whySteps(detail: Detail): Step[] {
     for (const input of groups.slice(0, groups.length > SHOWN ? SHOWN - 1 : SHOWN)) steps.push(reportOf(input, detail));
     const rest = groups.length - SHOWN + 1;
     if (groups.length > SHOWN) steps.push({ icon: Radio, title: t('ux.contract.moreInputs', { count: rest }), to: detailHref(detail.id, 'details') });
-    const text = ruleText(config, contract); const name = str(definitionOf(config, contract).display_name) || detail.entry?.displayName;
+    const text = ruleText(config, contract); const name = typeName(typeId, str(definitionOf(config, contract).display_name) || detail.entry?.displayName || '');
     if (typeId === 'opening.single_contact') steps.push({ icon: ListChecks, title: t('ux.contract.rule.contact'), sub: t('ux.contract.rule.sub'), to: rules });
-    else if (text || name) steps.push({ icon: ListChecks, title: text || t('ux.contract.rule.template', { name: name! }), sub: t('ux.contract.rule.sub'), to: rules });
+    else if (text || name) steps.push({ icon: ListChecks, title: text || t('ux.contract.rule.template', { name }), sub: t('ux.contract.rule.sub'), to: rules });
   }
   const reasons = Object.values(envelope?.fields ?? {}).flatMap(field => field.reasons);
   if (!asked.known && reasons.length) { const advice = problemAdvice(reasons, config, detail.id); if (advice) steps.push({ icon: ListChecks, title: advice.text, to: advice.to, sub: advice.action }); }

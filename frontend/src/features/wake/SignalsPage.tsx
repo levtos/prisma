@@ -12,6 +12,7 @@ import { detailHref, type Detail } from '@/features/contracts/detail/useDetail';
 import { t } from '@/i18n';
 import { isObject } from '@/lib/json';
 import { fits, signalsOf, targetOf, type Wake } from './model';
+import { contractTitle } from '@/features/contracts/presentation';
 
 const KEYS = ['hot_water', 'floor_door'] as const;
 /** Connects shower and door with the plan. Connecting and switching on stay two separate decisions. */
@@ -20,7 +21,7 @@ export function SignalsPage({ detail, wake }: { detail: Detail; wake: Wake }) {
   const contracts = asArray(base.contracts).filter(isObject); const signals = signalsOf(wake, base);
   const saved = Object.fromEntries(KEYS.map(key => [key, targetOf(signals.find(signal => signal.key === key)?.ref ?? '', base)])) as Record<typeof KEYS[number], string>;
   const [links, setLinks] = useState(() => Object.fromEntries(KEYS.map(key => [key, str(file[key]) || saved[key]])) as typeof saved);
-  const nameOf = (id: string) => str(contracts.find(row => row.contract_id === id)?.display_name) || id; const changed = KEYS.filter(key => links[key] !== saved[key]);
+  const nameOf = (id: string) => contractTitle(contracts.find(row => row.contract_id === id), id); const changed = KEYS.filter(key => links[key] !== saved[key]);
   const guard = useEditorGuard(changed.length > 0, () => void navigate(detailHref(detail.id, undefined, '?tab=config')), false, () => undefined); const { review, dialog } = useSave(() => guard.finish());
   const check = () => {
     if (!changed.length) { review({ base, config: base }); return; }

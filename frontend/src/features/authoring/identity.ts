@@ -1,5 +1,6 @@
 import { isObject, type JsonObject } from '@/lib/json';
 import { validIdentifier } from '@/lib/identifiers';
+import { typeName } from '@/features/ask/shipped';
 import { asArray, str } from './model';
 import { consumersOfContract, consumersOfSource, sourcesUsingDependency } from './usage';
 
@@ -16,8 +17,10 @@ export interface IdentityEffects {
   keepsProjection: boolean;
 }
 
-const nameOf = (config: JsonObject | null | undefined, collection: string, idKey: string, id: string) =>
-  str(asArray(config?.[collection]).filter(isObject).find(row => row[idKey] === id)?.display_name) || id;
+const nameOf = (config: JsonObject | null | undefined, collection: string, idKey: string, id: string) => {
+  const row = asArray(config?.[collection]).filter(isObject).find(item => item[idKey] === id);
+  return typeName(str(row?.type_id), str(row?.display_name)) || id;
+};
 
 export function identityEffects(config: JsonObject | null | undefined, collection: string, idKey: string, oldId: string, requested: string, current = oldId): IdentityEffects {
   const next = requested.trim();

@@ -30,6 +30,7 @@ import { migrationSourceId, objects, planSourceMigration, sourceSchema, SourceMi
 import { planEntityChange } from './sourceMigration';
 import { EntityPicker } from '@/editors/RegistryObjects';
 import type { ValidationResult } from '@/lib/types';
+import { contractTitle } from '@/features/contracts/presentation';
 
 /** Mounted for one source and one draft; no writes until its exact candidate has passed validation. */
 export function SourceMigrationDialog(props: { sourceId: string; bindingId?: string; entityOnly?: boolean; onClose: () => void }) {
@@ -226,7 +227,7 @@ function MigrationDialog({ sourceId, onClose }: { sourceId: string; onClose: () 
       <section className="space-y-3"><h3 className="text-sm font-semibold">{t('alpha7.move.contracts')}</h3>
         {!users.length && <p className="text-sm text-muted">{t('alpha7.move.noContracts')}</p>}
         {objects(base.contracts).filter(contract => users.includes(str(contract.contract_id))).map(contract => {
-          const contractId = str(contract.contract_id); const label = str(contract.display_name) || contractId;
+          const contractId = str(contract.contract_id); const label = contractTitle(contract, contractId);
           return <div key={contractId} className="space-y-2 rounded-lg border border-line p-3">
             <Checkbox label={label} checked={chosen.includes(contractId)} onCheckedChange={on => setChosen(previous => on ? [...previous, contractId] : previous.filter(id => id !== contractId))} />
             {chosen.includes(contractId) && <Collapsible title={t('alpha7.move.templateAdvanced')}><Field label={t('alpha7.move.templateFor', { name: label })}>{props => <Select {...props} value={templates[contractId] ? `${templates[contractId].type_id}@${templates[contractId].type_version}` : ''} onChange={event => { const next = { ...templates }; const definition = definitions.find(definition => `${str(definition.type_id)}@${String(definition.type_version)}` === event.target.value); if (definition) next[contractId] = { type_id: str(definition.type_id), type_version: Number(definition.type_version) }; else delete next[contractId]; setTemplates(next); }}><option value="">{t('alpha7.move.keepTemplate')}</option>{definitions.map(definition => <option key={`${str(definition.type_id)}@${String(definition.type_version)}`} value={`${str(definition.type_id)}@${String(definition.type_version)}`}>{str(definition.display_name) || str(definition.type_id)} · {t('alpha7.move.version', { version: String(definition.type_version) })}</option>)}</Select>}</Field></Collapsible>}

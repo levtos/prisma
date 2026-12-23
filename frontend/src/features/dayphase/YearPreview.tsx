@@ -75,7 +75,7 @@ function Problems({ report }: { report: YearReport }) {
   const [all, setAll] = useState(false);
   const worst = report.problems.slice(0, all ? undefined : 1);
   return <Section title={t('ux.year.short')}><Card note className="space-y-3">
-    <p className="ux-small">{t('ux.year.shortHint', { minimum: report.minimum_minutes, count: report.problem_count })}</p>
+    <p className="ux-small">{t(report.problem_count === 1 ? 'ux.year.shortHintOne' : 'ux.year.shortHint', { minimum: report.minimum_minutes, count: report.problem_count })}</p>
     {worst.map(item => <p key={item.date + item.phase}>{t('dayphase.year.problem', { date: dayName(item.date), phase: t(`ux.phase.the.${item.phase}`), minutes: formatNumber(Math.floor(item.minutes)) })}</p>)}
     <Actions><ButtonLink primary to="/day-phase/edit">{t('dayphase.year.toEdit')}</ButtonLink>{report.problems.length > 1 && <Button aria-expanded={all} onClick={() => setAll(value => !value)}>{t(all ? 'ux.year.lessProblems' : 'ux.year.allProblems')}</Button>}<Button disabled>{t('ux.year.apply')}</Button></Actions>
   </Card></Section>;
