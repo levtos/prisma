@@ -17,9 +17,13 @@ export function waitingItems(overview: Overview): NeedItem[] {
  * Decisions for the start page. A cheap count first; the cards are only read when
  * one waits. Who may not decide gets an empty list.
  */
-export function useWaiting(): NeedItem[] {
+export function useWaitingCards(): Overview | undefined {
   const count = useQuery({ queryKey: ['extensions', 'waiting'], queryFn: () => extensions<{ waiting?: number }>('list', { only: 'pending' }), retry: false });
   const open = (count.data?.waiting ?? 0) > 0;
   const overview = useOverview(open);
-  return open && overview.data ? waitingItems(overview.data) : [];
+  return open && overview.data?.pending ? overview.data : undefined;
+}
+export function useWaiting(): NeedItem[] {
+  const overview = useWaitingCards();
+  return overview ? waitingItems(overview) : [];
 }

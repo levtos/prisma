@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Ban, Check, CircleHelp, CircleX, Clock, FlaskConical, Lock, ShieldCheck, Waypoints, type LucideIcon } from 'lucide-react';
+import { Ban, Check, CircleHelp, CircleX, Clock, Lock, type LucideIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { StateCard } from '@/components/StateCard';
-import { Actions, BackLink, ButtonLink, Card, Grid, PageHead, Row, Rows, Stack, TextButton, TextLink } from '@/components/ui/blocks';
+import { Actions, BackLink, ButtonLink, Card, Grid, PageHead, Row, Rows, Stack, TextLink } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/dialog';
 import { Notice, Spinner } from '@/components/ui/layout';
@@ -34,7 +34,7 @@ function List({ overview }: { overview: Overview }) {
   return <>
     <BackLink to="/changes/drafts">{t('ux.decide.backChanges')}</BackLink>
     <PageHead title={t('ux.decide.waiting')} sub={t('ux.decide.intro')} />
-    <div className="ux-stack max-w-[640px]">
+    <div className="ux-stack">
       {overview.pending.length ? <Rows>{overview.pending.map(card => { const kind = cardKind(card, overview.budget); return <Row key={card.pending_id} icon={CARD_ICON[kind]}
         title={t(`ux.decide.row.${kind}`)} sub={cardLine(card, overview)} to={`/changes/waiting/${card.pending_id}`} />; })}</Rows>
         : <Card><p>{t('ux.decide.none')}</p></Card>}
@@ -99,14 +99,17 @@ function Decision({ card, overview }: { card: Waiting; overview: Overview }) {
             <Button variant={kind === 'failed' ? 'secondary' : 'primary'} disabled={busy || blocked} onClick={() => void accept()}>{t('ux.decide.activate')}</Button>
             {kind === 'failed' && known && <ButtonLink primary to="/settings/extensions">{t('ux.decide.fix')}</ButtonLink>}
           </Actions>
-          <div><TextButton disabled={busy} onClick={() => setRejecting(true)}>{t('ux.decide.reject')}</TextButton></div>
+          <div className="space-y-1">
+            <Button variant="ghost" disabled={busy} onClick={() => setRejecting(true)}>{t('ux.decide.reject')}</Button>
+            <p className="ux-small">{t('ux.decide.rejectHelp')}</p>
+          </div>
         </Card>
       </Stack>
       <Stack>
         <Rows>
-          {kind !== 'failed' && <Row icon={Waypoints} title={t('ux.decide.effects')} to={`/changes/waiting/${card.pending_id}/effects`} />}
-          {!blocked && <Row icon={FlaskConical} title={t('ux.decide.try')} sub={t('ux.decide.tryHelp')} onClick={() => void tryOut()} />}
-          <Row icon={ShieldCheck} title={t('ux.decide.restrict')} to="/settings/keys" />
+          {kind !== 'failed' && <Row title={t('ux.decide.effects')} to={`/changes/waiting/${card.pending_id}/effects`} />}
+          {!blocked && <Row title={t('ux.decide.try')} onClick={() => void tryOut()} />}
+          <Row title={t('ux.decide.restrict')} to="/settings/keys" />
         </Rows>
       </Stack>
     </Grid>

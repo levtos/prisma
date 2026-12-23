@@ -99,7 +99,8 @@ it.each([
   const actions = () => [...new Set([...screen.getByRole('main').querySelectorAll('[data-variant="primary"]')].map(action => action.textContent?.trim()))];
   await waitFor(() => expect(actions()).toEqual(primary)); // #323: some pages load their values after the title
   // #323: the appearance preview shows today's answer; `day-phase/plan` only calculates and writes nothing.
-  expect(api.calls.filter(call => call.method !== 'GET' && call.path !== 'day-phase/plan')).toEqual([]);
+  // #309: the drafts page asks what waits for you; the extension `list` action is a read sent as POST.
+  expect(api.calls.filter(call => call.method !== 'GET' && !['day-phase/plan', 'management/extensions/v1/list'].includes(call.path))).toEqual([]);
 }, 15_000);
 
 it('retains the page rule while loading, without offering a premature action', () => {

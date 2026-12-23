@@ -4,7 +4,7 @@ import asyncio
 import json
 import secrets
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 from . import library, slots
@@ -1014,6 +1014,66 @@ def access_rows(state: State, now: datetime) -> list[Data]:
 PAGE = 50
 
 
+def difference(state: State, config: RegistryConfig | None, before: Data, after: Data) -> Data:
+    """What a switch changed for one contract, read from the two stored versions.
+
+    `values` are settings with another value, `parts` everything else of the blueprint
+    that works differently. Names and help texts alone are no change of behaviour.
+    """
+    try:
+        rows = [version_of(state, row["target"], config) for row in (before, after)]
+        heads = [head_of(row["source"]) for row in rows]
+    except ValueError:
+        return {"missing": True}
+    # A tool version is part of the step that uses it, so the steps cover the tools too.
+    keys = ("inputs", "compute", "outputs", "state", "schedule", "requires", "attach")
+    parts = [key for key in keys if (heads[0].get(key) or None) != (heads[1].get(key) or None)]
+    ports = [head.get("settings") or {} for head in heads]
+    shapes = [
+        {
+            name: {
+                k: v
+                for k, v in port.items()
+                if v is not None and k not in ("default", "label", "help")
+            }
+            for name, port in side.items()
+        }
+        for side in ports
+    ]
+    if shapes[0] != shapes[1]:
+        parts.append("settings")
+    values = []
+    for name, port in ports[1].items():
+        if name not in ports[0]:
+            continue
+        was = before.get("settings", {}).get(name, ports[0][name].get("default"))
+        now = after.get("settings", {}).get(name, port.get("default"))
+        if was != now:
+            unit = port.get("unit")
+            values.append({"label": port["label"], "unit": unit, "before": was, "after": now})
+    return {"values": values, "parts": parts}
+
+
+def switched(state: State, receipt: Data, contract_id: str) -> Data | None:
+    """What a contract ran right after this switch: the next switch kept it, or it still runs."""
+    later = sorted(
+        (
+            row
+            for row in dict.values(state.tables["extension_receipt"])
+            if row["revision"] > receipt["revision"]
+        ),
+        key=lambda row: row["revision"],
+    )
+    for row in later:
+        for entry in row["inverse"]:
+            if entry["contract_id"] == contract_id:
+                return cast("Data | None", entry["before"])
+    binding = state.peek("extension_binding", contract_id)
+    if binding and binding.get("generation") == receipt["revision"]:
+        return dict(binding)
+    return None
+
+
 def activity(runtime: Runtime, body: Data, actor: str) -> Data:
     """Finished switches, newest first: who prepared, who released, what changed, why."""
     state, config = runtime.state, runtime.config
@@ -1031,6 +1091,12 @@ def activity(runtime: Runtime, body: Data, actor: str) -> Data:
 
     def number(ref: str | None) -> int | None:
         return int(ref.split("@")[1]) if ref else None
+
+    def compared(entry: Data, receipt: Data) -> Data | None:
+        if not entry["before"] or entry["contract_id"] in receipt.get("removed", []):
+            return None
+        after = switched(state, receipt, entry["contract_id"])
+        return difference(state, config, entry["before"], after) if after else {"missing": True}
 
     items = []
     for row in mine[offset : offset + PAGE]:
@@ -1057,6 +1123,8 @@ def activity(runtime: Runtime, body: Data, actor: str) -> Data:
                             entry.get("tool") if tool else (entry["before"] or {}).get("target")
                         ),
                         "after": None if entry["contract_id"] in removed else number(row["target"]),
+                        # A tool switch changes no setting of the blueprint; its versions say it.
+                        "difference": None if tool else compared(entry, row),
                     }
                     for entry in row["inverse"]
                 ],

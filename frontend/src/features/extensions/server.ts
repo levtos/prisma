@@ -75,12 +75,14 @@ export function refusalText(error: unknown): string {
 export function answerText(form: Form, result: Result | null | undefined): string {
   if (!result) return t('extensions.none');
   if (result.status !== 'valid') return form.text.unavailable || t('extensions.none');
-  return form.text.diagnosis.replace(/\{([a-z0-9_]+)\}/g, (_, key: string) => spoken(result[key]));
+  return form.text.diagnosis.replace(/\{([a-z0-9_]+)\}/g, (_, key: string) => valueText(result[key]));
 }
-function spoken(value: unknown): string {
+const UNIT_WORDS: Record<string, string> = { s: 'ux.ai.unit.seconds', min: 'ux.ai.unit.minutes', h: 'ux.ai.unit.hours', lx: 'ux.ai.unit.lux' };
+/** A stored value as a person says it: "Ja", "15 Minuten", "18 °C". */
+export function valueText(value: unknown, unit?: string | null): string {
   if (typeof value === 'boolean') return t(value ? 'ux.decide.yes' : 'ux.decide.no');
-  if (typeof value === 'number') return value.toLocaleString('de-DE');
-  return typeof value === 'string' && value ? value : '–';
+  const text = typeof value === 'number' ? value.toLocaleString('de-DE') : typeof value === 'string' && value ? value : '–';
+  return unit ? `${text} ${UNIT_WORDS[unit] ? t(UNIT_WORDS[unit]) : unit}` : text;
 }
 
 export type CardKind = 'locked' | 'failed' | 'gaps' | 'protected' | 'limit' | 'ready';

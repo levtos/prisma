@@ -113,6 +113,32 @@ async def test_same_refusal_through_cli_and_mcp(
         assert (await refusal("list", {}))[0] == "unauthorized"
 
 
+async def test_activity_names_old_and_new_values_from_the_two_stored_versions(runtime, config):
+    await install(runtime, config, "contract_blueprint")
+
+    async def last():
+        return (await execute(runtime, "activity", {}, HUMAN))["items"][0]["contracts"][0]
+
+    # The first use has nothing to compare with.
+    assert (await last())["difference"] is None
+    head = head_of(bumped(ROOM, 2))
+    head["settings"]["limit"]["default"] = 18
+    await switch(runtime, {"source": json.dumps(head)})
+    limit = {"label": "Schwülegrenze", "unit": "°C", "before": 16, "after": 18}
+    assert (await last())["difference"] == {"values": [limit], "parts": []}
+    # A later switch keeps what the earlier one led to.
+    await switch(runtime, {"target": "room_comfort@1"})
+    items = (await execute(runtime, "activity", {}, HUMAN))["items"]
+    assert items[1]["contracts"][0]["difference"] == {"values": [limit], "parts": []}
+    back = {"label": "Schwülegrenze", "unit": "°C", "before": 18, "after": 16}
+    assert (await last())["difference"] == {"values": [back], "parts": []}
+    # A version that is no longer stored is said so, never guessed.
+    gone = blueprint_changes.difference(
+        runtime.state, runtime.config, {"target": "room_comfort@9"}, {"target": "room_comfort@1"}
+    )
+    assert gone == {"missing": True}
+
+
 def test_clients_offer_exactly_the_shared_actions():
     tools = {tool["name"]: tool for tool in mcp_tools()}
     assert set(tools) == {"extension_" + name for name in CLIENT_ACTIONS}

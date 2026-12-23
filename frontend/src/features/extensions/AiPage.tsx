@@ -1,8 +1,8 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { History, Radio, ShieldCheck } from 'lucide-react';
+import { History } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
-import { BackLink, Card, Grid, Hero, PageHead, Row, Rows, Stack, TextLink } from '@/components/ui/blocks';
+import { BackLink, Card, Grid, Hero, PageHead, Row, Rows, Section, Stack, TextLink } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/dialog';
 import { Notice, Spinner } from '@/components/ui/layout';
@@ -11,9 +11,12 @@ import { t } from '@/i18n';
 import { uuid } from '@/lib/uuid';
 import { whenLabel, whenText } from '@/lib/when';
 import { gapLines, protectionLines } from './EffectsView';
-import { accessName, refusalText, type Budget, type Plan } from './server';
+import { accessName, refusalText, valueText, type Budget, type Plan } from './server';
 
-interface Switched { id: string; name: string | null; before: number | null; after: number | null }
+interface Value { label: string; unit: string | null; before: unknown; after: unknown }
+/** What the two stored versions say; `parts` are the changes a single number cannot show. */
+interface Difference { values?: Value[]; parts?: string[]; missing?: boolean }
+interface Switched { id: string; name: string | null; before: number | null; after: number | null; difference?: Difference | null }
 interface Activation {
   request_id: string; at: string; ai: boolean; by: string; prepared_by: string; reason: string;
   name: string; version: number; contracts: Switched[]; undo: 'done' | 'none' | 'possible' | 'newer';
@@ -29,6 +32,39 @@ const useActivity = () => useInfiniteQuery({
 const names = (row: Activation) => row.contracts.map(contract => contract.name ?? t('ux.decide.newContract')).join(', ') || row.name;
 const step = (contract: Switched) => contract.before === null ? t('ux.ai.step.added', { after: contract.after ?? 0 })
   : contract.after === null ? t('ux.ai.step.removed') : t('ux.ai.step.changed', { before: contract.before, after: contract.after });
+const titled = (contract: Switched) => contract.name ?? t('ux.decide.newContract');
+/** A few values and nothing else: then the old and new number say it all. */
+const plain = (difference: Difference | null | undefined) => !!difference?.values?.length && difference.values.length <= 3 && !difference.parts?.length;
+const change = (value: Value) => t('ux.ai.value', { before: valueText(value.before), after: valueText(value.after, value.unit) });
+
+/** Big answer per contract: "10 → 15 Minuten", else the two versions and the way to compare them. */
+function Heroes({ row }: { row: Activation }) {
+  return <>
+    {row.contracts.map(contract => plain(contract.difference)
+      ? contract.difference!.values!.map(value => <Hero key={`${contract.id}:${value.label}`} as="h2" sub={t('ux.ai.valueOf', { name: titled(contract), label: value.label })}>{change(value)}</Hero>)
+      : <Hero key={contract.id} as="h2" sub={titled(contract)}>{step(contract)}</Hero>)}
+    {row.contracts.some(contract => contract.difference?.missing) && <p className="text-warn">{t('ux.ai.missing')}</p>}
+    {row.contracts.some(contract => contract.difference && !contract.difference.missing && !plain(contract.difference))
+      && <div><TextLink to={`/changes/ai/${row.request_id}/compare`}>{t('ux.ai.compare')}</TextLink></div>}
+  </>;
+}
+
+function Compare({ row }: { row: Activation }) {
+  return <>
+    <BackLink to={`/changes/ai/${row.request_id}`}>{t('ux.ai.by', { access: accessName(row.by) })}</BackLink>
+    <PageHead title={t('ux.ai.compare')} sub={t('ux.ai.blueprint', { name: row.name, version: row.version })} />
+    <div className="ux-stack max-w-[640px]">
+      {row.contracts.map(contract => <Section key={contract.id} title={titled(contract)}>
+        <p className="mb-2.5">{step(contract)}</p>
+        {contract.difference?.missing ? <p className="text-warn">{t('ux.ai.missing')}</p> : <Rows>
+          {contract.difference?.values?.map(value => <Row key={value.label} title={value.label} sub={change(value)} />)}
+          {contract.difference?.parts?.map(part => <Row key={part} title={t(`ux.ai.part.${part}`)} />)}
+          {!contract.difference?.values?.length && !contract.difference?.parts?.length && <Row title={t('ux.ai.same')} />}
+        </Rows>}
+      </Section>)}
+    </div>
+  </>;
+}
 
 function Undo({ row }: { row: Activation }) {
   const client = useQueryClient();
@@ -51,6 +87,7 @@ function Undo({ row }: { row: Activation }) {
   if (row.undo !== 'possible') return <p className="ux-small">{t(`ux.ai.undo.${row.undo}`)}</p>;
   return <>
     {error && <Notice tone="bad">{error}</Notice>}
+    <p className="ux-small">{t('ux.ai.readers')}</p>
     <div><Button variant="primary" disabled={busy} onClick={() => void look()}>{t('ux.ai.undo.action')}</Button></div>
     <ConfirmDialog open={!!plan} onOpenChange={open => !open && setPlan(undefined)} title={t('ux.ai.undo.title')} description={t('ux.ai.undo.help')} confirmLabel={t('ux.ai.undo.confirm')} busy={busy} onConfirm={() => void undo()}>
       {plan && <div className="space-y-2">
@@ -62,7 +99,7 @@ function Undo({ row }: { row: Activation }) {
 }
 
 export default function AiPage() {
-  const { requestId } = useParams();
+  const { requestId, part } = useParams();
   const activity = useActivity();
   const rows = activity.data?.pages.flatMap(page => page.items) ?? [];
   const found = rows.find(row => row.request_id === requestId);
@@ -77,13 +114,14 @@ export default function AiPage() {
       <BackLink to="/changes/ai">{t('ux.ai.title')}</BackLink>
       {activity.hasNextPage ? <Spinner /> : <Card><p>{t('ux.ai.gone')}</p></Card>}
     </>;
+    if (part === 'compare') return <Compare row={found} />;
     return <>
       <BackLink to="/changes/ai">{t('ux.ai.title')}</BackLink>
       <PageHead title={t('ux.ai.by', { access: accessName(found.by) })} sub={t('ux.ai.taken', { when: whenText(found.at, Date.now()) })} />
       <Grid>
         <Stack>
           <Card>
-            {found.contracts.map(contract => <Hero key={contract.id} as="h2" sub={contract.name ?? t('ux.decide.newContract')}>{step(contract)}</Hero>)}
+            <Heroes row={found} />
             <p>{t('ux.ai.blueprint', { name: found.name, version: found.version })}</p>
             {found.reason && <p className="ux-small">{t('ux.decide.reason', { reason: found.reason })}</p>}
             <Undo key={found.request_id} row={found} />
@@ -91,8 +129,8 @@ export default function AiPage() {
         </Stack>
         <Stack>
           <Rows>
-            {found.contracts.filter(contract => contract.after !== null).map(contract => <Row key={contract.id} icon={Radio} title={contract.name ?? t('ux.decide.newContract')} to={`/contracts/view/${encodeURIComponent(contract.id)}`} />)}
-            <Row icon={ShieldCheck} title={t('ux.ai.brake')} sub={t('ux.ai.brakeHelp')} to="/settings/keys" />
+            {found.contracts.filter(contract => contract.after !== null).map(contract => <Row key={contract.id} title={titled(contract)} to={`/contracts/view/${encodeURIComponent(contract.id)}`} />)}
+            <Row title={t('ux.ai.brake')} to="/settings/keys" />
           </Rows>
         </Stack>
       </Grid>
@@ -112,8 +150,7 @@ export default function AiPage() {
       </Stack>
       <Stack>
         {budget && <Card>
-          <h2 className="ux-h2">{t(budget.used === 1 ? 'ux.ai.usedOne' : 'ux.ai.used', { count: budget.used })}</h2>
-          <p>{t('ux.ai.limit', { limit: budget.limit })}</p>
+          <Hero as="h2" sub={t('ux.ai.limit', { limit: budget.limit })}>{t(budget.used === 1 ? 'ux.ai.usedOne' : 'ux.ai.used', { count: budget.used })}</Hero>
           <div><TextLink to="/settings/keys">{t('ux.ai.access')}</TextLink></div>
         </Card>}
       </Stack>

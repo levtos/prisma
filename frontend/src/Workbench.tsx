@@ -74,6 +74,8 @@ export function workbenchRoutes(onSetup: () => void): RouteObject[] {
     { path: 'changes/versions/:kind/:id', element: lazyPage(() => import('@/features/changes/ObjectVersions')) },
     { path: 'changes/versions/:kind/:id/switch', element: lazyPage(() => import('@/features/changes/SwitchPage')) },
     // The full lists with every function, reached through „Alle Einstellungen“.
+    { path: 'changes/waiting/:pendingId?/:part?', element: lazyPage(() => import('@/features/extensions/WaitingPage')) },
+    { path: 'changes/ai/:requestId?/:part?', element: lazyPage(() => import('@/features/extensions/AiPage')) },
     ...['drafts', 'versions'].map(section => ({ path: `changes/all/${section}`, element: lazyPage(() => import('@/features/registry/RegistryPage')) })),
         { path: 'changes/transfer', element: <LegacyRoute /> },
         { path: 'import-export', element: lazyPage(() => import('@/features/changes/FilesPage')) },

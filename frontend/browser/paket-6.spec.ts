@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openHousehold } from './household';
+import { viewChecks } from './viewChecks';
+import { decideViews } from './views/decide';
+
+/** The approved pictures of package 6: widths, narrow frame, low window, light theme and keyboard. */
+viewChecks(decideViews);
 
 /**
  * Behaviour of package 6 (#309) that a picture cannot show. Persons belong to the
