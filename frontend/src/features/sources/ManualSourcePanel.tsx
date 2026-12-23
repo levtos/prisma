@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '@/i18n';
 import { uuid } from '@/lib/uuid';
@@ -37,6 +37,13 @@ export function ManualSourcePanel({ sourceId, heading = true }: { sourceId: stri
   const [pending, setPending] = useState<JsonObject | null>(null); const [result, setResult] = useState('');
   const [retryAvailable, setRetryAvailable] = useState(false);
   useEffect(() => { setValue(schema.type === 'number' ? 0 : schema.type === 'bool' ? false : schema.type === 'object' ? {} : schema.type === 'enum' ? String(asArray(schema.value_catalog)[0] ?? '') : schema.type === 'timestamp' ? new Date().toISOString() : ''); }, [schema.type]);
+  // Start from what counts right now, so checking unchanged never replaces it with an empty default.
+  const touched = useRef(false);
+  const counting = !!entry.request_id && entry.revoked !== true && !(end <= now) && !wakeException && declaredOrigin.kind !== 'forecast';
+  const countingValue = counting ? current.data?.[0]?.value_raw as Json | undefined : undefined;
+  const countingSignature = JSON.stringify(countingValue ?? null);
+  useEffect(() => { if (!touched.current && countingValue !== undefined && countingValue !== null) setValue(countingValue); }, [countingSignature, schema.type]);
+  const edit = (next: Json) => { touched.current = true; setValue(next); };
   const originSignature = JSON.stringify(declaredOrigin);
   useEffect(() => { const origin = JSON.parse(originSignature) as JsonObject; setOriginMetadata(origin); if (origin.kind === 'forecast') setValue([newForecastPoint(schema, origin)]); }, [originSignature]);
   const contracts = asArray(config?.contracts).filter(isObject).filter(contract => contract.enabled !== false);
@@ -84,7 +91,7 @@ export function ManualSourcePanel({ sourceId, heading = true }: { sourceId: stri
   return <Card role="group" aria-label={name || t('alpha9.manual.origin')} className="space-y-3">
     {heading && <h2 className="ux-h2">{name || t('alpha9.manual.origin')}</h2>}
     <fieldset disabled={locked} className="space-y-3">
-      {wakeException ? <WakeExceptionFields value={asObject(value)} onChange={setValue} /> : declaredOrigin.kind === 'forecast' ? <ForecastValuesEditor value={value} schema={schema} origin={declaredOrigin} onChange={setValue} /> : <><TypedValueEditor label={label} pointer="/manual/value" schema={schema} value={value} onChange={setValue} />{!!declaredOrigin.kind && <OriginIntervalFields value={originMetadata} onChange={setOriginMetadata} />}</>}
+      {wakeException ? <WakeExceptionFields value={asObject(value)} onChange={edit} /> : declaredOrigin.kind === 'forecast' ? <ForecastValuesEditor value={value} schema={schema} origin={declaredOrigin} onChange={edit} /> : <><TypedValueEditor label={label} pointer="/manual/value" schema={schema} value={value} onChange={edit} />{!!declaredOrigin.kind && <OriginIntervalFields value={originMetadata} onChange={setOriginMetadata} />}</>}
       {source.manual_allow_future === true && <Field label={t('ux.manual.from')}>{props => <Input {...props} type="datetime-local" value={from} onChange={event => setFrom(event.target.value)} />}</Field>}
       {!wakeException && <Field label={t('ux.manual.until')}>{props => <Input {...props} type="datetime-local" value={until} onChange={event => setUntil(event.target.value)} />}</Field>}
       <Actions>
@@ -103,7 +110,7 @@ export function ManualSourcePanel({ sourceId, heading = true }: { sourceId: stri
     {result && <p role="status">{result}</p>}
     <ConfirmDialog open={ask !== null} onOpenChange={open => !open && setAsk(null)}
       title={t(`ux.manual.ask.${ask ?? 'set'}`)}
-      description={ask === 'unbounded' ? t('ux.manual.ask.unbounded.text') : ask === 'retract' ? t('ux.manual.ask.retract.text', { name: name || t('ux.manual.thisValue') }) : t(until ? 'ux.manual.ask.set.until' : 'ux.manual.ask.set.rule', { time: until ? formatTime(new Date(until).toISOString()) : '' })}
+      description={ask === 'unbounded' ? t('ux.manual.ask.unbounded.text') : ask === 'retract' ? name ? t('ux.manual.ask.retract.text', { name }) : t('ux.manual.ask.retract.unnamed') : t(until ? 'ux.manual.ask.set.until' : 'ux.manual.ask.set.rule', { time: until ? formatTime(new Date(until).toISOString()) : '' })}
       confirmLabel={t('ux.manual.confirm')} onConfirm={confirmAsked} />
   </Card>;
 }

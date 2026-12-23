@@ -5,5 +5,9 @@ export default defineConfig({
   fullyParallel: false,
   use: { baseURL: 'http://127.0.0.1:4174' },
   projects: [{ name: 'firefox', use: { ...devices['Desktop Firefox'] } }],
-  webServer: { command: 'node browser/serve.mjs', url: 'http://127.0.0.1:4174', reuseExistingServer: false },
+  // The second server is the real API with an in-memory store, for browser/start.spec.ts.
+  webServer: [
+    { command: 'node browser/serve.mjs', url: 'http://127.0.0.1:4174', reuseExistingServer: false },
+    { command: 'uv run --project .. python ../dev/workbench_demo.py --seed --port 4175', url: 'http://127.0.0.1:4175', reuseExistingServer: false, timeout: 180_000 },
+  ],
 });

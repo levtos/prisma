@@ -18,6 +18,7 @@ const ENTITIES = Object.keys(VALUES).filter(id => id !== HAND).map(id => ({ enti
 
 export const sourceScenario: Scenario = {
   api: name => name === 'sources/current' ? REPORTS
+    : name === `evidence/${HAND}` ? [{ manual: { request_id: 'manual-1', valid_from: at('08:22'), recorded_at: at('08:22') }, value_raw: VALUES[HAND] }]
     : name === 'ha/entities' ? { items: ENTITIES, areas: [], next_cursor: null }
     : name === 'registry/freshness/proposals' ? { sensor_kinds: SENSOR_KINDS, proposals: { 'phone.mika': { sensor_kind: 'presence' } } }
     : name === 'registry/freshness' ? { identical_own_rules: [{ sensor_kind: 'temperature', rule: RULE, sources: { 'sensor.bath.temperature': {}, [HAND]: {} } }] }
@@ -49,6 +50,7 @@ export const sourceViews: View[] = [
   view('geraet', `/sources/device/${kitchen}`, 'Gerät suchen'),
   view('angabe', `/sources/manual/${HAND}`, 'Von Hand eintragen'),
   view('dauerhaft', `/sources/manual/${HAND}`, /dauerhaft|bis du/i, { act: click('Bis ich die Angabe ändere') }),
+  view('zurueck', `/sources/manual/${HAND}`, 'Angabe zurücknehmen?', { act: click('Zurücknehmen') }),
   view('verknuepfung', `/sources/link/${kitchen}`, 'Fenster in der Küche'),
   view('abhaengig', `/sources/needs/${kitchen}`, 'Fenster in der Küche'),
   view('pflege', `/sources/edit/${kitchen}`, 'Fenster in der Küche'),

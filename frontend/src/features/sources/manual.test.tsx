@@ -27,6 +27,16 @@ it('records a confirmed manual value over HTTP without randomUUID', async () => 
   } finally { vi.unstubAllGlobals(); }
 });
 
+it('starts from the value that counts, so checking unchanged keeps it', async () => {
+  mocks.api.mockImplementation(async (path: string) => path.startsWith('evidence/') ? [{ manual: { request_id: 'earlier' }, value_raw: true }] : { status: 'accepted' });
+  render(<QueryClientProvider client={new QueryClient()}><ManualSourcePanel sourceId="source.manual" /></QueryClientProvider>);
+  const user = userEvent.setup();
+  await vi.waitFor(() => expect(screen.getByLabelText(t('alpha9.manual.value'))).toHaveValue('true'));
+  await user.click(screen.getByRole('button', { name: t('ux.manual.check') }));
+  await user.click(screen.getByRole('button', { name: t('ux.manual.confirm') }));
+  expect(mocks.api.mock.calls.find(([, init]) => init?.method === 'POST')?.[1].body.value).toBe(true);
+});
+
 it('adds an explicit typed manual source and transport-free binding to the draft', () => {
   const original = { sources: [], bindings: [], dependencies: [] };
   const planned = planManual(original, 'Eigene Angabe', newFieldSchema('bool'), 300, false);
