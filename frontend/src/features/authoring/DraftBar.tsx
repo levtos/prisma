@@ -1,8 +1,9 @@
-import { Link } from 'react-router';
 import { countSentence } from '@/lib/valueText';
-import { draftState } from '@/features/registry/authoring';
-import { useActiveRevision, useInfo } from '@/lib/queries';
+import { currentDraft, draftState } from '@/features/registry/authoring';
+import { useActiveRevision, useInfo, useRevisions } from '@/lib/queries';
 import { t as uiText } from '@/i18n';
+import { TextLink } from '@/components/ui/blocks';
+import { stateDay } from '@/features/changes/words';
 import { CheckCircle2, CircleAlert, Loader2, MoreHorizontal, Redo2, Save, Undo2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
@@ -187,10 +188,18 @@ export function ReviewDraftButton({ children, size = 'sm', variant = 'primary', 
   </>;
 }
 
+/** What the draft builds on, in the words of the drafts page. Its own component: the states are only asked for while a draft is open. */
+function BasisLine({ draft }: { draft: Draft }) {
+  const active = useActiveRevision();
+  const revisions = useRevisions();
+  if (draft.base_status === 'needs_review' || (draft.lifecycle ?? 'open') !== 'open') return <span role="status" className="block">{draftState(draft, active.data?.revision)}</span>;
+  const day = stateDay(revisions.data?.find(row => row.revision === draft.base_revision)?.created_at, Date.now());
+  return <span role="status" className="block">{uiText(currentDraft(draft, active.data?.revision) ? 'ux.changes.draft.basis' : 'ux.changes.draft.basisStale', { day })}</span>;
+}
+
 /** `quiet` keeps only the questions about saving and switching, for pages that are about the draft itself. */
 export function DraftBar({ quiet = false }: { quiet?: boolean }) {
   const doc = useWorkingDocument();
-  const active = useActiveRevision();
   const navigate = useNavigate();
   const closeDraft = () => { doc.close(); if (detailPage) navigate('/changes/drafts'); };
   const detailPage = useLocation().pathname.startsWith('/changes/drafts/');
@@ -214,21 +223,21 @@ export function DraftBar({ quiet = false }: { quiet?: boolean }) {
 
   if (quiet) return <><ConflictDialog /><SwitchDialog /></>;
   return (
-    <div className="flex flex-wrap items-center gap-2" aria-label={uiText("features.authoring.DraftBar.arbeits_draft_00218f")}>
+    <div className={doc.draft && doc.editing ? 'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-panel px-4 py-2' : 'flex flex-wrap items-center gap-2'} aria-label={uiText("features.authoring.DraftBar.arbeits_draft_00218f")}>
       {doc.starting && <span role="status" className="text-xs text-muted">{uiText('alpha7.draft.preparing')}</span>}
       {doc.draft && doc.editing ? (
         <>
-          <span className="min-w-0 text-xs text-muted"><span title={draftLabel({ draft_id: doc.draft.draft_id, display_name: doc.displayName })} className="block max-w-40 truncate">{draftLabel({ draft_id: doc.draft.draft_id, display_name: doc.displayName })}</span><span id={saveStatusId} role="status" className="block">{uiText(doc.saving ? 'alpha7.draft.saving' : doc.dirty ? 'alpha7.draft.notSaved' : 'alpha7.draft.saved')}</span></span>
-          <span aria-label={uiText('alpha7.draft.changeCount')} className="text-sm font-medium">{invalid ? <>–<span className="block text-xs font-normal text-muted">{uiText('post1.draft.countAfterErrors')}</span></> : changes === null ? '…' : countSentence(changes, 'changes')}</span>
+          <span className="mr-auto min-w-0 text-xs text-muted"><span title={draftLabel({ draft_id: doc.draft.draft_id, display_name: doc.displayName })} className="block max-w-60 truncate text-sm font-semibold text-text">{draftLabel({ draft_id: doc.draft.draft_id, display_name: doc.displayName })}</span><BasisLine draft={doc.draft} /><span id={saveStatusId} role="status" className="block">{uiText(doc.saving ? 'alpha7.draft.saving' : doc.dirty ? 'alpha7.draft.notSaved' : 'alpha7.draft.saved')}</span></span>
+          {/* While the number is unknown the check chip says so to the eye; a lone "…" looked like a second menu. */}
+          <span aria-label={uiText('alpha7.draft.changeCount')} className={invalid || changes !== null ? 'text-sm font-medium' : 'sr-only'}>{invalid ? <>–<span className="block text-xs font-normal text-muted">{uiText('post1.draft.countAfterErrors')}</span></> : changes === null ? '…' : countSentence(changes, 'changes')}</span>
           <ValidationChip />
-          {!detailPage && <Link className="min-h-11 underline" to={`/changes/drafts/${doc.draft.draft_id}`}>{uiText('beta3.8afb05d4c53f')}</Link>}
-          <span role="status">{draftState(doc.draft, active.data?.revision)}</span>
+          {!detailPage && <TextLink to={`/changes/drafts/${doc.draft.draft_id}`}>{uiText('beta3.8afb05d4c53f')}</TextLink>}
+          {doc.canUndo && <Button size="sm" onClick={doc.undo}><Undo2 size={14} aria-hidden="true" />{uiText('features.authoring.DraftBar.ruckgangig_dd7bd2')}</Button>}
+          {doc.canRedo && <Button size="sm" onClick={doc.redo}><Redo2 size={14} aria-hidden="true" />{uiText('features.authoring.DraftBar.wiederholen_e0ef00')}</Button>}
+          <Button size="sm" onClick={() => doc.dirty ? setClosing(true) : closeDraft()}>{uiText('features.authoring.DraftBar.draft_schlie_en_e8650e')}</Button>
           <details className="relative" onClick={event => { if ((event.target as HTMLElement).closest('button')) event.currentTarget.open = false; }}><summary aria-label={uiText('alpha7.draft.more')} className="grid size-8 cursor-pointer list-none place-items-center rounded-lg hover:bg-raised"><MoreHorizontal size={16} /></summary><div className="absolute right-0 top-9 z-30 flex min-w-48 flex-col items-start gap-1 rounded-lg border border-line bg-panel p-2 shadow-xl">
             <Button size="sm" variant="ghost" disabled={!doc.dirty || doc.saving} aria-describedby={saveStatusId} onClick={() => void doc.save()} title={uiText('features.authoring.DraftBar.strg_s_bda7e5')}><Save size={13} />{uiText('features.authoring.DraftBar.speichern_f6b2ff')}</Button>
-            {doc.canUndo && <Button size="sm" variant="ghost" onClick={doc.undo}><Undo2 size={13} />{uiText('features.authoring.DraftBar.ruckgangig_dd7bd2')}</Button>}
-            {doc.canRedo && <Button size="sm" variant="ghost" onClick={doc.redo}><Redo2 size={13} />{uiText('features.authoring.DraftBar.wiederholen_e0ef00')}</Button>}
             <Button size="sm" variant="ghost" onClick={() => setPicker(true)}>{uiText('alpha7.draft.switch')}</Button>
-            <Button size="sm" variant="ghost" onClick={() => doc.dirty ? setClosing(true) : closeDraft()}>{uiText('features.authoring.DraftBar.draft_schlie_en_e8650e')}</Button>
           </div></details>
         </>
       ) : doc.dirty ? <span className="text-xs text-muted">{uiText('alpha7.draft.kept')}</span> : null}

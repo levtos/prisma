@@ -60,7 +60,7 @@ function WordsForm({ list, name, config, owner }: { list: ListKey; name: string;
       {rows.length === 1 && !!initial.length && <Button onClick={() => setLast(true)}>{t('ux.mailbox.words.remove')}</Button>}
       <Button variant="primary" disabled={!changed || !!problem} disabledReason={problem || t('ux.sources.unchanged')} onClick={() => setChecking(true)}>{t('ux.manual.check')}</Button>
     </Actions>
-    <ConfirmDialog open={last} onOpenChange={setLast} title={t('ux.mailbox.words.last.ask')} description={t('ux.mailbox.words.last.text', { kind: t(`ux.mailbox.kind.${name}`) })}
+    <ConfirmDialog open={last} onOpenChange={setLast} title={t('ux.mailbox.words.last.ask')} description={<span className="text-warn">{t('ux.mailbox.words.last.text', { kind: t(`ux.mailbox.kind.${name}`) })}</span>}
       confirmLabel={t('ux.mailbox.words.remove')} onConfirm={() => { setLast(false); setRows([]); setChecking(true); }} />
     {checking && <DraftEditor title={title} base={config} input={patterns} dirty={changed} plan={() => ({ config: patchWords(config, owner, { ...stored, [list]: patterns }) })} onClose={() => setChecking(false)} onSaved={() => setChecking(false)}>
       <p>{patterns.length ? t('ux.mailbox.words.summary', { words: patterns.map(shownWord).join(', ') }) : t('ux.mailbox.words.summaryNone')}</p>

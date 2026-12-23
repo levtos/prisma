@@ -198,6 +198,9 @@ async def trajectory(store, config, monkeypatch, *, seconds=0, restart=None):
     ids = count(1000)
     monkeypatch.setattr("core_contracts.runtime.uuid4", lambda: UUID(int=next(ids)))
     monkeypatch.setattr("core_contracts.notifications.uuid4", lambda: UUID(int=next(ids)))
+    # #323 words notices with everyday names on purpose (test_alpha9_notifications). The
+    # recording predates that; keep the old names here so everything else stays byte-exact.
+    monkeypatch.setattr("core_contracts.notifications._shipped_names", lambda _config: {})
     episodes = count(100_000)
     monkeypatch.setattr("core_contracts.statemachine.uuid4", lambda: UUID(int=next(episodes)))
     clock = FakeClock(START)

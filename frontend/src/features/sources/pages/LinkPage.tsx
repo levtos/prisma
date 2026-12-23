@@ -131,7 +131,7 @@ export default function LinkPage({ kind }: { kind: LinkKind }) {
       </Rows>
     </Grid>
     <ConfirmDialog open={removing} onOpenChange={setRemoving} title={t('ux.sources.remove.ask')}
-      description={item.contracts.length ? t('ux.sources.remove.consequence', { names: contractNames }) : t('ux.sources.remove.unused')}
+      description={item.contracts.length ? <span className="text-warn">{t('ux.sources.remove.consequence', { names: contractNames })}</span> : t('ux.sources.remove.unused')}
       confirmLabel={t('ux.sources.remove.confirm')} onConfirm={remove} />
     {change && <DraftEditor base={config} input={change.config} dirty={!deepEqual(change.config, config)} title={change.title} objectTarget={change.target}
       plan={() => ({ config: change.config })} onClose={() => setChange(null)} onSaved={() => setChange(null)}>

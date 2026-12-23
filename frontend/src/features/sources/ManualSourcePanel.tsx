@@ -110,7 +110,7 @@ export function ManualSourcePanel({ sourceId, heading = true }: { sourceId: stri
     {result && <p role="status">{result}</p>}
     <ConfirmDialog open={ask !== null} onOpenChange={open => !open && setAsk(null)}
       title={t(`ux.manual.ask.${ask ?? 'set'}`)}
-      description={ask === 'unbounded' ? t('ux.manual.ask.unbounded.text') : ask === 'retract' ? name ? t('ux.manual.ask.retract.text', { name }) : t('ux.manual.ask.retract.unnamed') : t(until ? 'ux.manual.ask.set.until' : 'ux.manual.ask.set.rule', { time: until ? formatTime(new Date(until).toISOString()) : '' })}
+      description={<span className={ask === 'set' ? undefined : 'text-warn'}>{ask === 'unbounded' ? t('ux.manual.ask.unbounded.text') : ask === 'retract' ? name ? t('ux.manual.ask.retract.text', { name }) : t('ux.manual.ask.retract.unnamed') : t(until ? 'ux.manual.ask.set.until' : 'ux.manual.ask.set.rule', { time: until ? formatTime(new Date(until).toISOString()) : '' })}</span>}
       confirmLabel={t('ux.manual.confirm')} onConfirm={confirmAsked} />
   </Card>;
 }

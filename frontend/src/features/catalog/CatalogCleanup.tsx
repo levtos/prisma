@@ -107,7 +107,7 @@ export function CatalogCleanup({ catalog, empty = false, label, primary = false 
       description={<>
         <span className="block font-medium text-fg">{t(selected.length === 1 ? 'ux.care.boxOne' : 'ux.care.box', { area: catalogLabel(catalog), n: selected.length })}</span>
         {names.length > 0 && <span className="block">{names.join(', ')}{selected.length > names.length ? ' …' : ''}</span>}
-        {selected.length > 0 && <span className="mt-2 block">{t(selected.length === 1 ? 'ux.care.goneOne' : 'ux.care.gone')}</span>}
+        {selected.length > 0 && <span className="mt-2 block text-warn">{t(selected.length === 1 ? 'ux.care.goneOne' : 'ux.care.gone')}</span>}
         {reset && <span className="mt-2 block">{t('ux.care.countersReset')}</span>}
       </>} />
     {guard.confirmation}

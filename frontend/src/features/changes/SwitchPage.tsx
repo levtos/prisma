@@ -56,7 +56,7 @@ function ContractSwitch({ id, number, current, done }: { id: string; number: num
       <Card>
         {lines.length ? <ChangeRows lines={[{ key: 'step', title: t('ux.changes.switch.step', { from: current ?? '–', to: number }), sub: '', kind: 'changed' }, ...lines]} linked={false} /> : <p>{t('ux.changes.compare.same')}</p>}
         {check.isPending ? <Spinner label={t('alpha7.draft.checking')} /> : check.isError ? <Notice tone="bad">{describeError(check.error)}</Notice>
-          : check.data.valid ? <p>{t('ux.changes.switch.passed')}</p> : <><Notice tone="bad">{t('ux.changes.switch.failed')}</Notice><IssueList issues={check.data.issues} config={candidate} /></>}
+          : check.data.valid ? <p className="text-ok">{t('ux.changes.switch.passed')}</p> : <><Notice tone="bad">{t('ux.changes.switch.failed')}</Notice><IssueList issues={check.data.issues} config={candidate} /></>}
         {error && <Notice tone="bad">{error}</Notice>}
         <Actions><Button onClick={done}>{t('common.cancel')}</Button><Button variant="primary" disabled={!check.data?.valid || !lines.length || create.isPending} disabledReason={t('ux.changes.switch.notReady')} onClick={() => void switchNow()}>{t('ux.changes.switch.now')}</Button></Actions>
       </Card>
@@ -95,7 +95,7 @@ function ExtensionSwitch({ kind, id, number, current, done }: { kind: 'tool' | '
     <Stack>
       <Card>
         <Hero as="h2" sub={t('ux.changes.switch.affected', { count: plan.data.effects.affected.length })}>{t('ux.changes.switch.step', { from: current ?? '–', to: number })}</Hero>
-        <p>{t(green ? 'ux.changes.switch.passed' : 'ux.changes.switch.gaps')}</p>
+        <p className={green ? 'text-ok' : 'text-warn'}>{t(green ? 'ux.changes.switch.passed' : 'ux.changes.switch.gaps')}</p>
         {plan.data.effects.protected_change && <Notice tone="warn">{t('extensions.protected')}</Notice>}
         {error && <Notice tone="bad">{error}</Notice>}
         <Actions><Button onClick={done}>{t('common.cancel')}</Button><Button variant="primary" disabled={busy} onClick={() => void switchNow()}>{t('ux.changes.switch.now')}</Button></Actions>

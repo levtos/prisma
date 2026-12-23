@@ -241,7 +241,8 @@ test.describe('desktop 1280px', () => {
     const opener = page.getByRole('link', { name: /^Protokoll/ });
     await opener.focus();
     await opener.press('Enter');
-    await expect(page.getByRole('link', { name: 'Zurück zum Expertenbereich' })).toBeVisible();
+    // #323: as in the approved picture, the way back is named after the page it leads to.
+    await expect(page.getByRole('main').getByRole('link', { name: 'Expertenbereich', exact: true })).toHaveAttribute('href', '#/settings/expert');
     await page.goBack();
     await expect(opener).toBeFocused();
   });

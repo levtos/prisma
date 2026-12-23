@@ -146,7 +146,12 @@ def evaluate_day(ev: Any, rule: dm.SleepParameterRule) -> FieldValue:
 
 def day_preview(runtime: Any, state: Any, config: Any, day: date) -> dict[str, Any]:
     """Read-only: why one date counts as it does. Event titles never leave the server."""
-    answer = {"date": day.isoformat(), "status": "unavailable", "kinds": [], "source_id": None}
+    answer: dict[str, Any] = {
+        "date": day.isoformat(),
+        "status": "unavailable",
+        "kinds": [],
+        "source_id": None,
+    }
     contracts = [c for c in (config.contracts if config else ()) if c.enabled]
     owners = [
         c.parameters["wake_settings"]

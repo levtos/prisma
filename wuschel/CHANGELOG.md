@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.0 (noch nicht veröffentlicht)
+
+- Prisma sieht neu aus. Jede Seite stellt eine einfache Frage und zeigt zuerst die Antwort.
+- Das gilt für Übersicht, Verträge und Tagesphase, für Quellen, Mailbox, Änderungen und Einstellungen und für den Expertenbereich.
+- Jede mitgelieferte Vorlage hat eine Frage und Antworten in Alltagssprache. Auch Meldungen nennen sie so.
+- Die Startseite öffnet ohne Wartepause, auch nach mehrmaligem Neuladen und auf mehreren Geräten. Muss Prisma doch warten, sagt es dir, wie lange.
+- Die Suche verliert beim schnellen Tippen keine Buchstaben mehr.
+- Ein offener Entwurf zeigt Rückgängig, Wiederholen und Schließen direkt an.
+
 ## 1.3.0
 
 - Unter Vorlagen kannst du die neuen Verträge hinzufügen. Deine bisherigen Zuordnungen bleiben erhalten.

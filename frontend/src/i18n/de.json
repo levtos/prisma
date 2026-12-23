@@ -6545,7 +6545,7 @@
   "ux.changes.versions.chosen": "ausgewählt",
   "ux.changes.versions.earlier": "frühere Fassung",
   "ux.changes.conflict.titleTime": "Welche Zeit soll gelten?",
-  "ux.changes.conflict.subTime": "Jemand hat „{field}“ inzwischen geändert.",
+  "ux.changes.conflict.subTime": "Jemand hat das inzwischen geändert: {field}",
   "ux.changes.conflict.keepMineTime": "Meine {value}",
   "ux.changes.switch.reads": "Nutzt die Antwort weiter.",
   "ux.changes.files.what": "Was möchtest du sichern?",
