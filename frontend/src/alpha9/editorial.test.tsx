@@ -93,7 +93,7 @@ it('keeps metadata on a new draft contract and offers category and room filters 
 });
 
 it('chooses a category while creating a template and keeps it outside its definition', async () => {
-  const user = userEvent.setup(); const { fake } = setup(); app('#/templates/own');
+  const user = userEvent.setup(); const { fake } = setup(); app('#/templates/all'); // #323: the full list moved here
   await user.click(await screen.findByRole('button', { name: 'Neue Vorlage' }, { timeout: 5000 }));
   const dialog = await screen.findByRole('dialog', { name: 'Neue Vorlage' });
   await user.type(within(dialog).getByLabelText(/^Name/), 'Schlafzeit');

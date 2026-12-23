@@ -5,7 +5,7 @@ import type { Envelope, Registry } from '@/lib/types';
 
 /** People on the day bar (UX §7.2a). The state always comes from a contract, never from a guess. */
 export type PersonState = 'home' | 'away' | 'asleep' | 'unknown';
-export interface DayPerson { id: string; name: string; state: PersonState; figure: number; colour: number; contractId: string }
+export interface DayPerson { id: string; name: string; state: PersonState; figure: number; colour: number; contractId: string; image?: string }
 
 const usable = (envelope: Envelope | undefined) => {
   const field = envelope?.enabled === false ? undefined : envelope?.fields?.value;

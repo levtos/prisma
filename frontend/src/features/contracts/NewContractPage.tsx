@@ -8,6 +8,7 @@ import { Collapsible } from '@/components/ui/controls';
 import { Field, Input, Select } from '@/components/ui/form';
 import { Spinner } from '@/components/ui/layout';
 import { askContract, questionOfType } from '@/features/ask/ask';
+import { typeName } from '@/features/ask/shipped';
 import { refOptions, typeCatalog, type TypeEntry } from '@/features/authoring/catalog';
 import { useEditorBase } from '@/features/authoring/DraftEditor';
 import { useEditorGuard } from '@/features/authoring/EditorGuard';
@@ -36,7 +37,8 @@ function answerKind(entry: TypeEntry): string {
   if (field?.type === 'number') return field.unit ? t('ux.new.kind.unit', { unit: str(field.unit) }) : t('ux.new.kind.number');
   return t(field?.type === 'timestamp' ? 'ux.new.kind.time' : 'ux.new.kind.other');
 }
-const titleOf = (entry: TypeEntry) => questionOfType(entry.type_id) ?? (entry.displayName || entry.type_id);
+const nameOfTemplate = (entry: TypeEntry) => typeName(entry.type_id, entry.displayName ?? '') || entry.type_id;
+const titleOf = (entry: TypeEntry) => questionOfType(entry.type_id) ?? nameOfTemplate(entry);
 
 export default function NewContractPage() {
   const { step } = useParams();
@@ -76,7 +78,7 @@ function Templates() {
     <PageHead title={t('ux.new.template.title')} sub={t('ux.new.template.pick')} />
     <Stack>
       <SearchField label={t('ux.new.template.search')} value={query} onChange={event => setQuery(event.target.value)} />
-      {pending ? <Card><Spinner /></Card> : hits.length ? [true, false].map(asks => { const rows = hits.filter(entry => !!questionOfType(entry.type_id) === asks); return rows.length > 0 && <Section key={String(asks)} title={t(asks ? 'ux.new.questions' : 'ux.new.others')}><Rows>{rows.map(entry => <Row key={entry.key} title={titleOf(entry)} sub={questionOfType(entry.type_id) && entry.displayName ? `${answerKind(entry)} · ${entry.displayName}` : answerKind(entry)} to={`/contracts/new/form?type=${encodeURIComponent(entry.key)}`} />)}</Rows></Section>; })
+      {pending ? <Card><Spinner /></Card> : hits.length ? [true, false].map(asks => { const rows = hits.filter(entry => !!questionOfType(entry.type_id) === asks); return rows.length > 0 && <Section key={String(asks)} title={t(asks ? 'ux.new.questions' : 'ux.new.others')}><Rows>{rows.map(entry => <Row key={entry.key} title={titleOf(entry)} sub={questionOfType(entry.type_id) ? `${answerKind(entry)} · ${nameOfTemplate(entry)}` : answerKind(entry)} to={`/contracts/new/form?type=${encodeURIComponent(entry.key)}`} />)}</Rows></Section>; })
         : <StateCard title={t('ux.contracts.nothing')} text={t('ux.new.template.none')} note={t('ux.contracts.nothing.note')}><Button onClick={() => setQuery('')}>{t('ux.contracts.showAll')}</Button></StateCard>}
     </Stack>
   </>;
@@ -99,7 +101,7 @@ function NewContractForm() {
   const matching = source ? templates.filter(item => { const required = item.inputs.filter(input => input.required); return required.length === 1 && !!chosenRef && (!required[0]!.schema || !chosenRef.schema || fieldCompatible(chosenRef.schema, required[0]!.schema)); }) : [];
   const required = entry?.inputs.filter(input => input.required) ?? []; const optional = entry?.inputs.filter(input => !input.required) ?? [];
   const bound: Record<string, string> = { ...(source && required[0] ? { [required[0].name]: source } : {}), ...inputs };
-  const contract: JsonObject = { contract_id: id, display_name: name.trim() || (entry ? entry.displayName || entry.type_id : ''), type_id: entry?.type_id ?? '', type_version: entry?.type_version ?? 1, enabled: true, inputs: Object.entries(bound).filter(([, ref]) => ref).map(([key, ref]) => ({ name: key, ref })), parameters };
+  const contract: JsonObject = { contract_id: id, display_name: name.trim() || (entry ? nameOfTemplate(entry) : ''), type_id: entry?.type_id ?? '', type_version: entry?.type_version ?? 1, enabled: true, inputs: Object.entries(bound).filter(([, ref]) => ref).map(([key, ref]) => ({ name: key, ref })), parameters };
   const unset = missingParameters(entry?.parameterSchema ?? {}, parameters);
   const missing = required.filter(input => !bound[input.name]);
   const idError = identifier && (!validIdentifier(id) || ids.includes(id));
@@ -127,7 +129,7 @@ function NewContractForm() {
       {preset && required.map(choose)}
       <div><TextButton onClick={() => setDevice(true)}>{t('ux.new.findDevice')}</TextButton></div>
       <Field label={t('ux.new.name')}>{props => <Input {...props} maxLength={128} value={name} onChange={event => setName(event.target.value)} />}</Field>
-      {entry && Object.keys(asObject(entry.parameterSchema?.properties)).length > 0 && <Section title={t('ux.new.parameters')}><ContractParameters entry={entry} value={parameters} pointer={`/contracts/${ids.length}/parameters`} onChange={setParameters} />{tried && unset.length > 0 && <p role="alert" className="text-sm text-bad">{t('ux.new.missingParameter', { name: unset.join(', ') })}</p>}</Section>}
+      {entry && Object.keys(asObject(entry.parameterSchema?.properties)).length > 0 && <Section title={t('ux.new.parameters')}><ContractParameters plain entry={entry} value={parameters} pointer={`/contracts/${ids.length}/parameters`} onChange={setParameters} />{tried && unset.length > 0 && <p role="alert" className="text-sm text-bad">{t('ux.new.missingParameter', { name: unset.join(', ') })}</p>}</Section>}
       <Collapsible title={t('ux.new.more')}><div className="grid gap-4">
         {optional.map(choose)}
         <Field label={t('ux.new.identifier')} hint={ID_HINT} errors={idError ? [{ code: 'identity', message: ids.includes(id) ? t('identity.error.taken') : t('identity.error.invalid') }] : []}>{props => <Input {...props} maxLength={ID_LIMIT} value={identifier} placeholder={id} onChange={event => setIdentifier(event.target.value)} />}</Field>

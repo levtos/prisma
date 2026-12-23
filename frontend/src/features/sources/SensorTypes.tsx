@@ -31,7 +31,7 @@ const explain: Record<Proposal['basis'], string> = {
   uncertain: t('b31.sensor.uncertain'),
 };
 
-function useProposals(base: Registry, enabled = true) {
+export function useProposals(base: Registry, enabled = true) {
   return useQuery({
     queryKey: ['sensor-kind-proposals', base],
     queryFn: () => api<ProposalResult>('registry/freshness/proposals', { method: 'POST', body: base, workIntent: 'background' }),

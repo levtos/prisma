@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { expect, it } from 'vitest';
 import { ActionCancelled } from '@/lib/api';
+import { Route, Routes } from 'react-router';
 import JobsPage from '@/features/jobs/JobsPage';
 import { validateConfig } from '@/lib/queries';
 import { installFakeApi, reply, sampleConfig } from '../../test/fakeApi';
@@ -47,6 +48,8 @@ it('waits for the persisted result without a load dialog or a second validation 
   expect(fake.calls.some(call => call.path.startsWith('operations/wait'))).toBe(false);
 });
 
+const jobs = () => <Routes>{['/', '/jobs', '/jobs/:jobId'].map(path => <Route key={path} path={path} element={<JobsPage />} />)}</Routes>;
+
 it('shows the failure reason and lets you dismiss the finished failure', async () => {
   const fake = installFakeApi();
   let dismissed = false;
@@ -60,9 +63,12 @@ it('shows the failure reason and lets you dismiss the finished failure', async (
     dismissed = true;
     return new Response(null, { status: 204 });
   } });
-  wrap(<JobsPage />);
+  wrap(jobs());
   expect(await screen.findByText('Der Katalog wurde zwischenzeitlich geändert.')).toBeVisible();
-  await userEvent.setup().click(screen.getByRole('button', { name: 'Ausblenden' }));
+  // #323: the row leads to the page of the job, which holds the actions.
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('link', { name: /Katalog bearbeiten · nicht geklappt/ }));
+  await user.click(await screen.findByRole('button', { name: 'Ausblenden' }));
   expect(await screen.findByText('Es gibt keine Aufträge.')).toBeVisible();
   expect(fake.calls.some(call => call.path === `work/jobs/${jobId}` && call.method === 'DELETE')).toBe(true);
 });
@@ -77,11 +83,15 @@ it('shows elapsed time for queued and running work', async () => {
       { id: 'failed', path: 'portable/preview', phase: 'failed', created_at: new Date(started).toISOString() },
     ] },
   }) });
-  wrap(<JobsPage />);
-  const timers = await screen.findAllByRole('timer');
-  expect(timers).toHaveLength(2);
-  expect(timers[0]).toHaveTextContent(/6\d s vergangen/);
-  expect(timers[1]).toHaveTextContent(/1\d s vergangen/);
+  wrap(jobs());
+  // #323: the list names the start, the page of a job counts the time.
+  const user = userEvent.setup();
+  expect(await screen.findAllByText(/^Seit \d\d:\d\d Uhr$/)).toHaveLength(2);
+  await user.click(screen.getByRole('link', { name: /Katalog bearbeiten wartet/ }));
+  expect(await screen.findByRole('timer')).toHaveTextContent(/6\d s vergangen/);
+  await user.click(screen.getByRole('link', { name: 'Aufträge' }));
+  await user.click(await screen.findByRole('link', { name: /Titel abgleichen läuft/ }));
+  expect(await screen.findByRole('timer')).toHaveTextContent(/1\d s vergangen/);
 });
 
 it('ends the request on server cancellation without sending the action again', async () => {

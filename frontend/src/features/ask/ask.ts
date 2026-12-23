@@ -9,6 +9,7 @@ import { isObject, type JsonObject } from '@/lib/json';
 import type { Envelope, FieldValue, Registry } from '@/lib/types';
 import { contractTitle, contractFieldValue, contractTypeId } from '@/features/contracts/presentation';
 import { coreFields } from '@/features/contracts/outputPresentation';
+import { answerWord, isRawName, shippedText } from './shipped';
 import { openingNoun, placeInName, placePhrase, sentence } from './words';
 
 /**
@@ -52,6 +53,10 @@ const PLAIN: Record<string, string> = {
   'outdoor.illuminance': 'brightness', 'season.meteorological': 'season', 'presence.place': 'place', 'presence.distance': 'distance', 'presence.approaching': 'approaching',
 };
 const IN_ROOM: Record<string, string> = { 'climate.room_temperature': 'temperature', 'climate.room_humidity': 'humidity', 'room.dark': 'dark' };
+/** Kinds that exist once per thing: their question names the thing as soon as it has a name. */
+const PER_ITEM = /^(device\.|connectivity\.|resource\.|light\.|activity\.work_light$|climate\.(thermostat|toilet_event)$|media\.(device_|playback_facts)|presence\.command_context$|ha\.manual_change$)/;
+/** Contracts with several facts answer with this one. */
+const ANSWER_FIELD: Record<string, string> = { 'media.privacy_facts': 'active', 'media.playback_facts': 'playing', 'media.quiet_facts': 'entry_door_open', 'climate.thermostat': 'temperature' };
 const TYPE_ICONS: [RegExp, LucideIcon][] = [[/^presence\.(household|location)/, House], [/^presence\./, MapPin], [/^(sleep\.|daily\.)/, Sun], [/^wake\./, AlarmClock], [/^day\.phase/, Sun], [/^day\./, CalendarDays], [/^opening_zone/, Grid2X2], [/temperature|dew_point/, Thermometer], [/humidity/, Droplets], [/^climate\.(shower|toilet)/, Bath], [/wind/, Wind], [/^(outdoor|sun|season)\./, CloudSun], [/^communication\./, Phone], [/^activity\./, BriefcaseBusiness], [/^device\.(battery|charging)/, Battery], [/^media\.|^device\.(appletv|console|media)/, Clapperboard], [/^device\.|^connectivity\./, MonitorSmartphone], [/^light\.|resource\.light|room\.dark/, Lightbulb]];
 const CATEGORY_ICONS: Record<Category, LucideIcon> = { climate: Thermometer, light_cover: Lightbulb, presence: House, sleep_wake: Moon, media: Clapperboard, other: Shapes, openings: Grid2X2, time: Sun, devices: MonitorSmartphone, system: Cog };
 
@@ -86,18 +91,22 @@ export function questionOf(contract: JsonObject, context: Pick<AskContext, 'conf
     const places = asArray(context.config?.contracts).filter(isObject).filter(item => item.type_id === 'presence.location' && item.enabled !== false);
     return places.length <= 1 ? text('location.q') : text('location.named', { name });
   }
-  return null;
+  const single = shippedText(typeId, 'q');
+  if (!single) return null;
+  const own = !isRawName(typeId, str(contract.display_name));
+  const several = asArray(context.config?.contracts).filter(isObject).filter(item => item.type_id === typeId && item.enabled !== false).length > 1;
+  return several || own && PER_ITEM.test(typeId) ? shippedText(typeId, 'named', { name }) : single;
 }
 
 /** The question a template answers, before a contract gives it a room or a name. */
 export function questionOfType(typeId: string): string | null {
   const key = PLAIN[typeId] ? `ux.ask.${PLAIN[typeId]}.q` : `ux.ask.type.${typeId}`;
-  return hasTranslation(key) ? t(key) : null;
+  return hasTranslation(key) ? t(key) : shippedText(typeId, 'q');
 }
 
 /** The answer in everyday words. `null` means that no contract-specific wording exists. */
 function knownAnswer(contract: JsonObject, envelope: Envelope, context: AskContext): string | null {
-  const typeId = str(contract.type_id); const fields = envelope.fields; const value = fields.value?.value; const yes = (flag: unknown) => text(flag ? 'yes' : 'no');
+  const typeId = str(contract.type_id); const fields = envelope.fields; const value = answerField(typeId, envelope)?.value; const yes = (flag: unknown) => text(flag ? 'yes' : 'no');
   if (typeId === 'opening_zone.facts') {
     if (fields.any_open?.value === true || fields.any_tilted?.value === true) {
       const wanted = fields.any_open?.value === true ? 'open' : 'tilted'; const members = openMembers(contract, context).filter(item => item.value === wanted);
@@ -124,7 +133,8 @@ function knownAnswer(contract: JsonObject, envelope: Envelope, context: AskConte
     return fields.status?.value === 'skipped' || fields.status?.value === 'inactive' || fields.status?.value === 'holiday' ? text('wake.none') : null;
   }
   if (typeId === 'day.phase') return phaseName(str(value));
-  if (typeof value === 'boolean') return PLAIN[typeId] || IN_ROOM[typeId] ? yes(value) : null;
+  const word = answerWord(typeId, value); if (word) return word;
+  if (typeof value === 'boolean') return PLAIN[typeId] || IN_ROOM[typeId] || questionOfType(typeId) ? yes(value) : null;
   return null;
 }
 
@@ -132,12 +142,13 @@ function knownAnswer(contract: JsonObject, envelope: Envelope, context: AskConte
 export function answerField(typeId: string, envelope: Envelope | null | undefined): FieldValue | undefined {
   const fields = envelope?.fields; if (!fields) return undefined;
   if (typeId === 'opening_zone.facts') return ['any_open', 'any_tilted', 'unclear'].map(name => fields[name]).find(field => field?.value === true) ?? fields.any_open;
+  const own = ANSWER_FIELD[typeId]; if (own && fields[own]) return fields[own];
   if (typeId === 'wake.plan_view') return usable(fields.next_wake_start) ? fields.next_wake_start : fields.status ?? fields.next_wake_start;
   return fields[coreFields(typeId, Object.keys(fields))[0] ?? 'value'];
 }
 
 /** The name of the field that carries the answer, also before a value exists. */
-export const answerName = (typeId: string, names: string[]): string => typeId === 'opening_zone.facts' ? 'any_open' : typeId === 'wake.plan_view' ? 'next_wake_start' : coreFields(typeId, names)[0] ?? 'value';
+export const answerName = (typeId: string, names: string[]): string => typeId === 'opening_zone.facts' ? 'any_open' : typeId === 'wake.plan_view' ? 'next_wake_start' : names.find(name => name === ANSWER_FIELD[typeId]) ?? coreFields(typeId, names)[0] ?? 'value';
 
 export function askContract(contract: JsonObject, context: AskContext): Asked {
   const id = str(contract.contract_id); const typeId = str(contract.type_id); const name = contractTitle(contract, id); const enabled = contract.enabled !== false;

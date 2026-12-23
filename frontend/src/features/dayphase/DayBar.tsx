@@ -33,16 +33,16 @@ function useWidth<T extends HTMLElement>() {
   return { ref, width: width || 600 };
 }
 
-const FIGURES: LucideIcon[] = [PersonStanding, UserRound, Accessibility, User];
+export const FIGURES: LucideIcon[] = [PersonStanding, UserRound, Accessibility, User];
 const STATE_ICON: Partial<Record<PersonState, LucideIcon>> = { asleep: Moon, away: House, unknown: CircleHelp };
-const OUTLINE = ['var(--primary)', 'var(--success)', 'var(--phase-morning)'];
+export const OUTLINE = ['var(--primary)', 'var(--success)', 'var(--phase-morning)'];
 
 /** A person: figure and outline colour tell people apart, outline style and symbol tell the state. */
 export function PersonFigure({ person }: { person: DayPerson }) {
   const Figure = FIGURES[person.figure % FIGURES.length]!;
   const State = STATE_ICON[person.state];
   return <span role="img" aria-label={personText(person)} title={personText(person)} data-state={person.state} className="ux-person" style={{ '--person': OUTLINE[person.colour % OUTLINE.length] } as CSSProperties}>
-    <Figure size={18} strokeWidth={1.75} aria-hidden="true" />
+    {person.image ? <img src={person.image} alt="" className="ux-person-image" /> : <Figure size={18} strokeWidth={1.75} aria-hidden="true" />}
     {State && <span className="ux-person-state"><State size={14} strokeWidth={2} aria-hidden="true" /></span>}
   </span>;
 }

@@ -102,14 +102,16 @@ test.describe('phone 360px · controls, dialogs and focus', () => {
   });
 
   test('section tabs keep every section reachable under "Mehr" with the active one visible', async ({ page }) => {
+    // #323: the settings have no second tab row any more; the three full source views still do.
     await synthetic(page);
-    await page.goto('/#/settings/appearance');
+    await page.setViewportSize({ width: 280, height: 780 });
+    await page.goto('/#/sources/dependencies');
     const tabs = page.getByRole('navigation', { name: 'Bereiche', exact: true });
-    await expect(tabs.getByRole('link', { name: 'Darstellung' })).toBeVisible();
+    await expect(tabs.getByRole('link', { name: 'Abhängigkeiten' })).toHaveAttribute('aria-current', 'page');
     const more = tabs.getByRole('button', { name: /Mehr/ });
     await expect(more).toBeVisible();
     await more.click();
-    await expect(page.getByRole('menuitem', { name: 'Expertenbereich' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Verknüpfungen' })).toBeVisible();
     await expect(page.getByRole('menu')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await page.screenshot({ path: `${SHOTS}/phone-tabs-more.png` });
     await page.keyboard.press('Escape');
@@ -219,8 +221,10 @@ test.describe('desktop 1280px', () => {
   test('light and dark mode follow the setting, persist and keep the contrast of the focus ring', async ({ page }) => {
     await synthetic(page);
     await page.goto('/#/settings/appearance');
+    // #323: light and dark are push buttons on the new page „Aussehen“, no radio buttons.
     for (const [label, mode] of [['Hell', 'light'], ['Dunkel', 'dark']] as const) {
-      await page.getByRole('radio', { name: label }).check();
+      await page.getByRole('button', { name: label, exact: true }).click();
+      await expect(page.getByRole('button', { name: label, exact: true })).toHaveAttribute('aria-pressed', 'true');
       await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
       await page.screenshot({ path: `${SHOTS}/desktop-appearance-${mode}.png` });
     }
@@ -233,17 +237,20 @@ test.describe('desktop 1280px', () => {
   test('Zurück focuses the opener again and the expert area leads back to its overview', async ({ page }) => {
     await synthetic(page);
     await page.goto('/#/settings/expert');
-    const opener = page.getByRole('link', { name: 'Protokoll: Öffnen' });
+    // #323: the whole row of the expert area is the link.
+    const opener = page.getByRole('link', { name: /^Protokoll/ });
     await opener.focus();
     await opener.press('Enter');
-    await expect(page.getByRole('link', { name: 'Zurück zum Expertenbereich' })).toBeVisible();
+    // #323: as in the approved picture, the way back is named after the page it leads to.
+    await expect(page.getByRole('main').getByRole('link', { name: 'Expertenbereich', exact: true })).toHaveAttribute('href', '#/settings/expert');
     await page.goBack();
     await expect(opener).toBeFocused();
   });
 
   test('comparison of two identical states says that everything stays as it was', async ({ page }) => {
     await synthetic(page);
-    await page.goto('/#/changes/versions');
+    // #323: the list with free choice of two states moved behind „Alle Einstellungen“.
+    await page.goto('/#/changes/all/versions');
     await page.getByRole('checkbox', { name: /zum Vergleich wählen/ }).first().check();
     await page.getByRole('checkbox', { name: /zum Vergleich wählen/ }).nth(1).check();
     await page.getByRole('button', { name: /vergleichen/i }).first().click();

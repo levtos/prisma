@@ -142,3 +142,46 @@ def evaluate_day(ev: Any, rule: dm.SleepParameterRule) -> FieldValue:
         return derive(active, [phase, work, *extra], now)
     except ValueError, TypeError, KeyError, OverflowError:
         return unknown(ReasonCode.INVALID_VALUE, rule.field, now)
+
+
+def day_preview(runtime: Any, state: Any, config: Any, day: date) -> dict[str, Any]:
+    """Read-only: why one date counts as it does. Event titles never leave the server."""
+    answer: dict[str, Any] = {
+        "date": day.isoformat(),
+        "status": "unavailable",
+        "kinds": [],
+        "source_id": None,
+    }
+    contracts = [c for c in (config.contracts if config else ()) if c.enabled]
+    owners = [
+        c.parameters["wake_settings"]
+        for c in contracts
+        if c.type_id == "sleep.flow" and "wake_settings" in c.parameters
+    ]
+    wanted = ("appointments", "holidays")
+    reader = next((c for c in contracts if set(wanted) <= {i.name for i in c.inputs}), None)
+    if len(owners) != 1 or reader is None:
+        return answer
+    now = runtime.clock.now_utc()
+    inputs = runtime._inputs(reader, config, state)
+    refs = {i.name: i.ref for i in reader.inputs}
+    begin = utc(datetime.combine(day, time(), ZONE))
+    events = []
+    for name in wanted:
+        item = inputs[name]
+        coverage = item.calendar_coverage
+        unknown_day = {
+            **answer,
+            "status": "unknown",
+            "source_id": coverage.source_id if coverage else refs[name],
+        }
+        if not item.usable(now) or (
+            coverage and (begin >= coverage.before or now >= coverage.expires_at)
+        ):
+            return unknown_day
+        try:
+            events.append(calendar_events(item.value, now, day, day + timedelta(days=1)))
+        except ValueError, TypeError, KeyError, OverflowError:
+            return unknown_day
+    reasons = day_reasons(WakeSettings.model_validate(owners[0]), events[0], events[1], day)
+    return {**answer, "status": "known", "kinds": list(reasons)}

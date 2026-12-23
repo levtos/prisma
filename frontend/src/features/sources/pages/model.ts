@@ -1,0 +1,127 @@
+import { useQuery } from '@tanstack/react-query';
+import { Calendar, CalendarX2, CircleHelp, DoorClosed, Grid2x2, Pencil, Radio, type LucideIcon } from 'lucide-react';
+import { t } from '@/i18n';
+import { api } from '@/lib/api';
+import { formatNumber } from '@/lib/format';
+import { isObject } from '@/lib/json';
+import { POLL_MS } from '@/lib/queries';
+import type { HaEntity, Registry } from '@/lib/types';
+import { spanOf, whenText } from '@/lib/when';
+import { asArray, asObject, str, type FieldSchema } from '@/features/authoring/model';
+import { valueText } from '@/lib/valueText';
+import { consumersOfSource } from '@/features/authoring/usage';
+import { contractTitle } from '@/features/contracts/presentation';
+import type { CalendarStatus } from '../CalendarSourceStatus';
+import { effectiveRule, sensorTypeName } from '../freshness';
+
+export interface CurrentSource {
+  source_id: string;
+  value: unknown;
+  forecast_points: number;
+  availability: string;
+  problem: string | null;
+  received_at: string;
+  measured_at: string | null;
+  valid_until: string | null;
+}
+
+export const useCurrentSources = () => useQuery({
+  queryKey: ['sources', 'current'],
+  queryFn: () => api<CurrentSource[]>('sources/current', { workIntent: 'background' }),
+  refetchInterval: POLL_MS,
+});
+
+/** One source as a person sees it. Names are never built from identifiers. */
+export interface SourceItem {
+  id: string;
+  name: string;
+  kind: string;
+  room?: string;
+  icon: LucideIcon;
+  manual: boolean;
+  calendar: boolean;
+  /** The kind of report is not confirmed yet; nothing is guessed. */
+  openKind: boolean;
+  entityId?: string;
+  bindingId?: string;
+  value: string | null;
+  at: number | null;
+  until: number | null;
+  contracts: { id: string; name: string }[];
+  /** Why it needs a person; empty when it answers. */
+  problem?: string;
+  line: string;
+}
+
+export function sourceValue(value: unknown, kind: string | undefined, schema: FieldSchema, now: number): string {
+  const unit = str(schema.unit);
+  if (value !== null && value !== undefined && schema.type === 'enum') {
+    const word = valueText(value, schema);
+    return word.charAt(0).toLocaleUpperCase('de') + word.slice(1);
+  }
+  if (value === null || value === undefined || value === '') return t('ux.sources.noValue');
+  if (typeof value === 'boolean') {
+    if (kind === 'contact') return t(value ? 'ux.sources.open' : 'ux.sources.closed');
+    return t(value ? 'alpha7.device.yes' : 'alpha7.device.no');
+  }
+  if (typeof value === 'number') return `${formatNumber(value)}${unit ? ` ${unit}` : ''}`;
+  if (typeof value !== 'string') return t('ux.sources.manyValues');
+  if (/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(value) && Number.isFinite(Date.parse(value))) return whenText(value, now);
+  return value;
+}
+
+export function agoText(at: number, now: number): string {
+  const passed = now - at;
+  if (passed < 60_000) return t('ux.sources.justNow');
+  return passed < 120_000 ? t('ux.sources.oneMinuteAgo') : t('ux.sources.ago', { span: spanOf(passed) });
+}
+
+export function sourceItems(config: Registry | null | undefined, current: CurrentSource[] | undefined, entities: HaEntity[], calendars: CalendarStatus[] | undefined, now: number): SourceItem[] {
+  if (!config) return [];
+  const bindings = asArray(config.bindings).filter(isObject);
+  const contractRows = asArray(config.contracts).filter(isObject);
+  return asArray(config.sources).filter(isObject).map(source => {
+    const id = str(source.source_id);
+    const own = bindings.filter(binding => binding.source_id === id);
+    const adapter = asObject(own[0]?.adapter);
+    const entityId = str(adapter.ha_entity_id) || undefined;
+    const entity = entities.find(item => item.entity_id === entityId);
+    const manual = source.origin === 'manual';
+    const calendar = adapter.kind === 'ha_calendar';
+    const sensorKind = source.sensor_kind_origin ? str(source.sensor_kind) : '';
+    const openKind = !manual && !calendar && !sensorKind;
+    const report = current?.find(item => item.source_id === id);
+    const rule = effectiveRule(config, source);
+    const at = report ? Date.parse(report.received_at) : null;
+    const bounded = rule.mode === 'periodic_ttl' || rule.mode === 'report_heartbeat';
+    const until = report?.valid_until ? Date.parse(report.valid_until) : at !== null && bounded && Number(rule.interval_s) > 0 ? at + Number(rule.interval_s) * 1000 : null;
+    const status = calendars?.find(item => item.source_id === id);
+    const value = report && !calendar ? report.forecast_points ? t('alpha9.valueOrigin.series', { count: report.forecast_points }) : sourceValue(report.value, sensorKind || undefined, asObject(source.value_schema) as unknown as FieldSchema, now) : null;
+    // An exception that is only entered when needed is fine while empty or over.
+    const onDemand = source.manual_structured_schema === 'wake_exception_v1';
+    const idle = onDemand && (!report || until !== null && until <= now);
+    const problem = idle ? undefined : calendar
+      ? status?.error_code ? t('ux.sources.problem.calendar') : status?.coverage?.gap ? t('ux.sources.problem.coverage') : undefined
+      : current === undefined ? undefined
+      : !report ? t(manual ? 'ux.sources.problem.empty' : 'ux.sources.problem.silent')
+      : report.availability !== 'available' ? t('ux.sources.problem.gone')
+      : report.problem ? t('ux.sources.problem.invalid')
+      : until !== null && until <= now ? t(manual ? 'ux.sources.problem.ended' : 'ux.sources.problem.old')
+      : undefined;
+    const line = problem ?? (idle ? t('ux.sources.noException') : calendar ? t('ux.sources.calendarAnswers')
+      : manual && until !== null ? t('ux.sources.validUntil', { time: whenText(until, now) })
+      : value !== null && at !== null ? `${value} · ${agoText(at, now)}` : t('ux.sources.noValue'));
+    return {
+      id,
+      name: str(source.display_name) || entity?.display_name || t(manual ? 'ux.sources.aManual' : calendar ? 'ux.need.aCalendar' : 'ux.need.aSource'),
+      kind: calendar ? t('ux.sources.kind.calendar') : manual ? t('ux.sources.kind.manual') : sensorKind ? sensorTypeName(config, sensorKind) : t('ux.sources.kind.open'),
+      room: entity?.area_name ?? undefined,
+      icon: calendar ? problem ? CalendarX2 : Calendar : manual ? Pencil : openKind ? CircleHelp : sensorKind === 'contact' ? Grid2x2 : sensorKind === 'door' ? DoorClosed : Radio,
+      manual, calendar, openKind, entityId,
+      bindingId: str(own[0]?.binding_id) || undefined,
+      value, at, until,
+      contracts: consumersOfSource(config, id).contracts.map(contract => ({ id: contract, name: contractTitle(contractRows.find(row => row.contract_id === contract), contract) })),
+      problem, line,
+    };
+  });
+}

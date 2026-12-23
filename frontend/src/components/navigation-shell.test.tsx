@@ -24,6 +24,8 @@ describe('locate', () => {
     ['/day-phase/year', 'day-phase', 'year'],
     ['/changes/versions', 'changes', 'versions'],
     ['/settings/appearance', 'settings', 'appearance'],
+    ['/settings', 'settings', 'home'],
+    ['/settings/people', 'settings', 'home'],
     ['/unknown/path', 'overview', undefined],
   ])('puts %s into module %s, section %s', (path, module, section) => {
     const place = locate(path);
@@ -85,20 +87,28 @@ describe('section tabs', () => {
     Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, value: 300 });
     Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, value: 100 });
     const user = userEvent.setup();
-    app('#/settings/appearance');
+    // #323: the settings lead to each other from their start page; the tab row lives on for the technical source pages.
+    app('#/sources/bindings');
     const tabs = await screen.findByRole('navigation', { name: 'Bereiche' });
-    expect(within(tabs).getByRole('link', { name: 'Darstellung' })).toHaveAttribute('aria-current', 'page');
+    expect(within(tabs).getByRole('link', { name: 'Verknüpfungen' })).toHaveAttribute('aria-current', 'page');
     const more = within(tabs).getByRole('button', { name: /Mehr/ });
     await user.click(more);
     const menu = await screen.findByRole('menu');
-    expect(within(menu).getByRole('menuitem', { name: 'Expertenbereich' })).toBeVisible();
-    expect(within(menu).queryByRole('menuitem', { name: 'Darstellung' })).not.toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Abhängigkeiten' })).toBeVisible();
+    expect(within(menu).queryByRole('menuitem', { name: 'Verknüpfungen' })).not.toBeInTheDocument();
   });
   it('shows every section when there is room', async () => {
-    app('#/settings/appearance');
+    app('#/sources/bindings');
     const tabs = await screen.findByRole('navigation', { name: 'Bereiche' });
     expect(within(tabs).queryByRole('button', { name: /Mehr/ })).not.toBeInTheDocument();
-    expect(within(tabs).getAllByRole('link')).toHaveLength(6);
+    expect(within(tabs).getAllByRole('link')).toHaveLength(3);
+  });
+  it('leads to every settings page from the start page, without a tab row', async () => {
+    app('#/settings');
+    await screen.findByRole('heading', { level: 1, name: 'Was möchtest du einstellen?' });
+    const targets = within(screen.getByRole('main')).getAllByRole('link').map(link => link.getAttribute('href'));
+    for (const page of ['system', 'installation', 'connections', 'people', 'appearance', 'notifications', 'retention', 'extensions', 'keys', 'expert']) expect(targets, page).toContain(`#/settings/${page}`);
+    expect(screen.queryByRole('navigation', { name: 'Bereiche' })).not.toBeInTheDocument();
   });
 });
 
@@ -106,10 +116,10 @@ describe('Zurück', () => {
   it('focuses the link that opened the page again', async () => {
     const user = userEvent.setup();
     app('#/settings/expert');
-    const opener = await screen.findByRole('link', { name: 'Protokoll: Öffnen' });
+    const opener = await screen.findByRole('link', { name: /^Protokoll/ }); // #323: rows carry their question in the name
     await user.click(opener);
-    await screen.findByRole('link', { name: 'Zurück zum Expertenbereich' });
+    await screen.findByRole('link', { name: 'Expertenbereich' }); // #323: back link named after its target
     act(() => window.history.back());
-    await waitFor(() => expect(screen.getByRole('link', { name: 'Protokoll: Öffnen' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('link', { name: /^Protokoll/ })).toHaveFocus());
   });
 });

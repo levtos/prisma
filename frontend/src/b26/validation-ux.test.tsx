@@ -1,3 +1,4 @@
+// #323: the full draft and version pages moved to /changes/…/all; the new pages have their own tests.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -43,7 +44,7 @@ it('jumps from the change review into the contract editor and focuses its invali
   const fake = installFakeApi({ drafts: [makeDraft('d', config)] });
   fake.issuesFor = () => [{ code: 'contract_inputs', path: '/contracts/0/inputs', object_id: 'synthetic.contract', message: 'technical' }];
   sessionStorage.setItem('terra.workingDraft', 'd');
-  window.location.hash = '#/changes/drafts/d';
+  window.location.hash = '#/changes/drafts/d/all';
   const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={idleLive()} /></QueryClientProvider>);
   await userEvent.click(await screen.findByRole('button', { name: 'Änderungen prüfen' }));

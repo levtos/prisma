@@ -26,7 +26,7 @@ it('adds the 1.3 templates in one draft without changing existing contracts', as
   const api = installFakeApi();
   const user = userEvent.setup();
   await import('./DefinitionsPage');
-  app('/templates/own');
+  app('/templates/all'); // #323: the full list moved here
   const label = 'Vorlagen für 1.3.0 hinzufügen';
   const add = await screen.findByRole('button', { name: label });
   await waitFor(() => expect(add).toBeEnabled());
@@ -53,7 +53,7 @@ it('reads a packaged opening beside its copy action and writes only a new defini
   };
   api.routes.push({ match: /^capabilities$/, respond: () => reply(200, { ...caps, types: [...caps.types, entry] }) });
   const user = userEvent.setup();
-  app('/templates/details/opening.dual_contact/1');
+  app('/templates/details/opening.dual_contact/1/all'); // #323: the decision table is on the full view
   const table = await screen.findByRole('table', { name: 'Wie die Vorlage entscheidet' });
   expect(within(table).getByText('Unbekannt wegen widersprüchlicher Kontakte')).toBeVisible();
   expect(within(table).getByText('Offen mit eingeschränkter Verlässlichkeit')).toBeVisible();

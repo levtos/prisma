@@ -12,9 +12,9 @@ import { useWorkingDocument } from '@/features/authoring/WorkingDocument';
 import { CONTINUE } from './authoring';
 import { fieldLabel, codeLabel } from '@/i18n/codes';
 
-interface Conflict { path: string; kind: string; base: unknown; draft: unknown; current: unknown; digests: string[]; presence?: Record<string, { present: boolean; known: boolean }> }
+export interface Conflict { path: string; kind: string; base: unknown; draft: unknown; current: unknown; digests: string[]; presence?: Record<string, { present: boolean; known: boolean }> }
 interface Session { config?: Registry; session_id: string; session_version: number; status: string; conflicts: Conflict[]; decisions: Record<string, { digests: string[]; choice: string }>; expected_active_revision: number; result?: Draft }
-function readable(value: unknown, config: Registry = {}): string {
+export function readable(value: unknown, config: Registry = {}): string {
   const freshness = freshnessChoiceLabel(config, value);
   if (freshness) return freshness;
   if (value === true) return uiText('beta3.cde9e58a9a4e');
@@ -24,7 +24,8 @@ function readable(value: unknown, config: Registry = {}): string {
   return String(value);
 }
 
-export function ContinuationDialog({ draft, onClose }: { draft: Draft; onClose: () => void }) {
+/** The three-way comparison of a draft with the state that applies now; shared by the dialog and the page. */
+export function useContinuation(draft: Draft, onClose: () => void) {
   const [session, setSession] = useState<Session | null>(null);
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
@@ -69,6 +70,11 @@ export function ContinuationDialog({ draft, onClose }: { draft: Draft; onClose: 
     catch (failure) { setError(describeError(failure)); }
     finally { setBusy(false); }
   };
+  return { session, choices, setChoices, error, busy, run, cancel, restart };
+}
+
+export function ContinuationDialog({ draft, onClose }: { draft: Draft; onClose: () => void }) {
+  const { session, choices, setChoices, error, busy, run, cancel, restart } = useContinuation(draft, onClose);
   return <Dialog open onOpenChange={open => !open && onClose()} size="lg" title={uiText('beta3.6d69805a5b5b')} description={uiText('beta3.b6fa012b95d5')} footer={<><Button disabled={busy} onClick={onClose}>{uiText('beta3.61e4f2b44f07')}</Button><Button disabled={busy} onClick={() => void cancel()}>{uiText('beta3.f7ff1178af20')}</Button>{session && ['halted', 'cancelled'].includes(session.status) ? <Button variant="primary" disabled={busy} onClick={() => void restart()}>{uiText('b3.newComparison')}</Button> : <Button variant="primary" disabled={busy || !session || session.status !== 'open' || session.conflicts.some(c => !choices[c.path])} onClick={() => void run()}>{session?.conflicts.length ? uiText('beta3.94ef93714dd0') : uiText('beta3.2f092699c61d')}</Button>}</>}>
     <p>{CONTINUE}</p><p>{uiText('beta3.b7bd3fab0daa')}</p>
     {error && <Notice tone="bad" title={uiText('beta3.630c538a1b8f')}>{error}</Notice>}

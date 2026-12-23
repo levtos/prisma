@@ -1,7 +1,7 @@
 import { t as uiText } from '@/i18n';
 import { Menu as MenuIcon, Search, SunMoon } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { locate } from '@/lib/navigation';
+import { expertBack, locate } from '@/lib/navigation';
 import { setAppearance, useAppearance } from '@/lib/appearance';
 import { LayoutPreferencesProvider, useCollapsedNavigation } from './PanelLayout';
 import { Link, Outlet, useLocation } from 'react-router';
@@ -24,7 +24,6 @@ import { WorkStatus } from '@/features/jobs/WorkStatus';
 import { RouteScrollRestoration } from './RouteScrollRestoration';
 import { FocusRestoration } from './FocusRestoration';
 import { SavedCard } from './SavedCard';
-import { SectionTabs } from './SectionTabs';
 import { SaveJobRecovery } from '@/features/jobs/SaveJobRecovery';
 
 const CONNECTION_GRACE_MS = 10_000;
@@ -57,13 +56,16 @@ export function StatusChips({ extra }: { extra?: ReactNode }) {
 const iconButton = 'ux-icon-button';
 
 /** The seven areas stand above the page, Kaleido modules on the left (UX-Lastenheft §3.1). */
+/** The overview and single pages under „Änderungen“ show the draft themselves; a second bar would repeat them. */
+const OWN_DRAFT_PAGE = /^\/changes\/(drafts(\/[^/]+(\/conflict)?)?|versions.*)$/;
+
 export function Shell(_props: { onSetup: () => void }) {
   const info = useInfo();
   const wide = useWideViewport();
   const appearance = useAppearance();
   const [collapsed, setCollapsed] = useCollapsedNavigation(info.data?.installation_id ?? null);
   const { pathname } = useLocation();
-  const { module, section, tool } = locate(pathname);
+  const { module, tool } = locate(pathname);
   const [menu, setMenu] = useState(false);
   useEffect(() => { if (wide) setMenu(false); }, [wide]);
   const label = info.data?.installation_label || uiText('components.Shell.core_contracts_57c8c1');
@@ -90,7 +92,7 @@ export function Shell(_props: { onSetup: () => void }) {
             <AreaNav active={module.id} wide={wide} />
             {wide && <><StatusChips /><WorkStatus />{theme}</>}
           </div>
-          {drafts && <div className="px-4 pb-2 empty:hidden"><DraftBar /></div>}
+          {drafts && <div className="px-4 pb-2 empty:hidden"><DraftBar quiet={OWN_DRAFT_PAGE.test(pathname)} /></div>}
         </div>
         <main id="main" className="min-h-0 flex-1 overflow-y-auto">
           <div className="ux-page">
@@ -102,8 +104,7 @@ export function Shell(_props: { onSetup: () => void }) {
             </div>
             <RouteScrollRestoration />
             <FocusRestoration />
-            {tool && pathname !== '/settings/expert' && <BackLink to="/settings/expert">{uiText('nav.backToExpert')}</BackLink>}
-            {module.sections.length > 1 && !module.ownLinks && <SectionTabs sections={module.sections} activeId={section?.id} />}
+            {tool && pathname !== '/settings/expert' && <BackLink to={expertBack(pathname).to}>{expertBack(pathname).label}</BackLink>}
             <div id="route-content"><LayoutPreferencesProvider value={info.data?.installation_id ?? null}><Outlet /></LayoutPreferencesProvider></div>
             <IssueFocus />
           </div>

@@ -26,10 +26,10 @@ import type {
 } from './types';
 
 /**
- * Live values arrive over the WebSocket; HTTP polling is only a slow safety net. The Ingress
- * listener rate-limits to 120 requests per minute for all browser tabs together.
+ * Live values arrive over the WebSocket; HTTP polling is only a slow safety net. Every request
+ * counts against this device's allowance (see request-budget), so the net stays wide.
  */
-export const POLL_MS = 15_000;
+export const POLL_MS = 30_000;
 
 export const keys = {
   info: ['info'] as const,

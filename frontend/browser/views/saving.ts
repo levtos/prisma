@@ -20,7 +20,8 @@ const draft: Scenario = { api: name => {
   return undefined;
 } };
 const revisions: Scenario = { api: name => name === 'registry/revisions' ? [12, 11].map(revision => ({ revision, checksum: 'example', config: household(), created_at: `2027-12-${revision + 8}T18:00:00+01:00` })) : undefined };
-const compareEqual = async (page: Page) => { await page.locator('#main').getByRole('checkbox').nth(1).waitFor(); for (const box of await page.locator('#main').getByRole('checkbox').all()) await box.check(); await page.getByRole('button', { name: /vergleichen \(2\/2\)/ }).click(); };
+// #323: comparing two states is now one button on the versions page; both are chosen already.
+const compareEqual = async (page: Page) => { await button(page, 'Vergleichen'); };
 const newDoor = async (page: Page) => { await page.getByLabel('Öffnungskontakt auswählen').selectOption({ label: 'Kontakt in der Küche' }); await page.getByLabel('Name', { exact: false }).first().fill('Gartentür'); await page.getByLabel('Wartezeit bis „unsicher“', { exact: true }).fill('15'); await button(page, 'Vertrag prüfen'); };
 
 export const savingViews: View[] = [

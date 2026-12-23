@@ -10,6 +10,7 @@ import { Field, Select } from '@/components/ui/form';
 import { Spinner } from '@/components/ui/layout';
 import { askContract, askOrder, isInternal, type Asked } from '@/features/ask/ask';
 import { useAsked } from '@/features/ask/useAsked';
+import { typeName } from '@/features/ask/shipped';
 import { reporterOf } from '@/features/ask/why';
 import { theThing } from '@/features/ask/words';
 import { asArray, asObject, str } from '@/features/authoring/model';
@@ -57,7 +58,7 @@ export default function ContractsPage() {
     return [...asked, ...internal, ...planned].map((item): Entry => {
       const contract = [...contracts, ...drafts].find(row => row.contract_id === item.id)!;
       const metadata = editorial.item({ kind: 'contract', id: item.id });
-      const template = authoring.types.find(entry => entry.type_id === contract.type_id && entry.type_version === contract.type_version)?.displayName || item.name;
+      const template = typeName(item.typeId, authoring.types.find(entry => entry.type_id === contract.type_id && entry.type_version === contract.type_version)?.displayName ?? '') || item.name;
       const sources = contractSources(item.id, config, ha.entities).map(source => source.name).join(', ');
       return { item, template, type: item.typeId, category: metadata.category, room: roomKey(metadata.room), roomName: metadata.room.mode === 'none' ? '' : metadata.room.name, background: isInternal(contract),
         state: contractState(live.contracts?.[item.id] ?? null, item.enabled, planned.some(plan => plan.id === item.id)).category,

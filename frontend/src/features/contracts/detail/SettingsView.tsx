@@ -18,6 +18,7 @@ import { CategorySelect, RoomField, useEditorial } from '@/features/editorial/Ed
 import { categoryKeys, roomKey, type Category, type EditorialRow, type Room } from '@/features/editorial/model';
 import { effectiveRule, ownRule } from '@/features/sources/freshness';
 import { hasTranslation, t } from '@/i18n';
+import { typeName } from '@/features/ask/shipped';
 import { deepEqual, isObject, type JsonObject } from '@/lib/json';
 import { durationText } from '@/lib/duration';
 import type { Registry } from '@/lib/types';
@@ -63,7 +64,7 @@ export function withWaiting(config: Registry, waiting: Waiting, seconds: number)
 export function SettingsView({ detail, onMore, onExact }: { detail: Detail; onMore: () => void; onExact: () => void }) {
   const editorial = useEditorial(); const base = useEditorBase();
   const row = editorial.item({ kind: 'contract', id: detail.id }); const waiting = waitingOf(detail.id, base); const { type_id: type, type_version: version } = detail.contract;
-  const template = str(definitionOf(detail.config, detail.contract).display_name) || detail.entry?.displayName || (hasTranslation(`fields.${str(type)}`) ? t(`fields.${str(type)}`) : '');
+  const template = typeName(str(type), str(definitionOf(detail.config, detail.contract).display_name) || detail.entry?.displayName || '') || (hasTranslation(`fields.${str(type)}`) ? t(`fields.${str(type)}`) : '');
   return <Grid>
     {!detail.entry && detail.types.length > 0 ? <StateCard title={t('ux.set.unknown.title')} text={t('ux.set.unknown.text')} note={t('ux.set.unknown.note')} blocked={{ label: t('ux.set.save'), reason: t('ux.set.unknown.reason') }}><ButtonLink primary to={definitionHref(str(type), Number(version))}>{t('ux.set.unknown.action')}</ButtonLink></StateCard>
       : editorial.isPending ? <Card><Spinner /></Card> : <SettingsForm key={`${detail.id}:${row.editorial_version}`} detail={detail} base={base} row={row} waiting={waiting} />}

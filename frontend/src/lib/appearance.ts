@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 /** Only display preferences live in the browser (never configuration or secrets). */
 export type Palette = 'poppy' | 'graphit';
 export type Mode = 'system' | 'light' | 'dark';
-export interface Appearance { palette: Palette; mode: Mode }
+export interface Appearance { palette: Palette; mode: Mode; calm?: boolean }
 
 export const APPEARANCE_KEY = 'prisma.appearance.v1';
 export const DEFAULT_APPEARANCE: Appearance = { palette: 'poppy', mode: 'system' };
@@ -16,6 +16,7 @@ export function parseAppearance(raw: string | null): Appearance {
     return {
       palette: palettes.includes(value?.palette as Palette) ? value!.palette! : DEFAULT_APPEARANCE.palette,
       mode: modes.includes(value?.mode as Mode) ? value!.mode! : DEFAULT_APPEARANCE.mode,
+      ...(value?.calm === true && { calm: true }),
     };
   } catch { return DEFAULT_APPEARANCE; }
 }
@@ -33,6 +34,7 @@ export const resolvedMode = (appearance: Appearance): 'light' | 'dark' => appear
 export function applyAppearance(appearance: Appearance, root: HTMLElement = document.documentElement) {
   root.dataset.palette = appearance.palette;
   root.dataset.mode = resolvedMode(appearance);
+  if (appearance.calm) root.dataset.motion = 'reduced'; else delete root.dataset.motion;
 }
 
 export function setAppearance(next: Partial<Appearance>) {

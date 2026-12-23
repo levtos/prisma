@@ -1,4 +1,4 @@
-import { patternsFor } from '@/features/sources/MailboxCalendar';
+import { patternsFor } from '@/features/mailbox/words';
 import { useState } from 'react';
 import { t } from '@/i18n';
 import { SchemaForm } from '@/editors/SchemaForm';

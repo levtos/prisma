@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { answerName } from '@/features/ask/ask';
+import { answerWord } from '@/features/ask/shipped';
 import { asArray, str, type FieldSchema } from '@/features/authoring/model';
 import { sentence } from '@/features/ask/words';
 import { hasTranslation, t } from '@/i18n';
@@ -22,7 +23,8 @@ export function valueText(typeId: string, name: string, field: FieldValue, schem
   if (typeId === 'opening_zone.facts' && ['any_open', 'any_tilted', 'all_closed'].includes(name)) return t(name === 'any_open' ? `ux.ask.opening.state.${OPEN[String(field.value)]}` : field.value ? 'ux.ask.yes' : 'ux.ask.no');
   if (typeId.startsWith('opening.') && name === 'value' && hasTranslation(`ux.ask.opening.state.${str(field.value)}`)) return t(`ux.ask.opening.state.${str(field.value)}`);
   if (typeof field.value === 'string' && (schema?.type === 'timestamp' || /^\d{4}-\d\d-\d\dT/.test(field.value)) && now !== undefined) return daysAgo(field.value, now) === 0 ? t('ux.contract.today', { time: clockOf(field.value) }) : sentence(whenLabel(field.value, now));
-  return sentence(contractFieldValue(typeId, name, field, schema));
+  const word = name === answerName(typeId, [name, 'value']) ? answerWord(typeId, field.value) : null;
+  return word ?? sentence(contractFieldValue(typeId, name, field, schema));
 }
 
 export function stretches(rows: HistoryItem[], gaps: HistoryItem[], detail: Pick<Detail, 'id' | 'fields' | 'asked' | 'now'>, name: string, since: number, until: number): Stretch[] {

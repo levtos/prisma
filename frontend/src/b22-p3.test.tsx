@@ -157,7 +157,8 @@ it('keeps a new manual source read-only until its local edit action and never sh
   const draft = makeDraft('synthetic-new-source', { ...active, sources: [...asArray(active.sources), manual] }, { base_revision: 1 });
   const fake = installFakeApi({ revisions: [revision(active)], drafts: [draft] });
   sessionStorage.setItem('terra.workingDraft', draft.draft_id);
-  app('#/sources/devices?source_id=source.synthetic_manual');
+  // #323: the full editor moved to /sources/technical; /sources/devices shows the answer first.
+  app('#/sources/technical?source_id=source.synthetic_manual');
   const field = await screen.findByLabelText('Name');
   expect(field).toBeDisabled();
   expect(fake.calls.some(call => /manual|calendar/.test(call.path))).toBe(false);
@@ -179,11 +180,13 @@ it('keeps contracts as a main module and reaches templates and catalog care thro
   expect(await screen.findByLabelText('Gruppe')).toBeVisible();
   await userEvent.keyboard('{Escape}');
   await userEvent.click(within(modules).getByRole('link', { name: 'Einstellungen' }));
-  await userEvent.click(await screen.findByRole('link', { name: 'Expertenbereich' }));
-  await userEvent.click(await screen.findByRole('link', { name: 'Vorlagen: Öffnen' }));
-  expect(await screen.findByRole('heading', { name: 'Eigene Vorlagen', level: 1 })).toBeVisible();
-  await userEvent.click(screen.getByRole('link', { name: 'Zurück zum Expertenbereich' }));
-  await userEvent.click(await screen.findByRole('link', { name: 'Katalogpflege: Öffnen' }));
+  await userEvent.click(await screen.findByRole('link', { name: /^Expertenbereich/ })); // #323: rows carry their question in the name
+  await userEvent.click(await screen.findByRole('link', { name: /^Vorlagen/ }));
+  // #323: the expert tools open a plain page first; its back link is named after the page it opens.
+  expect(await screen.findByRole('heading', { name: 'Vorlagen', level: 1 })).toBeVisible();
+  await userEvent.click(screen.getByRole('link', { name: 'Expertenbereich' }));
+  await userEvent.click(await screen.findByRole('link', { name: /^Katalogpflege/ }));
+  await userEvent.click(await screen.findByRole('link', { name: 'Alle Einzelheiten' }));
   await waitFor(() => expect(fake.calls.some(call => call.path.startsWith('catalogs/care?'))).toBe(true));
 });
 

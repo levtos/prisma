@@ -52,7 +52,7 @@ export function buildGraph(config: JsonObject | null | undefined, options: { str
     nodes.set(nodeId('contract', id), {
       id: nodeId('contract', id),
       kind: 'contract',
-      label: str(contract.display_name) || id,
+      label: typeName(str(contract.type_id), str(contract.display_name)) || id,
       detail: uiText('alpha7.graph.templateVersion', { n: String(contract.type_version) }),
       index,
       enabled: contract.enabled !== false,
@@ -139,3 +139,4 @@ export function dependencyChain(graph: Graph, start: string | null): Graph {
   return { nodes: graph.nodes.filter(node => keep.has(node.id)), edges: graph.edges.filter(edge => keep.has(edge.source) && keep.has(edge.target)) };
 }
 import { effectiveRule } from '@/features/sources/freshness';
+import { typeName } from '@/features/ask/shipped';

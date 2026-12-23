@@ -228,7 +228,7 @@ function RevisionsTab() {
         )}
       </Panel>
       {viewing && (
-        <Dialog open onOpenChange={(o) => { if (!o) { setViewing(null); navigate('/changes/versions', { replace: true }); } }} size="xl" title={uiText("features.registry.RegistryPage.revision_v0_5db9ad", { v0: (viewing.revision) })}>
+        <Dialog open onOpenChange={(o) => { if (!o) { setViewing(null); navigate('/changes/all/versions', { replace: true }); } }} size="xl" title={uiText("features.registry.RegistryPage.revision_v0_5db9ad", { v0: (viewing.revision) })}>
           <Collapsible title={uiText('alpha7.versions.advanced')}><p className="mb-2 text-sm text-muted">{uiText('alpha10.checksumHelp')}</p><p className="mono break-all text-xs">{viewing.checksum}</p></Collapsible>
           <ConfigurationContent config={viewing.config} />
           <Collapsible title={uiText('alpha10.technical')}><pre className="max-h-[60vh] overflow-auto rounded-[var(--radius-md)] bg-sunken p-3 text-xs">{canonicalJson(viewing.config)}</pre></Collapsible>
@@ -249,7 +249,7 @@ function RevisionsTab() {
 }
 
 export default function RegistryPage() {
-  const versions = useLocation().pathname === '/changes/versions';
+  const versions = useLocation().pathname.endsWith('/versions');
   return (
     <>
       {versions ? <RevisionsTab /> : <DraftsTab />}

@@ -37,7 +37,8 @@ const config = sampleConfig({
 });
 const holidayNodes = ['contract:synthetic.holiday', 'contract:synthetic.wake', 'result:synthetic.holiday.value', 'source:source.synthetic_calendar'].sort();
 beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
-function app(hash = '#/contracts/relations/graph', value: JsonObject = config) {
+// #323: the diagram moved one level down, below the list of what belongs together.
+function app(hash = '#/contracts/relations/all', value: JsonObject = config) {
   const fake = installFakeApi({ revisions: [{ revision: 1, config: structuredClone(value), checksum: 'synthetic', created_at: '2032-04-05T12:00:00Z' }] });
   location.hash = hash;
   const view = render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench live={idleLive()} onSetup={() => {}} /></QueryClientProvider>);

@@ -41,13 +41,13 @@ it('creates and takes over a temperature contract through the single draft actio
   expect(interval).toHaveAccessibleDescription('15 Minuten');
   await click(within(wizard).getByRole('button', { name: 'In Entwurf speichern' }));
   await click(await screen.findByRole('link', { name: 'Änderungen ansehen' }));
-  await click(await screen.findByRole('button', { name: 'Änderungen prüfen' }));
-  await click(await screen.findByRole('button', { name: 'Übernehmen' }));
-  const confirm = await screen.findByRole('dialog', { name: 'Konfiguration übernehmen' });
-  await click(await within(confirm).findByRole('checkbox', { name: /Auswirkungen geprüft/ }));
+  // #323: the new draft page checks and asks in one step; the button in the question is the confirmation.
+  await click(await screen.findByRole('button', { name: 'Entwurf prüfen' }));
+  const confirm = await screen.findByRole('dialog', { name: 'Entwurf übernehmen?' });
+  await waitFor(() => expect(within(confirm).getByRole('button', { name: 'Jetzt übernehmen' })).toBeEnabled());
   await click(within(confirm).getByRole('button', { name: 'Jetzt übernehmen' }));
-  await within(confirm).findByText("Konfiguration 1 ist übernommen.");
-  expect(clicks).toBe(9); expect(api.revisions).toHaveLength(1);
+  await within(confirm).findByText('Dein Entwurf gilt jetzt.');
+  expect(clicks).toBe(7); expect(api.revisions).toHaveLength(1);
   const result = api.revisions[0]!.config;
   expect(result.dependencies).toHaveLength(1); expect(result.sources).toHaveLength(1); expect(result.bindings).toHaveLength(1); expect(result.contracts).toHaveLength(1);
   expect(result.bindings).toEqual([expect.objectContaining({ transform: { kind: 'type_cast', target: 'number' } })]);
@@ -55,7 +55,7 @@ it('creates and takes over a temperature contract through the single draft actio
 }, 15_000);
 
 it('filters the guided selection by area and domain and explains contact freshness', async () => {
-  const user = userEvent.setup(); fake(); app('#/sources/devices');
+  const user = userEvent.setup(); fake(); app('#/sources/technical'); // #323: the same editor, moved
   await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
   const wizard = await screen.findByRole('dialog'); await within(wizard).findByRole('radio', { name: 'Fensterkontakt' });
   await user.selectOptions(within(wizard).getByLabelText('Bereich'), 'flur');
@@ -113,7 +113,7 @@ it('never silently discards malformed imported entries or changes an existing so
 });
 
 it('keeps selection across source subpages and keeps the editor mounted while clearing and renaming its identifier', async () => {
-  const user = userEvent.setup(); const api = fake(); app('#/sources/devices');
+  const user = userEvent.setup(); const api = fake(); app('#/sources/technical'); // #323: the same editor, moved
   await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
   await user.click(await screen.findByRole('button', { name: 'Ohne Gerät anlegen' }));
   await screen.findByLabelText('Name');

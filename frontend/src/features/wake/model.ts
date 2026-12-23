@@ -1,3 +1,4 @@
+import { contractTitle } from '@/features/contracts/presentation';
 import { flowContract, flowOf, wakePlanOf, wakeSettings } from '@/features/contracts/detail/sleep';
 import type { Detail } from '@/features/contracts/detail/useDetail';
 import { typeKey, type TypeEntry } from '@/features/authoring/catalog';
@@ -84,7 +85,7 @@ export const targetOf = (ref: string, config: Registry) => { const target = reso
 export function signalsOf(wake: Wake, config: Registry): Signal[] {
   return SIGNALS.filter(key => key !== 'nintendo' || wake.inputs.includes(key) && asArray(wake.contract.inputs).filter(isObject).some(input => input.name === key)).map(key => {
     const ref = str(asArray(wake.contract.inputs).filter(isObject).find(input => input.name === key)?.ref); const id = targetOf(ref, config);
-    const name = str(asArray(config.contracts).filter(isObject).find(row => row.contract_id === id)?.display_name) || str(asArray(config.sources).filter(isObject).find(row => row.source_id === ref)?.display_name) || id || ref;
+    const name = contractTitle(asArray(config.contracts).filter(isObject).find(row => row.contract_id === id)) || str(asArray(config.sources).filter(isObject).find(row => row.source_id === ref)?.display_name) || id || ref;
     return { key, flag: `${key}_enabled`, ref, name, on: wake.settings[`${key}_enabled`] === true };
   });
 }

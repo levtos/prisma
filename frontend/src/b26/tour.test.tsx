@@ -1,3 +1,4 @@
+// #323: the full draft and version pages moved to /changes/…/all; the new pages have their own tests.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -10,7 +11,7 @@ import { idleLive } from '../../test/harness';
 
 beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
 function mount() {
-  window.location.hash = '#/changes/drafts';
+  window.location.hash = '#/changes/all/drafts';
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><Workbench onSetup={() => {}} live={idleLive()} /></QueryClientProvider>);
 }
 function fixture() {

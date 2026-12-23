@@ -184,6 +184,7 @@ export async function openHousehold(page: Page, scenario: Scenario = {}) {
         : name === 'diagnostics/problems' ? { problems: [] }
         : name.startsWith('diagnostics/contracts/') ? { registry_revision: 12, input_epoch_id: 'example-epoch', inputs: inputsOf(id, config, contracts) }
         : name === 'sources/calendar-status' ? CALENDARS
+        : name === 'sources/current' ? currentSources()
         : name === 'evidence/reference/report-kitchen' ? { source_id: 'sensor.window.kitchen' }
         : name.startsWith('evidence/') ? []
         : name === 'day-phase/plan' ? (body?.kind === 'year' ? yearPlan(Number(body.year), body.parameters as Record<string, number>) : dayPlan(String(body?.date ?? berlin(Date.parse(now)).slice(0, 10)), body?.parameters as Record<string, number>))
@@ -205,6 +206,13 @@ export async function openHousehold(page: Page, scenario: Scenario = {}) {
     });
   });
   return { config, contracts };
+}
+
+/** The newest report of every source that has one; the calendar answers through its own status. */
+function currentSources() {
+  const at = (minute: string) => `2027-12-21T08:${minute}:00+01:00`;
+  return Object.entries({ 'sensor.window.kitchen': 'open', 'sensor.window.bedroom': 'closed', 'sensor.window.bath': 'closed', 'sensor.door.flat': 'closed', 'sensor.bath.temperature': 21.3, 'phone.mika': 'home' })
+    .map(([source_id, value]) => ({ source_id, value, forecast_points: 0, availability: 'available', problem: null, received_at: at('22'), measured_at: at('22'), valid_until: at('37') }));
 }
 
 function inputsOf(id: string, config: ReturnType<typeof household>, live: Record<string, Json>) {

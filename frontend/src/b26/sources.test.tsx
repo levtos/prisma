@@ -18,7 +18,8 @@ it('explains own freshness rules and unconfirmed types without assigning anythin
     { source_id: 'known', sensor_kind: 'contact', sensor_kind_origin: 'confirmed', freshness_selection: { kind: 'own', rule: { mode: 'event_stateful' } } },
     { source_id: 'unknown', freshness: { mode: 'event_stateful' } },
   ], freshness_templates: [] });
-  const { api, show } = mount('#/sources/freshness', config);
+  // #323: the full list of rules moved to /sources/freshness/all.
+  const { api, show } = mount('#/sources/freshness/all', config);
   api.routes.push({ match: /^registry\/freshness/, respond: () => reply(200, { templates: {} }) }); show();
   expect(await screen.findByText('Keine gemeinsame Vorlage. 1 Quelle dieses Typs nutzt eine eigene Regel.')).toBeVisible();
   expect(screen.getByText(/Bei 1 Quelle ist der Sensortyp noch nicht bestätigt/)).toBeVisible();
@@ -26,19 +27,21 @@ it('explains own freshness rules and unconfirmed types without assigning anythin
 });
 it('shows batched managed counts and a direct catalog link, never configuration zeroes', async () => {
   const catalog = { catalog_id: 'synthetic', version: 1, kind: 'managed', classification_schema: { values: ['normal'] } };
-  const { api, show } = mount('#/sources/catalogs', sampleConfig({ catalogs: [catalog] }));
+  // #323: the full catalog collection moved to /sources/catalogs/all.
+  const { api, show } = mount('#/sources/catalogs/all', sampleConfig({ catalogs: [catalog] }));
   api.routes.push({ match: /^catalogs$/, respond: () => reply(200, [{ ...catalog, active_entry_count: 3 }]) }); show();
   expect(await screen.findByText(/v1 · 3 Einträge/)).toBeVisible();
   expect(api.calls.filter(call => call.path === 'catalogs')).toHaveLength(1);
   expect(api.calls.some(call => call.path.startsWith('catalogs/entries'))).toBe(false);
 });
 it('explains the source chain on the sources page', async () => {
-  const { show } = mount('#/sources/devices', sampleConfig()); show();
+  // #323: the explanation belongs to the full view, the overview asks a question instead.
+  const { show } = mount('#/sources/technical', sampleConfig()); show();
   expect(await screen.findByText(/Engines lesen nur Verträge/)).toBeVisible();
 });
 
 it('uses the singular for a value list containing one entry', async () => {
-  const { show } = mount('#/sources/catalogs', sampleConfig({ catalogs: [{ catalog_id: 'synthetic', version: 1, kind: 'map', entries: { on: true } }] }));
+  const { show } = mount('#/sources/catalogs/all', sampleConfig({ catalogs: [{ catalog_id: 'synthetic', version: 1, kind: 'map', entries: { on: true } }] }));
   show();
   expect(await screen.findByText('v1 · 1 Eintrag')).toBeVisible();
   expect(screen.queryByText('v1 · 1 Einträge')).toBeNull();

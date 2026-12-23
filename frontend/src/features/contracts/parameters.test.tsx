@@ -79,7 +79,7 @@ it('links to the output calculation when the contract has no settings', async ()
 });
 
 it('shows the template parameters as a labelled table with technical details collapsed', async () => {
-  app('/templates/details/test.settings/1');
+  app('/templates/details/test.settings/1/all'); // #323: the parameter table is on the full view
   const table = within(await screen.findByRole('table', { name: 'Parameter der Vorlage' }));
   for (const column of ['Name', 'Erklärung', 'Typ', 'Einheit', 'Standard', 'Bereich', 'Gruppe', 'Darstellung']) {
     expect(table.getByRole('columnheader', { name: column })).toBeVisible();

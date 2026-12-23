@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Envelope } from '@/lib/types';
-import { askContract, questionOf } from './ask';
+import { askContract, questionOf, questionOfType } from './ask';
 import { placeInName, placePhrase } from './words';
 
 const now = Date.parse('2027-12-21T08:23:00+01:00');
@@ -11,7 +11,19 @@ const ask = (row: ReturnType<typeof contract>, fields?: Record<string, unknown>,
 describe('questions and answers', () => {
   it('asks only where the kind of contract fixes the meaning', () => {
     expect(questionOf(contract('presence.household_occupied', 'A'), { config: null })).toBe('Ist jemand zu Hause?');
-    expect(ask(contract('media.tv_usage', 'Fernseher'))).toMatchObject({ question: null, title: 'Fernseher' });
+    expect(ask(contract('custom.fact', 'Eigene Angabe'))).toMatchObject({ question: null, title: 'Eigene Angabe' });
+  });
+  it('asks every shipped template in everyday words', () => {
+    expect(ask(contract('media.tv_usage', 'Fernseher'), { value: 'streaming' })).toMatchObject({ title: 'Wofür wird der Fernseher genutzt?', answer: 'Für Filme und Serien' });
+    expect(ask(contract('device.power', 'Trockner'), { value: true })).toMatchObject({ title: 'Trockner: Ist es an?', answer: 'Ja' });
+    expect(ask(contract('media.privacy_facts', 'media.privacy_facts'), { private_time: false, active: true })).toMatchObject({ name: 'Privatsphäre', title: 'Soll es gerade privat sein?', answer: 'Ja' });
+  });
+  it('covers every template Prisma ships', () => {
+    const shipped = Object.values(import.meta.glob<string>('../../../../examples/*.json', { query: '?raw', import: 'default', eager: true }))
+      .flatMap(text => [...text.matchAll(/"type_id":\s*"([a-z_]+\.[a-z_]+)"/g)].map(match => match[1]!));
+    const silent = [...new Set(shipped)].filter(id => id !== 'sleep.flow' && !id.startsWith('test.') && !questionOfType(id));
+    expect(shipped.length).toBeGreaterThan(80);
+    expect(silent).toEqual([]);
   });
   it('uses an article only for words it knows', () => {
     expect(ask(contract('opening.single_contact', 'Wohnungstür'), { value: 'closed' })).toMatchObject({ title: 'Ist die Wohnungstür zu?', answer: 'Ja' });

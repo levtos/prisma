@@ -3,6 +3,7 @@
 import re
 import secrets
 from collections import OrderedDict
+from math import ceil
 from pathlib import Path
 
 from .clock import Clock
@@ -85,3 +86,9 @@ class RateLimiter:
         while len(self.entries) > 1024:
             self.entries.popitem(last=False)
         return count < self.limit
+
+    def retry_after(self, key: str) -> int:
+        """Whole seconds until this key's window ends; asking does not extend it."""
+        now = self.clock.monotonic()
+        start, _ = self.entries.get(key, (now, 0))
+        return max(1, ceil(start + self.seconds - now))

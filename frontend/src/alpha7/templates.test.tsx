@@ -11,7 +11,8 @@ import example from '../../test/fixtures/example-registry.json';
 import type { JsonObject } from '@/lib/json';
 
 beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
-function app(hash = '#/templates/own') {
+// #323: the list with all functions moved from /templates/own to /templates/all.
+function app(hash = '#/templates/all') {
   window.location.hash = hash;
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={idleLive()} /></QueryClientProvider>);
 }
@@ -33,6 +34,14 @@ it('opens without a red identity error, adds the prefix automatically and create
   })]);
 }, 15_000);
 
+it('offers creating a template on the plain page and opens the dialog without writing', async () => {
+  const user = userEvent.setup(); const api = installFakeApi(); app('#/templates/own');
+  await user.click(await screen.findByRole('link', { name: /^Vorlage anlegen/ }, { timeout: 5000 }));
+  expect(await screen.findByRole('dialog', { name: 'Neue Vorlage' }, { timeout: 5000 })).toBeVisible();
+  await waitFor(() => expect(window.location.hash).toBe('#/templates/all'));
+  expect(api.calls.some(call => call.method !== 'GET')).toBe(false);
+});
+
 it('uses the singular Feld for built-in templates with one field', async () => {
   installFakeApi(); app('#/templates/built-in');
   await screen.findByRole('heading', { name: 'Eingebaute Vorlagen', level: 1 });
@@ -43,7 +52,7 @@ it('uses the singular Feld for built-in templates with one field', async () => {
 it('lets Live viewers inspect every template tab while metadata and semantic controls remain read-only', async () => {
   const user = userEvent.setup();
   const api = installFakeApi({ revisions: [{ revision: 1, config: example as unknown as JsonObject, checksum: 'sum', created_at: '2026-10-16T12:00:00Z' }] });
-  app('#/templates/details/test.flow/1');
+  app('#/templates/details/test.flow/1/all'); // #323: the editor view sits below the plain template page
   const name = await screen.findByLabelText("Anzeigename", {}, { timeout: 5000 });
   expect(name).toBeDisabled();
   for (const tab of [/Eingänge/, /Ausgaben/, /Benannte Regeln/, /Ablauf/, /JSON/]) {

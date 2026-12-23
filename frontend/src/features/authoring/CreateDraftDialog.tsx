@@ -2,7 +2,7 @@ import { t as uiText } from '@/i18n';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { FileInput, Input, Textarea } from '@/components/ui/form';
+import { FileInput, Input, Select, Textarea } from '@/components/ui/form';
 import { Notice } from '@/components/ui/layout';
 import { Field } from '@/components/ui/form';
 import { describeError } from '@/lib/api';
@@ -25,11 +25,14 @@ export function CreateDraftDialog({
   onOpenChange,
   copyOf,
   onCreated,
+  compact = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   copyOf?: { config: Registry; name: string };
   onCreated?: (draft: Draft) => void;
+  /** The short form: a name and one choice of what it starts from. */
+  compact?: boolean;
 }) {
   const { create } = useDraftMutations();
   const active = useActiveExport();
@@ -88,8 +91,8 @@ export function CreateDraftDialog({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title={uiText(templatesOnly ? 'b38.drafts.newTemplateDraft' : "features.authoring.CreateDraftDialog.neuer_draft_610fb2")}
-      description={uiText("features.authoring.CreateDraftDialog.ein_draft_ist_niemals_live_erst_die_ausdrucklich_e2171f")}
+      title={uiText(compact ? 'features.authoring.CreateDraftDialog.draft_anlegen_0355d8' : templatesOnly ? 'b38.drafts.newTemplateDraft' : "features.authoring.CreateDraftDialog.neuer_draft_610fb2")}
+      description={compact ? undefined : uiText("features.authoring.CreateDraftDialog.ein_draft_ist_niemals_live_erst_die_ausdrucklich_e2171f")}
       footer={
         <>
           <Button onClick={() => onOpenChange(false)}>{uiText("features.authoring.CreateDraftDialog.abbrechen_f7ff11")}</Button>
@@ -101,7 +104,9 @@ export function CreateDraftDialog({
       <div className="flex flex-col gap-4">
         {atLimit && <Notice tone="warn">{uiText("features.authoring.CreateDraftDialog.es_sind_bereits_100_entwurfe_vorhanden_entfernen_f89be6")}</Notice>}
         <Field label={uiText("features.authoring.CreateDraftDialog.name_optional_e09b37")}>{(p) => <Input {...p} value={name} maxLength={256} onChange={(e) => setName(e.target.value)} placeholder={uiText("features.authoring.CreateDraftDialog.z_b_licht_umbau_ed3d21")} />}</Field>
-        <fieldset className="flex flex-col gap-2">
+        {compact ? <Field label={uiText('ux.changes.basis.label')}>{(p) => <Select {...p} value={origin} onChange={event => setOrigin(event.target.value as Origin)}>
+          {origins.map(option => <option key={option.value} value={option.value} disabled={option.disabled}>{option.value === 'active' ? uiText('ux.changes.basis.active') : option.label}</option>)}
+        </Select>}</Field> : <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-xs font-medium text-muted">{uiText("features.authoring.CreateDraftDialog.ausgangspunkt_4c2d40")}</legend>
           {origins.map((option) => (
             <label key={option.value} className={`flex cursor-pointer items-start gap-2.5 rounded-[var(--radius-md)] border p-3 text-sm ${origin === option.value ? 'border-faint bg-raised' : 'border-line'} ${option.disabled ? 'opacity-50' : ''}`}>
@@ -112,7 +117,7 @@ export function CreateDraftDialog({
               </span>
             </label>
           ))}
-        </fieldset>
+        </fieldset>}
         {origin === 'import' && (
           <div className="flex flex-col gap-2">
             <Field label={uiText("features.authoring.CreateDraftDialog.registry_datei_json_be6006")}>
