@@ -497,6 +497,7 @@ def plan_for(
     cases: list[str],
     form: Data,
 ) -> Data:
+    affected = set(effects["affected"])
     return {
         "plan_id": str(uuid4()),
         "actor": actor,
@@ -511,6 +512,11 @@ def plan_for(
         "comparison": comparison,
         "cases": cases,
         "form": form,
+        "names": {
+            c.contract_id: c.display_name
+            for c in (runtime.config.contracts if runtime.config else [])
+            if c.contract_id in affected
+        },
         "expires_at": wire(runtime.clock.now_utc() + timedelta(minutes=15)),
     }
 
