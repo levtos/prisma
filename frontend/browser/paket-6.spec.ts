@@ -3,9 +3,11 @@ import { openHousehold } from './household';
 import { viewChecks } from './viewChecks';
 import { decideViews } from './views/decide';
 import { toolViews } from './views/tools';
+import { accessViews } from './views/access';
+import { restartViews } from './views/restart';
 
 /** The approved pictures of package 6: widths, narrow frame, low window, light theme and keyboard. */
-viewChecks([...decideViews, ...toolViews]);
+viewChecks([...decideViews, ...toolViews, ...accessViews, ...restartViews]);
 
 /**
  * Behaviour of package 6 (#309) that a picture cannot show. Persons belong to the

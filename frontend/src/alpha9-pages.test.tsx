@@ -30,7 +30,8 @@ const routes = [
   // #323: the technical views moved to /settings/…/all; the pages in everyday words are checked below.
   ['/settings/system/all', 'alpha9.system.description'],
   ['/settings/installation/all', 'alpha9.pages.installation'], ['/settings/connections/all', 'alpha9.pages.connections'],
-  ['/settings/keys', 'alpha9.pages.keys'], ['/settings/log/all', 'alpha9.pages.log'], ['/settings/diagnostics/all', 'alpha9.pages.diagnostics'],
+  // #309: the role keys moved to /settings/keys/all; /settings/keys is the page of the two AI accesses.
+  ['/settings/keys/all', 'alpha9.pages.keys'], ['/settings/log/all', 'alpha9.pages.log'], ['/settings/diagnostics/all', 'alpha9.pages.diagnostics'],
   ['/settings/operations/all', 'b26.operations.description'], ['/settings/diagnostics/system-state', 'b26.system.description'],
 ];
 function app(path: string) {

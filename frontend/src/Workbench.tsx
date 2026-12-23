@@ -102,7 +102,7 @@ export function workbenchRoutes(onSetup: () => void): RouteObject[] {
     { path: 'changes/drafts/:draftId/all', element: lazyPage(() => import('@/features/registry/DraftPage')) },
     { path: 'changes/drafts/:draftId/conflict', element: lazyPage(() => import('@/features/changes/ConflictPage')) },
         // The technical details behind the three pages above, and the two expert lists.
-        ...['system/all', 'installation/all', 'connections/all', 'keys', 'log/all'].map(section => ({ path: `settings/${section}`, element: lazyPage(() => import('@/features/admin/AdminPage')) })),
+        ...['system/all', 'installation/all', 'connections/all', 'keys/all', 'log/all'].map(section => ({ path: `settings/${section}`, element: lazyPage(() => import('@/features/admin/AdminPage')) })),
         { path: 'settings/log', element: lazyPage(() => import('@/features/expert/LogPage')) },
         { path: 'settings/diagnostics', element: lazyPage(() => import('@/features/expert/DiagnosePage')) },
         { path: 'settings/diagnostics/all', element: lazyPage(() => import('@/features/diagnostics/DiagnosticsPage')) },
@@ -110,6 +110,7 @@ export function workbenchRoutes(onSetup: () => void): RouteObject[] {
         { path: 'settings/diagnostics/restart', element: lazyPage(() => import('@/features/expert/RestartPage')) },
         { path: 'settings/notifications', element: lazyPage(() => import('@/features/admin/NotificationsPage')) },
         { path: 'settings/retention', element: lazyPage(() => import('@/features/admin/RetentionPage')) },
+        { path: 'settings/keys/:access?', element: lazyPage(() => import('@/features/extensions/AccessPage')) },
         { path: 'settings/extensions', element: lazyPage(() => import('@/features/extensions/ToolsPage')) },
         { path: 'settings/extensions/:kind/:fileKey/:part?', element: lazyPage(() => import('@/features/extensions/ToolFilePage')) },
         { path: 'settings/operations', element: lazyPage(() => import('@/features/expert/OperatingPage')) },

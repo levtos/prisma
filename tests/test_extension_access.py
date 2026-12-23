@@ -113,6 +113,52 @@ async def test_same_refusal_through_cli_and_mcp(
         assert (await refusal("list", {}))[0] == "unauthorized"
 
 
+async def test_app_cli_and_mcp_see_the_same_effects_and_meet_the_same_limit(
+    runtime, config, aiohttp_client, tmp_path, monkeypatch
+):
+    resolve = socket.getaddrinfo
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda host, *a, **k: resolve("127.0.0.1" if host == "localhost" else host, *a, **k),
+    )
+    await activate(runtime, config)
+    client = await aiohttp_client(API(runtime, Tokens(tmp_path), "synthetic").application())
+    cli_key, _ = await grant(runtime, "cli")
+    mcp_key, _ = await grant(runtime, "mcp")
+
+    def mcp(action, body):
+        call = {
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": "extension_" + action, "arguments": body},
+        }
+        return json.loads(rpc(call, mcp_key)["result"]["content"][0]["text"])
+
+    async def both(action, body):
+        return (
+            await asyncio.to_thread(request, action, body, cli_key),
+            await asyncio.to_thread(mcp, action, body),
+        )
+
+    app = await execute(runtime, "preview", {"source": SOURCE}, HUMAN)
+    with patch.dict(os.environ, PRISMA_URL="http://localhost:" + str(client.server.port)):
+        by_cli, by_mcp = await both("preview", {"source": SOURCE})
+        for plan in (by_cli, by_mcp):
+            assert (plan["verdict"], plan["effects"]) == (app["verdict"], app["effects"])
+        await execute(runtime, "policy", {"limit": 1}, HUMAN)
+        assert (await asyncio.to_thread(request, "activate", commit(by_cli), cli_key))["ai"]
+        # The one place of this hour is taken: the other way meets the same full hour.
+        again = await asyncio.to_thread(mcp, "preview", {"target": "day_cycle_24@1"})
+        held = await asyncio.to_thread(mcp, "activate", commit(again))
+        assert held["retry_at"] and "ai" not in held
+        cli_view, mcp_view = await both("list", {})
+    listed = await execute(runtime, "list", {}, HUMAN)
+    assert listed["budget"] == cli_view["budget"] == mcp_view["budget"]
+    assert listed["budget"]["used"] == 1
+    assert [card["origin"] for card in listed["pending"]] == ["mcp"]
+
+
 async def test_activity_names_old_and_new_values_from_the_two_stored_versions(runtime, config):
     await install(runtime, config, "contract_blueprint")
 

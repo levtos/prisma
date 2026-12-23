@@ -93,7 +93,7 @@ function Decision({ card, overview }: { card: Waiting; overview: Overview }) {
         <Rows>
           {kind !== 'failed' && <Row title={t('ux.decide.effects')} to={`/changes/waiting/${card.pending_id}/effects`} />}
           {!blocked && <Row title={t('ux.decide.try')} onClick={() => void tryOut()} />}
-          <Row title={t('ux.decide.restrict')} to="/settings/keys" />
+          <Row title={t('ux.decide.restrict')} to={`/settings/keys/${card.origin}`} />
         </Rows>
       </Stack>
     </Grid>

@@ -130,7 +130,7 @@ export default function AiPage() {
         <Stack>
           <Rows>
             {found.contracts.filter(contract => contract.after !== null).map(contract => <Row key={contract.id} title={titled(contract)} to={`/contracts/view/${encodeURIComponent(contract.id)}`} />)}
-            <Row title={t('ux.ai.brake')} to="/settings/keys" />
+            <Row title={t('ux.ai.brake')} to={`/settings/keys/${found.by}`} />
           </Rows>
         </Stack>
       </Grid>
