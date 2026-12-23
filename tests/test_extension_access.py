@@ -10,7 +10,7 @@ from uuid import uuid4
 
 import pytest
 
-from core_contracts import library
+from core_contracts import blueprint_changes, library
 from core_contracts.api import API
 from core_contracts.blueprint_changes import HUMAN, execute
 from core_contracts.extension_actions import ACTIONS, CLIENT_ACTIONS, MODES, allowed, mcp_tools
@@ -176,6 +176,26 @@ async def test_only_prepare_stops_an_open_order(runtime, config):
         await execute(runtime, "activate", commit(plan), actor)
     assert runtime.state.active_revision == 1
     assert (await execute(runtime, "stage", {"source": SOURCE}, actor))["pending_id"]
+
+
+@pytest.mark.parametrize("action", ["check", "test", "activate"])
+async def test_a_key_locked_during_a_running_check_gets_nothing(runtime, config, action):
+    await activate(runtime, config)
+    _, actor = await grant(runtime)
+    real = blueprint_changes.preview
+
+    async def locked_meanwhile(*args):
+        result = await real(*args)
+        await execute(runtime, "access", {"name": "cli", "mode": "off"}, HUMAN)
+        return result
+
+    body = {"source": SOURCE, **({"dry_run": True} if action == "activate" else {})}
+    with (
+        patch.object(blueprint_changes, "preview", locked_meanwhile),
+        pytest.raises(ValueError, match="access_denied"),
+    ):
+        await execute(runtime, action, body, actor)
+    assert runtime.state.active_revision == 1
 
 
 async def test_limit_is_shared_and_survives_rotation(runtime, config):

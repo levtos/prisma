@@ -1306,6 +1306,8 @@ async def execute(runtime: Runtime, action: str, body: Data, actor: str) -> Data
                 )
             )
         if body.get("dry_run") is True or action not in ("preview", "stage"):
+            # A check can run for a while: an access locked or a key ended meanwhile gets nothing.
+            authorize(runtime.state, actor, action, runtime.clock.now_utc(), dry_run)
             return public(plan)
         return dict(await runtime.submit("extension_write", (action, actor, body, plan, None)))
     new_config = None
