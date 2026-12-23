@@ -186,7 +186,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     await expectSameAsActive(reimported.config);
 
     // 5. Semantic change through the UI: new immutable version of test.truth, migrate fixture.left.
-    await f.go('#/definitions/test.truth/1');
+    await f.go('#/templates/details/test.truth/1/all'); // #323: the rule editor sits below the plain template page
     await screen.findByText(/Übernommene Vorlagenversion/);
     await user.click(screen.getByRole('button', { name: /Neue Version/ }));
     const versioning = await screen.findByRole('dialog', { name: /Neue Version von test.truth/ });
