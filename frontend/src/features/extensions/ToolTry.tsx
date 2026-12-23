@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Actions, BackLink, Card, Grid, Hero, PageHead, Row, Rows, Stack, TextLink } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
+import { Collapsible } from '@/components/ui/controls';
 import { Select } from '@/components/ui/form';
 import { Notice } from '@/components/ui/layout';
 import type { FieldErrors } from '@/components/field/model';
@@ -10,7 +11,7 @@ import { t } from '@/i18n';
 import { whenText } from '@/lib/when';
 import { FieldGroup, focusFirstProblem } from './FieldGroups';
 import { answerText, refusalText, type Form, type Plan, type Result } from './server';
-import { findProblems, readFormula, scope, spoken, trial as trialGroups, type Data, type Port } from './structure';
+import { findProblems, readFormula, scope, spoken, trial as trialGroups, usedNames, type Data, type Port } from './structure';
 import type { ToolFile } from './useToolFile';
 
 interface Outcome { plan: Plan; result: Result }
@@ -83,10 +84,14 @@ export function ToolWhy({ file }: { file: ToolFile }) {
   const names = scope(document);
   const compute = document.compute as { steps?: Record<string, Data> } | undefined;
   const tool = (ref: string) => file.context.tools.find(row => row.value === ref)?.label ?? spoken(ref.split('@')[0]!);
-  const steps = Object.entries(compute?.steps ?? {}).map(([name, step]) => ({
-    name, title: names.get(name) ?? spoken(name),
-    sub: typeof step.use === 'string' ? t('ux.tools.why.tool', { name: tool(step.use) }) : readFormula(String(step.expr ?? ''), names),
-  }));
+  const steps = Object.entries(compute?.steps ?? {}).map(([name, step]) => {
+    const title = names.get(name) ?? spoken(name);
+    if (typeof step.use === 'string') return { name, title, sub: t('ux.tools.why.tool', { name: tool(step.use) }) };
+    const formula = String(step.expr ?? '');
+    const used = usedNames(formula, names);
+    return { name, title, sub: used.length ? t('ux.tools.why.from', { names: used.join(', ') }) : t('ux.tools.why.fixed'), formula: readFormula(formula, names) };
+  });
+  const formulas = steps.filter(step => step.formula);
   const refs = [...new Set(Object.values(compute?.steps ?? {}).map(step => step.use).filter((use): use is string => typeof use === 'string'))];
   const users = file.kind === 'file' ? (file.overview.data?.contracts ?? []).filter(row => file.isTool ? row.tools?.includes(file.key.replace(/^tool:/, '')) : row.target === file.key) : [];
   const [asked, setAsked] = useState<string>();
@@ -102,6 +107,9 @@ export function ToolWhy({ file }: { file: ToolFile }) {
         {users.length > 0 && <Rows>{users.map(row => <Row key={row.id} title={t('ux.tools.why.contract', { name: row.name })} onClick={() => setAsked(row.id)}
           sub={asked === row.id && explained.data ? explained.data.trace.result ? answerText(explained.data.form, explained.data.trace.result) : explained.data.form.text.unavailable
             : asked === row.id && explained.isError ? refusalText(explained.error) : t('ux.tools.why.ask')} />)}</Rows>}
+        {formulas.length > 0 && <Collapsible title={t('ux.tools.why.experts')}>
+          {formulas.map(step => <p key={step.name} className="[overflow-wrap:anywhere]"><span className="block font-medium">{step.title}</span><code>{step.formula}</code></p>)}
+        </Collapsible>}
       </Stack>
       <Stack>
         <Rows>

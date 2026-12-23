@@ -118,6 +118,15 @@ describe('tool pages', () => {
     expect(router.state.location.pathname).toBe('/settings/extensions');
   });
 
+  it('explains a step in words and keeps the formula for experts', async () => {
+    server();
+    open(`${FILE}/why`);
+    const experts = await screen.findByRole('button', { name: 'F\u00fcr Fachleute' });
+    expect(screen.getAllByText(/^Rechnet mit: /).length).toBeGreaterThan(0);
+    expect(experts).toHaveAttribute('aria-expanded', 'false');
+    expect(document.querySelector('code')).toBeNull();
+  });
+
   it('saves your change as a draft only after asking', async () => {
     const user = userEvent.setup();
     // No shipped blueprint of this test has a setting, so one is added: the editor shows its start value.

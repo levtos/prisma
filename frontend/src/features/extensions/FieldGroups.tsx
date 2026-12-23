@@ -20,7 +20,7 @@ function AddRow({ add, fields }: { add: Add; fields: Fields }) {
       <option value="">{t('field.choice.empty')}</option>
       {add.choices.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
     </Select>}
-    <Button disabled={(add.named || !!add.choices) && !key.trim()} onClick={push}>{add.label}</Button>
+    <Button disabled={(add.named || !!add.choices) && !key.trim()} aria-label={add.label} onClick={push}>{t('extensions.row.addShort')}</Button>
   </div>;
 }
 

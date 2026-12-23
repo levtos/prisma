@@ -61,6 +61,19 @@ const QUOTED = /("[^"]*"|'[^']*')/;
 export function readFormula(text: string, names: Map<string, string>): string {
   return text.split(QUOTED).map((part, index) => index % 2 ? part : part.replace(/[a-z][a-z0-9_]*/gi, word => names.has(word) ? `[${names.get(word)}]` : word)).join('');
 }
+/** The names a formula works with, as a person reads them. */
+export function usedNames(text: string, names: Map<string, string>): string[] {
+  const words = text.split(QUOTED).filter((_, index) => !(index % 2)).join(' ').match(/[a-z][a-z0-9_]*/gi) ?? [];
+  return [...new Set(words.flatMap(word => names.get(word) ?? []))];
+}
+/** An answer sentence names its values in brackets, like a formula; the file keeps its own names. */
+export function readSentence(text: string, names: Map<string, string>): string {
+  return text.replace(/\{([a-z][a-z0-9_]*)\}/gi, (whole, name: string) => names.has(name) ? `[${names.get(name)}]` : whole);
+}
+export function writeSentence(text: string, names: Map<string, string>): string {
+  const back = new Map([...names].map(([name, label]) => [label.toLocaleLowerCase('de'), name]));
+  return text.replace(/\[([^\]]*)\]/g, (whole, label: string) => { const name = back.get(label.trim().toLocaleLowerCase('de')); return name ? `{${name}}` : whole; });
+}
 export function writeFormula(text: string, names: Map<string, string>): string {
   const back = new Map([...names].map(([name, label]) => [label.toLocaleLowerCase('de'), name]));
   return text.split(QUOTED).map((part, index) => index % 2 ? part : part.replace(/\[([^\]]*)\]/g, (whole, label: string) => back.get(label.trim().toLocaleLowerCase('de')) ?? whole)).join('');
@@ -176,6 +189,7 @@ function walk(key: string, raw: Schema, value: unknown, path: Path, required: bo
   if (schema.enum) { into.leaves.push(leaf(path, value, { ...text(), kind: 'choice', choices: choices(schema.enum), required: !optional })); return; }
   if (schema.anyOf) { into.leaves.push(scalarLeaf(path, value, text(), !optional)); return; }
   if (schema.type === 'string') {
+    if (path[0] === 'text') { into.leaves.push(leaf(path, value, { ...text(), kind: 'text', required: !optional }, readSentence(show(value), env.names), word => writeSentence(word, env.names))); return; }
     if (schema.pattern) into.leaves.push(leaf(path, value, { ...text(), kind: 'text', required: !optional }, value ? spoken(String(value)) : '', word => tokenFor(word, [String(value ?? ''), ...env.tokens].filter(Boolean))));
     else into.leaves.push(leaf(path, value, { ...text(), kind: 'text', required: !optional }));
     return;

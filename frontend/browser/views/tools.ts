@@ -69,7 +69,7 @@ export const toolViews: View[] = [
   view('maske', `${FILE}/try`, /Nächster Wechsel/, { act: click('Tagesphase ausprobieren'), light: true }),
   view('felder', `${FILE}/more`, 'Jede Frage bekommt ein passendes Feld.'),
   view('werkgrund', `${FILE}/why`, 'So funktioniert deine Probe.'),
-  view('folgen', `${FILE}/effects`, '0 Verträge betroffen'),
+  view('folgen', `${FILE}/effects`, '0 Verträge betroffen', { light: true }),
   view('umstellen', `${FILE}/switch`, 'Tagesphase · bisher Fassung 2', { scenario: server(USED) }),
   view('ketten', `${FILE}/chain`, 'Diese Verträge hängen mit daran.', { scenario: server(CHAIN) }),
 ];

@@ -10,6 +10,7 @@ const context: Context = {
   blueprints: files.filter(([name]) => !name.startsWith('tool:')).map(([name, file]) => ({ value: name, label: (file.document.text as { name: string }).name })),
   heads: Object.fromEntries(files.filter(([name]) => name.startsWith('tool:')).map(([name, file]) => [name.slice(5), file.document as unknown as ToolHead])),
 };
+const RAW_SENTENCE = /\{[a-z][a-z0-9_]*\}/;
 const every = (groups: Group[]): Group[] => groups.flatMap(group => [group, ...every(group.groups)]);
 /** A text key that reached the screen means a field without words. */
 const RAW = /extensions\.|field\.|ux\./;
@@ -26,6 +27,11 @@ describe.each(files)('%s', (_, file) => {
     ];
     expect(texts.filter(text => RAW.test(text))).toEqual([]);
     expect(leavesOf(groups).filter(leaf => !leaf.model.label.trim() || !leaf.model.help.trim()).map(leaf => leaf.model.name)).toEqual([]);
+  });
+
+  it('shows the sentences without the names of the file', () => {
+    const raw = leavesOf(groups).filter(leaf => leaf.path[0] === 'text' && RAW_SENTENCE.test(String(leaf.value)));
+    expect(raw.map(leaf => `${leaf.model.name}: ${String(leaf.value)}`)).toEqual([]);
   });
 
   it('accepts what the shipped file already says', () => {
