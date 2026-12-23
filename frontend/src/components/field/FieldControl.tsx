@@ -44,13 +44,20 @@ export function FieldControl({ model, value, errors = [], onChange, inputRef, di
       ? <div className="flex min-h-11 items-center">
         <input {...common} ref={inputRef as Ref<HTMLInputElement>} type="checkbox" checked={value === true} onChange={event => onChange(event.target.checked)} className="size-5 accent-[var(--primary)]" />
       </div>
+      : model.kind === 'yesno'
+        // An explicit choice: nothing is assumed until you decide.
+        ? <Select {...common} ref={inputRef as Ref<HTMLSelectElement>} value={String(value ?? '')} onChange={event => onChange(event.target.value)} className="min-h-11">
+          <option value="">{model.required ? t('field.choice.empty') : t('field.choice.none')}</option>
+          <option value="true">{t('field.yes')}</option>
+          <option value="false">{t('field.no')}</option>
+        </Select>
       : model.kind === 'choice'
         ? <Select {...common} ref={inputRef as Ref<HTMLSelectElement>} value={String(value ?? '')} onChange={event => onChange(event.target.value)} className="min-h-11">
           <option value="">{t('field.choice.empty')}</option>
           {model.choices?.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
         </Select>
         : <div className="flex min-w-0 items-center gap-2">
-          <Input {...common} ref={inputRef as Ref<HTMLInputElement>} type="text" inputMode={model.kind === 'text' ? undefined : model.kind === 'integer' ? 'numeric' : 'decimal'} value={String(value ?? '')} onChange={event => onChange(event.target.value)} className={cn('min-h-11 min-w-0 flex-1', invalid && 'border-bad')} />
+          <Input {...common} ref={inputRef as Ref<HTMLInputElement>} type={model.kind === 'instant' ? 'datetime-local' : 'text'} step={model.kind === 'instant' ? 'any' : undefined} inputMode={model.kind === 'text' || model.kind === 'instant' ? undefined : model.kind === 'integer' ? 'numeric' : 'decimal'} value={String(value ?? '')} onChange={event => onChange(event.target.value)} className={cn('min-h-11 min-w-0 flex-1', invalid && 'border-bad')} />
           {model.unit && <span id={unitId} className="shrink-0 text-sm text-muted">{model.unit}</span>}
         </div>}
     {invalid && <div id={errorId} className="flex flex-col gap-0.5">{errors.map(error => <p key={error.code} role="alert" className="text-sm text-bad">{error.message}</p>)}</div>}

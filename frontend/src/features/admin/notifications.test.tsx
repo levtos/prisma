@@ -21,8 +21,8 @@ describe('notification settings', () => {
     expect(screen.getByLabelText('Frühestens wieder nach Minuten')).toHaveValue(5);
     expect(screen.getByRole('checkbox', { name: 'Bescheid sagen' })).not.toBeChecked();
     await user.selectOptions(screen.getByLabelText('Grund'), 'signal');
-    const delay = screen.getByLabelText('Zuerst warten · Minuten');
-    await user.clear(delay); await user.type(delay, '2');
+    const delay = screen.getByLabelText('Zuerst warten · Sekunden');
+    await user.clear(delay); await user.type(delay, '120'); // #309: the first wait is entered in seconds
     expect(mocks.ensureDraft).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Prüfen' }));
     const editor = screen.getByRole('dialog', { name: 'Meldungen prüfen' });

@@ -49,7 +49,7 @@ describe('P8 address-free authoring and stable repair identities', () => {
     const changes: (number | undefined)[] = [];
     const user = userEvent.setup();
     render(<CalendarCoverageField onChange={value => changes.push(value)} />);
-    await user.selectOptions(screen.getByLabelText('Abdeckung des Feiertagskalenders prüfen'), 'on');
+    await user.selectOptions(screen.getByLabelText('Prüfen, ob die Feiertage eingetragen sind'), 'on');
     expect(changes).toEqual([12]);
     expect(validCalendarSettings({ ...calendarDefaults, coverageMonths: 0 })).toBe(false);
     expect(validCalendarSettings({ ...calendarDefaults, coverageMonths: 12 })).toBe(true);
@@ -72,7 +72,7 @@ describe('P8 address-free authoring and stable repair identities', () => {
     render(<Editor />);
     const label = 'Maximal erlaubte Lücke in Monaten';
     expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Abdeckung des Feiertagskalenders prüfen'), 'on');
+    await user.selectOptions(screen.getByLabelText('Prüfen, ob die Feiertage eingetragen sind'), 'on');
     const input = screen.getByLabelText(label);
     const save = screen.getByRole('button', { name: 'Speichern' });
     expect(input).toHaveValue(null);

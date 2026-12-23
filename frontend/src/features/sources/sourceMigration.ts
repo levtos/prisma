@@ -11,7 +11,9 @@ export function historicalSource(rows: RevisionRow[], id: string): JsonObject | 
   return [...rows].sort((a, b) => b.revision - a.revision).flatMap(row => objects(row.config.sources)).find(source => source.source_id === id);
 }
 export function migrationSourceId(config: Registry, rows: RevisionRow[], id: string): string {
-  return uniqueName(`${id.slice(0, 110)}_neu`, [...objects(config.sources), ...rows.flatMap(row => objects(row.config.sources))].map(source => str(source.source_id)));
+  // A new source id starts with "source.", whatever the old one looks like: the suggestion must be usable as it is.
+  const stem = id.startsWith('source.') ? id : `source.${id}`;
+  return uniqueName(`${stem.slice(0, 110)}_neu`, [...objects(config.sources), ...rows.flatMap(row => objects(row.config.sources))].map(source => str(source.source_id)));
 }
 export function sourceSchema(source: JsonObject): FieldSchema {
   return (isObject(source.value_schema) ? source.value_schema : { type: source.source_type === 'numeric' ? 'number' : source.source_type === 'boolean' ? 'bool' : 'text', required: true, physical_state: false }) as FieldSchema;

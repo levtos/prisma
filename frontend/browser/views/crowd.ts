@@ -1,4 +1,4 @@
-import { contract, envelope, household, make, type Scenario } from '../household';
+import { contract, currentSources, envelope, household, make, type Scenario } from '../household';
 import type { View } from './view';
 
 /**
@@ -25,8 +25,23 @@ const KINDS: Kind[] = [
 const id = (kind: Kind, room: number) => `crowd.${kind.key}.${room}`;
 const each = <T,>(build: (kind: Kind, room: number, place: string) => T) => ROOMS.flatMap((place, room) => KINDS.map(kind => build(kind, room, place)));
 
+/** Seven reporting things per room and a few without one: the source list of a large household. */
+const THINGS: [string, string, string, unknown][] = [['window', 'Fensterkontakt', 'contact', 'closed'], ['door', 'Türkontakt', 'contact', 'closed'], ['warmth', 'Fühler', 'temperature', 21.3], ['floor', 'Bodenfühler', 'temperature', 19.8], ['motion', 'Bewegungsmelder', 'motion', false], ['power', 'Stromzähler', 'counter', 12], ['water', 'Wasserzähler', 'counter', 3]];
+const PLACELESS: [string, string, string, unknown][] = [['weather', 'Wetterfühler draußen', 'temperature', 4.5], ['roof', 'Fühler auf dem Dach', 'temperature', 3.9], ['meter', 'Hauptstromzähler', 'counter', 410], ['gas', 'Gaszähler', 'counter', 77]];
+interface Reporter { id: string; name: string; kind: string; value: unknown; area: string | null }
+const REPORTERS: Reporter[] = [
+  ...ROOMS.flatMap((place, room) => THINGS.map(([key, thing, kind, value]): Reporter => ({ id: `crowd.source.${key}.${room}`, name: named(thing, place), kind, value, area: place }))),
+  ...PLACELESS.map(([key, name, kind, value]): Reporter => ({ id: `crowd.source.${key}`, name, kind, value, area: null })),
+];
+export const SOURCE_COUNT = REPORTERS.length;
+const entityOf = (source: string) => `sensor.${source.replaceAll('.', '_')}`;
+
 function config(registry: ReturnType<typeof household>) {
   registry.contracts.push(...each((kind, room, place) => contract(id(kind, room), named(kind.name, place), kind.type, kind.version)));
+  for (const item of REPORTERS) {
+    registry.sources.push({ source_id: item.id, display_name: item.name, sensor_kind: item.kind, sensor_kind_origin: 'user', value_schema: { type: typeof item.value === 'number' ? 'number' : typeof item.value === 'boolean' ? 'boolean' : 'enum', required: true }, freshness_selection: { kind: 'own', rule: { mode: 'periodic_ttl', interval_s: 900 } } });
+    registry.bindings.push({ binding_id: `${item.id}.binding`, source_id: item.id, display_name: item.name, adapter: { kind: 'ha_state', ha_entity_id: entityOf(item.id) } });
+  }
 }
 
 /** One room in five has a climate sensor that stopped answering, so some rows need a look. */
@@ -42,6 +57,8 @@ function live(contracts: Record<string, Json>) {
 
 /** Rooms and groups come from the editorial record, as they do in the app. */
 function api(name: string) {
+  if (name === 'ha/entities') return { items: REPORTERS.map(item => ({ entity_id: entityOf(item.id), display_name: item.name, area_id: item.area, area_name: item.area, current_value: 'unknown' })), areas: [], next_cursor: null };
+  if (name === 'sources/current') return [...currentSources(), ...REPORTERS.map(item => ({ source_id: item.id, value: item.value, forecast_points: 0, availability: 'available', problem: null, received_at: '2027-12-21T08:22:00+01:00', measured_at: '2027-12-21T08:22:00+01:00', valid_until: '2027-12-21T08:37:00+01:00' }))];
   if (name !== 'editorial') return undefined;
   const rows = each((kind, room, place) => ({ object: { kind: 'contract', id: id(kind, room) }, editorial_version: 1, category: kind.category, room: { mode: 'ha', area_id: `room-${room}`, name: place, icon: 'mdi:home', missing: false } }));
   return { items: rows, draft_items: [] };
@@ -56,5 +73,6 @@ export const crowdViews: View[] = [
   { key: 'gross-vertraege', path: '/contracts/list/all', sees: 'Fernseher im Wohnzimmer', scenario: crowd, light: true },
   { key: 'gross-suche', path: '/contracts/list/all?q=Keller', sees: /Treffer/, scenario: crowd },
   { key: 'gross-filter', path: '/contracts/list/all?category=climate', sees: /Treffer/, scenario: crowd },
-  { key: 'gross-raeume', path: '/contracts/list/all?group=room', sees: 'Werkstatt', scenario: crowd },
+  { key: 'gross-raeume', path: '/contracts/list/all', sees: 'Werkstatt', scenario: crowd },
+  { key: 'gross-quellen', path: '/sources/devices', sees: 'Werkstatt', scenario: crowd, light: true },
 ];

@@ -9,6 +9,7 @@ import { useEditorGuard } from '@/features/authoring/EditorGuard';
 import { useAuthoringSource } from '@/features/authoring/useAuthoringSource';
 import { asObject, emptyRegistry } from '@/features/authoring/model';
 import { t } from '@/i18n';
+import { spanWords } from '@/lib/duration';
 import { deepEqual, type JsonObject } from '@/lib/json';
 
 export function noticeSettings(config: JsonObject | null) {
@@ -19,9 +20,8 @@ export function noticeSettings(config: JsonObject | null) {
 type Settings = ReturnType<typeof noticeSettings>;
 type Axis = 'signal' | 'configuration';
 
-/** The server keeps seconds; people think in minutes. Taking a notice away is a matter of seconds. */
-const minutes = (seconds: unknown) => Math.round(Number(seconds) / 60 * 100) / 100;
-const TIMES = [['debounce_s', 'wait', 60], ['min_update_s', 'again', 60], ['clear_after_s', 'clear', 1]] as const;
+/** The server keeps seconds. The first wait and taking a notice away are a matter of seconds, repeating one of minutes. */
+const TIMES = [['debounce_s', 'wait', 1], ['min_update_s', 'again', 60], ['clear_after_s', 'clear', 1]] as const;
 const valid = (settings: Settings) => (['signal', 'configuration'] as const).every(axis => TIMES.every(([key]) => { const value = Number(settings[axis][key]); return Number.isInteger(value) && value >= 0 && value <= 86400; }))
   && Number.isInteger(settings.max_items) && Number(settings.max_items) >= 1 && Number(settings.max_items) <= 10;
 
@@ -29,14 +29,16 @@ const valid = (settings: Settings) => (['signal', 'configuration'] as const).eve
 function Example({ settings, axis }: { settings: Settings; axis: Axis }) {
   const policy = settings[axis];
   // An emptied field is not a number yet: show no time instead of failing.
-  const clock = (after: number) => Number.isFinite(after) ? new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', ...(after % 60 && { second: '2-digit' }), timeZone: 'UTC' }).format(Date.UTC(2000, 0, 1, 8) + after * 1000) : '–';
+  // A clock time on the full minute; anything shorter is said as a span after eight o'clock.
+  const moment = (after: number) => !Number.isFinite(after) ? '–' : after % 60 ? t('ux.notices.later', { span: spanWords(after) })
+    : t('ux.notices.at', { time: new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).format(Date.UTC(2000, 0, 1, 8) + after * 1000) });
   const first = Number(policy.debounce_s);
   return <Section title={t('ux.notices.example')}>
     <Rows>
-      <Row title={t('ux.notices.at', { time: clock(0) })} sub={t(`ux.notices.example.${axis}`)} />
+      <Row title={moment(0)} sub={t(`ux.notices.example.${axis}`)} />
       {policy.enabled ? <>
-        <Row title={t('ux.notices.at', { time: clock(first) })} sub={t('ux.notices.example.first')} />
-        <Row title={t('ux.notices.at', { time: clock(first + Number(policy.min_update_s)) })} sub={t('ux.notices.example.later')} />
+        <Row title={moment(first)} sub={t('ux.notices.example.first')} />
+        <Row title={moment(first + Number(policy.min_update_s))} sub={t('ux.notices.example.later')} />
       </> : <Row title={t('ux.notices.example.off')} />}
     </Rows>
     <p className="ux-small">{t('ux.notices.example.note')}</p>
@@ -80,7 +82,7 @@ export default function NotificationsPage() {
     {guard.confirmation}
     {base && <DraftEditor base={base} input={settings} dirty={!deepEqual(settings, noticeSettings(base))} title={t('ux.notices.check')} onClose={() => setBase(null)} onSaved={() => { setEdited(null); setSaved(true); }} plan={() => ({ config: { ...base, config_schema_version: Math.max(2, Number(base.config_schema_version ?? 1)), notifications: settings } })}>
       <Rows>
-        {(['signal', 'configuration'] as const).map(item => <Row key={item} title={t(`ux.notices.reason.${item}`)} sub={settings[item].enabled ? t('ux.notices.summary', { wait: minutes(settings[item].debounce_s), again: minutes(settings[item].min_update_s), clear: Number(settings[item].clear_after_s) }) : t('ux.notices.example.off')} />)}
+        {(['signal', 'configuration'] as const).map(item => <Row key={item} title={t(`ux.notices.reason.${item}`)} sub={settings[item].enabled ? t('ux.notices.summary', { wait: spanWords(Number(settings[item].debounce_s)), again: spanWords(Number(settings[item].min_update_s)), clear: spanWords(Number(settings[item].clear_after_s)) }) : t('ux.notices.example.off')} />)}
       </Rows>
     </DraftEditor>}
   </>;

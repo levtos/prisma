@@ -1,16 +1,36 @@
 """All blueprint and tool clients share this planner and the serial authoring lane."""
 
 import asyncio
+import json
 import secrets
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 from . import library, slots
 from .authoring import finish_activation
 from .blueprint_replay import replay
 from .blueprint_runtime import carried, definition
+from .extension_actions import (
+    ACTIONS,
+    HOUR,
+    KEYS,
+    MODES,
+    OVERLAP_MINUTES,
+    allowed,
+    live_fingerprints,
+    refusal,
+)
+from .extension_documents import (
+    described,
+    head_of,
+    is_shipped_change,
+    next_version,
+    outline,
+    render,
+)
 from .extension_tools import (
+    calculate,
     check_profiles,
     compiled,
     definition_program,
@@ -37,52 +57,69 @@ from .model import canonical, checksum
 from .persistence import State
 from .reconfiguration import context_effects
 from .registry import RegistryConfig, storage_document
-from .rules.blueprint import Data, Program, checked, compile_blueprint, instant, wire
+from .rules.blueprint import Data, Program, checked, compile_blueprint, instant, python_inputs, wire
 from .rules.document import parse_blueprint
+from .rules.python_tool import build_call
 from .rules.readers import Report, judge
 from .rules.toolbox import Tool, category, is_tool, load_tool, tool_key
 from .runtime import Runtime
 from .validation import validate_document
 
 HUMAN = "ingress"
-ACTIONS = {
-    "create",
-    "edit",
-    "import",
-    "export",
-    "list",
-    "show",
-    "uses",
-    "explain",
-    "view",
-    "suggest",
-    "check",
-    "test",
-    "simulate",
-    "replay",
-    "preview",
-    "stage",
-    "activate",
-    "rollback",
-    "receipt",
-    "accept",
-    "reject",
-    "withdraw",
-    "policy",
-    "access",
-    "readers",
-}
 ITEMS = 1024
+CARDS = 256
 
 
-def key_role(state: State, actor: str) -> str:
+def owner_of(actor: str) -> str:
+    """Drafts, cards and receipts belong to the access, plans to exactly one key."""
+    return actor.partition(":")[0]
+
+
+def key_role(state: State, actor: str, now: datetime) -> str:
     if actor == HUMAN:
         return "human"
     name, _, stamp = actor.partition(":")
     entry = state.peek("extension_policy", name)
-    require(entry and checksum(entry.get("fingerprint")) == stamp, "access_denied")
-    require(entry and entry["mode"] in ("prepare", "switch"), "access_denied")
-    return str(entry["mode"]) if entry else "denied"
+    known = {checksum(fingerprint) for fingerprint in live_fingerprints(entry, now)}
+    require(entry and stamp in known, "access_denied")
+    return str(entry["mode"]) if entry else "off"
+
+
+def authorize(state: State, actor: str, action: str, now: datetime, dry_run: bool) -> str:
+    mode = key_role(state, actor, now)
+    # A pure trial of a switch is a preview and needs no more than that.
+    needed = "preview" if dry_run and action in ("activate", "rollback") else action
+    require(actor == HUMAN or allowed(mode, needed), "access_denied")
+    return mode
+
+
+def locked(state: State, actor: str) -> bool:
+    """A revoked access voids its open releases. A rotated key does not."""
+    entry = state.peek("extension_policy", owner_of(actor)) or {}
+    return actor != HUMAN and entry.get("mode", "off") == "off"
+
+
+def budget(state: State, now: datetime) -> Data:
+    """One sliding hour for all keys and transports, left edge open."""
+    used = sorted(
+        instant(row["at"])
+        for row in dict.values(state.tables["extension_receipt"])
+        if row["ai"] and instant(row["at"]) > now - HOUR
+    )
+    limit = (state.peek("extension_policy", "protected") or {}).get("limit", 20)
+    full = len(used) >= limit
+    return {
+        "limit": limit,
+        "used": len(used),
+        "next_at": wire(used[-limit] + HOUR) if full else None,
+    }
+
+
+def target_marked(state: State, target: str) -> bool:
+    """Your mark on a tool ("tool:id") or a blueprint ("blueprint:id") covers all versions."""
+    name = target.split("@")[0]
+    ids = (state.peek("extension_policy", "protected") or {}).get("ids", [])
+    return (name if name.startswith("tool:") else "blueprint:" + name) in ids
 
 
 def by_id(state: State, kind: str, key: str) -> Data:
@@ -175,7 +212,10 @@ def source_for(state: State, body: Data, actor: str, config: RegistryConfig | No
         source = body["source"]
     elif "draft_id" in body:
         draft = by_id(state, "draft", body["draft_id"])
-        require(draft["actor"] == actor and draft["edit_no"] == body["edit_no"], "draft_conflict")
+        require(
+            owner_of(draft["actor"]) == owner_of(actor) and draft["edit_no"] == body["edit_no"],
+            "draft_conflict",
+        )
         source = draft["source"]
     else:
         source = version_of(state, body["target"], config)["source"]
@@ -203,6 +243,21 @@ def offered(
     else:
         tools = {}
     return dict(tools)
+
+
+def edited(state: State, body: Data, actor: str, config: RegistryConfig | None) -> Data:
+    """Changed fields become a file again, under the next free version of their id."""
+    document = body["document"]
+    require(isinstance(document, dict), "invalid_definition")
+    rest = {k: v for k, v in body.items() if k != "document"}
+    base = source_for(state, rest, actor, config)
+    tools = {**head_of(base).get("lock", {}), **offered(state, rest, actor, config)}
+    text = base
+    if document != outline(base)["document"]:
+        number = next_version(state, config, document, is_tool(base))
+        text = render({**document, "version": number}, base)
+    rest = {k: v for k, v in rest.items() if k not in ("target", "source", "tools")}
+    return {**rest, "source": text, **({"tools": tools} if tools else {})}
 
 
 def candidate(
@@ -261,11 +316,19 @@ def candidate(
 
 
 def proposed_from(config: RegistryConfig, plan: Data, runtime: Runtime) -> RegistryConfig:
+    if plan.get("remove"):
+        return without(config, plan["remove"], runtime)
     if plan.get("kind") == "tool":
         groups = [(compile_blueprint(e["blueprint"]), [e]) for e in plan["bindings"]]
     else:
         groups = [(compiled(plan["source"], plan.get("tools", {})), plan["bindings"])]
     return candidate(config, groups, runtime)
+
+
+def without(config: RegistryConfig, ids: list[str], runtime: Runtime) -> RegistryConfig:
+    document = storage_document(config)
+    document["contracts"] = [c for c in document["contracts"] if c["contract_id"] not in ids]
+    return validate_document(document, runtime.types)
 
 
 def reader_reports(state: State, contracts: set[str]) -> dict[str, list[Data]]:
@@ -344,7 +407,7 @@ async def compare(
     comparison: Data = {}
     missing: list[Data] = []
     setup: list[Data] = []
-    protected = bool(effects["protected"])
+    protection: list[Data] = [{"code": "marked", "contract": k} for k in effects["protected"]]
     previous = {c.contract_id: c for c in config.contracts}
     promises = {name: promise(programs[name]) for name in ids}
     for c in proposed.contracts:
@@ -366,7 +429,7 @@ async def compare(
                 definition_program, config, prev.type_id, prev.type_version
             )
             if promise(prior) != promises[name]:
-                protected = True
+                protection.append({"code": "range_changed", "contract": name})
                 require(
                     not any(
                         name != other and other in effects["affected"] and other not in ids
@@ -404,10 +467,20 @@ async def compare(
         wrong, unknown = judge(reports, promises.get(owner, {}), effects["previous"].get(owner))
         require(owner not in promises or not wrong, "incompatible_reader")
         missing += [{"contract": owner, "code": "reader_missing", "plugin": p} for p in unknown]
-    effects.update(protected_change=protected, issues=missing)
+    effects.update(protected_change=bool(protection), protection=protection, issues=missing)
     if setup:
         effects["setup"] = setup
     return effects, comparison, promises
+
+
+def guard_target(state: State, effects: Data, target: str, source: str) -> None:
+    """Marks and shipped files protect the whole plan, whatever it selects."""
+    name = target.removeprefix("tool:").split("@")[0]
+    if target_marked(state, target):
+        effects["protection"].append({"code": "marked", "contract": None})
+    if is_shipped_change(source, name):
+        effects["protection"].append({"code": "shipped", "contract": None})
+    effects["protected_change"] = bool(effects["protection"])
 
 
 def plan_for(
@@ -424,6 +497,7 @@ def plan_for(
     cases: list[str],
     form: Data,
 ) -> Data:
+    affected = set(effects["affected"])
     return {
         "plan_id": str(uuid4()),
         "actor": actor,
@@ -438,6 +512,11 @@ def plan_for(
         "comparison": comparison,
         "cases": cases,
         "form": form,
+        "names": {
+            c.contract_id: c.display_name
+            for c in (runtime.config.contracts if runtime.config else [])
+            if c.contract_id in affected
+        },
         "expires_at": wire(runtime.clock.now_utc() + timedelta(minutes=15)),
     }
 
@@ -453,6 +532,14 @@ async def preview(runtime: Runtime, body: Data, actor: str) -> tuple[Data, Regis
     config = runtime.config
     if config is None:
         raise ValueError("registry_required")
+    if "receipt" in body:
+        back = await reversal(runtime, state, config, body["receipt"], actor)
+        if "remove" in back:
+            return await preview_removal(runtime, state, config, back, actor)
+        # Undoing is a new, fully checked switch. A selection of its own needs its own plan.
+        body = {**{k: v for k, v in body.items() if k in ("inputs", "settings", "now")}, **back}
+    if "document" in body:
+        body = edited(state, body, actor, config)
     source = source_for(state, body, actor, config)
     if is_tool(source):
         return await preview_tool(runtime, state, config, body, actor, source)
@@ -497,6 +584,7 @@ async def preview(runtime: Runtime, body: Data, actor: str) -> tuple[Data, Regis
         runtime, state, config, proposed, ids, {name: program for name in ids}
     )
     effects["ranges"] = promise(program)
+    guard_target(state, effects, key, source)
     if found := profiles(program):
         effects["profiles"] = found
     plan = plan_for(
@@ -515,6 +603,8 @@ async def preview(runtime: Runtime, body: Data, actor: str) -> tuple[Data, Regis
     )
     if tools:
         plan["tools"] = tools
+    if "undoes" in body:
+        plan["undoes"] = body["undoes"]
     if "inputs" in body:
         moment = instant(body["now"]) if "now" in body else now
         plan["simulation"] = await evaluated(
@@ -553,6 +643,7 @@ async def preview_tool(
     ids = selected(wanted)
     bindings: list[Data] = []
     programs: dict[str, Program] = {}
+    before: dict[str, str] = {}
     for item in wanted:
         key = item["contract_id"]
         require(key in found and key not in programs, "contract_conflict")
@@ -564,6 +655,7 @@ async def preview_tool(
             program = await asyncio.to_thread(compile_blueprint, text)
         await verify(program, now)
         programs[key] = program
+        before[key] = old
         bindings.append(
             {
                 "contract_id": key,
@@ -578,6 +670,7 @@ async def preview_tool(
     )
     effects, comparison, promises = await compare(runtime, state, config, proposed, ids, programs)
     effects["ranges"] = promises
+    guard_target(state, effects, "tool:" + ref, source)
     plan = plan_for(
         runtime,
         state,
@@ -592,98 +685,529 @@ async def preview_tool(
         cases,
         tool.header.model_dump(mode="json", include={"text", "inputs", "outputs", "settings"}),
     )
-    plan.update(kind="tool", category=category(tool))
-    if "inputs" in body and not hasattr(tool, "libraries"):
+    plan.update(kind="tool", category=category(tool), previous_tools=before)
+    if "undoes" in body:
+        plan["undoes"] = body["undoes"]
+    if "inputs" in body:
         moment = instant(body["now"]) if "now" in body else now
-        plan["simulation"] = tool.evaluate(
-            body["inputs"], body.get("settings", {}), body.get("state", {}), moment
+        settings = body.get("settings", {})
+        plan["simulation"] = (
+            tool.evaluate(body["inputs"], settings, body.get("state", {}), moment)
+            if isinstance(tool, Tool)
+            else await calculate(
+                tool,
+                build_call(
+                    tool,
+                    python_inputs(tool, body["inputs"], moment),
+                    settings,
+                    {},
+                    now=moment,
+                    run_id="simulate",
+                ),
+                moment,
+            )
         )
     return sealed(plan), proposed
+
+
+def settled(state: State, config: RegistryConfig, receipt: Data) -> bool:
+    """Only the latest switch of its contracts can be undone, on today's state."""
+    present = {c.contract_id for c in config.contracts}
+    for row in receipt["inverse"]:
+        binding = state.peek("extension_binding", row["contract_id"])
+        if row["contract_id"] in receipt.get("removed", []):
+            if row["contract_id"] in present:
+                return False
+        elif (
+            row["contract_id"] not in present
+            or not binding
+            or binding["generation"] != receipt["revision"]
+        ):
+            return False
+    return True
+
+
+async def reversal(
+    runtime: Runtime, state: State, config: RegistryConfig, request: str, actor: str
+) -> Data:
+    """The way back a receipt recorded, as the input of an ordinary preview."""
+    receipt = by_id(state, "receipt", request)
+    require(actor == HUMAN or owner_of(receipt["actor"]) == owner_of(actor), "access_denied")
+    rows = receipt["inverse"]
+    require(rows, "rollback_unavailable")
+    require(settled(state, config, receipt), "rollback_conflict")
+    base: Data = {"undoes": request, "receipt": request}
+    if all(row["before"] is None for row in rows):
+        return {**base, "remove": [row["contract_id"] for row in rows]}
+    require(all(row["before"] for row in rows), "rollback_unavailable")
+    del base["receipt"]
+    if receipt["target"].startswith("tool:"):
+        targets = {row.get("tool") for row in rows}
+        require(len(targets) == 1 and None not in targets, "rollback_unavailable")
+        chosen = [
+            {
+                "contract_id": row["contract_id"],
+                "inputs": row["before"]["inputs"],
+                "settings": row["before"].get("settings", {}),
+            }
+            for row in rows
+        ]
+        return {**base, "target": f"tool:{targets.pop()}", "bindings": chosen}
+    targets = {row["before"]["target"] for row in rows}
+    require(len(targets) == 1, "rollback_unavailable")
+    target = targets.pop()
+    version = version_of(state, target, config)
+    program = await asyncio.to_thread(compiled, version["source"], version.get("tools", {}))
+    current = {c.contract_id: c for c in config.contracts}
+    chosen = []
+    for row in rows:
+        entry = {
+            "contract_id": row["contract_id"],
+            "inputs": row["before"]["inputs"],
+            "settings": row["before"].get("settings", {}),
+        }
+        contract = current.get(row["contract_id"])
+        if contract is None:
+            entry["name"] = row.get("name") or program.spec.text.name
+        else:
+            prior = await asyncio.to_thread(
+                definition_program, config, contract.type_id, contract.type_version
+            )
+            held = (state.peek("extension_binding", contract.contract_id) or {}).get("migrated", {})
+            today = {**entry, "settings": contract.parameters}
+            now = runtime.clock.now_utc()
+            if moved_settings(prior, program, today, contract.parameters, held, now) is not today:
+                # A declared move carries today's settings back instead of old ones.
+                entry = today
+        chosen.append(entry)
+    return {**base, "target": target, "bindings": chosen}
+
+
+async def preview_removal(
+    runtime: Runtime, state: State, config: RegistryConfig, back: Data, actor: str
+) -> tuple[Data, RegistryConfig]:
+    """Undoing the first use takes the new contract away again. Always your decision."""
+    ids = back["remove"]
+    receipt = by_id(state, "receipt", back["receipt"])
+    version = version_of(state, receipt["target"], config)
+    proposed = await asyncio.to_thread(without, config, ids, runtime)
+    effects = impact(runtime, state, config, proposed, ids)
+    require(set(effects["affected"]) == set(ids), "rollback_in_use")
+    protection = [{"code": "marked", "contract": k} for k in effects["protected"]]
+    protection += [{"code": "removal", "contract": k} for k in sorted(ids)]
+    effects.update(protected_change=True, protection=protection, issues=[], ranges={})
+    comparison = {
+        key: {
+            "before": (state.peek("node_state", key) or {})
+            .get("rules", {})
+            .get("blueprint", {})
+            .get("result"),
+            "history": None,
+            "after": None,
+        }
+        for key in ids
+    }
+    program = await asyncio.to_thread(compiled, version["source"], version.get("tools", {}))
+    plan = plan_for(
+        runtime,
+        state,
+        actor,
+        receipt["target"],
+        version["digest"],
+        version["source"],
+        [],
+        [],
+        effects,
+        comparison,
+        program.tested,
+        program.spec.model_dump(
+            mode="json", by_alias=True, include={"text", "inputs", "outputs", "settings"}
+        ),
+    )
+    plan.update(remove=ids, receipt=back["receipt"], undoes=back["undoes"])
+    return sealed(plan), proposed
+
+
+def differences(old: Data, new: Data) -> list[Data]:
+    return [
+        {"key": key, "before": old.get(key), "after": new.get(key)}
+        for key in sorted(old.keys() | new.keys())
+        if old.get(key) != new.get(key)
+    ]
+
+
+def replanned(plan: Data) -> Data:
+    """The stored content and selection of a card as the input of a fresh preview."""
+    if plan.get("remove"):
+        return {"receipt": plan["receipt"]}
+    body = {"source": plan["source"], "tools": plan.get("tools", {})}
+    if "undoes" in plan:
+        body["undoes"] = plan["undoes"]
+    return body if plan["bindings"] is None else {**body, "bindings": plan["bindings"]}
+
+
+def failed_plan(state: State, body: Data, actor: str, config: RegistryConfig | None) -> Data:
+    """What a card can show about a file that did not pass."""
+    if "document" in body:
+        body = edited(state, body, actor, config)
+    source = source_for(state, body, actor, config)
+    try:
+        head = head_of(source)
+        text = {key: str(head["text"][key])[:512] for key in ("name", "help")}
+        target = f"{'tool:' if is_tool(source) else ''}{head['id']}@{int(head['version'])}"
+    except ValueError, KeyError, TypeError, StopIteration:
+        text, target = {"name": "", "help": ""}, ""
+    return {
+        "actor": actor,
+        "target": target,
+        "source": source,
+        "tools": offered(state, body, actor, config),
+        "bindings": body.get("bindings"),
+        "users": [],
+        "verdict": "failed",
+        "effects": {"affected": [], "selected": [], "issues": [], "protected_change": False},
+        "comparison": {},
+        "cases": [],
+        "form": {"text": text, "inputs": {}, "outputs": {}, "settings": {}},
+    }
 
 
 def public(plan: Data) -> Data:
     return {k: v for k, v in plan.items() if k not in {"actor", "source", "bindings", "tools"}}
 
 
+def card_row(state: State, key: str, card: Data) -> Data:
+    """A waiting card. It never expires; only its short-lived plan does."""
+    plan = card["plan"]
+    return {
+        "pending_id": key,
+        "display_revision": card["display_revision"],
+        "origin": owner_of(plan["actor"]),
+        "locked": locked(state, plan["actor"]),
+        **{k: card.get(k) for k in ("at", "reason", "retry_at", "failure", "changes")},
+        **public(plan),
+    }
+
+
+def overview(runtime: Runtime, actor: str) -> Data:
+    state, config, now = runtime.state, runtime.config, runtime.clock.now_utc()
+    marks = set((state.peek("extension_policy", "protected") or {}).get("ids", []))
+    locks: dict[tuple[str, int], list[str]] = {}
+    contracts = []
+    uses: dict[str, int] = {}
+    if config:
+        for item in config.definitions:
+            if item.blueprint and family(item.type_id):
+                # Prisma writes this text itself, always as canonical JSON.
+                locks[(item.type_id, item.type_version)] = sorted(
+                    json.loads(item.blueprint).get("lock", {})
+                )
+        for c in config.contracts:
+            if (name := family(c.type_id)) is None:
+                continue
+            target, tools = f"{name}@{c.type_version}", locks.get((c.type_id, c.type_version), [])
+            for ref in (target, *("tool:" + tool for tool in tools)):
+                uses[ref] = uses.get(ref, 0) + 1
+            contracts.append(
+                {
+                    "name": c.display_name,
+                    "id": c.contract_id,
+                    "version": c.type_version,
+                    "target": target,
+                    "tools": tools,
+                    "protected": c.contract_id in marks,
+                }
+            )
+
+    def row(target: str, source: str) -> Data:
+        name = target.removeprefix("tool:").split("@")[0]
+        mark = "tool:" + name if target.startswith("tool:") else "blueprint:" + name
+        return {
+            "target": target,
+            "uses": uses.get(target, 0),
+            "mark": mark,
+            "protected": mark in marks,
+            **described(source),
+        }
+
+    stored = dict.values(state.tables["extension_version"])
+    known = {
+        f"{'tool:' if v.get('kind') == 'tool' else ''}{v['id']}@{v['version']}": v for v in stored
+    }
+    known |= {k: v for k, v in configured(config).items() if k not in known}
+    return {
+        "revision": state.active_revision,
+        "versions": [
+            {
+                **{k: v[k] for k in ("id", "version", "name", "digest")},
+                "kind": v.get("kind", "blueprint"),
+                **({"category": v["category"]} if "category" in v else {}),
+                **row(target, v["source"]),
+            }
+            for target, v in known.items()
+        ],
+        "library": {
+            "tools": [
+                {
+                    "category": category(load_tool(source)),
+                    "name": load_tool(source).header.text.name,
+                    **row("tool:" + ref, source),
+                }
+                for ref, source in sorted(library.tools().items())
+            ],
+            "recipes": [
+                {"name": head["text"]["name"], **row(f"{head['id']}@{head['version']}", source)}
+                for source in library.recipes()
+                for head in (head_of(source),)
+            ],
+        },
+        "contracts": contracts,
+        "sources": [
+            {
+                "ref": s.source_id,
+                "name": s.display_name,
+                "type": s.value_schema.type if s.value_schema else None,
+                "unit": s.value_schema.unit if s.value_schema else None,
+            }
+            for s in config.sources
+        ]
+        if config
+        else [],
+        "drafts": [
+            {
+                "draft_id": k,
+                "edit_no": v["edit_no"],
+                "name": v.get("name", ""),
+                "version": v.get("version"),
+            }
+            for k, v in dict.items(state.tables["extension_draft"])
+            if owner_of(v["actor"]) == owner_of(actor)
+        ],
+        "pending": [
+            card_row(state, k, v)
+            for k, v in dict.items(state.tables["extension_pending"])
+            if actor == HUMAN or owner_of(actor) == owner_of(v["plan"]["actor"])
+        ],
+        "budget": budget(state, now),
+        **({"access": access_rows(state, now), "marks": sorted(marks)} if actor == HUMAN else {}),
+    }
+
+
+def access_rows(state: State, now: datetime) -> list[Data]:
+    """What you may see of an access: never a key and never its check value."""
+    rows = []
+    for name in KEYS:
+        entry = state.peek("extension_policy", name) or {}
+        until = (entry.get("previous") or {}).get("until")
+        rows.append(
+            {
+                "name": name,
+                "mode": entry.get("mode", "off"),
+                "issued": bool(entry.get("fingerprint")),
+                "issued_at": entry.get("issued_at"),
+                "overlap_until": until if len(live_fingerprints(entry, now)) > 1 else None,
+            }
+        )
+    return rows
+
+
+PAGE = 50
+
+
+def difference(state: State, config: RegistryConfig | None, before: Data, after: Data) -> Data:
+    """What a switch changed for one contract, read from the two stored versions.
+
+    `values` are settings with another value, `parts` everything else of the blueprint
+    that works differently. Names and help texts alone are no change of behaviour.
+    """
+    try:
+        rows = [version_of(state, row["target"], config) for row in (before, after)]
+        heads = [head_of(row["source"]) for row in rows]
+    except ValueError:
+        return {"missing": True}
+    # A tool version is part of the step that uses it, so the steps cover the tools too.
+    keys = ("inputs", "compute", "outputs", "state", "schedule", "requires", "attach")
+    parts = [key for key in keys if (heads[0].get(key) or None) != (heads[1].get(key) or None)]
+    ports = [head.get("settings") or {} for head in heads]
+    shapes = [
+        {
+            name: {
+                k: v
+                for k, v in port.items()
+                if v is not None and k not in ("default", "label", "help")
+            }
+            for name, port in side.items()
+        }
+        for side in ports
+    ]
+    if shapes[0] != shapes[1]:
+        parts.append("settings")
+    values = []
+    for name, port in ports[1].items():
+        if name not in ports[0]:
+            continue
+        was = before.get("settings", {}).get(name, ports[0][name].get("default"))
+        now = after.get("settings", {}).get(name, port.get("default"))
+        if was != now:
+            unit = port.get("unit")
+            values.append({"label": port["label"], "unit": unit, "before": was, "after": now})
+    return {"values": values, "parts": parts}
+
+
+def switched(state: State, receipt: Data, contract_id: str) -> Data | None:
+    """What a contract ran right after this switch: the next switch kept it, or it still runs."""
+    later = sorted(
+        (
+            row
+            for row in dict.values(state.tables["extension_receipt"])
+            if row["revision"] > receipt["revision"]
+        ),
+        key=lambda row: row["revision"],
+    )
+    for row in later:
+        for entry in row["inverse"]:
+            if entry["contract_id"] == contract_id:
+                return cast("Data | None", entry["before"])
+    binding = state.peek("extension_binding", contract_id)
+    if binding and binding.get("generation") == receipt["revision"]:
+        return dict(binding)
+    return None
+
+
+def activity(runtime: Runtime, body: Data, actor: str) -> Data:
+    """Finished switches, newest first: who prepared, who released, what changed, why."""
+    state, config = runtime.state, runtime.config
+    offset = body.get("offset", 0)
+    require(type(offset) is int and offset >= 0, "invalid_definition")
+    mine = [
+        row
+        for row in dict.values(state.tables["extension_receipt"])
+        if actor == HUMAN
+        or owner_of(actor) in (owner_of(row["actor"]), owner_of(row["prepared_by"]))
+    ]
+    mine.sort(key=lambda row: row["revision"], reverse=True)
+    names = {c.contract_id: c.display_name for c in config.contracts} if config else {}
+    undone = {row["undoes"] for row in mine if row.get("undoes")}
+
+    def number(ref: str | None) -> int | None:
+        return int(ref.split("@")[1]) if ref else None
+
+    def compared(entry: Data, receipt: Data) -> Data | None:
+        if not entry["before"] or entry["contract_id"] in receipt.get("removed", []):
+            return None
+        after = switched(state, receipt, entry["contract_id"])
+        return difference(state, config, entry["before"], after) if after else {"missing": True}
+
+    items = []
+    for row in mine[offset : offset + PAGE]:
+        version = version_of(state, row["target"], config)
+        tool = row["target"].startswith("tool:")
+        removed = row.get("removed", [])
+        items.append(
+            {
+                "request_id": row["request_id"],
+                "at": row["at"],
+                "ai": row["ai"],
+                "by": owner_of(row["actor"]),
+                "prepared_by": owner_of(row["prepared_by"]),
+                "reason": row["reason"],
+                "revision": row["revision"],
+                "target": row["target"],
+                "name": version["name"],
+                "version": version["version"],
+                "contracts": [
+                    {
+                        "id": entry["contract_id"],
+                        "name": names.get(entry["contract_id"]) or entry.get("name"),
+                        "before": number(
+                            entry.get("tool") if tool else (entry["before"] or {}).get("target")
+                        ),
+                        "after": None if entry["contract_id"] in removed else number(row["target"]),
+                        # A tool switch changes no setting of the blueprint; its versions say it.
+                        "difference": None if tool else compared(entry, row),
+                    }
+                    for entry in row["inverse"]
+                ],
+                "undo": "done"
+                if row["request_id"] in undone
+                else "none"
+                if not row["inverse"]
+                else "possible"
+                if config and settled(state, config, row)
+                else "newer",
+            }
+        )
+    more = offset + PAGE
+    return {
+        "items": items,
+        "next_offset": more if more < len(mine) else None,
+        "budget": budget(state, runtime.clock.now_utc()),
+    }
+
+
+def explained(runtime: Runtime, key: str) -> Data:
+    state, config = runtime.state, runtime.config
+    if config is None:
+        raise ValueError("not_found")
+    binding = state.peek("extension_binding", key) or configured_target(config, key)
+    contract = next((c for c in config.contracts if c.contract_id == key), None)
+    if contract is None or family(contract.type_id) is None:
+        raise ValueError("not_found")
+    program = definition_program(config, contract.type_id, contract.type_version)
+    sources = {s.source_id: s.display_name for s in config.sources}
+    return {
+        "binding": binding,
+        "trace": (state.peek("node_state", key) or {}).get("rules", {}).get("blueprint", {}),
+        "answer": state.peek("contract_state_current", key),
+        "name": contract.display_name,
+        "form": program.spec.model_dump(
+            mode="json", by_alias=True, include={"text", "inputs", "outputs", "settings"}
+        ),
+        "sources": {i.name: sources.get(i.ref) for i in contract.inputs},
+        "settings": {
+            k: contract.parameters.get(k, port.default) for k, port in program.spec.settings.items()
+        },
+        "versions": [
+            {
+                "kind": "blueprint",
+                "target": f"{program.spec.id}@{program.spec.version}",
+                "name": program.spec.text.name,
+                "version": program.spec.version,
+            },
+            *(
+                {
+                    "kind": "tool",
+                    "target": "tool:" + ref,
+                    "name": tool.header.text.name,
+                    "version": tool.header.version,
+                }
+                for ref, tool in program.tools.items()
+            ),
+        ],
+    }
+
+
 def read(runtime: Runtime, action: str, body: Data, actor: str) -> Data:
     state = runtime.state
     key = body.get("target", "")
     if action == "list":
-        versions = [
-            {
-                **{k: row[k] for k in ("id", "version", "name", "digest")},
-                "kind": row.get("kind", "blueprint"),
-                **({"category": row["category"]} if "category" in row else {}),
-            }
-            for row in [
-                *state.tables["extension_version"].values(),
-                *(
-                    row
-                    for key, row in configured(runtime.config).items()
-                    if key not in state.tables["extension_version"]
-                ),
-            ]
-        ]
-        return {
-            "revision": state.active_revision,
-            "versions": versions,
-            "library": {
-                "tools": [
-                    {
-                        "target": "tool:" + ref,
-                        "category": category(load_tool(source)),
-                        "name": load_tool(source).header.text.name,
-                    }
-                    for ref, source in sorted(library.tools().items())
-                ],
-                "recipes": [
-                    {"target": f"{head['id']}@{head['version']}", "name": head["text"]["name"]}
-                    for head in map(parse_blueprint, library.recipes())
-                ],
-            },
-            "contracts": [
-                {"name": c.display_name, "id": c.contract_id, "version": c.type_version}
-                for c in runtime.config.contracts
-                if c.type_id.startswith("blueprint.")
-            ]
-            if runtime.config
-            else [],
-            "sources": [
-                {"ref": s.source_id, "name": s.display_name} for s in runtime.config.sources
-            ]
-            if runtime.config
-            else [],
-            "drafts": [
-                {"draft_id": k, "edit_no": v["edit_no"]}
-                for k, v in state.tables["extension_draft"].items()
-                if v["actor"] == actor
-            ],
-            "pending": [
-                {"pending_id": k, "display_revision": v["display_revision"], **public(v["plan"])}
-                for k, v in state.tables["extension_pending"].items()
-                if actor == HUMAN or actor == v["plan"]["actor"]
-            ],
-        }
+        if body.get("only") == "pending":
+            cards = dict.values(state.tables["extension_pending"])
+            mine = [c for c in cards if owner_of(actor) in (HUMAN, owner_of(c["plan"]["actor"]))]
+            return {"revision": state.active_revision, "waiting": len(mine)}
+        return overview(runtime, actor)
+    if action == "activity":
+        return activity(runtime, body, actor)
     if action == "receipt":
         receipt = by_id(state, "receipt", body["request_id"])
-        require(receipt["actor"] == actor or actor == HUMAN, "access_denied")
+        require(owner_of(receipt["actor"]) == owner_of(actor) or actor == HUMAN, "access_denied")
         return receipt
     if action == "explain":
-        binding = state.peek("extension_binding", key)
-        if binding is None:
-            if runtime.config is None:
-                raise ValueError("not_found")
-            binding = configured_target(runtime.config, key)
-        node = state.peek("node_state", key) or {}
-        return {
-            "binding": binding,
-            "trace": node.get("rules", {}).get("blueprint", {}),
-            "answer": state.peek("contract_state_current", key),
-        }
+        return explained(runtime, key)
     if action == "show" and body.get("draft_id"):
         draft = by_id(state, "draft", body["draft_id"])
-        require(draft["actor"] == actor, "access_denied")
-        return draft
+        require(owner_of(draft["actor"]) == owner_of(actor), "access_denied")
+        return {**draft, **(outline(draft["source"]) if body.get("outline") else {})}
     version = version_of(state, key, runtime.config)
     if action == "export":
         return {
@@ -695,7 +1219,7 @@ def read(runtime: Runtime, action: str, body: Data, actor: str) -> Data:
                 for _, source in sorted(version.get("tools", {}).items())
             ],
         }
-    return version
+    return {**version, **(outline(version["source"]) if body.get("outline") else {})}
 
 
 def show_view(runtime: Runtime, body: Data, actor: str) -> Data:
@@ -769,7 +1293,10 @@ def suggest(runtime: Runtime, body: Data) -> Data:
 
 async def execute(runtime: Runtime, action: str, body: Data, actor: str) -> Data:
     require(action in ACTIONS, "unknown_action")
-    key_role(runtime.state, actor)
+    dry_run = body.get("dry_run") is True
+    authorize(runtime.state, actor, action, runtime.clock.now_utc(), dry_run)
+    # Set by the service alone: which receipt a switch undoes.
+    body = {k: v for k, v in body.items() if k != "undoes"}
     if action == "uses":
         target = body.get("target")
         if not isinstance(target, str):
@@ -787,9 +1314,9 @@ async def execute(runtime: Runtime, action: str, body: Data, actor: str) -> Data
         config, ref = runtime.config, target[5:]
         users = tool_users(config, ref.split("@")[0]) if config else []
         return {"contracts": sorted(c.contract_id for c, _, locked in users if locked == ref)}
-    if action in ("list", "receipt", "show", "explain", "export"):
+    if action in ("list", "receipt", "show", "explain", "export", "activity"):
         return read(runtime, action, body, actor)
-    if action == "view":
+    if action in ("view", "query"):
         return show_view(runtime, body, actor)
     if action == "suggest":
         return suggest(runtime, body)
@@ -823,6 +1350,8 @@ async def execute(runtime: Runtime, action: str, body: Data, actor: str) -> Data
         body = {"source": entry["source"], **({"tools": tools} if tools else {})}
         await preview(runtime, {**body, "bindings": []}, actor)
         action = "create"
+    if action in ("create", "edit") and "document" in body:
+        body = await asyncio.to_thread(edited, runtime.state, body, actor, runtime.config)
     if body.get("dry_run") is True or action in (
         "check",
         "test",
@@ -831,36 +1360,54 @@ async def execute(runtime: Runtime, action: str, body: Data, actor: str) -> Data
         "preview",
         "stage",
     ):
-        plan, _ = await preview(runtime, body, actor)
+        try:
+            plan, _ = await preview(runtime, body, actor)
+        except (TypeError, KeyError, ValueError) as error:
+            issue = refusal(error)
+            if action != "stage" or dry_run or actor == HUMAN or issue["code"] in TRANSIENT:
+                raise
+            # Your list shows what a helper could not finish, and why.
+            stub = failed_plan(runtime.state, body, actor, runtime.config)
+            return dict(
+                await runtime.submit(
+                    "extension_write", ("stage_failed", actor, {**body, "issue": issue}, stub, None)
+                )
+            )
         if body.get("dry_run") is True or action not in ("preview", "stage"):
+            # A check can run for a while: an access locked or a key ended meanwhile gets nothing.
+            authorize(runtime.state, actor, action, runtime.clock.now_utc(), dry_run)
             return public(plan)
         return dict(await runtime.submit("extension_write", (action, actor, body, plan, None)))
     new_config = None
     plan = {}
+    if action == "recheck":
+        card = by_id(runtime.state, "pending", body["pending_id"])
+        plan, new_config = await fresh(runtime, card["plan"], body, actor)
+        if new_config is None:
+            return plan
     if action in ("activate", "rollback", "accept"):
         request = body["request_id"]
         require(isinstance(request, str) and 1 <= len(request) <= 128, "request_id_required")
         old = runtime.state.peek("extension_receipt", request)
         if old:
             require(
-                old["actor"] == actor and old["request_digest"] == checksum(body),
+                owner_of(old["actor"]) == owner_of(actor)
+                and old["request_digest"] == checksum(body),
                 "request_conflict",
             )
             return dict(old)
         if action == "accept":
-            require(actor == HUMAN, "access_denied")
             card = by_id(runtime.state, "pending", body["pending_id"])
-            old_plan = card["plan"]
-            key_role(runtime.state, old_plan["actor"])
-            plan, new_config = await preview(
-                runtime,
-                {
-                    "source": old_plan["source"],
-                    "bindings": old_plan["bindings"],
-                    "tools": old_plan.get("tools", {}),
-                },
-                actor,
-            )
+            require(card["display_revision"] == body["display_revision"], "pending_conflict")
+            require(not locked(runtime.state, card["plan"]["actor"]), "origin_locked")
+            require(not card.get("failure"), "pending_failed")
+            plan, new_config = await fresh(runtime, card["plan"], body, actor)
+            if new_config is None:
+                return plan
+        elif "plan_id" not in body:
+            # One command of a key plans and switches; you always see the preview first.
+            require(actor != HUMAN, "plan_conflict")
+            plan, new_config = await preview(runtime, body, actor)
         else:
             plan = by_id(runtime.state, "probe", body["plan_id"])
             require(
@@ -874,6 +1421,24 @@ async def execute(runtime: Runtime, action: str, body: Data, actor: str) -> Data
     return dict(await runtime.submit("extension_write", (action, actor, body, plan, new_config)))
 
 
+# Something moved on while checking. That is no finding about the content.
+TRANSIENT = {"revision_conflict", "draft_conflict", "access_denied"}
+
+
+async def fresh(
+    runtime: Runtime, stored: Data, body: Data, actor: str
+) -> tuple[Data, RegistryConfig | None]:
+    """Check a card again on today's state. A new error stays on the card and blocks it."""
+    try:
+        return await preview(runtime, replanned(stored), actor)
+    except (TypeError, KeyError, ValueError) as error:
+        issue = refusal(error)
+        if issue["code"] in TRANSIENT:
+            raise
+        failed: tuple[Any, ...] = ("card_failed", actor, {**body, "issue": issue}, {}, None)
+        return dict(await runtime.submit("extension_write", failed)), None
+
+
 async def write(
     runtime: Runtime,
     state: State,
@@ -883,7 +1448,9 @@ async def write(
     config: RegistryConfig | None,
 ) -> Data:
     action, actor, body, plan, new = payload
-    mode = key_role(state, actor)
+    mode = key_role(state, actor, now)
+    needed = "stage" if action == "stage_failed" else action
+    require(actor == HUMAN or allowed(mode, needed), "access_denied")
     tables = state.tables
     policy = tables["extension_policy"]
     cards = tables["extension_pending"]
@@ -892,38 +1459,23 @@ async def write(
         duplicate = state.peek("extension_receipt", body["request_id"])
         if duplicate:
             require(
-                duplicate["actor"] == actor and duplicate["request_digest"] == checksum(body),
+                owner_of(duplicate["actor"]) == owner_of(actor)
+                and duplicate["request_digest"] == checksum(body),
                 "request_conflict",
             )
             return dict(duplicate)
     if action in ("access", "policy"):
         require(actor == HUMAN, "access_denied")
         if action == "access":
-            name = body["name"]
-            require(
-                name in ("cli", "mcp") and body["mode"] in ("off", "prepare", "switch"),
-                "invalid_access",
-            )
-            token = secrets.token_urlsafe(32) if body.get("rotate") else None
-            previous = policy.get(name, {})
-            fingerprint = checksum(token) if token else previous.get("fingerprint")
-            require(fingerprint or body["mode"] == "off", "key_required")
-            if body["mode"] == "off" or token:
-                for k, v in list(probes.items()):
-                    if v["actor"].startswith(name + ":"):
-                        del probes[k]
-            policy[name] = {
-                "mode": body["mode"],
-                "fingerprint": fingerprint if body["mode"] != "off" else None,
-            }
-            result = {"name": name, "mode": body["mode"], "token": token}
+            result = change_access(policy, probes, body, now)
         else:
-            ids = body["ids"]
-            limit = body["limit"]
+            held = policy.get("protected", {"ids": [], "limit": 20})
+            ids, limit = body.get("ids", held["ids"]), body.get("limit", held["limit"])
             require(
                 type(limit) is int
                 and 1 <= limit <= 1000
                 and isinstance(ids, list)
+                and len(ids) <= ITEMS
                 and all(isinstance(s, str) for s in ids),
                 "invalid_policy",
             )
@@ -950,7 +1502,8 @@ async def write(
         if action == "edit":
             draft = by_id(state, "draft", key)
             require(
-                draft["actor"] == actor and draft["edit_no"] == body["edit_no"], "draft_conflict"
+                owner_of(draft["actor"]) == owner_of(actor) and draft["edit_no"] == body["edit_no"],
+                "draft_conflict",
             )
             edit = draft["edit_no"]
         source = source_for(state, {"source": body["source"]}, actor)
@@ -960,22 +1513,56 @@ async def write(
             "edit_no": edit + 1,
             "source": source,
             "base_revision": state.active_revision,
+            **draft_title(source),
             **({"tools": tools} if tools else {}),
         }
-        result = {"draft_id": key, "edit_no": edit + 1}
+        result = {"draft_id": key, "edit_no": edit + 1, **draft_title(source)}
     elif action in ("withdraw", "reject"):
         key = body["pending_id"]
         card = by_id(state, "pending", key)
         require(card["display_revision"] == body["display_revision"], "pending_conflict")
-        require(actor == (HUMAN if action == "reject" else card["plan"]["actor"]), "access_denied")
+        require(
+            actor == HUMAN
+            if action == "reject"
+            else owner_of(card["plan"]["actor"]) == owner_of(actor),
+            "access_denied",
+        )
         del cards[key]
         result = {"pending_id": key, "closed": True}
+    elif action == "stage_failed":
+        same = (
+            k
+            for k, v in cards.items()
+            if v.get("failure")
+            and owner_of(v["plan"]["actor"]) == owner_of(actor)
+            and v["plan"]["target"] == plan["target"]
+        )
+        key = next(same, None) or str(uuid4())
+        revision = cards[key]["display_revision"] + 1 if key in cards else 1
+        require(key in cards or len(cards) < CARDS, "pending_limit")
+        cards[key] = {**new_card(plan, body, now), "failure": body["issue"]}
+        cards[key]["display_revision"] = revision
+        result = {**public(plan), "issues": [body["issue"]], "pending_id": key}
+        result["display_revision"] = revision
+    elif action == "card_failed":
+        key = body["pending_id"]
+        card = by_id(state, "pending", key)
+        require(card["display_revision"] == body["display_revision"], "pending_conflict")
+        revision = card["display_revision"] + 1
+        cards[key] = {**card, "failure": body["issue"], "display_revision": revision}
+        result = card_row(state, key, cards[key])
     else:
         if config is None:
             raise ValueError("registry_required")
         require(state.active_revision == plan["revision"], "revision_conflict")
         require(now < instant(plan["expires_at"]), "plan_expired")
-        if action in ("preview", "stage"):
+        if action == "recheck":
+            key = body["pending_id"]
+            card = by_id(state, "pending", key)
+            require(card["display_revision"] == body["display_revision"], "pending_conflict")
+            cards[key] = renewed(card, plan)
+            result = card_row(state, key, cards[key])
+        elif action in ("preview", "stage"):
             for k, v in list(probes.items()):
                 if now >= instant(v["expires_at"]):
                     del probes[k]
@@ -983,13 +1570,76 @@ async def write(
             probes[plan["plan_id"]] = plan
             result = public(plan)
             if action == "stage":
+                require(len(cards) < CARDS, "pending_limit")
                 key = str(uuid4())
-                cards[key] = {"plan": plan, "display_revision": 1}
+                cards[key] = new_card(plan, body, now)
                 result.update(pending_id=key, display_revision=1)
         else:
             return await switch(runtime, state, config, new, now, action, actor, mode, body, plan)
     await runtime._commit(state)
     return result
+
+
+def draft_title(source: str) -> Data:
+    """A draft may still be broken; then its row only has no name yet."""
+    try:
+        head = head_of(source)
+        return {"name": str(head["text"]["name"])[:128], "version": int(head["version"])}
+    except ValueError, KeyError, TypeError, StopIteration:
+        return {"name": "", "version": None}
+
+
+def new_card(plan: Data, body: Data, now: datetime) -> Data:
+    reason = str(body.get("reason", ""))[:256]
+    return {"plan": plan, "display_revision": 1, "at": wire(now), "reason": reason}
+
+
+def renewed(card: Data, plan: Data) -> Data:
+    """The same card with today's effects. What changed since your last look stays visible."""
+    old = card["plan"]
+    kept = {k: v for k, v in card.items() if k not in ("failure", "changes")}
+    changes = [] if card.get("failure") else differences(old["effects"], plan["effects"])
+    return {
+        **kept,
+        "plan": {**plan, "actor": old["actor"]},
+        "display_revision": card["display_revision"] + 1,
+        **({"changes": changes} if changes else {}),
+    }
+
+
+def change_access(policy: Any, probes: Any, body: Data, now: datetime) -> Data:
+    """Rights and key of one access. The key leaves in this one answer, never again."""
+    name, mode = body["name"], body["mode"]
+    overlap = body.get("overlap_minutes", 0)
+    require(name in KEYS and mode in MODES, "invalid_access")
+    require(type(overlap) is int and 0 <= overlap <= OVERLAP_MINUTES, "invalid_access")
+    held = policy.get(name, {})
+    if mode == "off":
+        # Locking ends every key at once, a running rotation included.
+        entry: Data = {"mode": "off", "fingerprint": None}
+        token = None
+    else:
+        token = secrets.token_urlsafe(32) if body.get("rotate") else None
+        fingerprint = held.get("fingerprint")
+        require(token or fingerprint, "key_required")
+        entry = {**held, "mode": mode}
+        if token:
+            entry = {"mode": mode, "fingerprint": checksum(token), "issued_at": wire(now)}
+            if fingerprint and overlap:
+                until = wire(now + timedelta(minutes=overlap))
+                entry["previous"] = {"fingerprint": fingerprint, "until": until}
+    # Plans belong to exactly one key; whatever key no longer counts takes its plans along.
+    alive = {f"{name}:{checksum(f)}" for f in live_fingerprints(entry, now)}
+    for key, probe in list(probes.items()):
+        if owner_of(probe["actor"]) == name and probe["actor"] not in alive:
+            del probes[key]
+    policy[name] = entry
+    return {
+        "name": name,
+        "mode": mode,
+        "token": token,
+        "overlap_until": entry.get("previous", {}).get("until"),
+    }
 
 
 async def switch(
@@ -1008,6 +1658,7 @@ async def switch(
     receipts = tables["extension_receipt"]
     request = body["request_id"]
     ai = actor != HUMAN
+    reason = str(body.get("reason", ""))[:256]
     if action == "accept":
         key = body["pending_id"]
         card = by_id(state, "pending", key)
@@ -1016,49 +1667,47 @@ async def switch(
             "pending_conflict",
         )
         origin = card["plan"]["actor"]
-        key_role(state, origin)
+        require(not locked(state, origin), "origin_locked")
+        require(not card.get("failure"), "pending_failed")
         if card["plan"]["effects"] != plan["effects"]:
-            previous = card["plan"]["effects"]
-            updated = {**plan, "actor": origin}
-            revision = card["display_revision"] + 1
-            tables["extension_pending"][key] = {"plan": updated, "display_revision": revision}
+            tables["extension_pending"][key] = renewed(card, plan)
             await runtime._commit(state)
             return {
-                **public(plan),
-                "previous_effects": previous,
-                "display_revision": revision,
-                "pending_id": key,
+                **card_row(state, key, tables["extension_pending"][key]),
+                "previous_effects": card["plan"]["effects"],
             }
+        reason = reason or card.get("reason", "")
         del tables["extension_pending"][key]
     else:
         origin = actor
-        current = by_id(state, "probe", body["plan_id"])
-        require(current == plan and current["actor"] == actor, "plan_conflict")
-        del tables["extension_probe"][body["plan_id"]]
+        if "plan_id" in body:
+            current = by_id(state, "probe", body["plan_id"])
+            require(current == plan and current["actor"] == actor, "plan_conflict")
+            del tables["extension_probe"][body["plan_id"]]
     effects = plan["effects"]
     actual = impact(runtime, state, config, new, effects["selected"])
     require(all(v == effects[k] for k, v in actual.items()), "activation_effects_conflict")
     if ai:
         require(mode == "switch", "access_denied")
-        slots_used = sorted(
-            instant(v["at"])
-            for v in receipts.values()
-            if v["ai"] and instant(v["at"]) > now - timedelta(hours=1)
-        )
-        limit = tables["extension_policy"].get("protected", {}).get("limit", 20)
-        limited = len(slots_used) >= limit
-        if limited or effects["protected_change"] or plan["verdict"] != "green":
+        room = budget(state, now)
+        guarded = effects["protected_change"] or target_marked(state, plan["target"])
+        if room["next_at"] or guarded or plan["verdict"] != "green":
+            require(len(tables["extension_pending"]) < CARDS, "pending_limit")
             pending = str(uuid4())
-            tables["extension_pending"][pending] = {"plan": plan, "display_revision": 1}
+            card = {**new_card(plan, body, now), "retry_at": room["next_at"]}
+            tables["extension_pending"][pending] = card
             await runtime._commit(state)
             return {
                 "pending_id": pending,
                 "display_revision": 1,
-                "retry_at": wire(slots_used[-limit] + timedelta(hours=1)) if limited else None,
+                "verdict": plan["verdict"],
+                "retry_at": room["next_at"],
             }
     target = plan["target"]
     versions = tables["extension_version"]
-    if plan.get("kind") == "tool":
+    if plan.get("remove"):
+        pass
+    elif plan.get("kind") == "tool":
         store_tool(versions, plan["source"])
     else:
         tools = plan.get("tools", {})
@@ -1079,10 +1728,22 @@ async def switch(
         for source in tools.values():
             store_tool(versions, source)
     inverse = []
+    present = {c.contract_id: c for c in config.contracts}
+    for owner in plan.get("remove", []):
+        old = tables["extension_binding"].get(owner)
+        inverse.append({"contract_id": owner, "before": old, "name": present[owner].display_name})
+        tables["extension_binding"].pop(owner, None)
+        tables["extension_dependency"].pop(owner, None)
     for item in plan["bindings"]:
         owner = item["contract_id"]
         old = tables["extension_binding"].get(owner)
-        inverse.append({"contract_id": owner, "before": old})
+        if old is None and owner in present:
+            # A moved configuration brought this contract along without a switch here.
+            old = configured_target(config, owner)
+        step: Data = {"contract_id": owner, "before": old}
+        if used := plan.get("previous_tools", {}).get(owner):
+            step["tool"] = used
+        inverse.append(step)
         chosen = item.get("target", target)
         tables["extension_binding"][owner] = {
             **{k: v for k, v in item.items() if k != "blueprint"},
@@ -1105,9 +1766,11 @@ async def switch(
         "target": target,
         "at": wire(now),
         "ai": ai,
-        "reason": str(body.get("reason", ""))[:256],
+        "reason": reason,
         "inverse": inverse,
         "effects": effects,
+        **({"removed": plan["remove"]} if plan.get("remove") else {}),
+        **({"undoes": plan["undoes"]} if plan.get("undoes") else {}),
     }
     receipts[request] = receipt
     await finish_activation(

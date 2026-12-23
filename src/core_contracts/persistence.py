@@ -66,9 +66,11 @@ EXTENSION_TABLES = (
     "extension_policy",
 )
 IDENTITY_TABLES = ("registry_identity", "registry_alias")
+DISPLAY_TABLES = ("person_look",)
 TABLES = (
     *EXTENSION_TABLES,
     *IDENTITY_TABLES,
+    *DISPLAY_TABLES,
     "runtime_epoch",
     "registry_revision",
     "registry_activation",
@@ -544,6 +546,7 @@ class State(BaseModel):
                 "registry_draft",
                 "editorial_current",
                 "editorial_draft",
+                "person_look",
                 "node_state",
                 "contract_state_current",
                 "contract_lifecycle",
@@ -1011,6 +1014,7 @@ class PostgresStore:
             known[B38_OBJECT_MIGRATION] = self.migrations / "b38" / "012_object_storage.sql"
             known[13] = self.migrations / "b38" / "013_extensions.sql"
             known[14] = self.migrations / "b38" / "014_registry_identity.sql"
+            known[15] = self.migrations / "b38" / "015_person_looks.sql"
         if not known or sorted(known) != list(range(1, max(known) + 1)):
             raise ValueError("invalid migration sequence")
         applied = {
@@ -1081,7 +1085,8 @@ class PostgresStore:
             if version != state.active_revision:
                 raise ValueError("object_storage_registry_version_mismatch")
         for table in TABLES:
-            if not object_storage and table in (*EXTENSION_TABLES, *IDENTITY_TABLES):
+            later = (*EXTENSION_TABLES, *IDENTITY_TABLES, *DISPLAY_TABLES)
+            if not object_storage and table in later:
                 continue
             if tables is not None and table not in tables:
                 continue

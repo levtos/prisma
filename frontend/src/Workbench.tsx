@@ -74,6 +74,8 @@ export function workbenchRoutes(onSetup: () => void): RouteObject[] {
     { path: 'changes/versions/:kind/:id', element: lazyPage(() => import('@/features/changes/ObjectVersions')) },
     { path: 'changes/versions/:kind/:id/switch', element: lazyPage(() => import('@/features/changes/SwitchPage')) },
     // The full lists with every function, reached through „Alle Einstellungen“.
+    { path: 'changes/waiting/:pendingId?/:part?', element: lazyPage(() => import('@/features/extensions/WaitingPage')) },
+    { path: 'changes/ai/:requestId?/:part?', element: lazyPage(() => import('@/features/extensions/AiPage')) },
     ...['drafts', 'versions'].map(section => ({ path: `changes/all/${section}`, element: lazyPage(() => import('@/features/registry/RegistryPage')) })),
         { path: 'changes/transfer', element: <LegacyRoute /> },
         { path: 'import-export', element: lazyPage(() => import('@/features/changes/FilesPage')) },
@@ -100,7 +102,7 @@ export function workbenchRoutes(onSetup: () => void): RouteObject[] {
     { path: 'changes/drafts/:draftId/all', element: lazyPage(() => import('@/features/registry/DraftPage')) },
     { path: 'changes/drafts/:draftId/conflict', element: lazyPage(() => import('@/features/changes/ConflictPage')) },
         // The technical details behind the three pages above, and the two expert lists.
-        ...['system/all', 'installation/all', 'connections/all', 'keys', 'log/all'].map(section => ({ path: `settings/${section}`, element: lazyPage(() => import('@/features/admin/AdminPage')) })),
+        ...['system/all', 'installation/all', 'connections/all', 'keys/all', 'log/all'].map(section => ({ path: `settings/${section}`, element: lazyPage(() => import('@/features/admin/AdminPage')) })),
         { path: 'settings/log', element: lazyPage(() => import('@/features/expert/LogPage')) },
         { path: 'settings/diagnostics', element: lazyPage(() => import('@/features/expert/DiagnosePage')) },
         { path: 'settings/diagnostics/all', element: lazyPage(() => import('@/features/diagnostics/DiagnosticsPage')) },
@@ -108,7 +110,9 @@ export function workbenchRoutes(onSetup: () => void): RouteObject[] {
         { path: 'settings/diagnostics/restart', element: lazyPage(() => import('@/features/expert/RestartPage')) },
         { path: 'settings/notifications', element: lazyPage(() => import('@/features/admin/NotificationsPage')) },
         { path: 'settings/retention', element: lazyPage(() => import('@/features/admin/RetentionPage')) },
-        { path: 'settings/extensions', element: lazyPage(() => import('@/features/extensions/BlueprintPage')) },
+        { path: 'settings/keys/:access?', element: lazyPage(() => import('@/features/extensions/AccessPage')) },
+        { path: 'settings/extensions', element: lazyPage(() => import('@/features/extensions/ToolsPage')) },
+        { path: 'settings/extensions/:kind/:fileKey/:part?', element: lazyPage(() => import('@/features/extensions/ToolFilePage')) },
         { path: 'settings/operations', element: lazyPage(() => import('@/features/expert/OperatingPage')) },
         { path: 'settings/operations/all', element: lazyPage(() => import('@/features/admin/OperationsPage')) },
         { path: 'settings/diagnostics/system-state', element: lazyPage(() => import('@/features/diagnostics/SystemStatePage')) },

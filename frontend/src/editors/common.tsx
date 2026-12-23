@@ -126,7 +126,7 @@ export function StringListEditor({ value, onChange, pointer, label, placeholder 
             ))}
             {value.length === 0 && <span className="text-xs text-faint">{uiText("editors.common.leer_f13f8e")}</span>}
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2 [&>input]:min-w-48 [&>input]:flex-1">
             <Input
               {...props}
               value={draft}

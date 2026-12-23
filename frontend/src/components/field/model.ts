@@ -5,7 +5,7 @@ import { t } from '@/i18n';
  * the error that belongs to exactly this field. The model never contains an
  * internal key as visible text; `name` is only the lookup key.
  */
-export type FieldKind = 'text' | 'integer' | 'number' | 'choice' | 'bool';
+export type FieldKind = 'text' | 'integer' | 'number' | 'choice' | 'bool' | 'yesno' | 'instant';
 
 export interface FieldChoice { value: string; label: string }
 export interface FieldModel {
@@ -23,7 +23,7 @@ export interface FieldModel {
   default?: number | string | boolean | null;
   choices?: FieldChoice[];
   /** Domain wording for a specific problem, replacing the generic sentence. */
-  messages?: Partial<Record<'required' | 'choice' | 'number' | 'integer' | 'minimum' | 'maximum' | 'exclusiveMinimum', string>>;
+  messages?: Partial<Record<'required' | 'instant' | 'choice' | 'number' | 'integer' | 'minimum' | 'maximum' | 'exclusiveMinimum', string>>;
 }
 export interface FieldError { code: string; message: string }
 export type FieldValue = string | boolean;
@@ -34,7 +34,7 @@ interface Spec { type?: string; label: string; help: string; unit?: string; mini
 
 /** Build a model from an interface-1 field description (inputs, settings). */
 export function fieldFromSpec(name: string, spec: Spec, extra: Partial<FieldModel> = {}): FieldModel {
-  const kind: FieldKind = extra.kind ?? (spec.type === 'integer' ? 'integer' : spec.type === 'number' ? 'number' : spec.type === 'bool' ? 'bool' : 'text');
+  const kind: FieldKind = extra.kind ?? (spec.type === 'integer' ? 'integer' : spec.type === 'number' ? 'number' : spec.type === 'bool' ? 'bool' : spec.type === 'boolean' ? 'yesno' : spec.type === 'instant' ? 'instant' : 'text');
   return { name, kind, label: spec.label, help: spec.help, unit: spec.unit, required: spec.required, minimum: spec.minimum, maximum: spec.maximum, default: spec.default, ...extra };
 }
 
@@ -55,6 +55,8 @@ export function validateField(model: FieldModel, raw: FieldValue | undefined): F
   const error = (code: keyof NonNullable<FieldModel['messages']>, parameters: Record<string, unknown> = {}): FieldError[] => [{ code, message: model.messages?.[code] ?? t(`field.error.${code}`, { label: model.label, ...parameters }) }];
   if (!text) return model.required ? error('required') : [];
   if (model.kind === 'choice') return model.choices?.some(choice => choice.value === text) ? [] : error('choice');
+  if (model.kind === 'yesno') return text === 'true' || text === 'false' ? [] : error('choice');
+  if (model.kind === 'instant') return Number.isNaN(Date.parse(text)) ? error('instant') : [];
   if (model.kind === 'text') return [];
   const number = parseNumber(text);
   if (number === null) return error('number');
@@ -79,6 +81,9 @@ export function typedValue(model: FieldModel, raw: FieldValue | undefined): numb
   if (model.kind === 'bool') return Boolean(raw);
   const text = String(raw ?? '').trim();
   if (!text) return undefined;
+  if (model.kind === 'yesno') return text === 'true';
+  // The control works in local time, stored moments are always UTC.
+  if (model.kind === 'instant') return new Date(text).toISOString().replace('.000Z', 'Z');
   return model.kind === 'integer' || model.kind === 'number' ? parseNumber(text) ?? undefined : text;
 }
 

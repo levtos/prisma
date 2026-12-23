@@ -5,13 +5,15 @@ import { StateCard } from '@/components/StateCard';
 import { ButtonLink } from '@/components/ui/blocks';
 import { Spinner } from '@/components/ui/layout';
 import { t } from '@/i18n';
+import { useWaiting } from '@/features/extensions/useWaiting';
 import { useNeeds } from './useNeeds';
 
 /** Several possible causes: name and reported reason, the person picks. */
 export default function AttentionPage() {
   const [params] = useSearchParams(); const { needs, asked, pending } = useNeeds();
   const only = asked.find(item => item.id === params.get('contract'));
-  const items = only ? needs.filter(item => item.affects.includes(only.name) || item.id.endsWith(`:${only.id}`)) : needs;
+  const waiting = useWaiting();
+  const items = only ? needs.filter(item => item.affects.includes(only.name) || item.id.endsWith(`:${only.id}`)) : [...waiting, ...needs];
   const calendars = items.length > 1 && items.every(item => item.source?.calendar);
   const words = t('ux.need.words').split(' '); const count = words[items.length - 2] ?? String(items.length);
   return <>

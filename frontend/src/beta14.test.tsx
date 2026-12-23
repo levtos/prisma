@@ -35,11 +35,11 @@ it('keeps the list summaries short and preserves unknown and user text', () => {
   expect(contractValue(state, {})).not.toContain(episodeId);
   expect(contractValue(wake, {})).toContain('Plan heute: Geplant');
   expect(contractValue(wake, {})).not.toContain('rule_wake');
-  expect(contractValue(internal, {})).toBe('Interner Ablauf für Schlafzustand und Weckplan');
+  expect(contractValue(internal, {})).toBe('Arbeitet im Hintergrund für Schlafzustand und Weckplan');
   expect(contractValue({ ...state, fields: { ...state.fields, value: { ...valid(null), status: 'unknown' } } }, {})).toContain('Zustand: unbekannt');
   expect(contractFieldValue('user.text', 'entry_origin', valid('initial'))).toBe('initial');
-  expect(contractTitle({ type_id: 'sleep.flow' })).toBe('Schlafablauf (intern)');
-  expect(contractName(sleepRegistry, internal.contract_id)).toBe('Schlafablauf (intern)');
+  expect(contractTitle({ type_id: 'sleep.flow' })).toBe('Schritte beim Schlafen');
+  expect(contractName(sleepRegistry, internal.contract_id)).toBe('Schritte beim Schlafen');
 });
 
 it('shows only core values in the real contract list layout', async () => {
@@ -49,8 +49,8 @@ it('shows only core values in the real contract list layout', async () => {
   await waitFor(() => expect(row).toHaveTextContent('Ja, aber bald schläfst du'));
   expect(screen.queryByText(new RegExp(episodeId))).not.toBeInTheDocument();
   expect(screen.queryByText(/Zu Beginn/)).not.toBeInTheDocument();
-  await userEvent.type(screen.getByRole('searchbox'), 'Schlafablauf');
-  expect(await screen.findByRole('link', { name: /Schlafablauf \(intern\)/ })).toBeVisible();
+  await userEvent.type(screen.getByRole('searchbox'), 'Schlafen');
+  expect(await screen.findByRole('link', { name: /Schritte beim Schlafen/ })).toBeVisible();
 });
 
 it('keeps the episode and translated secondary fields in the detail view', async () => {

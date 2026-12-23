@@ -8,6 +8,7 @@ import { Notice, Spinner } from '@/components/ui/layout';
 import { CreateDraftDialog } from '@/features/authoring/CreateDraftDialog';
 import { draftLabel } from '@/features/authoring/DraftBar';
 import { useWorkingDocument } from '@/features/authoring/WorkingDocument';
+import { SelfSwitching } from '@/features/extensions/SelfSwitching';
 import { currentDraft } from '@/features/registry/authoring';
 import { t } from '@/i18n';
 import { describeError } from '@/lib/api';
@@ -60,6 +61,7 @@ export default function DraftsHome() {
     {error && <Notice tone="bad" className="mb-4">{error}</Notice>}
     <Grid>
       <Stack>
+        <SelfSwitching />
         <Card>
           {active.isPending ? <Spinner /> : active.data ? <>
             <Hero as="h2" sub={t('ux.changes.drafts.applies')}>{stateTime(active.data.created_at, now)}</Hero>
@@ -78,9 +80,8 @@ export default function DraftsHome() {
       </Stack>
       <Stack>
         <Rows>
-          <Row icon={Hand} title={t('ux.changes.drafts.waiting')} sub={t('ux.changes.drafts.waitingSub')} to="/attention" />
-          {/* Kept free for access by artificial intelligence (#309); until then there is nothing to open. */}
-          <Row icon={History} title={t('ux.changes.drafts.ai')} sub={t('ux.changes.drafts.aiSub')} />
+          <Row icon={Hand} title={t('ux.changes.drafts.waiting')} sub={t('ux.changes.drafts.waitingSub')} to="/changes/waiting" />
+          <Row icon={History} title={t('ux.changes.drafts.ai')} sub={t('ux.changes.drafts.aiSub')} to="/changes/ai" />
         </Rows>
         <Section title={t('ux.changes.drafts.done')}>
           {completed.isPending ? <Card><Spinner /></Card> : !done.length ? <Card><p>{t('ux.changes.drafts.noneDone')}</p></Card>

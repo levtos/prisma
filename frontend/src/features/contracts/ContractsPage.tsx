@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router';
 import { StateCard } from '@/components/StateCard';
 import { Actions, ButtonLink, Card, Grid, Hero, PageHead, Pill, Rows, SearchField, Section, Stack, TextLink } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/controls';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Select } from '@/components/ui/form';
 import { Spinner } from '@/components/ui/layout';
@@ -20,11 +19,13 @@ import { CATEGORIES, categoryKeys, roomKey, type Category } from '@/features/edi
 import { AskRow } from '@/features/overview/blocks';
 import { useHaCatalog } from '@/features/sources/useHaCatalog';
 import { t } from '@/i18n';
+import { byPlace, collect } from '@/lib/byPlace';
 import { isObject } from '@/lib/json';
 import { useObjectStorage } from '@/lib/queries';
 import { useRouteFilters } from '@/lib/route-filters';
 import { cn } from '@/lib/utils';
 import { sinceSentence } from '@/lib/when';
+import { ORDERS, useListOrder, type ListOrder } from './listOrder';
 import { CONTRACT_CATEGORIES, contractSources, contractState, type ContractCategory } from './presentation';
 
 interface Entry { item: Asked; state: ContractCategory; room: string; roomName: string; category: Category; type: string; template: string; background: boolean; words: [string, string][] }
@@ -44,7 +45,7 @@ export default function ContractsPage() {
   const [enabled] = field<'all' | 'on' | 'off'>('enabled', 'all');
   const [state, setState] = field<'all' | ContractCategory>('health', CONTRACT_CATEGORIES.includes(preset as ContractCategory) ? preset as ContractCategory : 'all');
   const [area, setArea] = field<'all' | 'home'>('area', 'all');
-  const [group, setGroup] = field<'none' | 'category' | 'room'>('group', 'none');
+  const [order, setOrder] = useListOrder();
   const [filtering, setFiltering] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -74,9 +75,7 @@ export default function ContractsPage() {
     return fits ? [{ ...entry, where: term && found ? found[0] : '' }] : [];
   });
   const showAll = () => { update({ q: undefined, room: undefined, category: undefined, type: undefined, health: undefined, enabled: undefined, area: undefined, filter: undefined }); setFiltering(false); };
-  const groups = group === 'room' ? grouped(hits, entry => entry.roomName || t('ux.contracts.noArea'))
-    : group === 'category' ? grouped(hits, entry => t(`alpha9.category.${categoryKeys[entry.category]}`))
-      : ([['ux.contracts.you', hits.filter(entry => !entry.background && entry.item.group === 'you')], ['ux.contracts.home', hits.filter(entry => !entry.background && entry.item.group === 'home')], ['ux.contracts.background', hits.filter(entry => entry.background)]] as const).map(([key, list]) => [t(key), [...list]] as [string, Shown[]]);
+  const groups = sections(hits, order);
   const chosen = hits.find(entry => entry.item.id === picked) ?? hits.find(entry => entry.type === 'opening_zone.facts') ?? hits.find(entry => entry.item.group === 'home') ?? hits[0];
   const quick: [string, boolean, () => void][] = [
     ['all', !narrowed, showAll],
@@ -117,17 +116,22 @@ export default function ContractsPage() {
         <Field label={t('ux.contracts.state')}>{props => <Select {...props} value={state} onChange={event => update({ health: event.target.value === 'all' ? undefined : event.target.value, filter: undefined })}>{(['all', ...CONTRACT_CATEGORIES.filter(key => !rows || key !== 'draft')] as const).map(key => <option key={key} value={key}>{t(`ux.contracts.state.${key}`)}</option>)}</Select>}</Field>
         <Field label={t('ux.contracts.group')}>{props => <Select {...props} value={category} onChange={event => setCategory(event.target.value as Category | '')}><option value="">{t('ux.contracts.groupAll')}</option>{CATEGORIES.map(key => <option key={key} value={key}>{t(`alpha9.category.${categoryKeys[key]}`)}</option>)}</Select>}</Field>
         <Field label={t('ux.contracts.template')}>{props => <Select {...props} value={type} onChange={event => setType(event.target.value)}><option value="">{t('ux.contracts.templateAll')}</option>{templates.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</Select>}</Field>
-        <Checkbox label={t('ux.contracts.byArea')} checked={group === 'room'} onCheckedChange={on => setGroup(on ? 'room' : 'none')} />
-        <Checkbox label={t('ux.contracts.byGroup')} checked={group === 'category'} onCheckedChange={on => setGroup(on ? 'category' : 'none')} />
+        <Field label={t('ux.contracts.order')}>{props => <Select {...props} value={order} onChange={event => setOrder(event.target.value as ListOrder)}>{ORDERS.map(key => <option key={key} value={key}>{t(`ux.contracts.order.${key}`)}</option>)}</Select>}</Field>
       </div>
     </Dialog>
   </>;
 }
 
-function grouped(hits: Shown[], name: (entry: Shown) => string): [string, Shown[]][] {
-  const found = new Map<string, Shown[]>();
-  for (const entry of hits) found.set(name(entry), [...found.get(name(entry)) ?? [], entry]);
-  return [...found.entries()].sort((a, b) => a[0].localeCompare(b[0], 'de'));
+/** "Du und dein Tag" first, helpers for the background last; in between as you chose. */
+function sections(hits: Shown[], order: ListOrder): [string, Shown[]][] {
+  const topic = (entry: Shown) => t(`alpha9.category.${categoryKeys[entry.category]}`);
+  if (order === 'topics') return collect(hits, topic);
+  const front = hits.filter(entry => !entry.background);
+  const you = front.filter(entry => entry.item.group === 'you'); const rest = front.filter(entry => entry.item.group !== 'you');
+  const home: [string, Shown[]][] = order === 'rooms'
+    ? byPlace(rest, entry => entry.roomName, topic, { all: t('ux.contracts.home'), rest: t('ux.contracts.elsewhere') })
+    : [[t('ux.contracts.home'), rest]];
+  return [[t('ux.contracts.you'), you], ...home, [t('ux.contracts.background'), hits.filter(entry => entry.background)]];
 }
 
 /** The chosen answer next to the list; only wide screens have the room for it. */

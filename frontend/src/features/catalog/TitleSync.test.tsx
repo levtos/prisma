@@ -194,7 +194,7 @@ it('continues on close and navigation, restores progress and shows the finished 
   expect(await screen.findByRole('timer')).toBeVisible();
   const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 4_000);
   try {
-    expect(await screen.findByText(/4 s vergangen|5 s vergangen/)).toBeVisible();
+    expect(await screen.findByText(/Sekunden seit dem Start: [45]/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Schließen' }));
     expect(screen.queryByRole('timer')).not.toBeInTheDocument();
     expect(fake.calls.filter(call => call.path === 'title-sync/cancel')).toHaveLength(0);

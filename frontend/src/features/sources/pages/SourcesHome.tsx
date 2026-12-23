@@ -1,6 +1,7 @@
 import { CircleHelp, Link2, Cable } from 'lucide-react';
 import { useSearchParams } from 'react-router';
-import { Card, Grid, Row, Rows, SearchField, Section, TextLink } from '@/components/ui/blocks';
+import { Card, Grid, Row, Rows, SearchField, Section, Stack, TextLink } from '@/components/ui/blocks';
+import { byPlace } from '@/lib/byPlace';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/layout';
 import { ReadOnlyNotice } from '@/features/authoring/DraftBar';
@@ -32,7 +33,18 @@ export default function SourcesHome({ add }: { add?: 'calendar' }) {
   const urgent = shown.filter(item => item.problem);
   const open = shown.filter(item => item.openKind);
   const answering = shown.filter(item => !item.problem);
+  const blocks = byPlace(answering, item => item.room ?? '', item => item.kind, { all: t('ux.sources.answering'), rest: t('ux.contracts.elsewhere') });
   const row = (item: SourceItem) => <Row key={item.id} icon={item.icon} title={item.name} sub={item.line} to={sourceHref(item.id)} />;
+  const needsYou = (urgent.length > 0 || open.length > 0) && <Section title={t('ux.sources.needsYou')}>
+    <Rows>
+      {urgent.map(row)}
+      {open.length > 0 && <Row icon={CircleHelp} title={t('ux.sources.kind.open')} sub={t(open.length === 1 ? 'ux.sources.openOne' : 'ux.sources.openMany', { count: open.length })} to="/sources/freshness/kind" />}
+    </Rows>
+  </Section>;
+  const more = <>
+    <Row icon={Link2} title={t('ux.sources.links')} sub={t('ux.sources.links.sub')} to="/sources/bindings" />
+    <Row icon={Cable} title={t('ux.sources.needs')} sub={t('ux.sources.needs.row')} to="/sources/dependencies" />
+  </>;
   return <>
     <SourcesHead current="devices" add={add} />
     <ReadOnlyNotice what={t('features.sources.SourcesPage.sources_bindings_613cff')} />
@@ -41,21 +53,19 @@ export default function SourcesHome({ add }: { add?: 'calendar' }) {
     {loading && <Spinner />}
     {!loading && !items.length && <Card className="mt-5"><p>{t('ux.sources.none')}</p></Card>}
     {!loading && items.length > 0 && !shown.length && <p className="ux-small mt-5">{t('ux.sources.noMatch')}</p>}
-    <Grid className="mt-6">
-      {(urgent.length > 0 || open.length > 0) && <Section title={t('ux.sources.needsYou')}>
-        <Rows>
-          {urgent.map(row)}
-          {open.length > 0 && <Row icon={CircleHelp} title={t('ux.sources.kind.open')} sub={t(open.length === 1 ? 'ux.sources.openOne' : 'ux.sources.openMany', { count: open.length })} to="/sources/freshness/kind" />}
-        </Rows>
-      </Section>}
-      {!loading && <Section title={t('ux.sources.answering')}>
-        <Rows>
-          {answering.map(row)}
-          <Row icon={Link2} title={t('ux.sources.links')} sub={t('ux.sources.links.sub')} to="/sources/bindings" />
-          <Row icon={Cable} title={t('ux.sources.needs')} sub={t('ux.sources.needs.row')} to="/sources/dependencies" />
-        </Rows>
-      </Section>}
-    </Grid>
+    {blocks.length > 1
+      // Many sources stand by room, then by kind of report, and flow into two columns (#309).
+      ? <Stack className="mt-6">
+        {needsYou}
+        <div className="gap-x-6 min-[901px]:columns-2">
+          {blocks.map(([title, list]) => <Section key={title} title={title} className="mb-5 break-inside-avoid-column"><Rows>{list.map(row)}</Rows></Section>)}
+        </div>
+        <Section title={t('ux.sources.more')}><Rows>{more}</Rows></Section>
+      </Stack>
+      : <Grid className="mt-6">
+        {needsYou}
+        {!loading && <Section title={t('ux.sources.answering')}><Rows>{answering.map(row)}{more}</Rows></Section>}
+      </Grid>}
     {/* The former list with every setting stays one step away. */}
     <p className="mt-4"><TextLink to="/sources/technical">{t('ux.sources.allSettings')}</TextLink></p>
   </>;

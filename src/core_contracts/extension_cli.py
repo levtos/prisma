@@ -11,28 +11,31 @@ from typing import Any
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-ACTIONS = (
-    "list",
-    "show",
-    "uses",
-    "explain",
-    "view",
-    "suggest",
-    "create",
-    "edit",
-    "import",
-    "export",
-    "check",
-    "test",
-    "simulate",
-    "replay",
-    "preview",
-    "stage",
-    "activate",
-    "rollback",
-    "receipt",
-    "withdraw",
-)
+from .extension_actions import CLIENT_ACTIONS, mcp_tools, refusal
+
+# The service, this client and MCP share one table; only you hold the remaining actions.
+ACTIONS = CLIENT_ACTIONS
+
+
+class Refused(ValueError):
+    """The service said no. Carries its code and sentence, never input or credentials."""
+
+    def __init__(self, status: int, code: str, message: str) -> None:
+        super().__init__(message)
+        self.status, self.code, self.message = status, code, message
+
+
+def refused(status: int, raw: bytes) -> Refused:
+    code = "unauthorized" if status == 401 else "rejected"
+    message = f"Prüfe deinen Zugang und die Eingaben ({status})."
+    try:
+        found = json.loads(raw)["error"]
+    except ValueError, KeyError, TypeError:
+        found = None
+    # Only a short code and our own sentence are printed. Any other reply stays unprinted.
+    if isinstance(found, str) and (issue := refusal(ValueError(found)))["code"] == found:
+        code, message = found, issue["message"]
+    return Refused(status, code, message)
 
 
 def request(action: str, body: dict[str, Any], credential: str) -> dict[str, Any]:
@@ -69,7 +72,7 @@ def request(action: str, body: dict[str, Any], credential: str) -> dict[str, Any
         )
         response = connection.getresponse()
         if response.status != 200:
-            raise ValueError(f"Prüfe deinen Zugang und die Eingaben ({response.status}).")
+            raise refused(response.status, response.read(65536))
         result: dict[str, Any] = json.load(response)
         return result
     finally:
@@ -89,15 +92,7 @@ def rpc(message: dict[str, Any], credential: str) -> dict[str, Any] | None:
             "serverInfo": {"name": "prisma-extensions", "version": "1"},
         }
     elif method == "tools/list":
-        result = {
-            "tools": [
-                {
-                    "name": "extension_" + name,
-                    "inputSchema": {"type": "object", "additionalProperties": True},
-                }
-                for name in ACTIONS
-            ]
-        }
+        result = {"tools": mcp_tools()}
     elif method == "tools/call":
         try:
             params = message["params"]
@@ -108,6 +103,9 @@ def rpc(message: dict[str, Any], credential: str) -> dict[str, Any] | None:
                 name.removeprefix("extension_"), params.get("arguments", {}), credential
             )
             result = {"content": [{"type": "text", "text": json.dumps(value, ensure_ascii=False)}]}
+        except Refused as no:
+            text = json.dumps({"error": no.code, "message": no.message}, ensure_ascii=False)
+            result = {"isError": True, "content": [{"type": "text", "text": text}]}
         except KeyError, ValueError, TypeError, OSError, http.client.HTTPException:
             result = {
                 "isError": True,
@@ -129,6 +127,9 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--file", type=Path)
     parser.add_argument("--request", type=Path)
+    parser.add_argument("--target", help="Kennung@Fassung, tool:Kennung@Fassung oder Vertrag")
+    parser.add_argument("--receipt", help="Auftragsnummer des Wechsels, der zurück soll")
+    parser.add_argument("--reason", help="Kurze Begründung für das Protokoll")
     args = parser.parse_args()
     try:
         if args.action == "mcp":
@@ -154,6 +155,9 @@ def main() -> None:
         body = json.loads(args.request.read_text(encoding="utf8")) if args.request else {}
         if args.file:
             body["source"] = args.file.read_bytes().decode("utf8")
+        for name in ("target", "receipt", "reason"):
+            if value := getattr(args, name):
+                body[name] = value
         if args.dry_run:
             body["dry_run"] = True
         if args.action in ("activate", "rollback"):
@@ -164,5 +168,7 @@ def main() -> None:
                 request(args.action, body, getpass.getpass("Dein Schlüssel: ")), ensure_ascii=False
             )
         )
+    except Refused as no:
+        parser.exit(1, f"{no.message} [{no.code}]\n")
     except ValueError, KeyError, OSError, http.client.HTTPException, TypeError:
         parser.exit(1, "Prüfe deinen Zugang, die Datei und die Eingaben.\n")

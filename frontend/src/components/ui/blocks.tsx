@@ -28,6 +28,14 @@ export function Section({ title, children, aside, className, id }: { title: Reac
   </section>;
 }
 
+/** One numbered step of a longer form: a plain question and what answers it. */
+export function Step({ n, title, children }: { n: number; title: ReactNode; children?: ReactNode }) {
+  return <section className="space-y-3">
+    <h3 className="ux-h2">{n}. {title}</h3>
+    {children}
+  </section>;
+}
+
 export const Grid = ({ children, className }: { children: ReactNode; className?: string }) => <div className={cn('ux-grid', className)}>{children}</div>;
 export const Stack = ({ children, className }: { children: ReactNode; className?: string }) => <div className={cn('ux-stack', className)}>{children}</div>;
 export const Actions = ({ children, className }: { children: ReactNode; className?: string }) => <div className={cn('ux-actions', className)}>{children}</div>;

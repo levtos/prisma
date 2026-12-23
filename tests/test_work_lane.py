@@ -470,6 +470,8 @@ def test_registered_operations_have_a_closed_classification():
         "management_snapshot",
         "manual_restart",
         "manual_restart_preview",
+        # #309: a figure or picture of one person, a small row like an editorial write.
+        "person_look_put",
         "registry_metadata_save",
         "registry_object_save",
         "registry_identity_save",

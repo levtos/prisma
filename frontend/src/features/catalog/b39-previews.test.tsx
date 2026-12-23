@@ -65,6 +65,8 @@ it('invalidates cleanup confirmation when only a filter changes', async () => {
   const dialog = within(await screen.findByRole('dialog'));
   // #323: a separate question replaces the confirmation checkbox. It is only offered for a current preview.
   await dialog.findByRole('button', { name: 'Aufräumen' });
+  // #309: the filters stand behind "Genauer suchen".
+  await user.click(dialog.getByRole('button', { name: t('b20.cleanup.search') }));
   await user.selectOptions(dialog.getByLabelText(t('b20.cleanup.kind')), 'unclear');
   expect(dialog.getByText(t('b39.preview.outdated'))).toBeVisible();
   expect(dialog.queryByRole('button', { name: 'Aufräumen' })).not.toBeInTheDocument();

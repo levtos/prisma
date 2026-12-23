@@ -64,9 +64,9 @@ it('opens from live, checks the exact migration and applies only to the draft; c
   api.routes.push({ match: /^ha\/entities/, respond: () => reply(200, { items: [device], next_cursor: null }) });
   window.location.hash = '#/sources/devices?item=0';
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={idleLive()} /></QueryClientProvider>);
-  await user.click(await screen.findByRole('button', { name: 'Quelle mit anderem Typ anlegen' }, { timeout: 5000 }));
-  const dialog = await screen.findByRole('dialog', { name: 'Quelle umziehen' });
-  await user.selectOptions(within(dialog).getByLabelText('Neue Werteart'), 'text');
+  await user.click(await screen.findByRole('button', { name: 'Andere Art verwenden' }, { timeout: 5000 }));
+  const dialog = await screen.findByRole('dialog', { name: 'Andere Art verwenden' });
+  await user.selectOptions(within(dialog).getByLabelText('Was liefert sie jetzt?'), 'text');
   expect(within(dialog).getByRole('checkbox', { name: 'Zimmer' })).toBeChecked();
   await user.click(within(dialog).getByRole('button', { name: 'Prüfen' }));
   await within(dialog).findByText(/Direkt umgestellte Verträge: 1/);
@@ -105,7 +105,7 @@ it('follows the immutable-source error directly into a migration and shows serve
   api.issuesFor = () => [{ code: 'input_type_mismatch', path: '/contracts/0/inputs/0', object_id: 'zimmer', message: 'internal' }];
   window.location.hash = `#/sources/devices?move=${encodeURIComponent(String(objects(config.sources)[0]!.source_id))}`;
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={idleLive()} /></QueryClientProvider>);
-  const dialog = await screen.findByRole('dialog', { name: 'Quelle umziehen' });
+  const dialog = await screen.findByRole('dialog', { name: 'Andere Art verwenden' });
   await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Prüfen' })).toBeEnabled());
   await user.click(within(dialog).getByRole('button', { name: 'Prüfen' }));
   await within(dialog).findByText(/Der Umzug passt noch nicht/);

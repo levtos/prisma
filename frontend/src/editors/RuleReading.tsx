@@ -1,6 +1,6 @@
 import { asArray, asObject, str } from '@/features/authoring/model';
 import { t, hasTranslation } from '@/i18n';
-import { fieldLabel } from '@/i18n/codes';
+import { fieldLabel, parameterLabel } from '@/i18n/codes';
 import { formatDuration, formatNumber } from '@/lib/format';
 import { isObject, type Json, type JsonObject } from '@/lib/json';
 
@@ -25,7 +25,7 @@ export function ruleSentence(value: Json | undefined, definition: JsonObject, de
       return t('a2.rules.input', { name: fieldLabel(name) });
     case 'parameter': {
       const label = asObject(asObject(definition.parameter_schema)[name]).label;
-      return t('a2.rules.parameter', { name: str(label) || fieldLabel(name) });
+      return t('a2.rules.parameter', { name: parameterLabel(name, label) });
     }
     case 'ref': {
       const target = asObject(definition.rules)[name];

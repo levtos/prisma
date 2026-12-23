@@ -6,7 +6,8 @@ import { columns, useArrangement } from '@/components/blockOrder';
 import { ButtonLink, Grid, PageHead, SearchField, Stack, TextLink } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/layout';
-import { needTitle, type NeedItem } from '@/features/attention/attention';
+import { needTitle } from '@/features/attention/attention';
+import { useWaiting } from '@/features/extensions/useWaiting';
 import { NeedsYou } from '@/features/attention/NeedsYou';
 import { useNeeds } from '@/features/attention/useNeeds';
 import { SleepUpgrade } from '@/features/contracts/SleepUpgrade';
@@ -23,15 +24,14 @@ function OverviewSearch() {
   </form>;
 }
 
-/** Decisions that wait for the person. Package 6 (#309) fills this list; the place, the count and the order are ready. */
-const WAITING: NeedItem[] = [];
-
 export function OverviewPage() {
   const { needs, asked, now, live, pending, error, empty } = useNeeds();
   const { arrangement } = useArrangement(OVERVIEW_VIEW, OVERVIEW_BLOCKS);
   const [lastState, setLastState] = useState(false);
   const outage = useOutage(live); const checking = outage === 'checking';
-  const count = needs.length + WAITING.length;
+  // Decisions that wait for the person stand first and count.
+  const waiting = useWaiting();
+  const count = needs.length + waiting.length;
 
   if (empty) return <>
     <PageHead title={t('alpha7.nav.overview')} />
@@ -48,7 +48,7 @@ export function OverviewPage() {
     {outage !== 'none' ? <StateCard live kind={checking ? 'wait' : 'info'} title={t(checking ? 'ux.state.checking.title' : 'ux.state.offline.title')} text={checking ? t('ux.state.checking.text') : known ? t('ux.state.offline.last', { when: whenText(known, now) }) : t('ux.state.offline.never')} note={t(checking ? 'ux.state.checking.note' : 'ux.state.offline.note')}>
       {!checking && <ButtonLink primary to="/settings/system">{t('ux.day.unknown.status')}</ButtonLink>}
       {live.contracts && <Button variant={checking ? 'primary' : 'secondary'} aria-expanded={lastState} onClick={() => setLastState(!lastState)}>{t(lastState ? 'ux.state.checking.hide' : 'ux.state.checking.action')}</Button>}
-    </StateCard> : !live.stale && <NeedsYou items={needs} waiting={WAITING} />}
+    </StateCard> : !live.stale && <NeedsYou items={needs} waiting={waiting} />}
     {error && <Notice tone="bad">{describeError(error)}</Notice>}
     <SleepUpgrade />
   </>;

@@ -104,7 +104,7 @@ export function Shell(_props: { onSetup: () => void }) {
             </div>
             <RouteScrollRestoration />
             <FocusRestoration />
-            {tool && pathname !== '/settings/expert' && <BackLink to={expertBack(pathname).to}>{expertBack(pathname).label}</BackLink>}
+            {tool && !tool.ownBack && pathname !== '/settings/expert' && <BackLink to={expertBack(pathname).to}>{expertBack(pathname).label}</BackLink>}
             <div id="route-content"><LayoutPreferencesProvider value={info.data?.installation_id ?? null}><Outlet /></LayoutPreferencesProvider></div>
             <IssueFocus />
           </div>

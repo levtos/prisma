@@ -365,13 +365,13 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     // Activation invalidates cached source views asynchronously. Wait for this
     // flow's acknowledged source before invoking an action that captures its ID.
     await user.click(await screen.findByRole('button', { name: name => name.includes(sourceId) }, { timeout: 65_000 }));
-    await user.click(await screen.findByRole('button', { name: 'Quelle mit anderem Typ anlegen' }, { timeout: 65_000 }));
-    const moving = await screen.findByRole('dialog', { name: 'Quelle umziehen' });
-    await user.selectOptions(within(moving).getByLabelText('Neue Werteart'), 'text');
-    const currentMove = () => screen.getByRole('dialog', { name: 'Quelle umziehen' });
+    await user.click(await screen.findByRole('button', { name: 'Andere Art verwenden' }, { timeout: 65_000 }));
+    const moving = await screen.findByRole('dialog', { name: 'Andere Art verwenden' });
+    await user.selectOptions(within(moving).getByLabelText('Was liefert sie jetzt?'), 'text');
+    const currentMove = () => screen.getByRole('dialog', { name: 'Andere Art verwenden' });
     await waitFor(() => {
       const current = currentMove();
-      expect(within(current).getByLabelText('Neue Werteart')).toHaveValue('text');
+      expect(within(current).getByLabelText('Was liefert sie jetzt?')).toHaveValue('text');
       expect(within(current).getByRole('button', { name: 'Prüfen' }), current.textContent ?? '').toBeEnabled();
     }, { timeout: 65_000 });
     await user.click(within(currentMove()).getByRole('button', { name: 'Prüfen' }));
@@ -419,7 +419,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     const start = await screen.findByRole('button', { name: 'Ablauf neu starten' }, { timeout: 65_000 });
     await waitFor(() => expect(start).toBeEnabled(), { timeout: 65_000 }); await user.click(start);
     const confirmation = await screen.findByRole('dialog', { name: 'Ablauf neu starten' });
-    expect(within(confirmation).getByText(/Externe Automationen sind Prisma nicht vollständig bekannt/)).toBeVisible();
+    expect(within(confirmation).getByText(/Prisma kennt nicht alle deine Automationen/)).toBeVisible();
     await user.type(within(confirmation).getByLabelText('Warum startest du den Ablauf neu?'), 'Isolierter Engine-Test');
     await user.click(within(confirmation).getByRole('checkbox', { name: /Ich habe die Auswirkungen geprüft/ }));
     await user.click(within(confirmation).getByRole('button', { name: 'Jetzt manuell neu starten' }));
@@ -746,9 +746,9 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     const sleepRow = await contractRow('synthetic.b14.state', 'Schlafzustand', 'Ja, aber bald schläfst du');
     expect(sleepRow).not.toHaveTextContent(b14Episode);
     // The internal flow is no question of its own: it waits "Im Hintergrund" until someone looks for it.
-    expect(screen.queryByText('Schlafablauf (intern)')).not.toBeInTheDocument();
-    const search = screen.getByRole('searchbox'); await user.type(search, 'Schlafablauf');
-    const internal = await contractRow('synthetic.b14.internal', 'Schlafablauf (intern)');
+    expect(screen.queryByText('Schritte beim Schlafen')).not.toBeInTheDocument();
+    const search = screen.getByRole('searchbox'); await user.type(search, 'Schritte beim Schlafen');
+    const internal = await contractRow('synthetic.b14.internal', 'Schritte beim Schlafen');
     expect(internal).not.toHaveTextContent(b14Episode);
     await user.clear(search);
     await user.click(await contractRow('synthetic.b14.state', 'Schlafzustand'));

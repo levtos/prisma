@@ -17,6 +17,7 @@ from pydantic import ValidationError
 from . import __version__, slots
 from .authoring import AuthoringError
 from .capabilities import capabilities, configuration_schema, describe_types, reasons
+from .extension_actions import KEYS, refusal
 from .history import HISTORY_TABLES, HistoryQuery
 from .isolation_probe import self_check
 from .model import canonical, checksum
@@ -40,7 +41,7 @@ from .registry_objects import (
 )
 from .retention import EvidenceOutsideRetention
 from .runtime import Runtime
-from .security import RateLimiter, Tokens
+from .security import RateLimiter, Tokens, extension_actor
 from .setup import Setup
 from .validation import RegistryValidationError
 from .work_client import WorkClient
@@ -249,18 +250,14 @@ class API:
                     and request.method == "POST"
                     and request.path.startswith("/api/v1/management/extensions/v1/")
                 ):
-                    header = request.headers.get("Authorization", "")
-                    if header.startswith("Bearer ") and len(header) == 50:
-                        key_hash = checksum(header[7:])
-                        for kind in ("cli", "mcp"):
-                            entry = self.runtime.state.peek("extension_policy", kind)
-                            if (
-                                entry
-                                and entry["mode"] != "off"
-                                and secrets.compare_digest(entry["fingerprint"], key_hash)
-                            ):
-                                request["extension_actor"] = kind + ":" + checksum(key_hash)
-                                role = "extension"
+                    actor = extension_actor(
+                        {k: self.runtime.state.peek("extension_policy", k) for k in KEYS},
+                        request.headers.get("Authorization", ""),
+                        self.runtime.clock.now_utc(),
+                    )
+                    if actor:
+                        request["extension_actor"] = actor
+                        role = "extension"
                 if not role:
                     raise web.HTTPUnauthorized()
             limiter = self.job_poll_limiter if job_poll and role == "admin" else self.limiter
@@ -411,6 +408,14 @@ class API:
                         "editorial_object_not_found",
                         "editorial_draft_limit",
                         "editorial_restore_conflict",
+                        "person_look_conflict",
+                        "person_look_limit",
+                        "person_look_name",
+                        "person_image_type",
+                        "person_image_size",
+                        "person_image_square",
+                        "person_image_unsafe",
+                        "person_image_broken",
                         "draft_limit",
                         "draft_identity_conflict",
                         "cycle",
@@ -456,7 +461,9 @@ class API:
             response.headers.setdefault("Cache-Control", "no-store")
             response.headers["X-Content-Type-Options"] = "nosniff"
             response.headers["Content-Security-Policy"] = (
-                "default-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'"
+                # Person pictures are data addresses; a picture in <img> never runs code.
+                "default-src 'self'; connect-src 'self'; img-src 'self' data:; "
+                "style-src 'self' 'unsafe-inline'; frame-ancestors 'self'"
             )
             return response
 
@@ -693,11 +700,8 @@ class API:
                     actor,
                 )
             except (TypeError, KeyError, ValueError, RecursionError, OverflowError) as error:
-                code = (
-                    str(error)
-                    if type(error) is ValueError and re.fullmatch("[a-z_]{1,60}", str(error))
-                    else "invalid_definition"
-                )
+                issue = refusal(error)
+                code = issue["code"]
                 status = (
                     403
                     if code == "access_denied"
@@ -705,7 +709,11 @@ class API:
                     if code.endswith(("_expired", "_conflict"))
                     else 422
                 )
-                return web.json_response({"verdict": "failed", "error": code}, status=status)
+                return web.json_response(
+                    {"verdict": "failed", "error": code, "issues": [issue]},
+                    status=status,
+                    headers={"Cache-Control": "no-store"},
+                )
             return web.Response(
                 text=canonical(extension_result),
                 content_type="application/json",
@@ -976,6 +984,12 @@ class API:
         elif path == "editorial" and method == "PUT":
             result = await runtime.submit(
                 "editorial_put", {"request": await request.json(), "_actor": request["actor"]}
+            )
+        elif path == "people/looks" and method == "GET":
+            result = {"items": list(state.tables["person_look"].values())}
+        elif path == "people/looks" and method == "PUT":
+            result = await runtime.submit(
+                "person_look_put", {"request": await request.json(), "_actor": request["actor"]}
             )
         elif path == "ha/contexts" and method == "GET":
             result = {

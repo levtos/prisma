@@ -6,6 +6,7 @@ import { Copy, Eye, EyeOff, KeyRound } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { ConditionList } from '@/components/status-parts';
 import { Badge } from '@/components/ui/badge';
+import { BackLink } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { ConfirmDialog } from '@/components/ui/dialog';
@@ -235,6 +236,7 @@ export default function AdminPage() {
   const actionKey = section === 'installation' ? 'openSetup' : section === 'connections' ? 'checkConnections' : section === 'keys' ? 'chooseAccess' : 'reload';
   return (
     <>
+      {section === 'keys' && <BackLink to="/settings/keys">{uiText('ux.settings.access')}</BackLink>}
       <PageHeader title={title} description={uiText(section === 'system' ? 'alpha9.system.description' : `alpha9.pages.${section}`)} actions={<Button variant="primary" disabled={section === 'connections' && discovery.isPending} disabledReason={uiText('alpha7.copy.inProgress')} onClick={action}>{uiText(section === 'system' ? 'alpha9.readiness.open' : `alpha9.actions.${actionKey}`)}</Button>} />
       {section === 'system' && <><Link className="underline" to="/settings/extensions">{uiText('extensions.title')}</Link><ReadinessPanel /></>}
       {section === 'installation' && <InstallationPanel />}

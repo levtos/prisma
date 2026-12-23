@@ -1,4 +1,5 @@
 import { t as uiText } from '@/i18n';
+import { parameterLabel } from '@/i18n/codes';
 import { clone, isObject, type Json, type JsonObject } from '@/lib/json';
 
 /**
@@ -252,7 +253,7 @@ export function ruleContext(definition: JsonObject, stateless: boolean, defaults
     parameters: Object.entries(asObject(definition.parameter_schema)).flatMap(([name, value]) => {
       const declaration = asObject(value);
       const schema = asObject(declaration.schema) as FieldSchema;
-      return schema.required || declaration.default != null ? [{ name, schema, label: str(declaration.label) || name }] : [];
+      return schema.required || declaration.default != null ? [{ name, schema, label: parameterLabel(name, declaration.label) }] : [];
     }),
     stateless,
     hasMachine: isObject(definition.machine),

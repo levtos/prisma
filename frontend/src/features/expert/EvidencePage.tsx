@@ -12,7 +12,7 @@ import { isObject } from '@/lib/json';
 import { useNow } from '@/lib/now';
 import { useHistory } from '@/lib/queries';
 import type { Envelope } from '@/lib/types';
-import { whenLabel } from '@/lib/when';
+import { sinceText } from '@/lib/when';
 import { reading, useSearched } from './diagnosis';
 
 interface Known { key: string; title: string; reasons: string; since: string; evidence: string | null }
@@ -49,7 +49,7 @@ export default function EvidencePage() {
       : id && history.isPending ? <Spinner />
       : <Rows>
         {rows.length ? rows.map(row => <Row key={row.key} title={row.title} onClick={row.evidence ? () => setEvidence(row.evidence) : undefined}
-          sub={t('ux.proof.since', { time: whenLabel(row.since, now), reason: row.reasons || t('ux.proof.complete') })} />) : <Row title={t('ux.proof.none')} />}
+          sub={t('ux.proof.since', { time: sinceText(row.since, now), reason: row.reasons || t('ux.proof.complete') })} />) : <Row title={t('ux.proof.none')} />}
       </Rows>}
     <div className="ux-actions mt-4 gap-x-5">
       {history.hasNextPage && <TextButton disabled={history.isFetchingNextPage} onClick={() => void history.fetchNextPage()}>{t('ux.happened.older')}</TextButton>}

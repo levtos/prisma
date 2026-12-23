@@ -10,6 +10,7 @@ from . import (  # noqa: F401
     management,
     manual_restart,
     mqtt_restore,
+    person_looks,
     portable,
     portable_stage_work,
     reconfiguration,

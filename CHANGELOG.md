@@ -8,6 +8,12 @@
 - Die Startseite öffnet ohne Wartepause, auch nach mehrmaligem Neuladen und auf mehreren Geräten. Muss Prisma doch warten, sagt es dir, wie lange.
 - Die Suche verliert beim schnellen Tippen keine Buchstaben mehr.
 - Ein offener Entwurf zeigt Rückgängig, Wiederholen und Schließen direkt an.
+- Deine Vertragsliste und „Meine Quellen“ stehen nach Räumen geordnet. Oben findest du „Du und dein Tag“.
+- Personen gelten für den ganzen Haushalt: Name, Figur, Farbe und Bild sehen auf jedem Gerät gleich aus.
+- „Andere Art verwenden“, „Ablauf neu starten“, „Bereinigen“ und „Bereich leeren“ führen dich Schritt für Schritt.
+- Unter „Wartet auf dich“ entscheidest du, was die KI vorbereitet hat. „KI-Aktivierungen“ zeigt, was sie geändert hat, und nimmt es zurück.
+- Unter Werkzeuge liest du Baupläne ein, probierst sie aus und siehst die Folgen, bevor sich etwas ändert.
+- Unter Zugänge legst du fest, was Kommandozeile und KI dürfen. Mit der Notbremse sperrst du sie sofort.
 
 ## 1.3.0
 

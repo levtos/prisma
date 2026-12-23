@@ -19,7 +19,8 @@ export interface NavModule {
   /** Which pages belong to the area. The pages lead to each other themselves; there is no second row of tabs. */
   sections: NavSection[];
 }
-export interface ExpertTool { id: string; to: string; label: string; description: string; also?: string[] }
+/** `ownBack`: the pages name their own way back, so the shell adds none. */
+export interface ExpertTool { id: string; to: string; label: string; description: string; also?: string[]; ownBack?: boolean }
 
 export const EXPERT_TOOLS: ExpertTool[] = [
   { id: 'templates', to: '/templates/own', label: t('alpha7.nav.templates'), description: t('expert.templates.description'), also: ['/templates'] },
@@ -29,8 +30,8 @@ export const EXPERT_TOOLS: ExpertTool[] = [
   { id: 'transfer', to: '/catalog-care/title-sync', label: t('expert.transfer.label'), description: t('expert.transfer.description'), also: ['/catalog-care/classes'] },
   { id: 'catalog-care', to: '/catalog-care', label: t('alpha10.catalog.navigation'), description: t('expert.catalogCare.description') },
   { id: 'operations', to: '/settings/operations', label: t('b26.operations.title'), description: t('expert.operations.description') },
-  { id: 'access', to: '/settings/keys', label: t('expert.access.label'), description: t('expert.access.description') },
-  { id: 'extensions', to: '/settings/extensions', label: t('extensions.title'), description: t('expert.extensions.description') },
+  { id: 'access', to: '/settings/keys', label: t('expert.access.label'), description: t('expert.access.description'), ownBack: true },
+  { id: 'extensions', to: '/settings/extensions', label: t('extensions.title'), description: t('expert.extensions.description'), ownBack: true },
 ];
 
 const expertPaths = EXPERT_TOOLS.flatMap(tool => [tool.to, ...(tool.also ?? [])]);
@@ -65,7 +66,7 @@ export const NAVIGATION: NavModule[] = [
     { id: 'year', to: '/day-phase/year', label: t('nav.yearPreview') },
   ] },
   { id: 'changes', label: t('nav.changes'), to: '/changes/drafts', sections: [
-    { id: 'drafts', to: '/changes/drafts', label: t('alpha7.nav.drafts'), also: ['/changes/drafts', '/changes/all/drafts'] },
+    { id: 'drafts', to: '/changes/drafts', label: t('alpha7.nav.drafts'), also: ['/changes/drafts', '/changes/all/drafts', '/changes/waiting', '/changes/ai'] },
     { id: 'versions', to: '/changes/versions', label: t('nav.versionsWhole'), also: ['/changes/all/versions'] },
     { id: 'files', to: '/import-export', label: t('nav.files') },
     { id: 'jobs', to: '/jobs', label: t('nav.jobs') },

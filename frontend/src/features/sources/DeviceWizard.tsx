@@ -25,7 +25,8 @@ export function deviceValue(entity: HaEntity): string {
   const type = fieldTypeFor(entity);
   if (type === 'bool') return ['on', 'true'].includes(value) ? t('alpha7.device.yes') : ['off', 'false'].includes(value) ? t('alpha7.device.no') : value;
   if (type === 'number' && value.trim() && Number.isFinite(Number(value))) return `${formatNumber(Number(value))}${entity.unit ? ` ${entity.unit}` : ''}`;
-  return value;
+  // Home Assistant's own state words are spoken in German; anything else is your own text.
+  return hasTranslation(`ux.ha.state.${value}`) ? t(`ux.ha.state.${value}`) : value;
 }
 
 interface DeviceWizardProps {

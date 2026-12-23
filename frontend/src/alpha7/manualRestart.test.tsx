@@ -41,10 +41,10 @@ it('shows impact, external automation limits and an exact confirmation before se
   await waitFor(() => expect(screen.getByRole('button', { name: 'Ablauf neu starten' })).toBeEnabled());
   await user.click(screen.getByRole('button', { name: 'Ablauf neu starten' }));
   const dialog = await screen.findByRole('dialog');
-  expect(within(dialog).getByText(/Der Startzustand wird manuell gesetzt und ist nicht durch Sensordaten bestätigt/, { selector: 'p' })).toBeVisible();
+  expect(within(dialog).getByText(/Prisma setzt den Anfang von Hand/, { selector: 'p' })).toBeVisible();
   expect(within(dialog).getByRole('link', { name: 'Direkte Hilfe' })).toBeVisible();
   expect(within(dialog).getByRole('link', { name: 'Weitere Hilfe' })).toBeVisible();
-  expect(within(dialog).getByText(/Externe Automationen sind Prisma nicht vollständig bekannt/)).toBeVisible();
+  expect(within(dialog).getByText(/Prisma kennt nicht alle deine Automationen/)).toBeVisible();
   const execute = within(dialog).getByRole('button', { name: 'Jetzt manuell neu starten' });
   expect(execute).toBeDisabled();
   await user.click(within(dialog).getByRole('checkbox', { name: /Ich habe die Auswirkungen geprüft/ }));

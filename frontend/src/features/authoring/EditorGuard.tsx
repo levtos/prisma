@@ -3,7 +3,8 @@ import { useBlocker } from 'react-router';
 import { ConfirmDialog } from '@/components/ui/dialog';
 import { t } from '@/i18n';
 
-interface PendingEdit { discard: () => void; busy: boolean }
+/** `within` names the pages of the same edit: moving between them loses nothing. */
+interface PendingEdit { discard: () => void; busy: boolean; within?: string }
 interface Registry { editors: Map<symbol, PendingEdit>; changed: () => void }
 const GuardContext = createContext<Registry | null>(null);
 
@@ -21,7 +22,7 @@ export function EditorNavigationGuard({ children }: { children: ReactNode }) {
 
 function NavigationBlocker({ registry }: { registry: Registry }) {
   const { editors } = registry;
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => editors.size > 0 && (
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => [...editors.values()].some(edit => !edit.within || (nextLocation.pathname !== edit.within && !nextLocation.pathname.startsWith(edit.within + '/'))) && (
     currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search || currentLocation.hash !== nextLocation.hash
   ));
   const discard = () => {
@@ -35,7 +36,7 @@ function NavigationBlocker({ registry }: { registry: Registry }) {
   return <DiscardChanges open={blocker.state === 'blocked'} onCancel={() => blocker.reset?.()} onDiscard={discard} />;
 }
 
-export function useEditorGuard(dirty: boolean, onClose: () => void, busy = false, onNavigateAway = onClose) {
+export function useEditorGuard(dirty: boolean, onClose: () => void, busy = false, onNavigateAway = onClose, within?: string) {
   const registry = useContext(GuardContext);
   const editor = useRef(Symbol());
   const [confirming, setConfirming] = useState(false);
@@ -45,12 +46,12 @@ export function useEditorGuard(dirty: boolean, onClose: () => void, busy = false
   useEffect(() => {
     if (!dirty) return;
     const id = editor.current;
-    registry?.editors.set(id, { discard: () => current.current.onNavigateAway(), get busy() { return current.current.busy; } });
+    registry?.editors.set(id, { within, discard: () => current.current.onNavigateAway(), get busy() { return current.current.busy; } });
     registry?.changed();
     const beforeUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
     window.addEventListener('beforeunload', beforeUnload);
     return () => { registry?.editors.delete(id); registry?.changed(); window.removeEventListener('beforeunload', beforeUnload); };
-  }, [dirty, registry]);
+  }, [dirty, registry, within]);
 
   const finish = () => {
     registry?.editors.delete(editor.current);
