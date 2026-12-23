@@ -18,7 +18,8 @@ const routes = [
   ['/templates/own', 'alpha9.pages.templatesOwn'], ['/templates/built-in', 'alpha9.pages.templatesBuiltin'],
   [`/templates/details/${example.definitions[0]!.type_id}/1`, 'alpha9.pages.template'],
   ['/templates/details/missing/1', 'alpha9.pages.template'],
-  ...['devices', 'bindings', 'catalogs', 'dependencies'].map(section => [`/sources/${section}`, `alpha9.pages.${section === 'devices' ? 'sources' : section}`]),
+  // #323: the former source page lives at /sources/technical; the new overview is checked below.
+  ...['technical', 'bindings', 'catalogs', 'dependencies'].map(section => [`/sources/${section}`, `alpha9.pages.${section === 'technical' ? 'sources' : section}`]),
   ['/changes/drafts', 'alpha9.pages.drafts'], ['/changes/drafts/d1', 'alpha9.pages.draft'], ['/changes/drafts/missing', 'alpha9.pages.draft'],
   ['/changes/versions', 'alpha9.pages.versions'], ['/changes/transfer', 'alpha10.transfer.description'], ['/import-export', 'alpha10.transfer.description'], ['/catalog-care', 'b17.catalogDescription'],
   ['/settings/system', 'alpha9.system.description'],
@@ -53,6 +54,8 @@ it.each([
   ['/contracts/list/all', 'Was möchtest du wissen?', 'Jeder Vertrag beantwortet eine Frage über dein Zuhause.', ['Neuer Vertrag']],
   [`/contracts/view/${example.contracts[0]!.contract_id}`, example.contracts[0]!.contract_id, 'Zustand', []],
   ['/contracts/view/missing', 'Verträge', 'Diesen Vertrag gibt es nicht mehr', ['Alle zeigen']],
+  ['/sources/devices', 'Woher kommen die Antworten?', 'Eine Quelle liefert eine Angabe für deine Verträge.', ['Hinzufügen']],
+  ['/sources/freshness', 'Woher kommen die Antworten?', 'Eine Quelle liefert eine Angabe für deine Verträge.', ['Hinzufügen']],
 ])('%s has a title, a plain sentence and at most one primary action', async (path, title, sentence, primary) => {
   const api = app(path);
   expect(await screen.findByText(sentence, {}, { timeout: 8000 })).toBeVisible();

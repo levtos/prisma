@@ -73,6 +73,7 @@ def test_route_manifest_matches_core_and_extensions(runtime, tmp_path):
         "sources",
         "button-events",
         "sources/calendar-status",
+        "sources/current",
         "system/state",
         "tokens",
         "tokens/rotate",

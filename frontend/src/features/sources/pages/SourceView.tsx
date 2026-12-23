@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import { BackLink, ButtonLink, Card, Grid, Hero, PageHead, Row, Rows, Section, Stack } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/layout';
 import { ReadOnlyNotice } from '@/features/authoring/DraftBar';
+import { ObjectReadBack } from '@/features/authoring/ObjectReadLinks';
 import { t } from '@/i18n';
 import { clockOf } from '@/lib/when';
 import { useActiveRevision } from '@/lib/queries';
@@ -19,10 +20,14 @@ export default function SourceView({ sourceId }: { sourceId: string }) {
   const { config, loading, items, current, ha, calendars, now } = useSources();
   const active = useActiveRevision();
   const [params] = useSearchParams();
+  const { state } = useLocation();
   const [connect, setConnect] = useState(false);
   const [checked, setChecked] = useState(false);
   const item = items.find(entry => entry.id === sourceId);
-  const back = <BackLink to="/sources/devices">{t('ux.sources.tab.mine')}</BackLink>;
+  // Reached from a contract or another object: the way back leads there again.
+  const back = state?.objectRead === true
+    ? <ObjectReadBack className="ux-text -mt-[15px] mb-2.5 text-muted max-sm:-mt-[9px]" />
+    : <BackLink to="/sources/devices">{t('ux.sources.tab.mine')}</BackLink>;
   if (loading) return <>{back}<Spinner /></>;
   if (!item) return <>{back}<PageHead title={t('ux.sources.gone')} sub={t('ux.sources.gone.text')} /></>;
   const entity = ha.entities.find(entry => entry.entity_id === item.entityId);

@@ -55,7 +55,7 @@ it('creates and takes over a temperature contract through the single draft actio
 }, 15_000);
 
 it('filters the guided selection by area and domain and explains contact freshness', async () => {
-  const user = userEvent.setup(); fake(); app('#/sources/devices');
+  const user = userEvent.setup(); fake(); app('#/sources/technical'); // #323: the same editor, moved
   await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
   const wizard = await screen.findByRole('dialog'); await within(wizard).findByRole('radio', { name: 'Fensterkontakt' });
   await user.selectOptions(within(wizard).getByLabelText('Bereich'), 'flur');
@@ -113,7 +113,7 @@ it('never silently discards malformed imported entries or changes an existing so
 });
 
 it('keeps selection across source subpages and keeps the editor mounted while clearing and renaming its identifier', async () => {
-  const user = userEvent.setup(); const api = fake(); app('#/sources/devices');
+  const user = userEvent.setup(); const api = fake(); app('#/sources/technical'); // #323: the same editor, moved
   await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
   await user.click(await screen.findByRole('button', { name: 'Ohne Gerät anlegen' }));
   await screen.findByLabelText('Name');

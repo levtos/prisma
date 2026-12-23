@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/dialog';
 import { Empty, PageHeader } from '@/components/ui/layout';
 import { BackLink } from '@/components/ui/blocks';
+import { SectionTabs } from '@/components/SectionTabs';
 import { ReadOnlyNotice } from '@/features/authoring/DraftBar';
 import { useAllIssues } from '@/features/authoring/issues';
 import { asArray, asObject, str, uniqueName } from '@/features/authoring/model';
@@ -255,7 +256,13 @@ export default function SourcesPage() {
   const registrySchema = caps.data?.schemas.registry;
   return (
     <>
-      {['/sources/technical', '/sources/bindings', '/sources/dependencies'].includes(location.pathname) && <BackLink to="/sources/devices">{uiText('ux.sources.tab.mine')}</BackLink>}
+      {!location.state?.objectRead && ['/sources/technical', '/sources/bindings', '/sources/dependencies'].includes(location.pathname) && <BackLink to="/sources/devices">{uiText('ux.sources.toOverview')}</BackLink>}
+      {/* The three full views keep their own tab row; the area itself shows none. */}
+      {['/sources/technical', '/sources/bindings', '/sources/dependencies'].includes(location.pathname) && <div className="mb-4"><SectionTabs activeId={location.pathname.split('/')[2]} sections={[
+        { id: 'technical', to: '/sources/technical', label: uiText('alpha7.nav.devices') },
+        { id: 'bindings', to: '/sources/bindings', label: uiText('alpha7.nav.bindings') },
+        { id: 'dependencies', to: '/sources/dependencies', label: uiText('alpha7.nav.dependencies') },
+      ]} /></div>}
       {location.pathname === '/sources/technical' && <PageHeader title={uiText('alpha7.nav.sources')} description={uiText('alpha9.pages.sources')} actions={<Button variant="primary" disabled={doc.starting || doc.saving || !active.isSuccess} onClick={() => setAddingDevice(true)}>{uiText('alpha9.actions.addSource')}</Button>} />}
       {location.pathname === '/sources/technical' && <p className="mb-4 text-sm text-muted">{uiText('b26.sources.chain')}</p>}
       <DeviceWizard open={addingDevice} onOpenChange={setAddingDevice} manualOption={leave => <><Button onClick={() => leave(() => { setAddingDevice(false); setAddingManual(true); })}>{uiText('alpha9.manual.title')}</Button><Button onClick={() => leave(() => { setAddingDevice(false); setAddingCalendar(true); })}>{uiText('alpha9.calendar.add')}</Button><Button onClick={() => leave(addWithoutDevice)}>{uiText('alpha7.device.withoutDevice')}</Button></>} onAdded={result => setParams({ tab: 'sources', item: String(result.sourceIndex) }, { replace: true })} />

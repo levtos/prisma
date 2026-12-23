@@ -128,7 +128,7 @@ it('maintains one page primary action and saves a proposed contact template only
   const user = userEvent.setup(); const activeConfig = document();
   const api = installFakeApi({ revisions: [{ revision: 2, config: activeConfig, checksum: 'synthetic', created_at: '2026-01-01T00:00:00Z' }] });
   api.routes.push({ match: /^registry\/freshness$/, respond: () => reply(200, { sources: {}, templates: {} }) });
-  window.location.hash = '#/sources/freshness';
+  window.location.hash = '#/sources/freshness/all'; // #323: the full list moved here
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={idleLive()} /></QueryClientProvider>);
   expect(await screen.findByRole('heading', { name: 'Aktualität', level: 1 })).toBeVisible();
   const header = screen.getByRole('heading', { level: 1 }).closest('[data-page-header]')!;
@@ -149,7 +149,7 @@ it('shows and edits every imported template even when two templates have the sam
   config.freshness_templates = [template(), { ...template(), template_id: 'freshness.imported', display_name: 'Synthetic imported contacts', rule: rule(14400) }];
   const api = installFakeApi({ revisions: [{ revision: 2, config, checksum: 'synthetic', created_at: '2026-01-01T00:00:00Z' }] });
   api.routes.push({ match: /^registry\/freshness$/, respond: () => reply(200, { sources: {}, templates: {} }) });
-  window.location.hash = '#/sources/freshness';
+  window.location.hash = '#/sources/freshness/all'; // #323: the full list moved here
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={idleLive()} /></QueryClientProvider>);
   const imported = await screen.findByRole('heading', { name: 'Synthetic imported contacts' });
   expect(screen.getByRole('heading', { name: 'Kontaktsensoren' })).toBeVisible();

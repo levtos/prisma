@@ -18,7 +18,8 @@ it('explains own freshness rules and unconfirmed types without assigning anythin
     { source_id: 'known', sensor_kind: 'contact', sensor_kind_origin: 'confirmed', freshness_selection: { kind: 'own', rule: { mode: 'event_stateful' } } },
     { source_id: 'unknown', freshness: { mode: 'event_stateful' } },
   ], freshness_templates: [] });
-  const { api, show } = mount('#/sources/freshness', config);
+  // #323: the full list of rules moved to /sources/freshness/all.
+  const { api, show } = mount('#/sources/freshness/all', config);
   api.routes.push({ match: /^registry\/freshness/, respond: () => reply(200, { templates: {} }) }); show();
   expect(await screen.findByText('Keine gemeinsame Vorlage. 1 Quelle dieses Typs nutzt eine eigene Regel.')).toBeVisible();
   expect(screen.getByText(/Bei 1 Quelle ist der Sensortyp noch nicht bestätigt/)).toBeVisible();
@@ -33,7 +34,8 @@ it('shows batched managed counts and a direct catalog link, never configuration 
   expect(api.calls.some(call => call.path.startsWith('catalogs/entries'))).toBe(false);
 });
 it('explains the source chain on the sources page', async () => {
-  const { show } = mount('#/sources/devices', sampleConfig()); show();
+  // #323: the explanation belongs to the full view, the overview asks a question instead.
+  const { show } = mount('#/sources/technical', sampleConfig()); show();
   expect(await screen.findByText(/Engines lesen nur Verträge/)).toBeVisible();
 });
 

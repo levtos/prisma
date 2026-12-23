@@ -12,10 +12,9 @@ export function ObjectReadLink({ to, children, className }: { to: string; childr
   return <Link to={to} state={{ objectRead: true }} className={className ?? 'text-sm underline underline-offset-4'}>{children}</Link>;
 }
 
-export function ObjectReadBack({ fallback }: { fallback?: { to: string; label: string } }) {
+export function ObjectReadBack({ fallback, className = 'mb-3 inline-flex items-center gap-1 text-xs text-muted hover:text-fg' }: { fallback?: { to: string; label: string }; className?: string }) {
   const { state } = useLocation();
   const navigate = useNavigate();
-  const className = 'mb-3 inline-flex items-center gap-1 text-xs text-muted hover:text-fg';
   if (state?.objectRead === true) {
     return <button type="button" className={className} onClick={() => navigate(-1)}><ArrowLeft size={13} />{t('a2.read.back')}</button>;
   }

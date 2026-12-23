@@ -7,7 +7,8 @@ import { installFakeApi, reply } from '../../test/fakeApi';
 import type { UserEvent } from '@testing-library/user-event';
 import { idleLive } from '../../test/harness';
 
-function app(hash = '#/sources/devices') {
+// #323: the editor these tests drive moved unchanged to /sources/technical.
+function app(hash = '#/sources/technical') {
   window.location.hash = hash;
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={idleLive()} /></QueryClientProvider>);
 }
@@ -66,7 +67,7 @@ it('starts a named draft at explicit save and stays on the source page', async (
   await saveSource(user, editor);
   expect(fake.drafts.size).toBe(1);
   expect([...fake.drafts.values()][0]?.display_name).toMatch(/^Änderungen vom /);
-  expect(window.location.hash).toMatch(/^#\/sources\/devices(?:\?|$)/);
+  expect(window.location.hash).toMatch(/^#\/sources\/technical(?:\?|$)/);
   expect(screen.queryByRole('group', { name: 'Ansicht' })).not.toBeInTheDocument();
   expect(await screen.findByLabelText('Name')).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Änderungen übernehmen' })).toBeVisible();

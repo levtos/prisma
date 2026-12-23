@@ -1,6 +1,6 @@
 import { CircleHelp, Link2, Cable } from 'lucide-react';
 import { useSearchParams } from 'react-router';
-import { Card, Grid, Row, Rows, SearchField, Section } from '@/components/ui/blocks';
+import { Card, Grid, Row, Rows, SearchField, Section, TextLink } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/layout';
 import { ReadOnlyNotice } from '@/features/authoring/DraftBar';
@@ -56,5 +56,7 @@ export default function SourcesHome({ add }: { add?: 'calendar' }) {
         </Rows>
       </Section>}
     </Grid>
+    {/* The former list with every setting stays one step away. */}
+    <p className="mt-4"><TextLink to="/sources/technical">{t('ux.sources.allSettings')}</TextLink></p>
   </>;
 }

@@ -160,6 +160,36 @@ async def test_manual_api_is_admin_only_and_actor_cannot_be_spoofed(
     assert (await client.get(result_path, headers=consumer)).status == 403
 
 
+async def test_current_sources_list_the_newest_report_and_are_admin_only(
+    runtime, config, aiohttp_client, tmp_path
+):
+    await activate(runtime, manual_config(config, ttl=60))
+    api, client, headers = await api_client(runtime, aiohttp_client, tmp_path)
+    path = "/api/v1/sources/current"
+    assert await (await client.get(path, headers=headers)).json() == []
+    await enter(runtime)
+    history = len(await runtime.store.rows("source_observation_history"))
+    rows = await (await client.get(path, headers=headers)).json()
+    assert [(row["source_id"], row["value"], row["availability"]) for row in rows] == [
+        ("source.a", True, "available")
+    ]
+    assert set(rows[0]) == {
+        "source_id",
+        "value",
+        "forecast_points",
+        "availability",
+        "problem",
+        "received_at",
+        "measured_at",
+        "valid_until",
+    }
+    # Reading neither renews the report nor writes history.
+    assert len(await runtime.store.rows("source_observation_history")) == history
+    consumer = {"Authorization": "Bearer " + api.tokens.values["consumer"]}
+    assert (await client.get(path, headers=consumer)).status == 403
+    assert (await client.get(path)).status == 401
+
+
 @pytest.mark.parametrize(
     "patch", ["ha_binding", "ha_dependency", "heartbeat", "address", "transform"]
 )

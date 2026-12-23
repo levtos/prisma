@@ -265,7 +265,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={store} /></QueryClientProvider>);
     await f.createDraft('UX12 Geräteführung', 'Einlesen (JSON)', JSON.stringify(ux12));
     const imported = (await raw<{ draft_id: string; display_name: string }[]>('registry/drafts')).body.find(draft => draft.display_name === 'UX12 Geräteführung')!;
-    await f.go('#/sources/devices');
+    await f.go('#/sources/technical');
     for (const binding of ux12.bindings) {
       await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
       const wizard = await screen.findByRole('dialog', { name: 'Gerät aus Home Assistant hinzufügen' });
@@ -520,7 +520,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     const working = await raw<Draft>('registry/drafts', json('POST', { config: baseline.config, display_name: 'Synthetic b4 freshness' }));
     expect(working.status).toBe(200);
     sessionStorage.setItem('terra.workingDraft', working.body.draft_id);
-    window.location.hash = '#/sources/freshness';
+    window.location.hash = '#/sources/freshness/all';
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={store} /></QueryClientProvider>);
     const heading = await screen.findByRole('heading', { name: 'Aktualität', level: 1 });
     // The remembered ID is not an acknowledgement that the async reload has

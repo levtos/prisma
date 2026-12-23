@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { t } from '@/i18n';
@@ -19,8 +19,9 @@ it('records a confirmed manual value over HTTP without randomUUID', async () => 
     mocks.api.mockImplementation(async (path: string) => path.startsWith('evidence/') ? [] : { status: 'accepted' });
     render(<QueryClientProvider client={new QueryClient()}><ManualSourcePanel sourceId="source.manual" /></QueryClientProvider>);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('checkbox', { name: t('alpha9.manual.unboundedConfirm') }));
-    await user.click(screen.getByRole('button', { name: t('alpha9.manual.enter') }));
+    // #323: the confirmation moved from a checkbox into the question the template shows.
+    await user.click(await screen.findByRole('button', { name: t('ux.manual.check') }));
+    await user.click(within(screen.getByRole('alertdialog', { name: t('ux.manual.ask.unbounded') })).getByRole('button', { name: t('ux.manual.confirm') }));
     await screen.findByText(t('alpha9.manual.recorded'));
     expect(mocks.api.mock.calls.find(([, init]) => init?.method === 'POST')?.[1].body.request_id).toMatch(/^[0-9a-f-]{36}$/);
   } finally { vi.unstubAllGlobals(); }
@@ -44,8 +45,8 @@ it('allows an explicit retry only after a missing receipt, using the identical r
   });
   render(<QueryClientProvider client={new QueryClient()}><ManualSourcePanel sourceId="source.manual" /></QueryClientProvider>);
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('checkbox', { name: t('alpha9.manual.unboundedConfirm') }));
-  await user.click(screen.getByRole('button', { name: t('alpha9.manual.enter') }));
+  await user.click(await screen.findByRole('button', { name: t('ux.manual.check') }));
+  await user.click(screen.getByRole('button', { name: t('ux.manual.confirm') }));
   expect(screen.queryByRole('button', { name: t('alpha9.manual.retrySame') })).toBeNull();
   await user.click(screen.getByRole('button', { name: t('alpha9.manual.checkResult') }));
   expect(writes).toBe(1);
@@ -63,11 +64,12 @@ it('requires explicit unbounded confirmation and reads a lost reply before anoth
   });
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ManualSourcePanel sourceId="source.manual" /></QueryClientProvider>);
   const user = userEvent.setup();
-  const button = await screen.findByRole('button', { name: t('alpha9.manual.enter') });
-  expect(button).toBeDisabled();
-  await user.click(screen.getByRole('checkbox', { name: t('alpha9.manual.unboundedConfirm') }));
+  const button = await screen.findByRole('button', { name: t('ux.manual.check') });
   await user.selectOptions(screen.getByLabelText(t('alpha9.manual.value')), 'true');
   await user.click(button);
+  // Nothing is sent before the question is answered.
+  expect(mocks.api.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0);
+  await user.click(screen.getByRole('button', { name: t('ux.manual.confirm') }));
   expect(await screen.findByText(t('alpha9.manual.unknownResult'))).toBeInTheDocument();
   expect(button).toBeDisabled();
   const writes = mocks.api.mock.calls.filter(([, init]) => init?.method === 'POST');

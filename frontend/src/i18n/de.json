@@ -6041,6 +6041,7 @@
   "ux.sources.removeSummary": "Die Verbindung von „{name}“ wird entfernt.",
   "ux.sources.contract": "Vertrag „{name}“",
   "ux.sources.toSource": "Zur Quelle",
+  "ux.sources.toOverview": "Zur Übersicht",
   "ux.sources.createNew": "Neu anlegen",
   "ux.sources.allSettings": "Alle Einstellungen",
   "ux.freshness.which": "Welche Art?",

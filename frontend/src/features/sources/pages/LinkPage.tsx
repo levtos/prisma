@@ -86,7 +86,7 @@ export default function LinkPage({ kind }: { kind: LinkKind }) {
   };
   const remove = () => {
     setRemoving(false);
-    const without = (list: unknown, keep: (entry: JsonObject) => boolean) => asArray(list).filter(entry => !isObject(entry) || keep(entry));
+    const without = (list: Json | undefined, keep: (entry: JsonObject) => boolean) => asArray(list).filter(entry => !isObject(entry) || keep(entry));
     const next = kind === 'link' ? { ...config, bindings: without(config.bindings, entry => entry.binding_id !== binding?.binding_id) }
       : kind === 'needs' ? { ...config, dependencies: without(config.dependencies, entry => entry.dependency_id !== source.dependency_id) }
       : { ...config, sources: without(config.sources, entry => entry.source_id !== sourceId), bindings: without(config.bindings, entry => entry.source_id !== sourceId) };

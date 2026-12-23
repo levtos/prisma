@@ -53,7 +53,8 @@ export function flow(user: UserEvent) {
     const dependency = await screen.findByRole('dialog');
     await steps.type(within(dependency).getByLabelText('Kennung der Verbindung'), 'dep.test');
     await saveEditor(dependency);
-    await go('#/sources/devices');
+    // Every source setting lives on the full view; /sources/devices is the everyday overview (#323).
+    await go('#/sources/technical');
     for (const [id, key] of [['source.a', 'physical.a'], ['source.b', 'physical.b']] as const) {
       await user.click(await screen.findByRole('button', { name: "Quelle hinzufügen" }));
       await user.click(await screen.findByRole('button', { name: "Ohne Gerät anlegen" }));
