@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { Actions, BackLink, Card, Grid, PageHead, Row, Rows, Section } from '@/components/ui/blocks';
+import { Actions, BackLink, Card, Grid, PageHead, Row, Rows, Section, Stack } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/form';
 import { Spinner } from '@/components/ui/layout';
@@ -14,6 +14,7 @@ import { deepEqual, isObject, type JsonObject } from '@/lib/json';
 import type { Registry } from '@/lib/types';
 import { effectiveRule, ownRule, sensorTypeName, upgradeFreshness } from '../freshness';
 import { confirmSensorTypes, shareIdenticalRule, useProposals } from '../SensorTypes';
+import { RefreshAsking } from './RefreshAsking';
 import { useSources } from './useSources';
 
 const BACK = '/sources/freshness';
@@ -63,13 +64,16 @@ function RuleForm({ rule, onCancel, onCheck }: { rule: JsonObject; onCancel: () 
   </Card>;
 }
 
-function After({ extra }: { extra?: ReactNode }) {
-  return <Section title={t('ux.freshness.after')}>
-    <Rows>
-      <Row title={t('ux.freshness.after.old')} sub={t('ux.freshness.asking')} />
-      {extra}
-    </Rows>
-  </Section>;
+function After({ extra, asking }: { extra?: ReactNode; asking: ReactNode }) {
+  return <Stack>
+    <Section title={t('ux.freshness.after')}>
+      <Rows>
+        <Row title={t('ux.freshness.after.old')} sub={t('ux.freshness.asking')} />
+        {extra}
+      </Rows>
+    </Section>
+    {asking}
+  </Stack>;
 }
 
 /** "Gemeinsame Frist": one time for every source that uses it; exceptions stay. */
@@ -95,7 +99,8 @@ export function SharedRulePage() {
     <Head title={t('ux.freshness.shared.title')} sub={[using || t('ux.freshness.shared.unused'), kept && t('ux.freshness.shared.kept', { names: kept })].filter(Boolean).join(' · ')} />
     <Grid>
       <RuleForm rule={asObject(template.rule)} onCancel={() => void navigate(BACK)} onCheck={save} />
-      <After extra={<Row title={t('ux.freshness.viewSources')} sub={t('ux.freshness.viewSources.sub')} to={`/sources/devices?freshness=${encodeURIComponent(templateId)}`} />} />
+      <After asking={<RefreshAsking config={config} items={items} sourceIds={sources.filter(row => asObject(row.freshness_selection).template_id === templateId).map(row => str(row.source_id))} />}
+        extra={<Row title={t('ux.freshness.viewSources')} sub={t('ux.freshness.viewSources.sub')} to={`/sources/devices?freshness=${encodeURIComponent(templateId)}`} />} />
     </Grid>
     {change && <Check base={config} change={change} onClose={() => setChange(null)} />}
   </>;
@@ -120,7 +125,8 @@ export function SourceRulePage() {
     <Head title={t('ux.freshness.single.name', { name: item.name })} sub={t('ux.freshness.single.sub')} />
     <Grid>
       <RuleForm key={JSON.stringify(rule)} rule={rule} onCancel={() => void navigate(BACK)} onCheck={save} />
-      <After extra={<Row title={t('ux.sources.toSource')} to={`/sources/devices?source_id=${encodeURIComponent(sourceId)}`} />} />
+      <After asking={<RefreshAsking config={config} items={items} sourceIds={[sourceId]} />}
+        extra={<Row title={t('ux.sources.toSource')} to={`/sources/devices?source_id=${encodeURIComponent(sourceId)}`} />} />
     </Grid>
     {change && <Check base={config} change={change} onClose={() => setChange(null)} />}
   </>;
@@ -185,7 +191,8 @@ export function SharePage() {
   const label = (entry: IdenticalGroup) => `${sensorTypeName(config, entry.sensor_kind)} · ${t('b31.sensor.count', { count: Object.keys(entry.sources).length })}`;
   return <>
     {head}
-    <Card className="max-w-xl space-y-3">
+    <Grid>
+    <Card className="space-y-3">
       {groups.length > 1 && <Field label={t('ux.freshness.share.which')}>{props => <Select {...props} value={index} onChange={event => { setIndex(Number(event.target.value)); setName(null); }}>
         {groups.map((entry, position) => <option key={position} value={position}>{label(entry)}</option>)}
       </Select>}</Field>}
@@ -196,6 +203,8 @@ export function SharePage() {
         <Button variant="primary" disabled={!(name ?? suggested).trim()} onClick={() => setChange({ config: shareIdenticalRule(config, group, name ?? suggested), title: t('ux.freshness.share'), summary: t('ux.freshness.share.names', { names }) })}>{t('ux.manual.check')}</Button>
       </Actions>
     </Card>
+    <RefreshAsking config={config} items={items} sourceIds={Object.keys(group.sources)} />
+    </Grid>
     {change && <Check base={config} change={change} onClose={() => setChange(null)} />}
   </>;
 }

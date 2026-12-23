@@ -6093,5 +6093,19 @@
   "ux.freshness.share.none": "Gerade gibt es keine zwei gleichen eigenen Fristen.",
   "ux.freshness.share.which": "Welche Gruppe?",
   "ux.freshness.share.names": "Betrifft: {names}",
-  "ux.freshness.share.name": "Name der gemeinsamen Frist"
+  "ux.freshness.share.name": "Name der gemeinsamen Frist",
+  "ux.refresh.title": "Erneut nachfragen",
+  "ux.refresh.noneOne": "Kein Vertrag fragt bei dieser Quelle erneut nach.",
+  "ux.refresh.noneMany": "Kein Vertrag fragt bei diesen Quellen erneut nach.",
+  "ux.refresh.when": "Sobald „{name}“ zutrifft.",
+  "ux.refresh.once": "Ein Versuch: {times}.",
+  "ux.refresh.times": "{count} Versuche: {times}.",
+  "ux.refresh.atOnce": "sofort",
+  "ux.refresh.after": "nach {span}",
+  "ux.refresh.end": "Spätestens nach {span} ist Schluss.",
+  "ux.refresh.stop": "Früher, sobald „{name}“ zutrifft.",
+  "ux.refresh.pause": "Ein neuer Durchlauf frühestens {span} nach dem Beginn.",
+  "ux.refresh.signal": "ein Signal",
+  "ux.refresh.second": "1 Sekunde",
+  "ux.refresh.seconds": "{count} Sekunden"
 }
