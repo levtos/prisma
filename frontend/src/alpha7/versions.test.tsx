@@ -1,3 +1,4 @@
+// #323: the full draft and version pages moved to /changes/…/all; the new pages have their own tests.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -21,7 +22,7 @@ const revision = (n: number) => ({ revision: n, checksum: String(n).repeat(64), 
 
 it('keeps the page confirmation mounted when a background configuration update resets validation', async () => {
   const fake = installFakeApi({ revisions: [revision(1)], drafts: [makeDraft('d1', sampleConfig(), { base_revision: 1 })] });
-  const { client } = app('#/changes/drafts/d1');
+  const { client } = app('#/changes/drafts/d1/all');
   await screen.findByRole('heading', { name: 'd1', level: 1 }, { timeout: 5000 });
   await userEvent.click(await screen.findByRole('button', { name: 'Änderungen prüfen' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Übernehmen' }));
@@ -35,7 +36,7 @@ it('keeps the page confirmation mounted when a background configuration update r
 });
 
 it('shows one global save button on the open draft page', async () => {
-  installFakeApi({ drafts: [makeDraft('d1', sampleConfig())] }); app('#/changes/drafts/d1');
+  installFakeApi({ drafts: [makeDraft('d1', sampleConfig())] }); app('#/changes/drafts/d1/all');
   await screen.findByRole('heading', { name: 'd1', level: 1 }, { timeout: 5000 });
   expect(screen.getByRole('button', { name: 'Speichern' }).closest('details')).not.toHaveAttribute('open');
   expect(screen.getAllByText('Im Entwurf gespeichert')).toHaveLength(1);
@@ -51,7 +52,7 @@ it('shows one global save button on the open draft page', async () => {
 it('keeps the draft identifier, semantic checksum and deadline details under Technische Details', async () => {
   const user = userEvent.setup();
   const id = '12345678-1234-4567-8123-123456789abc';
-  installFakeApi({ drafts: [makeDraft(id, sampleConfig(), { display_name: 'Neue Geräte' })] }); app(`#/changes/drafts/${id}`);
+  installFakeApi({ drafts: [makeDraft(id, sampleConfig(), { display_name: 'Neue Geräte' })] }); app(`#/changes/drafts/${id}/all`);
   await screen.findByRole('heading', { name: 'Neue Geräte', level: 1 }, { timeout: 5000 });
   await user.click(screen.getByRole('button', { name: 'Änderungen prüfen' }));
   expect(await screen.findByText('Der Entwurf ist vollständig und fehlerfrei.')).toBeVisible();
@@ -66,7 +67,7 @@ it('keeps the draft identifier, semantic checksum and deadline details under Tec
 });
 
 it('shows time, recorded actor and note; exposes rollback only on an older version', async () => {
-  installFakeApi({ revisions: [revision(1), { ...revision(2), actor: { kind: 'ingress', role: 'admin' }, note: 'Wohnzimmer ergänzt' }] }); app('#/changes/versions');
+  installFakeApi({ revisions: [revision(1), { ...revision(2), actor: { kind: 'ingress', role: 'admin' }, note: 'Wohnzimmer ergänzt' }] }); app('#/changes/all/versions');
   await screen.findByText('Wohnzimmer ergänzt', {}, { timeout: 5000 });
   expect(screen.getByText('Wer: nicht bekannt', { exact: false })).toBeVisible();
   expect(screen.getByText('Administrator · App-Oberfläche', { exact: false })).toBeVisible();

@@ -56,9 +56,9 @@ export const NAVIGATION: NavModule[] = [
     { id: 'edit', to: '/day-phase/edit', label: t('nav.editTimes') },
     { id: 'year', to: '/day-phase/year', label: t('nav.yearPreview') },
   ] },
-  { id: 'changes', label: t('nav.changes'), to: '/changes/drafts', sections: [
-    { id: 'drafts', to: '/changes/drafts', label: t('alpha7.nav.drafts'), also: ['/changes/drafts'] },
-    { id: 'versions', to: '/changes/versions', label: t('nav.versionsWhole') },
+  { id: 'changes', label: t('nav.changes'), to: '/changes/drafts', ownLinks: true, sections: [
+    { id: 'drafts', to: '/changes/drafts', label: t('alpha7.nav.drafts'), also: ['/changes/drafts', '/changes/all/drafts'] },
+    { id: 'versions', to: '/changes/versions', label: t('nav.versionsWhole'), also: ['/changes/all/versions'] },
     { id: 'files', to: '/import-export', label: t('nav.files') },
     { id: 'jobs', to: '/jobs', label: t('nav.jobs') },
   ] },

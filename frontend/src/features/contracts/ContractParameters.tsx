@@ -34,6 +34,12 @@ interface Parameter {
   standard?: Json;
 }
 
+/** One setting as a person reads it: its label and the value in words. */
+export function parameterText(root: JsonObject, name: string, value: Json | undefined): { label: string; text: string } {
+  const parameter = parameters(root).find(row => row.name === name);
+  return parameter ? { label: parameter.label, text: parameterValue(parameter, value) } : { label: fieldLabel(name), text: value === undefined || value === null ? t('a2.parameters.unset') : typeof value === 'object' ? t('a2.parameters.configured') : String(value) };
+}
+
 export function missingParameters(root: JsonObject, value: JsonObject): string[] {
   return parameters(root).filter(row => row.required && row.standard === undefined && value[row.name] === undefined).map(row => row.label);
 }

@@ -57,6 +57,9 @@ export function StatusChips({ extra }: { extra?: ReactNode }) {
 const iconButton = 'ux-icon-button';
 
 /** The seven areas stand above the page, Kaleido modules on the left (UX-Lastenheft §3.1). */
+/** The overview and single pages under „Änderungen“ show the draft themselves; a second bar would repeat them. */
+const OWN_DRAFT_PAGE = /^\/changes\/(drafts(\/[^/]+(\/conflict)?)?|versions.*)$/;
+
 export function Shell(_props: { onSetup: () => void }) {
   const info = useInfo();
   const wide = useWideViewport();
@@ -90,7 +93,7 @@ export function Shell(_props: { onSetup: () => void }) {
             <AreaNav active={module.id} wide={wide} />
             {wide && <><StatusChips /><WorkStatus />{theme}</>}
           </div>
-          {drafts && <div className="px-4 pb-2 empty:hidden"><DraftBar /></div>}
+          {drafts && <div className="px-4 pb-2 empty:hidden"><DraftBar quiet={OWN_DRAFT_PAGE.test(pathname)} /></div>}
         </div>
         <main id="main" className="min-h-0 flex-1 overflow-y-auto">
           <div className="ux-page">

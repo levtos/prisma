@@ -95,7 +95,8 @@ describe('Alpha-4 example registry: complete manual-first flow', () => {
       if (!draft || draft.draft_version !== body.draft_version) return reply(409, { error: 'draft_version_conflict' });
       return reply(200, { format: 'wuschel.configuration', format_version: 1, scope: 'configuration', config: draft.config, catalog_contents: [], editorial: [] });
     } });
-    await f.go('#/registry');
+    // #323: the export button of the draft list is now on the full page behind „Alle Einstellungen“.
+    await f.go('#/changes/all/drafts');
     await user.click((await screen.findAllByRole('button', { name: /Speichern als Datei/ }))[0]!);
     await waitFor(() => expect(exported).toHaveLength(1));
     const portable = JSON.parse(exported[0]!);

@@ -187,7 +187,8 @@ export function ReviewDraftButton({ children, size = 'sm', variant = 'primary', 
   </>;
 }
 
-export function DraftBar() {
+/** `quiet` keeps only the questions about saving and switching, for pages that are about the draft itself. */
+export function DraftBar({ quiet = false }: { quiet?: boolean }) {
   const doc = useWorkingDocument();
   const active = useActiveRevision();
   const navigate = useNavigate();
@@ -211,6 +212,7 @@ export function DraftBar() {
     return () => window.removeEventListener('keydown', onKey);
   }, [doc]);
 
+  if (quiet) return <><ConflictDialog /><SwitchDialog /></>;
   return (
     <div className="flex flex-wrap items-center gap-2" aria-label={uiText("features.authoring.DraftBar.arbeits_draft_00218f")}>
       {doc.starting && <span role="status" className="text-xs text-muted">{uiText('alpha7.draft.preparing')}</span>}

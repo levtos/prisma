@@ -26,8 +26,10 @@ async function beginDraft(user: UserEvent) {
   await user.type(within(dialog).getByLabelText('Name'), 'Synthetic source');
   await saveSource(user, dialog);
 }
+// #323: the bar leads to the new draft page; the full editor is one step further, behind „Alle Einstellungen“.
 async function draftPage(user: UserEvent) {
   await user.click(await screen.findByRole('link', { name: 'Änderungen ansehen' }));
+  await user.click(await screen.findByRole('link', { name: 'Alle Einstellungen' }));
 }
 async function review(user: UserEvent) {
   await draftPage(user);

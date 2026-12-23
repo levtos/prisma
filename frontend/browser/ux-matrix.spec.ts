@@ -243,7 +243,8 @@ test.describe('desktop 1280px', () => {
 
   test('comparison of two identical states says that everything stays as it was', async ({ page }) => {
     await synthetic(page);
-    await page.goto('/#/changes/versions');
+    // #323: the list with free choice of two states moved behind „Alle Einstellungen“.
+    await page.goto('/#/changes/all/versions');
     await page.getByRole('checkbox', { name: /zum Vergleich wählen/ }).first().check();
     await page.getByRole('checkbox', { name: /zum Vergleich wählen/ }).nth(1).check();
     await page.getByRole('button', { name: /vergleichen/i }).first().click();

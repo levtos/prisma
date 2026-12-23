@@ -1,13 +1,14 @@
 import { ContinuationDialog } from './ContinuationDialog';
 import { ActivateDialog } from './ActivationDialogs';
-import { currentDraft, draftState, CONTINUE, recoverActivation } from './authoring';
+import { currentDraft, draftState, CONTINUE } from './authoring';
+import { useOpenDraft } from '@/features/changes/useOpenDraft';
 import { useActiveRevision } from '@/lib/queries';
 import { PageLoading } from '@/components/PageLoading';
 import { t as uiText } from '@/i18n';
 import { useQuery } from '@tanstack/react-query';
 import { LayoutPanel, PanelLayout } from '@/components/PanelLayout';
 import { ArrowLeft, CheckCircle2, CircleAlert, Download } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -57,7 +58,7 @@ export default function DraftPage() {
   const { draftId = '' } = useParams();
   const doc = useWorkingDocument();
   const query = useLocation().search;
-  const server = useQuery({ queryKey: ['registry', 'drafts', draftId], queryFn: () => api<Draft>(`registry/drafts/${encodeURIComponent(draftId)}`), retry: false });
+  const { server, isOpen, blocked } = useOpenDraft(draftId);
   const [switching, setSwitching] = useState(false);
   const [continuing, setContinuing] = useState(false);
   const [activationTarget, setActivationTarget] = useState<Draft | null>(null);
@@ -65,16 +66,6 @@ export default function DraftPage() {
   const active = useActiveRevision();
   useEffect(() => { if (new URLSearchParams(query).get('continue') === '1' && doc.draft?.draft_id === draftId && !doc.dirty) setContinuing(true); }, [query, doc.draft?.draft_id, doc.dirty, draftId]);
   const effect = useQuery({ queryKey: ['draft-effect', draftId, doc.draft?.draft_version, active.data?.revision], queryFn: () => api<import('./authoring').ActivationPreview>(`registry/drafts/${draftId}/activation-preview`, { method: 'POST', body: {}, workIntent: 'background' }), enabled: doc.draft?.draft_id === draftId && !doc.dirty && doc.validation.result?.valid === true && !doc.validation.stale && doc.draft.lifecycle !== 'completed' && doc.draft.lifecycle !== 'continued' });
-  useEffect(() => { void recoverActivation(draftId).then(result => { if (result) { doc.close(); void server.refetch(); } }).catch(() => undefined); }, [draftId]);
-  const isOpen = doc.draft?.draft_id === draftId;
-  const autoOpened = useRef<string | null>(null);
-  const blocked = !isOpen && doc.dirty;
-
-  useEffect(() => {
-    if (isOpen) autoOpened.current = draftId;
-    if (!isOpen && !doc.dirty && server.data && (server.data.lifecycle ?? 'open') === 'open' && autoOpened.current !== draftId) { autoOpened.current = draftId; doc.open(server.data); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, doc.dirty, server.data]);
 
   if (server.isError && !isOpen) {
     return (

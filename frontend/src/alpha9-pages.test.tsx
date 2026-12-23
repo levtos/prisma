@@ -22,8 +22,9 @@ const routes = [
   ...['technical', 'bindings', 'dependencies'].map(section => [`/sources/${section}`, `alpha9.pages.${section === 'technical' ? 'sources' : section}`]),
   // #323: the former catalog collection lives at /sources/catalogs/all; the new catalog page is checked below.
   ['/sources/catalogs/all', 'alpha9.pages.catalogs'],
-  ['/changes/drafts', 'alpha9.pages.drafts'], ['/changes/drafts/d1', 'alpha9.pages.draft'], ['/changes/drafts/missing', 'alpha9.pages.draft'],
-  ['/changes/versions', 'alpha9.pages.versions'], ['/changes/transfer', 'alpha10.transfer.description'], ['/import-export', 'alpha10.transfer.description'], ['/catalog-care', 'b17.catalogDescription'],
+  // #323: the full lists and the full editor moved to /changes/…/all; the new pages are checked below.
+  ['/changes/all/drafts', 'alpha9.pages.drafts'], ['/changes/drafts/d1/all', 'alpha9.pages.draft'], ['/changes/drafts/missing/all', 'alpha9.pages.draft'],
+  ['/changes/all/versions', 'alpha9.pages.versions'], ['/changes/transfer', 'alpha10.transfer.description'], ['/import-export', 'alpha10.transfer.description'], ['/catalog-care', 'b17.catalogDescription'],
   ['/settings/system', 'alpha9.system.description'],
   ...['installation', 'connections', 'keys', 'log', 'diagnostics'].map(section => [`/settings/${section}`, `alpha9.pages.${section}`]),
   ['/settings/notifications', 'alpha9.notifications.description'], ['/settings/retention', 'alpha9.retention.description'],
@@ -53,6 +54,8 @@ it.each(routes)('%s has a title, an everyday explanation and one primary page ac
 
 // #322: contract pages ask and answer a question instead of explaining themselves.
 it.each([
+  ['/changes/drafts', 'Was möchtest du ändern?', 'Ein Entwurf gilt erst, wenn du ihn übernimmst.', ['Neuer Entwurf']],
+  ['/changes/versions', 'Was möchtest du ändern?', 'Ein Entwurf gilt erst, wenn du ihn übernimmst.', ['Vergleichen']],
   ['/contracts/list/all', 'Was möchtest du wissen?', 'Jeder Vertrag beantwortet eine Frage über dein Zuhause.', ['Neuer Vertrag']],
   [`/contracts/view/${example.contracts[0]!.contract_id}`, example.contracts[0]!.contract_id, 'Zustand', []],
   ['/contracts/view/missing', 'Verträge', 'Diesen Vertrag gibt es nicht mehr', ['Alle zeigen']],

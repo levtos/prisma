@@ -15,7 +15,11 @@ export function flow(user: UserEvent) {
     await waitFor(() => expect(window.location.hash).toBe(target));
   };
 
+  // #323: these flows drive the full editor, which now sits behind „Alle Einstellungen“ (/changes/…/all).
   const createDraft = async (name: string, origin: 'Leere Konfiguration' | 'Einlesen (JSON)', json?: string) => {
+    await go('#/changes/all/drafts');
+    // The new overview has a button of the same name; wait until the full page has taken its place.
+    await screen.findByText('Hier kannst du Änderungen sammeln und deine Entwürfe weiterführen.');
     await user.click((await screen.findAllByRole('button', { name: /Neuer Entwurf|Ersten Entwurf anlegen/ }))[0]!);
     const dialog = await screen.findByRole('dialog', { name: "Neuer Entwurf" });
     await steps.type(within(dialog).getByLabelText("Name (freiwillig)"), name);
@@ -133,7 +137,7 @@ export function flow(user: UserEvent) {
   /** Activation through the real dialog, after the debounced server validation has accepted the draft. */
   const activateOpenDraft = async (draftId: string) => {
     await screen.findByText('Im Entwurf gespeichert', {}, { timeout: 65_000 });
-    await go(`#/changes/drafts/${draftId}`);
+    await go(`#/changes/drafts/${draftId}/all`);
     await screen.findByText('Hier kannst du deinen Entwurf prüfen und die Änderungen übernehmen.');
     await waitFor(() => {
       const control = screen.queryByRole('button', { name: 'Übernehmen' }) ?? screen.getByRole('button', { name: 'Änderungen prüfen' });

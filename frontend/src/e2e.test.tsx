@@ -216,7 +216,8 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     await waitFor(() => expect(store.getSnapshot().registryRevision).toBe(2), { timeout: 20_000 });
 
     // 6. Rollback to revision 1 through the UI: a NEW revision with the historical content.
-    await f.go('#/changes/versions');
+    // #323: the full lists and editors moved to /changes/…/all.
+    await f.go('#/changes/all/versions');
     const rev1 = (await within(await screen.findByRole('main', {}, { timeout: 65_000 })).findByText("Konfiguration 1", {}, { timeout: 65_000 })).closest('li')!;
     const rollbackButton = await within(rev1).findByRole('button', { name: 'Auf diese Konfiguration zurücksetzen' }, { timeout: 65_000 });
     await waitFor(() => expect(rollbackButton).toBeEnabled(), { timeout: 65_000 });
@@ -232,7 +233,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     await waitFor(() => expect(store.getSnapshot().registryRevision).toBe(3), { timeout: 20_000 });
 
     // 7. A new working draft is explicit; the completed original stays immutable.
-    await f.go('#/changes/drafts');
+    await f.go('#/changes/all/drafts');
     await f.createDraft('E2E-Weiterarbeit', 'Einlesen (JSON)', JSON.stringify(exportedActive));
     const working = (await raw<{ draft_id: string; display_name: string }[]>('registry/drafts')).body.find(d => d.display_name === 'E2E-Weiterarbeit')!.draft_id;
     await f.go('#/contracts');
@@ -334,13 +335,13 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     expect(guided.draft_version).toBeGreaterThan(1);
     const comparison = (await raw<Verdict>('registry/validate', json('POST', guided.config))).body;
     const objectCount = Object.values(comparison.diff.objects).reduce((total, group) => total + group.added.length + group.changed.length + group.removed.length, 0);
-    await f.go(`#/changes/drafts/${guided.draft_id}`);
+    await f.go(`#/changes/drafts/${guided.draft_id}/all`);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Änderungen prüfen' }) ?? screen.getByRole('button', { name: 'Übernehmen' })).toBeEnabled());
     const initialCheck = screen.queryByRole('button', { name: 'Änderungen prüfen' });
     if (initialCheck) await user.click(initialCheck);
     await waitFor(() => expect(screen.getAllByLabelText('Anzahl der Änderungen').map(node => node.textContent)).toEqual([`${objectCount} Änderungen`, `${objectCount} Änderungen`]), { timeout: 65_000 });
     const takeover = async () => {
-      const details = screen.queryByRole('link', { name: 'Änderungen ansehen' }); if (details) await user.click(details);
+      const details = screen.queryByRole('link', { name: 'Änderungen ansehen' }); if (details) { await user.click(details); await user.click(await screen.findByRole('link', { name: 'Alle Einstellungen' })); }
       const check = screen.queryByRole('button', { name: 'Änderungen prüfen' }); if (check) await user.click(check);
       const apply = await screen.findByRole('button', { name: 'Übernehmen' });
       await clickReadyButton(user, apply, 'Übernehmen');
@@ -570,7 +571,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     expect(exported.manifest.object_digests['freshness_templates:freshness.contact']).toBeTruthy();
     await user.click(within(confirmation).getAllByRole('button', { name: /Konfiguration ansehen|Schließen/ }).at(-1)!);
     const target = (await raw<Draft>('registry/drafts', json('POST', { config: activated.config, display_name: 'Synthetic b4 target' }))).body;
-    await f.go(`#/changes/drafts/${target.draft_id}`);
+    await f.go(`#/changes/drafts/${target.draft_id}/all`);
     await waitFor(() => expect(sessionStorage.getItem('terra.workingDraft')).toBe(target.draft_id));
     const initialImport = await raw('portable/preview', json('POST', { package: exported, target_draft_id: target.draft_id, target_draft_version: target.draft_version }));
     expect(initialImport.status, JSON.stringify(initialImport.body)).toBe(200);
@@ -587,7 +588,8 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     await screen.findByText('0 Quellen haben gegenüber der Datei eine andere wirksame Aktualitätsregel.');
     await user.click(screen.getByRole('button', { name: 'Als Entwurf einlesen' }));
     await waitFor(() => expect(window.location.hash).toBe(`#/changes/drafts/${target.draft_id}`));
-    await screen.findByText('Im Entwurf gespeichert');
+    // The import now lands on the plain draft page, which says it in its own words.
+    await screen.findByText('Dein Entwurf ist gespeichert.');
     const importedResponse = await raw<Draft>(`registry/drafts/${target.draft_id}`);
     expect(importedResponse.status).toBe(200);
     const imported = importedResponse.body;
@@ -695,7 +697,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     const active = (await raw<RevisionRow>('registry/active')).body;
     const working = (await raw<Draft>('registry/drafts', json('POST', { config: active.config, display_name: 'Synthetic b13 browser' }))).body;
     sessionStorage.setItem('terra.workingDraft', working.draft_id);
-    window.location.hash = `#/changes/drafts/${working.draft_id}`;
+    window.location.hash = `#/changes/drafts/${working.draft_id}/all`;
     const uiFetch = globalThis.fetch;
     const saves: string[] = [];
     vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
