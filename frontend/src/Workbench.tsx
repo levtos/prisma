@@ -66,6 +66,7 @@ export function workbenchRoutes(onSetup: () => void): RouteObject[] {
         { path: 'sources/freshness/source/:sourceId', element: lazyPage(() => import('@/features/sources/pages/FreshnessPages').then(pages => ({ default: pages.SourceRulePage }))) },
         ...(['link', 'needs', 'edit'] as const).map(kind => ({ path: `sources/${kind}/:sourceId`, element: lazyPage(() => import('@/features/sources/pages/LinkPage').then(page => ({ default: () => <page.default key={kind} kind={kind} /> }))) })),
         { path: 'sources/move/:sourceId', element: lazyPage(() => import('@/features/sources/pages/SourceActions').then(pages => ({ default: pages.MovePage }))) },
+        { path: 'sources/assumed/:sourceId', element: lazyPage(() => import('@/features/sources/pages/AssumedPage')) },
         { path: 'sources/device/:sourceId', element: lazyPage(() => import('@/features/sources/pages/DeviceSearch')) },
   { path: 'sources/manual/:sourceId', element: lazyPage(() => import('@/features/sources/pages/SourceActions')) },
         { path: 'changes/drafts', element: lazyPage(() => import('@/features/changes/DraftsHome')) },

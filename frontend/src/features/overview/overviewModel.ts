@@ -5,6 +5,7 @@ import type { BrowserConnectionEvent } from '@/lib/live';
 import type { Envelope, HistoryItem, Reason, Registry } from '@/lib/types';
 import { contractSourcePaths, contractSources, contractState, contractTitle } from '@/features/contracts/presentation';
 import { sourceHref } from '@/features/authoring/ObjectReadLinks';
+import { assumedHref } from '@/features/sources/pages/assumed';
 
 export function contractCounts(config: Registry | null | undefined, envelopes: Record<string, Envelope> | null) {
   const contracts = asArray(config?.contracts).filter(isObject);
@@ -45,13 +46,15 @@ export function problemSources(reasons: Reason[], config: Registry | null | unde
   }))];
 }
 
-export function problemAdvice(reasons: Reason[], config: Registry | null | undefined, contractId: string) {
+export function problemAdvice(reasons: Reason[], config: Registry | null | undefined, contractId: string, refused: ReadonlySet<string> = new Set()) {
   const codes = new Set(reasons.map(reason => reason.code));
   const ids = new Set(asArray(config?.sources).filter(isObject).map(item => str(item.source_id)));
   const sources = problemSources(reasons, config, contractId);
   const sourceLink = sources.length > 1
     ? `/sources/devices?${new URLSearchParams(sources.map(id => ['source_id', id]))}`
     : sources[0] ? sourceHref(sources[0]) : '/sources/devices';
+  const assumed = sources.find(id => refused.has(id));
+  if (assumed) return { text: t('ux.assumed.refused'), advice: t('ux.assumed.advice'), to: assumedHref(assumed), action: t('ux.assumed.decide') };
   const calendar = reasons.find(reason => reason.code === 'calendar_coverage_missing');
   if (calendar) {
     const calendarSource = [calendar.source_id, calendar.input].find(id => id && ids.has(id));

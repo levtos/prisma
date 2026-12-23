@@ -513,6 +513,8 @@ class BridgeAdapter:
                 "observation_kind": kind,
                 "ha_restored": bool(attributes.get("restored", False)),
                 "assumed_state": bool(attributes.get("assumed_state", False)),
+                "assumed_accepted": bool(attributes.get("assumed_state", False))
+                and source.accept_assumed_state,
                 "epoch_id": self.runtime.state.epoch_id,
                 "ingest_seq": self.sequence,
                 "reference_version": 2 if config.fingerprint_version >= 2 else 1,

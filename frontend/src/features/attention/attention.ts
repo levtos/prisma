@@ -1,9 +1,11 @@
-import { CalendarX, CircleAlert, PlugZap, Radio, Wrench, type LucideIcon } from 'lucide-react';
+import { CalendarX, CircleAlert, CircleHelp, PlugZap, Radio, Wrench, type LucideIcon } from 'lucide-react';
 import { t } from '@/i18n';
 import { asArray, asObject, str } from '@/features/authoring/model';
 import { contractHref, sourceHref } from '@/features/authoring/ObjectReadLinks';
 import type { Asked } from '@/features/ask/ask';
 import type { CalendarStatus } from '@/features/sources/CalendarSourceStatus';
+import { consumersOfSource } from '@/features/authoring/usage';
+import { assumedHref } from '@/features/sources/pages/assumed';
 import { problemAdvice, problemSources } from '@/features/overview/overviewModel';
 import { isObject } from '@/lib/json';
 import type { Envelope, Reason, Registry } from '@/lib/types';
@@ -32,6 +34,8 @@ export interface AttentionInput {
   haGoneSince?: string | null;
   /** Values without a deadline that stay as they are while Home Assistant is away. */
   heldValues?: number;
+  /** Sources that stay unknown for no other reason than an assumed value. */
+  refused?: ReadonlySet<string>;
   now: number;
 }
 
@@ -40,7 +44,7 @@ export const affectedText = (names: string[]) => names.length ? t('ux.need.affec
 const both = (first: string, second: string) => t('ux.need.both', { first, second });
 const CALENDAR = new Set(['calendar_coverage_missing']);
 
-export function needItems({ config, live, asked, calendars = [], haGoneSince, heldValues = 0, now }: AttentionInput): NeedItem[] {
+export function needItems({ config, live, asked, calendars = [], haGoneSince, heldValues = 0, refused = new Set(), now }: AttentionInput): NeedItem[] {
   const items: NeedItem[] = [];
   if (haGoneSince) items.push({ id: 'home-assistant', icon: PlugZap, title: t('ux.need.ha.title'), text: heldValues ? both(t('ux.need.ha.text', { when: sinceText(haGoneSince, now) }), t(heldValues === 1 ? 'ux.need.ha.heldOne' : 'ux.need.ha.held', { count: heldValues })) : t('ux.need.ha.text', { when: sinceText(haGoneSince, now) }), affects: [], action: { to: '/settings/connections', label: t('ux.day.unknown.status') } });
 
@@ -56,7 +60,22 @@ export function needItems({ config, live, asked, calendars = [], haGoneSince, he
     for (const root of roots) { const entry = bySource.get(root) ?? { contracts: [], reasons: [] }; entry.contracts.push(contract); entry.reasons.push(...reasons.filter(reason => problemSources([reason], config, contract.id).includes(root))); bySource.set(root, entry); }
   }
 
+  // One device, one card: the state and the title of a TV share the same decision.
+  const devices = new Map<string, { id: string; affects: Set<string> }>();
+  for (const id of refused) {
+    const users = [...new Set([...bySource.get(id)?.contracts ?? [], ...consumersOfSource(config ?? {}, id).contracts.flatMap(key => names.get(key) ?? [])])].filter(contract => contract.enabled);
+    if (!users.length) continue;
+    const device = str(asObject(bindings.find(item => item.source_id === id)?.adapter).ha_entity_id) || id;
+    const entry = devices.get(device) ?? { id, affects: new Set() }; for (const user of users) entry.affects.add(user.name); devices.set(device, entry);
+  }
+  for (const [device, { id, affects }] of devices) {
+    const name = str(sources.find(item => item.source_id === id)?.display_name) || t('ux.need.aSource');
+    items.push({ id: `assumed:${device}`, icon: CircleHelp, title: t('ux.need.assumed.title', { name }), text: t('ux.need.assumed.text'), affects: [...affects], action: { to: assumedHref(id), label: t('ux.assumed.decide') },
+      why: { title: t('ux.need.why.title'), steps: [{ title: t('ux.assumed.what') }, { title: t('ux.assumed.off') }] }, source: { id, name, reason: t('ux.sources.problem.assumed'), calendar: false } });
+  }
+
   for (const [id, { contracts, reasons }] of bySource) {
+    if (refused.has(id)) continue;
     const source = sources.find(item => item.source_id === id); const binding = bindings.find(item => item.source_id === id); const status = calendars.find(item => item.source_id === id);
     const calendar = asObject(binding?.adapter).kind === 'ha_calendar' || !!status || reasons.some(reason => CALENDAR.has(reason.code));
     const name = str(source?.display_name) || t(calendar ? 'ux.need.aCalendar' : 'ux.need.aSource'); const codes = new Set(reasons.map(reason => reason.code));

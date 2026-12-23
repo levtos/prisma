@@ -70,6 +70,8 @@ class Observation(Model):
     observation_kind: Literal["live_change", "report", "snapshot", "restore"]
     ha_restored: bool = False
     assumed_state: bool = False
+    # The source admitted this assumption when it arrived; the flag above stays as evidence.
+    assumed_accepted: bool = Field(default=False, exclude_if=lambda value: not value)
     invalid_timestamp: bool = False
     transform_error: Literal["unmapped_value", "invalid_value"] | None = None
     epoch_id: str
@@ -97,6 +99,10 @@ class Observation(Model):
     @classmethod
     def times(cls, value: datetime | None) -> datetime | None:
         return utc(value) if value is not None else None
+
+    @property
+    def refused_assumption(self) -> bool:
+        return self.assumed_state and not self.assumed_accepted
 
     @property
     def measurement(self) -> datetime | None:
@@ -177,6 +183,8 @@ def assess(
     now: datetime,
     source_id: str,
     liveness: Observation | None = None,
+    *,
+    accept_assumed: bool = False,
 ) -> FieldValue:
     if observation is None:
         return unknown(ReasonCode.INPUT_ABSENT, source_id, now)
@@ -209,7 +217,7 @@ def assess(
         and not (observation.adapter == "mqtt" and observation.mqtt_revalidated)
     ):
         code = ReasonCode.INPUT_RESTORED
-    elif observation.assumed_state:
+    elif observation.assumed_state and not accept_assumed:
         code = ReasonCode.INPUT_UNKNOWN
     elif observation.mqtt_retained or observation.measurement is None:
         code = ReasonCode.INPUT_STALE

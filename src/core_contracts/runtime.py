@@ -681,9 +681,31 @@ class Runtime:
             previous = newest.get(observation.source_id)
             if previous is None or observation.received_at > previous.received_at:
                 newest[observation.source_id] = observation
+        config = self._config(state)
+        sources = {source.source_id: source for source in config.sources} if config else {}
+        now = self.clock.now_utc()
+
+        def assumed(item: Observation) -> str | None:
+            """Refused means: nothing but the assumption keeps this report from counting."""
+            source = sources.get(item.source_id)
+            if source is None or not item.assumed_state:
+                return None
+            admitted = assess(
+                item,
+                source.freshness,
+                now,
+                source.source_id,
+                newest.get(source.freshness.liveness_source or ""),
+                accept_assumed=True,
+            )
+            if admitted.status != "valid":
+                return None
+            return "accepted" if source.accept_assumed_state else "refused"
+
         return [
             {
                 "source_id": source_id,
+                **({"assumed": mark} if (mark := assumed(item)) else {}),
                 "value": None if item.forecast else item.value,
                 "forecast_points": len(item.forecast),
                 "availability": item.availability,
@@ -766,6 +788,7 @@ class Runtime:
                 source.freshness,
                 self.clock.now_utc(),
                 source.source_id,
+                accept_assumed=source.accept_assumed_state,
             ).status
             == "valid"
         )
@@ -1865,7 +1888,14 @@ class Runtime:
                 != self._evaluation_plan(state, config).fingerprints[ref]
             ):
                 observation = observation.model_copy(update={"mqtt_revalidated": False})
-            value = assess(observation, source.freshness, now, ref, liveness)
+            value = assess(
+                observation,
+                source.freshness,
+                now,
+                ref,
+                liveness,
+                accept_assumed=source.accept_assumed_state,
+            )
             if calendar_binding and source.calendar_coverage_months:
                 from .calendar_coverage import assess as assess_coverage
 
@@ -2121,6 +2151,7 @@ class Runtime:
                                 policy.model_dump(exclude={"interval_s"}),
                                 structure.dependencies[source.dependency_id].model_dump(),
                                 fps.get(policy.liveness_source or ""),
+                                *(["assumed"] if source.accept_assumed_state else []),
                             ]
                         )
                     node["input_lineage"] = lineage

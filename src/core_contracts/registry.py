@@ -71,6 +71,10 @@ class Source(Model):
     manual_allow_future: bool = Field(
         default=False, strict=True, exclude_if=lambda value: not value
     )
+    # Home Assistant marks a state it only assumes. Off keeps such a report unusable.
+    accept_assumed_state: bool = Field(
+        default=False, strict=True, exclude_if=lambda value: not value
+    )
     manual_minimum: float | None = Field(default=None, exclude_if=lambda value: value is None)
     manual_maximum: float | None = Field(default=None, exclude_if=lambda value: value is None)
     manual_structured_schema: Literal["wake_exception_v1"] | None = Field(
@@ -126,6 +130,8 @@ class Source(Model):
             raise ValueError("manual_schema_and_validity_required")
         if self.manual_allow_future and self.origin != "manual":
             raise ValueError("manual_source_required")
+        if self.accept_assumed_state and self.origin == "manual":
+            raise ValueError("assumed_state_requires_device")
         if self.manual_minimum is not None or self.manual_maximum is not None:
             if (
                 self.origin != "manual"
@@ -777,6 +783,7 @@ def observation_fingerprints(
             "sensor_kind_origin",
             "calendar_coverage_months",
             "calendar_max_gap_months",
+            "accept_assumed_state",
             "display_name",
         ):
             document.pop(field, None)
@@ -816,6 +823,7 @@ def assessment_fingerprints(config: RegistryConfig) -> dict[str, str]:
                     if d.dependency_id == source.dependency_id
                 ),
                 "liveness": observations.get(source.freshness.liveness_source or ""),
+                **({"accept_assumed_state": True} if source.accept_assumed_state else {}),
             }
         )
         for source in config.sources

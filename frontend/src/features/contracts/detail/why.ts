@@ -4,6 +4,7 @@ import { definitionOf, ruleText } from '@/features/ask/why';
 import { theThing, sentence } from '@/features/ask/words';
 import { str } from '@/features/authoring/model';
 import { problemAdvice } from '@/features/overview/overviewModel';
+import { assumedHref } from '@/features/sources/pages/assumed';
 import { t } from '@/i18n';
 import { typeName } from '@/features/ask/shipped';
 import { clockOf, whenText } from '@/lib/when';
@@ -20,6 +21,7 @@ const moment = (at: string | null | undefined, now: number) => at ? sentence(whe
 
 export function reportOf(input: ContractSource, detail: Detail): Step {
   const field = detail.inputs[input.inputName]; const sub = moment(field?.since_at ?? field?.measured_at, detail.now);
+  if (input.kind === 'source' && detail.refused.has(input.id)) return { icon: Radio, title: sentence(t('ux.assumed.only', { name: theThing(input.name) })), sub: t('ux.assumed.decide'), to: assumedHref(input.id) };
   if (!field || !['valid', 'held'].includes(field.status) || field.value === null) return { icon: Radio, title: sentence(t('ux.contract.silent', { name: input.kind === 'source' ? theThing(input.name) : `„${input.name}“` })), to: input.href, sub };
   const value = contractFieldValue(undefined, input.inputName, field, detail.envelope ? inputSchema(input.inputName, detail.envelope, detail.config) : undefined);
   return { icon: Radio, to: input.href, sub, title: input.kind === 'source' ? sentence(t('ux.why.reports', { name: theThing(input.name), value })) : t('ux.contract.says', { name: input.name, value }) };
@@ -48,7 +50,7 @@ export function whySteps(detail: Detail): Step[] {
     else if (text || name) steps.push({ icon: ListChecks, title: text || t('ux.contract.rule.template', { name }), sub: t('ux.contract.rule.sub'), to: rules });
   }
   const reasons = Object.values(envelope?.fields ?? {}).flatMap(field => field.reasons);
-  if (!asked.known && reasons.length) { const advice = problemAdvice(reasons, config, detail.id); if (advice) steps.push({ icon: ListChecks, title: advice.text, to: advice.to, sub: advice.action }); }
+  if (!asked.known && reasons.length) { const advice = problemAdvice(reasons, config, detail.id, detail.refused); if (advice && !steps.some(step => step.to === advice.to)) steps.push({ icon: ListChecks, title: advice.text, to: advice.to, sub: advice.action }); }
   steps.push({ icon: Check, title: asked.known ? t('ux.contract.so', { answer: shortAnswer(asked.answer) }) : t('ux.contract.soUnknown') });
   return steps;
 }

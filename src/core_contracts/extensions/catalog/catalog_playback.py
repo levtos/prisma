@@ -31,7 +31,7 @@ def live_input(observation: Observation) -> bool:
     return observation.observation_kind in {"live_change", "report"} and not (
         observation.ha_restored
         or observation.mqtt_retained
-        or observation.assumed_state
+        or observation.refused_assumption
         or observation.invalid_timestamp
     )
 
@@ -97,7 +97,7 @@ def frame(state: Any, observation: Observation) -> None:
         or observation.transform_error
         or observation.ha_restored
         or observation.mqtt_retained
-        or observation.assumed_state
+        or observation.refused_assumption
         or observation.invalid_timestamp
     ):
         for name, tracker in state.tables["service_state"].items():
@@ -229,7 +229,7 @@ def offer(
         and not (
             item.mqtt_retained
             or item.ha_restored
-            or item.assumed_state
+            or item.refused_assumption
             or item.invalid_timestamp
             or item.availability != "available"
         )

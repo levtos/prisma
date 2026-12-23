@@ -14,6 +14,7 @@
 - Unter „Wartet auf dich“ entscheidest du, was die KI vorbereitet hat. „KI-Aktivierungen“ zeigt, was sie geändert hat, und nimmt es zurück.
 - Unter Werkzeuge liest du Baupläne ein, probierst sie aus und siehst die Folgen, bevor sich etwas ändert.
 - Unter Zugänge legst du fest, was Kommandozeile und KI dürfen. Mit der Notbremse sperrst du sie sofort.
+- Manche Geräte vermuten ihren Zustand nur, zum Beispiel ein Fernseher. Bei der Quelle erlaubst du jetzt, dass die Vermutung zählt. Ohne deine Erlaubnis bleibt alles wie bisher. [#326](https://github.com/Levtos/prisma/issues/326)
 
 ## 1.3.0
 
