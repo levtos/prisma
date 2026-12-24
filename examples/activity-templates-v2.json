@@ -1,0 +1,69 @@
+[
+  {
+    "type_id": "activity.work_light",
+    "type_version": 2,
+    "display_name": "Arbeitslicht",
+    "language_version": 6,
+    "inputs": [
+      {
+        "name": "button",
+        "schema": {
+          "type": "timestamp",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "location",
+        "schema": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "sleep",
+        "schema": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "left",
+        "schema": {
+          "type": "bool",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "left_at",
+        "schema": {
+          "type": "timestamp",
+          "physical_state": false,
+          "required": false
+        }
+      }
+    ],
+    "schema": {
+      "fields": {
+        "value": {
+          "type": "bool",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      "available_projection": [
+        "value"
+      ]
+    },
+    "outputs": {
+      "value": {
+        "op": "resource_fact",
+        "field": "value"
+      }
+    },
+    "parameter_schema": {}
+  }
+]

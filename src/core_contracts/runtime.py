@@ -2685,7 +2685,7 @@ class Runtime:
             if (
                 event_row
                 and result["status"] == "accepted"
-                and args.get("source") == "room"
+                and not event_row["wake_only"]
                 and args.get("button") == "on_key"
                 and args.get("gesture") == "long"
             ):

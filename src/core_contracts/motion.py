@@ -162,6 +162,18 @@ def work_light(ev: Any) -> dict[str, FieldValue]:
         "last" not in node or datetime.fromisoformat(request) > datetime.fromisoformat(node["last"])
     ):
         node.update(active=True, last=request)
+    # The quick message that everyone left ends what was switched on before it (version 2).
+    left, left_at = ev.inputs.get("left"), ev.inputs.get("left_at")
+    if (
+        node.get("active")
+        and left
+        and left_at
+        and left.usable(now)
+        and left_at.usable(now)
+        and left.value is True
+        and datetime.fromisoformat(left_at.value) > datetime.fromisoformat(node["last"])
+    ):
+        node.update(active=False, last=left_at.value)
     location, sleep = ev.inputs["location"], ev.inputs["sleep"]
     if (
         location.usable(now)

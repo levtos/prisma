@@ -123,6 +123,12 @@ Lampenkurve fehlt. Eine Messquelle, die der Vertrag nicht anbindet, ist
 Rohwerte zählen nicht für `available` und die Gesundheit des Vertrags. Alle
 Felder der Version 1 bleiben unverändert.
 
+`activity.work_light` geht bei langem „An“ an, gleich an welcher Tasterquelle aus
+`button_sources`. Ausgenommen ist der lange Druck, der als Wecken zählt (`wake_only`).
+Version 2 hat zusätzlich die freien Eingänge `left` und `left_at`. Verbinde sie mit `left`
+und `changed_at` von `presence.hallway`: Dann endet das Arbeitslicht, sobald die Wohnung
+nach dem Einschalten verlassen wurde. Ohne die beiden Eingänge bleibt alles wie in Version 1.
+
 ## WebSocket
 
 `GET /api/v1/ws` mit Bearer-Header. Zuerst
