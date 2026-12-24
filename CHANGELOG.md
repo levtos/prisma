@@ -23,6 +23,7 @@
 - Wenn du einen einzelnen Eintrag änderst, bleiben die anderen Lampen schaltbar. Bisher lehnte Prisma die Abfrage für sie danach dauerhaft ab. [#330](https://github.com/Levtos/prisma/issues/330)
 - Zum Einmessen der Lampen nennt „Raum dunkel“ in Version 2 auch die Messwerte, bevor das Lampenlicht abgezogen wird. Füge dafür die neue Version unter Vorlagen hinzu. Deine bisherigen Verträge bleiben, wie sie sind. [#330](https://github.com/Levtos/prisma/issues/330)
 - Reißt die Verbindung zur Datenbank beim Annehmen einer Meldung ab, geht die Meldung nicht mehr verloren. Prisma merkt den Ausfall sofort und holt sie nach. [#312](https://github.com/Levtos/prisma/issues/312)
+- Prisma beendet sich auch dann ordentlich, wenn die Datenbank gerade nicht erreichbar ist. [#312](https://github.com/Levtos/prisma/issues/312)
 - Die Liste unter Werkzeuge bleibt auch mit sehr vielen Fassungen schnell. [#312](https://github.com/Levtos/prisma/issues/312)
 - Die Anleitung erklärt, wie du von 2.0 auf 1.3.0 zurückkommst. Dafür brauchst du die Sicherung von vor dem Wechsel. [#312](https://github.com/Levtos/prisma/issues/312)
 - Für den Langzeittest gibt es Tagesberichte. Sie enthalten nur Zahlen, keine Namen oder Werte. [#312](https://github.com/Levtos/prisma/issues/312)

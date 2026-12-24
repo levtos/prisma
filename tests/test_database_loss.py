@@ -41,3 +41,15 @@ async def test_a_failed_read_holds_the_report_back_until_recovery(runtime, confi
     await runtime.submit("recover")
     assert runtime.persistence and answer(runtime) == 180
     assert "db_outage" in {row["reason"] for row in await runtime.store.rows("history_gap")}
+
+
+async def test_stopping_without_a_database_still_ends_cleanly(runtime, config):
+    await install(runtime, config, "transform")
+
+    async def fail(*args, **kwargs):
+        raise ConnectionResetError
+
+    # Nothing has noticed the loss yet: stopping is the first write to run into it.
+    runtime.store.commit = fail
+    await runtime.stop()
+    assert runtime.task.done() and not runtime.persistence
