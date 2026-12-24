@@ -27,9 +27,18 @@ export interface CurrentSource {
   valid_until: string | null;
 }
 
+/**
+ * Several pages read this list next to their own content. Anything but a list is a failed
+ * request: the last good list stays, and no source is called silent because of it.
+ */
+export function currentSourceRows(answer: unknown): CurrentSource[] {
+  if (!Array.isArray(answer)) throw new Error('sources/current: no list');
+  return answer.filter(row => isObject(row) && typeof row.source_id === 'string') as CurrentSource[];
+}
+
 export const useCurrentSources = () => useQuery({
   queryKey: ['sources', 'current'],
-  queryFn: () => api<CurrentSource[]>('sources/current', { workIntent: 'background' }),
+  queryFn: async () => currentSourceRows(await api<unknown>('sources/current', { workIntent: 'background' })),
   refetchInterval: POLL_MS,
 });
 

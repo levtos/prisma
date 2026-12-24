@@ -39,7 +39,7 @@ async function installRegistry(page: Page) {
     else if (name.startsWith('history/query/')) data = { items: [], next_cursor: null };
     else if (name === 'diagnostics/problems') data = { problems: [] };
     else if (name === 'ha/entities') data = { items: [], next_cursor: null, read_only: true };
-    else if (name === 'catalogs') data = [];
+    else if (name === 'catalogs' || name === 'sources/current') data = [];
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) });
   });
   await page.routeWebSocket('**/api/v1/ws', socket => {

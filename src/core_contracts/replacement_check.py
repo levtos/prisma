@@ -10,6 +10,7 @@ import asyncio
 import copy
 from collections import Counter
 from datetime import datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
 from . import replacement
@@ -39,11 +40,26 @@ def plain(fields: Inputs) -> Row:
     return {name: field.model_dump(mode="json") for name, field in fields.items()}
 
 
+def written(value: Any) -> Any:
+    """A number by its exact digits, the way the database keeps it.
+
+    PostgreSQL returns -1.31e+42 as a written-out whole number. Python calls that unequal to
+    the float it came from, although not one digit differs.
+    """
+    if isinstance(value, dict):
+        return {key: written(item) for key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [written(item) for item in value]
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        return Decimal(repr(value))
+    return value
+
+
 def timeless(fields: Row) -> Row:
     """Since when an answer holds comes from earlier rows, not from the rule under test."""
     return {
         name: {
-            **{key: value for key, value in field.items() if key != "since_at"},
+            **{key: written(value) for key, value in field.items() if key != "since_at"},
             "reasons": [{**reason, "since": None} for reason in field["reasons"]],
         }
         for name, field in fields.items()

@@ -4,7 +4,7 @@ import { needItems } from '@/features/attention/attention';
 import { problemAdvice } from '@/features/overview/overviewModel';
 import type { Envelope, Registry } from '@/lib/types';
 import { acceptAssumed, acceptsAssumed, assumedHref, refusedAssumptions } from './assumed';
-import type { CurrentSource } from './model';
+import { currentSourceRows, type CurrentSource } from './model';
 
 const contract = { contract_id: 'synthetic.tv', display_name: 'Beispielvertrag', type_id: 'synthetic.type', type_version: 1, enabled: true, parameters: {}, inputs: [{ name: 'state', ref: 'tv.state' }] };
 const config = (enabled = true) => ({
@@ -28,6 +28,11 @@ describe('assumed values (#326)', () => {
   it('reads which sources are refused only because of the assumption', () => {
     expect([...refusedAssumptions([{ source_id: 'a', assumed: 'refused' }, { source_id: 'b', assumed: 'accepted' }, { source_id: 'c' }] as CurrentSource[])]).toEqual(['a']);
     expect(refusedAssumptions(undefined).size).toBe(0);
+  });
+
+  it('takes only a list from the server and drops broken rows', () => {
+    for (const answer of [{}, null, undefined, 'text', { items: [] }]) expect(() => currentSourceRows(answer)).toThrow();
+    expect(currentSourceRows([null, 3, {}, { source_id: 'a' }])).toEqual([{ source_id: 'a' }]);
   });
 
   it('gives one card per device that leads to the setting', () => {

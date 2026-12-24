@@ -1,7 +1,9 @@
 """The comparison on the installation itself: it reads, counts and gives nothing away."""
 
 import copy
+import json
 from datetime import UTC, datetime
+from decimal import Decimal
 
 import pytest
 
@@ -10,7 +12,7 @@ from core_contracts.blueprint_changes import HUMAN, execute
 from core_contracts.clock import FakeClock
 from core_contracts.contract_types import type_registry
 from core_contracts.evidence import Observation
-from core_contracts.persistence import PostgresStore
+from core_contracts.persistence import MemoryStore, PostgresStore
 from core_contracts.quality import FieldValue
 from core_contracts.rules.replacements import BLUEPRINTS
 from core_contracts.runtime import Runtime
@@ -149,6 +151,37 @@ async def test_the_answer_holds_only_counts_and_codes(recorded):
         assert row["blueprint"].split("@")[0] in BLUEPRINTS.values()
         assert all(isinstance(row[name], int) for name in ("contracts", "compared", "different"))
         assert not private & {*row["open"], *row["differences"], *row}
+
+
+def jsonb(value):
+    """How PostgreSQL gives a document back: whole numbers written out, no minus zero."""
+    if isinstance(value, dict):
+        return {key: jsonb(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [jsonb(item) for item in value]
+    if isinstance(value, float):
+        return json.loads(format(Decimal(repr(value)) + 0, "f"))
+    return value
+
+
+async def test_numbers_come_back_as_the_database_writes_them(recorded, monkeypatch):
+    """Found by the PostgreSQL test: a huge float returned as a whole number was not "equal"."""
+    huge = -1.3135038945622034e42
+    assert jsonb(huge) != huge
+    assert replacement_check.written(jsonb(huge)) == replacement_check.written(huge)
+    assert replacement_check.written(jsonb(huge)) != replacement_check.written(huge * (1 + 1e-15))
+    assert replacement_check.written(True) is True
+
+    def through_the_database(read):
+        async def call(self, *args, **more):
+            return jsonb(await read(self, *args, **more))
+
+        return call
+
+    for name in ("replay_page", "replay_evidence", "history"):
+        monkeypatch.setattr(MemoryStore, name, through_the_database(getattr(MemoryStore, name)))
+    for row in (await run(recorded))["branches"]:
+        assert row["verdict"] == ("equal" if row["contracts"] else "no_cases"), row
 
 
 @pytest.mark.postgres

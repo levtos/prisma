@@ -36,4 +36,5 @@ export const assumedViews: View[] = [
   view('vermutung-quelle', `/sources/devices?source_id=${TV}`, 'Vermutungen zählen nicht.'),
   view('vermutung-erlaubt', `/sources/devices?source_id=${TV}`, 'Vermutungen sind erlaubt.', { scenario: assumedScenario(true) }),
   view('vermutung-warum', '/contracts/view/media.tv?why=1', /vermutet den Wert nur/),
+  view('vermutung-einzelheiten', '/contracts/view/media.tv/details', 'Wert jetzt'),
 ];
