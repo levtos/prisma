@@ -7,7 +7,7 @@ on:
       probe:
         description: Which probe to run
         type: choice
-        options: [scale, faults, year, history]
+        options: [scale, faults, year, history, activation]
         default: scale
       sizes:
         description: Household sizes (small,medium,large); faults use the first
@@ -54,7 +54,11 @@ jobs:
         with:
           python-version: '3.14.5'
       - run: uv sync --frozen
+      - name: Profile the event loop during large activations
+        if: inputs.probe == 'activation'
+        run: uv run pytest -q -s tests/test_rc2_activation_postgres.py
       - name: Run the probe
+        if: inputs.probe != 'activation'
         env:
           PROBE: ${{ inputs.probe }}
           SIZES: ${{ inputs.sizes }}
@@ -65,7 +69,7 @@ jobs:
         run: >-
           uv run python -m tests.load "$PROBE" --sizes "$SIZES" --changes "$CHANGES"
           --days "$DAYS" --rows "$ROWS" --minutes "$MINUTES" --out load-report.json
-      - if: always()
+      - if: always() && inputs.probe != 'activation'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: load-report

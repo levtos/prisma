@@ -31,6 +31,7 @@ from core_contracts.work_client import WorkClient
 from dev.fake_ha import FakeHA
 
 from .conftest import activate
+from .loop_profile import LoopProfile
 from .test_b23_acceptance import projection_cache
 from .test_beta_media import configuration
 from .test_beta_media_import import document as title_document
@@ -283,6 +284,7 @@ async def test_live_activation_receipt(
     reconnect = asyncio.Event()
     observations = []
     lags = []
+    profile = LoopProfile()
     sql_times = []
 
     async def pulse():
@@ -312,7 +314,10 @@ async def test_live_activation_receipt(
         while True:
             now = perf_counter()
             await clock.sleep(0.02)
-            lags.append(max(0, perf_counter() - now - 0.02))
+            woken = perf_counter()
+            lags.append(max(0, woken - now - 0.02))
+            if lags[-1] > 0.05:
+                profile.delayed(now + 0.02, woken)
 
     real_apply = slots.OPERATIONS["activation_prepared"].handler
     real_process = runtime.process
@@ -373,6 +378,7 @@ async def test_live_activation_receipt(
                         return result
                 await clock.sleep(0.2)
 
+    profile.__enter__()
     try:
         await asyncio.wait_for(work.ready.wait(), 30)
         async with asyncio.timeout(12):
@@ -421,6 +427,8 @@ async def test_live_activation_receipt(
         body["request_id"] = id_ = str(uuid4())
         sql_times.clear()
         lags.clear()
+        print(route, "preparing", *profile.report(3), sep="\n")
+        profile.clear()
         full_clones.clear()
         queued_generation = runtime.state.generation
         started = perf_counter()
@@ -496,7 +504,9 @@ async def test_live_activation_receipt(
             f"full_clone_ms={1000 * sum(full_clones):.2f} "
             f"status_ms={status_ms:.2f} status_bytes={status_bytes}"
         )
+        print(*profile.report(), sep="\n")
     finally:
+        profile.__exit__()
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
