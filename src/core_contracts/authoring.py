@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import logging
 from datetime import datetime
@@ -1566,7 +1567,11 @@ async def publish_activation(
             )
     checked = None
     if draft is not None:
-        checked = prepare_activation(runtime, state, draft, payload, candidate=plan.config)
+        # Compares every imported catalog entry again. The fork belongs to this operation alone,
+        # so a thread may read it while the loop answers.
+        checked = await asyncio.to_thread(
+            prepare_activation, runtime, state, draft, payload, candidate=plan.config
+        )
     for table, rows in plan.tables.items():
         if table not in ACTIVATION_TABLES:
             raise ValueError("work_commit_invalid")
@@ -1793,8 +1798,6 @@ async def finish_activation(
     rows_mode = getattr(runtime.store, "object_storage", False) is True
     if operation == "activate":
         assert draft is not None
-    import asyncio
-
     from . import solar
 
     for contract in new_config.contracts:

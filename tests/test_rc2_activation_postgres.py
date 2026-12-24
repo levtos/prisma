@@ -2,6 +2,7 @@
 
 import asyncio
 import copy
+import gc
 import sys
 from contextvars import ContextVar
 from dataclasses import replace
@@ -14,7 +15,7 @@ import pytest
 from core_contracts import slots
 from core_contracts.adapters.ha import BridgeAdapter
 from core_contracts.api import API
-from core_contracts.app import apply_work
+from core_contracts.app import apply_work, settle
 from core_contracts.clock import SystemClock
 from core_contracts.contract_types import type_registry
 from core_contracts.extensions.catalog.managed_catalog import head_key, prepare
@@ -223,6 +224,7 @@ async def test_live_activation_receipt(
     runtime = Runtime(store, clock, type_registry(), operations=settings)
     runtime.installation_id = installation
     await runtime.start()
+    settle()
     assert await store.writer.fetchval("SELECT to_regclass('cc_pre_b38_cc_meta')")
     await store.writer.execute("""
         CREATE FUNCTION synthetic_latency() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -507,6 +509,7 @@ async def test_live_activation_receipt(
         print(*profile.report(), sep="\n")
     finally:
         profile.__exit__()
+        gc.unfreeze()
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)

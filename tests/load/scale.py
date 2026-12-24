@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from time import perf_counter
 
 from core_contracts.api import LIVE_PROTOCOLS, live_delta
-from core_contracts.blueprint_changes import HUMAN, execute
+from core_contracts.blueprint_changes import HUMAN, execute, read_library
 from core_contracts.clock import FakeClock
 from core_contracts.persistence import State
 
@@ -115,6 +115,9 @@ async def measure(size: str, changes: int) -> dict:
             assert answer(runtime, "load.consumer") == 120
             writer = Writer(store)
             times: dict[str, list[float]] = {name: [] for name in TARGETS_MS}
+            # The app reads every stored file once in the background, right after its start.
+            reading: list[float] = []
+            await timed(read_library(runtime), reading)
             first: list[float] = []
             listing = await timed(execute(runtime, "list", {}, HUMAN), first)
             assert len(listing["versions"]) == versions
@@ -173,6 +176,7 @@ async def measure(size: str, changes: int) -> dict:
         "contracts": contracts,
         "local_changes": changes,
         "start_ms": start_ms,
+        "reading_library_after_start_ms": round(reading[0], 1),
         "first_list_after_start_ms": round(first[0], 1),
         "p95_ms": {name: p95(values) for name, values in times.items()},
         "writer_commit_p95_ms": p95(commit_ms),

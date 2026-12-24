@@ -177,12 +177,18 @@ def class_view(entries: dict[str, Any], key: str, catalog: ManagedCatalog) -> di
     }
 
 
+def meaning(
+    entries: dict[str, Any], key: str, catalog: ManagedCatalog, class_key: str | None = None
+) -> list[Any]:
+    # A different parent with the same effective class/completeness changes no basis.
+    value, complete, _master = effective(entries, key, catalog, class_key)
+    return [value, complete, bool(entries.get(key, {}).get("tombstone"))]
+
+
 def semantic(
     entries: dict[str, Any], key: str, catalog: ManagedCatalog, class_key: str | None = None
 ) -> str:
-    # A different parent with the same effective class/completeness changes no basis.
-    value, complete, _master = effective(entries, key, catalog, class_key)
-    return checksum([value, complete, bool(entries.get(key, {}).get("tombstone"))])
+    return checksum(meaning(entries, key, catalog, class_key))
 
 
 def trace_key(key: str, class_key: str | None) -> str:
@@ -382,8 +388,9 @@ def prepare(
         trace_key(key, class_key)
         for key in candidates
         for class_key in (None, *catalog.assigned_classes)
-        if semantic(after_view, key, catalog, class_key)
-        != semantic(before_view, key, catalog, class_key)
+        # Scalars only, and their text keeps 1, 1.0 and true apart as the digest does.
+        if repr(meaning(after_view, key, catalog, class_key))
+        != repr(meaning(before_view, key, catalog, class_key))
     }
     affected = {item.partition(".")[0] for item in affected_traces}
     if len(affected) > expanded_limit:

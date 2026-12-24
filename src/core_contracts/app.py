@@ -1,6 +1,7 @@
 """Supervisor process bootstrap and supervised asynchronous services."""
 
 import asyncio
+import gc
 import json
 import logging
 import os
@@ -16,7 +17,7 @@ import asyncpg
 from aiohttp import web
 from pydantic import Field, SecretStr, StrictBool, ValidationError
 
-from . import tool_runs, wiring  # noqa: F401
+from . import blueprint_changes, tool_runs, wiring  # noqa: F401
 from .adapters.ha import BridgeAdapter
 from .adapters.mqtt import MQTTAdapter
 from .api import API
@@ -268,6 +269,13 @@ async def apply_work(runtime: Runtime, operation: str, raw: dict[str, Any]) -> d
     return result
 
 
+def settle() -> None:
+    """Everything loaded at start stays. A full collection pauses the loop for as long as it
+    looks through living objects, so it no longer looks through these."""
+    gc.collect()
+    gc.freeze()
+
+
 async def run(options: Options | None, data: Path, migrations: Path, frontend: Path) -> None:
     operations_file = OperationsFile(data / "operations.json")
     operations = operations_file.active
@@ -309,6 +317,7 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
     runtime.retention_dispatch = work.retention_due.set
     work_task: asyncio.Task[None] | None = None
     history_task: asyncio.Task[None] | None = None
+    library_task: asyncio.Task[None] | None = None
     tokens = Tokens(data / "secrets")
     api = API(
         runtime,
@@ -457,6 +466,7 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
         if stop_waiter in done:
             return
         installation_id = initialization.result()
+        settle()
         api.installation_id = installation_id
 
         def replay_days() -> int:
@@ -471,6 +481,9 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
                 replay_days=replay_days,
             ),
             name="history_time",
+        )
+        library_task = asyncio.create_task(
+            blueprint_changes.read_library(runtime), name="library_reading"
         )
         connection = setup.connection
         assert connection is not None
@@ -559,7 +572,7 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
     finally:
         if mcp is not None:
             await mcp.cleanup()
-        for beside in (work_task, history_task):
+        for beside in (work_task, history_task, library_task):
             if beside:
                 beside.cancel()
                 await asyncio.gather(beside, return_exceptions=True)
