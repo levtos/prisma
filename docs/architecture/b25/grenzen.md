@@ -708,3 +708,31 @@ hinter einem Werkzeugnamen zu verstecken, wäre keine Ablösung.
 
 `tests/equivalence/test_built_in.py` vergleicht auch die festen Zweige mit v1.3.0, weil sich der
 Kern darunter geändert hat. Gewollt anders ist nur der Kalendernachweis aus #327.
+
+### Vergleich mit echten Fällen
+
+`replacement_check.py` läuft auf dem eigenen System und liest nur. Der Aufruf braucht einen
+Zugang mit dem Recht „Lesen“ (unter „Zugänge“ anlegen):
+
+```sh
+prisma extension equivalence
+```
+
+Für jede gespeicherte Antwort eines festen Zweigs mit Bauplan stellt er die Eingänge dieses
+Augenblicks wieder her. Zuerst muss der feste Zweig daraus genau die gespeicherte Antwort
+geben. Erst dann zählt der Fall, und der Bauplan muss dasselbe antworten. Es gibt keine Toleranz.
+
+| `verdict` | Bedeutung |
+|---|---|
+| `equal` | Alle Fälle verglichen, kein Unterschied |
+| `different` | Mindestens ein Unterschied, `differences` zählt ihn je Feld |
+| `incomplete` | Kein Unterschied, aber `open` nennt Fälle, die nicht beurteilt werden konnten |
+| `no_cases` | Es gibt keinen Vertrag oder keinen gespeicherten Fall |
+
+Nur `equal` erlaubt die Umschaltung. Die Ausgabe enthält Zahlen, feste Codes und Namen
+mitgelieferter Vorlagen, aber keine eigenen Namen, Werte, Zeiten oder Kennungen.
+
+Der Zeitraum ist der, für den Prisma Messwerte einzeln aufhebt (Vorgabe: ein Tag). „Seit wann“
+hängt an früheren Zeilen und nicht an der Regel; das prüft `tests/equivalence/`. Wurde in dem
+Zeitraum die Einstellung einer Quelle geändert, bleiben ältere Fälle offen: einen Zeitraum später
+erneut laufen lassen. Die übrigen Zweige haben keinen Bauplan und werden hier nicht verglichen.

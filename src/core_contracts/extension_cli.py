@@ -51,11 +51,12 @@ def request(action: str, body: dict[str, Any], credential: str) -> dict[str, Any
         or endpoint.path not in ("", "/")
     ):
         raise ValueError("Prüfe die lokale Adresse.")
+    timeout = 600 if action == "equivalence" else 30  # It reads a whole day of stored answers.
     connection: http.client.HTTPConnection
     if endpoint.scheme == "https":
-        connection = http.client.HTTPSConnection(host, endpoint.port, timeout=30)
+        connection = http.client.HTTPSConnection(host, endpoint.port, timeout=timeout)
     elif host == "localhost" and endpoint.scheme == "http":
-        connection = http.client.HTTPConnection(host, endpoint.port, timeout=30)
+        connection = http.client.HTTPConnection(host, endpoint.port, timeout=timeout)
     else:
         raise ValueError("Nutze eine geschützte Verbindung.")
     try:

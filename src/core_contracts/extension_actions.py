@@ -25,6 +25,7 @@ ACTIONS: dict[str, tuple[str | None, str]] = {
     "suggest": ("read", "Schlägt passende Quellen für die Rollen vor."),
     "receipt": ("read", "Zeigt die Quittung zu einer Auftragsnummer."),
     "activity": ("read", "Zeigt erfolgte Wechsel und das freie Kontingent."),
+    "equivalence": ("read", "Vergleicht feste Zweige mit ihren Bauplänen, nur in Zahlen."),
     "create": ("prepare", "Legt einen Entwurf an. Er gilt noch nicht."),
     "edit": ("prepare", "Ändert deinen Entwurf. Nenne dazu seinen letzten Zähler."),
     "import": ("prepare", "Prüft ein Paket und legt daraus einen Entwurf an."),
@@ -79,6 +80,7 @@ _PLAN = (*_CONTENT, "bindings", "receipt", "base_revision", "inputs", "settings"
 _SWITCH = ("request_id", "plan_id", "plan_digest", "dry_run", *_PLAN)
 USED: dict[str, tuple[str, ...]] = {
     "list": (),
+    "equivalence": (),
     "show": ("target", "draft_id", "outline"),
     "receipt": ("request_id",),
     "activity": ("offset",),
