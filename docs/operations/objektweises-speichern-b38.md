@@ -45,12 +45,10 @@ Der Rückweg braucht einen eigenen Startnachweis. b37 lehnt eine neuere
 Migrationsnummer als `newer_database_schema` ab. Die Migration kopiert
 deshalb die Wuschel-Tabellen einschließlich der Migrationshistorie in
 derselben Datenbank, bevor sie diese verändert. Die Aufteilung und
-Archivierung folgen auf diese Sicherung. Der Betreiber verwendet den
-[Rückweg-Befehl](objektweises-speichern-rueckweg.md). Der Test führt
-denselben Befehl an einem synthetischen Bestand aus und prüft den Start
-mit b37 samt Vertragswert. Die Rückkehr setzt den aktiven Datenstand auf
-den Sicherungszeitpunkt. Der Befehl bewahrt spätere Eingaben und Zustände
-als Datenbankarchiv.
+Archivierung folgen auf diese Sicherung. Der
+Rückweg selbst ist nur in den Versionen bis 1.3.0 enthalten und setzt den
+aktiven Datenstand auf den Sicherungszeitpunkt. Ab 2.0 bleiben die Kopien
+liegen, der Weg zurück führt über 1.3.0 (siehe [Betrieb](../operations.md)).
 
 Jede erfolgreiche fachliche Speicherung erhöht den bestehenden globalen
 Konfigurationsstand einmal. Die Nummer bleibt in Beobachtungen, Plänen und

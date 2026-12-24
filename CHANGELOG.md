@@ -27,6 +27,11 @@
 - Die Liste unter Werkzeuge bleibt auch mit sehr vielen Fassungen schnell. [#312](https://github.com/Levtos/prisma/issues/312)
 - Die Anleitung erklärt, wie du von 2.0 auf 1.3.0 zurückkommst. Dafür brauchst du die Sicherung von vor dem Wechsel. [#312](https://github.com/Levtos/prisma/issues/312)
 - Für den Langzeittest gibt es Tagesberichte. Sie enthalten nur Zahlen, keine Namen oder Werte. [#312](https://github.com/Levtos/prisma/issues/312)
+- Der Verlauf öffnet auch mit Millionen Einträgen sofort. Nach dem Update ordnet Prisma die alten Einträge im Hintergrund, du kannst es dabei normal benutzen. [#318](https://github.com/Levtos/prisma/issues/318)
+- Bestätigt eine Meldung nur den alten Wert, braucht sie weniger als die Hälfte des Platzes. Im Verlauf siehst du weiter jede Einzelheit. [#318](https://github.com/Levtos/prisma/issues/318)
+- „Seit“ springt bei Zeitangaben wie der nächsten Weckzeit nicht mehr mit jeder Meldung auf jetzt. [#318](https://github.com/Levtos/prisma/issues/318)
+- Hast du die Datenbank über den Assistenten eingerichtet, erkennt Prisma sie nach dem Update sicher wieder. [#318](https://github.com/Levtos/prisma/issues/318)
+- Der Schalter „Datenbankstand für b37 wiederherstellen“ entfällt. Zurück geht es über die Sicherung von vor dem Wechsel. [#318](https://github.com/Levtos/prisma/issues/318)
 
 ## 1.3.0
 

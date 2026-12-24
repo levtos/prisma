@@ -261,8 +261,8 @@ ist eine neue Revision. Datenbank-Rollback und Registry-Rollback sind getrennt.
 
 ## Versionswechsel auf 2.0 und Rückweg zu 1.3.0
 
-2.0 ergänzt die Datenbank um eigene Tabellen (Schritte 13 bis 15). 1.3.0 kennt
-sie nicht und verweigert deshalb den Start auf dieser Datenbank mit
+2.0 ergänzt die Datenbank um eigene Tabellen und eine Zeitspalte im Verlauf (Schritte 13 bis 16). 1.3.0 kennt
+das nicht und verweigert deshalb den Start auf dieser Datenbank mit
 `newer_database_schema`, ohne etwas zu ändern. Der Rückweg führt über die
 Sicherung von **vor** dem Upgrade. Lösche keine Migrationseinträge von Hand.
 
@@ -292,6 +292,27 @@ steht nur in der umbenannten 2.0-Datenbank. Sie bleibt erhalten, bis du sie
 selbst löschst. `tests/test_rollback_postgres.py` prüft diesen Weg mit
 erfundenen Daten gegen den echten Stand `v1.3.0`.
 
+Den früheren App-Schalter für den Rückweg zu b37 gibt es in 2.0 nicht mehr. Wer
+zu b37 muss, geht zuerst auf 1.3.0 zurück; dort ist er noch vorhanden. Die
+Kopien `cc_pre_b38_*` bleiben beim Upgrade unberührt.
+
+## Verlauf nach dem Upgrade
+
+Beim ersten Start bekommen die Verlaufstabellen nur eine leere Zeitspalte. Neue
+Zeilen tragen ihre Zeit sofort. Die alten Zeilen ergänzt Prisma danach in
+Blöcken von 2 MiB (`history_upgrade.py`), gibt den Platz der ersetzten Zeilen
+zwischendurch frei und baut die Indizes, ohne Schreiber anzuhalten. Unter Last
+pausiert der Lauf. Ein Neustart setzt ihn fort. Bis eine Tabelle fertig ist,
+liest der Verlauf wie zuvor, nur langsamer. Im Protokoll stehen
+`history_time_started` und `history_time_completed` je Tabelle. Halte für diese
+Zeit etwa ein Zehntel der Verlaufsgröße als freien Platz bereit.
+
+Bestätigt eine Antwort nur die vorige, also gleicher Wert, Status, gleiche
+Qualität und Gründe, dann steht in `contract_confirmation` nur der Unterschied
+zur letzten vollen Zeile. Beim Lesen entsteht daraus wieder genau die
+veröffentlichte Antwort. Lösche deshalb nie von Hand Zeilen aus
+`contract_state_history`: Bestätigungen brauchen ihre volle Zeile.
+
 ## Messläufe und Störfälle
 
 Diese Läufe gehören nicht zur normalen PR-CI. Sie brauchen
@@ -304,6 +325,7 @@ geschrieben (Standard `dist/load-<art>.json`).
 uv run python -m tests.load scale --sizes small,medium,large --changes 100
 uv run python -m tests.load faults --sizes small
 uv run python -m tests.load year --days 366
+uv run python -m tests.load history --rows 3000000
 ```
 
 `scale` vergleicht drei Haushaltsgrößen und zählt gelesene und geschriebene
@@ -311,7 +333,9 @@ Zeilen, Zustandskopien und Schreiberzeit je lokaler Änderung. `faults` fährt
 Neustart, Schwall, langsame Datenbank, Verbindungsverlust, volle Platte,
 abgelaufene Freigabe und ein hängendes Werkzeug, jeweils mit und ohne
 gleichzeitige Probe. `year` läuft ein Kalenderjahr mit Schaltjahr, Neustarts,
-Standzeiten, Funkstille, Datenbankausfällen und Aufbewahrung durch. Falsche,
+Standzeiten, Funkstille, Datenbankausfällen und Aufbewahrung durch.
+`history` stellt einen großen Verlauf um, während ein Schreiber weiterarbeitet, und
+misst Seiten und Größe vorher und nachher. Falsche,
 veraltete oder verlorene Werte brechen den Lauf ab; verfehlte Zeiten stehen nur
 im Bericht. Auf GitHub startet der Workflow „Load probes“ dieselben Läufe von
 Hand.

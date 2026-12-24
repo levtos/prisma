@@ -32,9 +32,6 @@ configuration:
   adopt_installation_id:
     name: "Adopt installation ID"
     description: "Only for an explicitly planned recovery. Leave empty for a new Prisma installation."
-  rollback_to_b37:
-    name: "Restore the b37 database checkpoint"
-    description: "Restores the automatic pre-b38 checkpoint on the next start and then exits Prisma. Install b37 afterward."
   mcp_enabled:
     name: MCP read access
     description: Enables the separate read-only listener. Configure the port mapping separately.

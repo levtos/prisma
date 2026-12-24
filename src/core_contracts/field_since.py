@@ -3,8 +3,17 @@
 from datetime import datetime
 from typing import Any
 
+from pydantic_core import to_jsonable_python
+
 from .numeric_equivalence import equivalent
 from .quality import FieldValue
+
+
+def _same_value(stored: Any, value: Any) -> bool:
+    """The stored answer is JSON; a rule may still hold the same moment as a datetime."""
+    return equivalent(stored, value) or (
+        stored is not None and equivalent(stored, to_jsonable_python(value))
+    )
 
 
 def track_fields(
@@ -21,7 +30,7 @@ def track_fields(
             result[name] = field
             continue
         old = previous.get(name, {}) if compatible else {}
-        same = old.get("status") == field.status and equivalent(old.get("value"), field.value)
+        same = old.get("status") == field.status and _same_value(old.get("value"), field.value)
         since = None
         if same and old.get("since_at"):
             try:

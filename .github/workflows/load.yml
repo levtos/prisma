@@ -7,7 +7,7 @@ on:
       probe:
         description: Which probe to run
         type: choice
-        options: [scale, faults, year]
+        options: [scale, faults, year, history]
         default: scale
       sizes:
         description: Household sizes (small,medium,large); faults use the first
@@ -21,6 +21,10 @@ on:
         description: Simulated days (year)
         type: string
         default: '366'
+      rows:
+        description: Stored contract answers (history)
+        type: string
+        default: '3000000'
       minutes:
         description: Stop the probe after this many minutes and keep what was measured
         type: string
@@ -56,10 +60,11 @@ jobs:
           SIZES: ${{ inputs.sizes }}
           CHANGES: ${{ inputs.changes }}
           DAYS: ${{ inputs.days }}
+          ROWS: ${{ inputs.rows }}
           MINUTES: ${{ inputs.minutes }}
         run: >-
           uv run python -m tests.load "$PROBE" --sizes "$SIZES" --changes "$CHANGES"
-          --days "$DAYS" --minutes "$MINUTES" --out load-report.json
+          --days "$DAYS" --rows "$ROWS" --minutes "$MINUTES" --out load-report.json
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

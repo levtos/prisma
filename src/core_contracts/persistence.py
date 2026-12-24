@@ -8,7 +8,7 @@ import hashlib
 import json
 import logging
 import ssl
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -24,6 +24,14 @@ from .b38_backup import B38_OBJECT_MIGRATION
 from .catalog_care_pages import CarePageQuery, read_care_page
 from .catalog_object_pages import CatalogPageQuery, read_catalog_page
 from .history import CONTRACT_SQL, HISTORY_TABLES, TIME_SQL, HistoryQuery, page, timestamp
+from .history_rows import history_key, lengthen, parse_key, shorten
+from .history_upgrade import (
+    HISTORY_TIME_MIGRATION,
+    SOURCE_SQL,
+    complete_history,
+    ready_tables,
+    upgrade_small,
+)
 from .model import canonical, checksum
 from .object_migration import prepare_object_storage
 from .object_storage import (
@@ -67,6 +75,14 @@ EXTENSION_TABLES = (
 )
 IDENTITY_TABLES = ("registry_identity", "registry_alias")
 DISPLAY_TABLES = ("person_look",)
+DATABASE_FUNCTIONS = (
+    "cc_index_observation",
+    "cc_b38_catalog_search",
+    "cc_b38_catalog_grams",
+    "cc_b38_catalog_sighting_grams",
+    "cc_history_time",
+    "cc_stamp_history",
+)
 TABLES = (
     *EXTENSION_TABLES,
     *IDENTITY_TABLES,
@@ -161,7 +177,11 @@ def history_predicates(
             predicates.append(expression + "$" + str(len(values)))
     if position := query.position(scope):
         values.extend(position)
-        predicates.append(f"({time_column},{key_column})<(${len(values) - 1},${len(values)})")
+        # The first bound alone can use an index on the time; the pair settles equal times.
+        predicates.append(
+            f"{time_column}<=${len(values) - 1}"
+            f" AND ({time_column},{key_column})<(${len(values) - 1},${len(values)})"
+        )
     return ("WHERE " + " AND ".join(predicates) if predicates else ""), values
 
 
@@ -677,6 +697,8 @@ class Store(Protocol):
     async def evidence(self, reference: str) -> dict[str, Any] | None: ...
 
 
+HISTORY_INSERT = "INSERT INTO contract_state_history VALUES ($1,$2::jsonb)"
+CONFIRMATION_KEY = "publication_seq::text || ':' || contract_id AS key"
 PROJECTED_TABLES = frozenset({"registry_revision", "catalog_head"})
 
 
@@ -788,6 +810,34 @@ def encoded_changes(
     return changes
 
 
+def shorten_history(
+    changes: WriteBatch, bases: Mapping[str, tuple[int, dict[str, Any]]]
+) -> tuple[WriteBatch, dict[str, tuple[int, dict[str, Any]]]]:
+    """Write answers that only confirm the last full row as their difference from it."""
+    rows = changes.upserts.get("contract_state_history", {})
+    fresh: dict[str, tuple[int, dict[str, Any]]] = {}
+    short: dict[str, tuple[str, tuple[Any, ...]]] = {}
+    for key, row in rows.items():
+        contract_id, sequence = row["contract_id"], row["publication_seq"]
+        base = bases.get(contract_id)
+        if base is None or key != history_key(contract_id, sequence):
+            fresh[contract_id] = (sequence, row)
+            continue
+        at = timestamp(row)
+        patch = shorten(base[1], row, at)
+        if patch is None:
+            fresh[contract_id] = (sequence, row)
+        else:
+            short[key] = (
+                "INSERT INTO contract_confirmation VALUES ($1,$2,$3,$4,$5::json)",
+                (contract_id, sequence, base[0], at, canonical(patch)),
+            )
+    if short:
+        full = [item for item in changes if not (item[0] == HISTORY_INSERT and item[1][0] in short)]
+        changes[:] = [*full, *short.values()]
+    return changes, fresh
+
+
 def advance_committed(
     previous: State, state: State, changes: WriteBatch, *, retain_history: bool = False
 ) -> None:
@@ -886,17 +936,20 @@ class PostgresStore:
             raise PersistenceUnavailable("persistence_unavailable")
         if query.contract_id is not None:
             return page([], query, "source_observation_history")
-        where, values = history_predicates(
-            query, "source_observation_history", "i.received_at", "i.reference", "i.source_id"
-        )
-        records = await self.pool.fetch(
-            "SELECT h.key,h.payload FROM cc_observation_index i JOIN source_observation_history h ON h.key=i.reference "
-            + where
-            + " ORDER BY i.received_at DESC,i.reference DESC LIMIT $"
-            + str(len(values) + 1),
-            *values,
-            query.limit + 1,
-        )
+        if await self._timed("source_observation_history"):
+            where, values = history_predicates(
+                query, "source_observation_history", "at", "key", SOURCE_SQL
+            )
+            sql = f"SELECT key,payload FROM source_observation_history {where} ORDER BY at DESC,key DESC"
+        else:
+            where, values = history_predicates(
+                query, "source_observation_history", "i.received_at", "i.reference", "i.source_id"
+            )
+            sql = (
+                "SELECT h.key,h.payload FROM cc_observation_index i JOIN source_observation_history h"
+                f" ON h.key=i.reference {where} ORDER BY i.received_at DESC,i.reference DESC"
+            )
+        records = await self.pool.fetch(f"{sql} LIMIT ${len(values) + 1}", *values, query.limit + 1)
         return page(
             [(row["key"], json.loads(row["payload"])) for row in records],
             query,
@@ -967,6 +1020,11 @@ class PostgresStore:
         self.before_commit: Callable[[], None] | None = None
         self.verify_changes = False
         self.last_commit_timing: dict[str, float | int] = {}
+        # Last full history row per contract; a new process starts with full rows again.
+        self._history_bases: dict[str, tuple[int, dict[str, Any]]] = {}
+        self._history_ready: set[str] = set()
+        self._confirmations: bool | None = None
+        self.history_progress: dict[str, Any] | None = None
 
         self._mutex = asyncio.Lock()
 
@@ -1012,18 +1070,39 @@ class PostgresStore:
             self.writer = None
             raise
 
+    async def complete_history(
+        self, sleep: Callable[[float], Awaitable[None]], busy: Callable[[], bool]
+    ) -> None:
+        """Give rows from before the time column their time, beside the writer."""
+
+        async def connect() -> asyncpg.Connection[Any]:
+            await self.probe()
+            return await asyncpg.connect(
+                self.dsn,
+                ssl=self.tls,
+                timeout=self.operations.database_connect_timeout_s,
+                server_settings={"application_name": "core_contracts_history"},
+            )
+
+        def report(progress: dict[str, Any] | None) -> None:
+            self.history_progress = progress
+
+        await complete_history(connect, sleep, busy, report)
+
+    def migration_files(self) -> dict[int, Path]:
+        known = {int(p.name.split("_")[0]): p for p in self.migrations.glob("[0-9]*.sql")}
+        if self.object_storage:
+            rows = (self.migrations / "b38").glob("[0-9]*.sql")
+            known |= {int(p.name.split("_")[0]): p for p in rows}
+        return known
+
     async def migrate(self) -> None:
         connection = self._writer()
         await connection.execute(
             "CREATE TABLE IF NOT EXISTS cc_schema_migrations "
             "(version integer PRIMARY KEY, checksum text NOT NULL)"
         )
-        known = {int(p.name.split("_")[0]): p for p in self.migrations.glob("[0-9]*.sql")}
-        if self.object_storage:
-            known[B38_OBJECT_MIGRATION] = self.migrations / "b38" / "012_object_storage.sql"
-            known[13] = self.migrations / "b38" / "013_extensions.sql"
-            known[14] = self.migrations / "b38" / "014_registry_identity.sql"
-            known[15] = self.migrations / "b38" / "015_person_looks.sql"
+        known = self.migration_files()
         if not known or sorted(known) != list(range(1, max(known) + 1)):
             raise ValueError("invalid migration sequence")
         applied = {
@@ -1048,6 +1127,8 @@ class PostgresStore:
                     "INSERT INTO cc_schema_migrations VALUES ($1, $2)", version, digest
                 )
             LOGGER.info("migration_applied", extra={"revision": version})
+        if HISTORY_TIME_MIGRATION in known:
+            await upgrade_small(connection)
 
     def _writer(self) -> asyncpg.Connection[Any]:
         if self.writer is None or self.writer.is_closed():
@@ -1161,7 +1242,11 @@ class PostgresStore:
                 verify=self.verify_changes,
                 projected_registry=object_write is not None,
             )
+            bases: dict[str, tuple[int, dict[str, Any]]] = {}
             if self.object_storage:
+                changes, bases = await asyncio.to_thread(
+                    shorten_history, changes, self._history_bases
+                )
                 updated = changes.upserts.keys() | changes.deletes.keys()
                 heads = set(changes.upserts.get("catalog_head", {})) | changes.deletes.get(
                     "catalog_head", set()
@@ -1237,6 +1322,7 @@ class PostgresStore:
                 if self.before_commit:
                     self.before_commit()
             state.generation += 1
+            self._history_bases.update(bases)
             snapshot_started = perf_counter()
             advance_committed(previous, state, changes)
             state.compact(previous)
@@ -1254,6 +1340,8 @@ class PostgresStore:
     async def get(self, table: str, key: str) -> dict[str, Any] | None:
         if table not in TABLES or self.pool is None:
             raise PersistenceUnavailable("persistence_unavailable")
+        if table == "contract_state_history":
+            return (await self.replay_evidence([key], contracts=True)).get(key)
         value = await self.pool.fetchval(f"SELECT payload FROM {table} WHERE key=$1", key)
         return json.loads(value) if value is not None else None
 
@@ -1426,29 +1514,96 @@ class PostgresStore:
     ) -> list[dict[str, Any]]:
         if self.pool is None:
             raise PersistenceUnavailable("persistence_unavailable")
-        rows = await self.pool.fetch(
-            "SELECT payload FROM contract_state_history WHERE payload->>'contract_id'=$1 "
-            "AND (payload->>'publication_seq')::bigint > $2 "
-            "AND (payload->>'publication_seq')::bigint <= $3 "
-            "AND (payload->>'computed_at')::timestamptz >= $4 "
-            "ORDER BY (payload->>'publication_seq')::bigint LIMIT 256",
-            owner,
-            after,
-            through,
-            since,
+        full = (
+            "SELECT key,payload,NULL::bigint AS base,(payload->>'publication_seq')::bigint AS seq,"
+            "(payload->>'published_at')::timestamptz AS at FROM contract_state_history"
+            " WHERE payload->>'contract_id'=$1 AND (payload->>'publication_seq')::bigint > $2"
+            " AND (payload->>'publication_seq')::bigint <= $3"
+            " AND (payload->>'computed_at')::timestamptz >= $4"
+            " ORDER BY (payload->>'publication_seq')::bigint LIMIT 256"
         )
-        return [json.loads(row["payload"]) for row in rows]
+        short = (
+            f"SELECT {CONFIRMATION_KEY},payload::jsonb,base,publication_seq,at FROM contract_confirmation"
+            " WHERE contract_id=$1 AND publication_seq>$2 AND publication_seq<=$3 AND at>=$4"
+            " ORDER BY publication_seq LIMIT 256"
+        )
+        sql = f"({full}) UNION ALL ({short})" if await self._has_confirmations() else full
+        rows = await self.pool.fetch(
+            f"SELECT * FROM ({sql}) AS page ORDER BY seq LIMIT 256", owner, after, through, since
+        )
+        return [payload for _, payload in await self._documents(rows)]
+
+    async def _timed(self, table: str) -> bool:
+        """Whether the time column of ``table`` is complete, so its indexes answer."""
+        if table not in self._history_ready:
+            assert self.pool is not None
+            self._history_ready = await ready_tables(self.pool)
+        return table in self._history_ready
+
+    async def _has_confirmations(self) -> bool:
+        if self._confirmations is None:
+            assert self.pool is not None
+            self._confirmations = await self.pool.fetchval(
+                "SELECT to_regclass('contract_confirmation') IS NOT NULL"
+            )
+        return bool(self._confirmations)
+
+    async def _documents(
+        self, rows: Iterable[Mapping[str, Any]]
+    ) -> list[tuple[str, dict[str, Any]]]:
+        """Stored rows as the documents that were published, confirmations rebuilt."""
+        rows = list(rows)
+        owners = {row["key"]: parsed[0] for row in rows if (parsed := parse_key(row["key"]))}
+        wanted = {
+            history_key(owners[row["key"]], row["base"]) for row in rows if row["base"] is not None
+        }
+        bases = {row["key"]: row["payload"] for row in rows if row["key"] in wanted}
+        if missing := wanted - bases.keys():
+            assert self.pool is not None
+            for row in await self.pool.fetch(
+                "SELECT key,payload FROM contract_state_history WHERE key=ANY($1::text[])",
+                list(missing),
+            ):
+                bases[row["key"]] = row["payload"]
+        result = []
+        for row in rows:
+            payload = json.loads(row["payload"])
+            if row["base"] is not None:
+                # Parsed again per row: callers own the documents they receive.
+                base = json.loads(bases[history_key(owners[row["key"]], row["base"])])
+                payload = lengthen(base, payload, parse_key(row["key"])[1], row["at"])  # type: ignore[index]
+            result.append((row["key"], payload))
+        return result
 
     async def replay_evidence(
         self, keys: list[str], *, contracts: bool = False
     ) -> dict[str, dict[str, Any]]:
         if self.pool is None:
             raise PersistenceUnavailable("persistence_unavailable")
-        table = "contract_state_history" if contracts else "source_observation_history"
-        rows = await self.pool.fetch(
-            f"SELECT key,payload FROM {table} WHERE key=ANY($1::text[])", keys
+        if not contracts:
+            rows = await self.pool.fetch(
+                "SELECT key,payload FROM source_observation_history WHERE key=ANY($1::text[])", keys
+            )
+            return {row["key"]: json.loads(row["payload"]) for row in rows}
+        found = await self.pool.fetch(
+            "SELECT key,payload,NULL::bigint AS base,NULL::timestamptz AS at"
+            " FROM contract_state_history WHERE key=ANY($1::text[])",
+            keys,
         )
-        return {row["key"]: json.loads(row["payload"]) for row in rows}
+        missing = [
+            parsed
+            for key in set(keys) - {row["key"] for row in found}
+            if (parsed := parse_key(key))
+        ]
+        if missing and await self._has_confirmations():
+            found += await self.pool.fetch(
+                f"SELECT {CONFIRMATION_KEY},payload::jsonb,base,at FROM contract_confirmation"
+                " JOIN unnest($1::text[],$2::bigint[]) AS wanted(contract,seq)"
+                " ON contract_id=wanted.contract AND publication_seq=wanted.seq",
+                [contract for contract, _ in missing],
+                [sequence for _, sequence in missing],
+            )
+        return dict(await self._documents(found))
 
     async def observation_history_keys(self, keys: list[str]) -> set[str]:
         if self.pool is None:
@@ -1540,53 +1695,99 @@ class PostgresStore:
     ) -> list[dict[str, Any]]:
         if table not in TABLES or self.pool is None:
             raise PersistenceUnavailable("persistence_unavailable")
+        limit = min(max(limit, 1), 1000)
+        if table == "contract_state_history":
+            return await self._latest_answers(contract_id, limit)
         order = (
-            "(payload->>'publication_seq')::bigint"
-            if table == "contract_state_history"
-            else "(payload->>'revision')::bigint"
+            "(payload->>'revision')::bigint"
             if table == "registry_revision"
+            else "at"
+            if table == "history_gap" and await self._timed(table)
             else "COALESCE(payload->>'at',payload->>'created_at',payload->>'updated_at','')"
         )
         records = await self.pool.fetch(
             f"SELECT payload FROM {table} WHERE ($1::text IS NULL OR payload->>'contract_id'=$1) ORDER BY {order} DESC, key DESC LIMIT $2",
             contract_id,
-            min(max(limit, 1), 1000),
+            limit,
         )
         return [json.loads(row["payload"]) for row in records]
+
+    async def _latest_answers(self, contract_id: str | None, limit: int) -> list[dict[str, Any]]:
+        assert self.pool is not None
+        values: list[Any] = [limit]
+        full = short = ""
+        if contract_id is not None:
+            values.append(contract_id)
+            full, short = "WHERE payload->>'contract_id'=$2", "WHERE contract_id=$2"
+        sql = (
+            "SELECT key,payload,NULL::bigint AS base,(payload->>'publication_seq')::bigint AS seq,"
+            f"NULL::timestamptz AS at FROM contract_state_history {full}"
+            " ORDER BY (payload->>'publication_seq')::bigint DESC LIMIT $1"
+        )
+        if await self._has_confirmations():
+            sql = (
+                f"({sql}) UNION ALL (SELECT {CONFIRMATION_KEY},payload::jsonb,base,publication_seq,at"
+                f" FROM contract_confirmation {short} ORDER BY publication_seq DESC LIMIT $1)"
+            )
+        rows = await self.pool.fetch(
+            f"SELECT * FROM ({sql}) AS page ORDER BY seq DESC,key DESC LIMIT $1", *values
+        )
+        return [payload for _, payload in await self._documents(rows)]
 
     async def history(self, table: str, query: HistoryQuery) -> dict[str, Any]:
         if table not in HISTORY_TABLES.values() or self.pool is None:
             raise ValueError("invalid_history_table")
         if table == "source_observation_history":
             return await self.observation_history(query)
-        position = query.position(table)
-        contract_match = f"{CONTRACT_SQL}=$1"
-        if table in {"sm_episode", "deadline"}:
-            # Alpha-3 episode/deadline rows omitted contract_id. Their durable
-            # transition owns the episode; resolve it without rewriting history.
-            contract_match += (
-                " OR (payload->>'contract_id' IS NULL AND EXISTS "
-                "(SELECT 1 FROM sm_transition AS transition WHERE "
-                "transition.payload->>'contract_id'=$1 AND "
-                f"transition.payload->>'episode_id'={table}.payload->>'episode_id'))"
+        time = "at" if await self._timed(table) else TIME_SQL
+        where, values = history_predicates(query, table, time, "key", SOURCE_SQL)
+        values.append(query.limit + 1)
+        last = f"ORDER BY {time} DESC,key DESC LIMIT ${len(values)}"
+
+        def select(*extra: str) -> str:
+            both = " AND ".join((*([where.removeprefix("WHERE ")] if where else ()), *extra))
+            return (
+                f"SELECT key,payload,NULL::bigint AS base,{time} AS at FROM {table}"
+                f"{' WHERE ' + both if both else ''} {last}"
             )
+
+        parts = []
+        if query.contract_id is None:
+            parts.append(select())
+        else:
+            values.append(query.contract_id)
+            owner = f"${len(values)}"
+            parts.append(select(f"{CONTRACT_SQL}={owner}"))
+            if table in {"sm_episode", "deadline"}:
+                # Alpha-3 episode/deadline rows omitted contract_id. Their durable
+                # transition owns the episode; resolve it without rewriting history.
+                parts.append(
+                    select(
+                        "payload->>'contract_id' IS NULL AND EXISTS (SELECT 1 FROM sm_transition"
+                        f" AS transition WHERE transition.payload->>'contract_id'={owner} AND"
+                        f" transition.payload->>'episode_id'={table}.payload->>'episode_id')"
+                    )
+                )
+        if (
+            table == "contract_state_history"
+            and query.source_id is None
+            and await self._has_confirmations()
+        ):
+            # The same page over confirmations; each side stops after one page.
+            key = CONFIRMATION_KEY.removesuffix(" AS key")
+            short, _ = history_predicates(query, table, "at", f"({key})", "")
+            if query.contract_id is not None:
+                short = f"{short + ' AND' if short else 'WHERE'} contract_id={owner}"
+            parts.append(
+                f"SELECT {key} AS key,payload::jsonb,base,at FROM contract_confirmation {short}"
+                f" ORDER BY at DESC,key DESC {last[last.index('LIMIT') :]}"
+            )
+        sql = " UNION ALL ".join(f"({part})" for part in parts)
         records = await self.pool.fetch(
-            f"SELECT key,payload FROM {table} WHERE "
-            f"($1::text IS NULL OR {contract_match}) "
-            "AND ($2::text IS NULL OR payload->>'source_id'=$2) "
-            f"AND ($3::timestamptz IS NULL OR {TIME_SQL}>=$3) "
-            f"AND ($4::timestamptz IS NULL OR {TIME_SQL}<=$4) "
-            f"AND ($5::timestamptz IS NULL OR ({TIME_SQL},key)<($5,$6)) "
-            f"ORDER BY {TIME_SQL} DESC,key DESC LIMIT $7",
-            query.contract_id,
-            query.source_id,
-            query.since,
-            query.until,
-            position[0] if position else None,
-            position[1] if position else None,
-            query.limit + 1,
+            f"SELECT * FROM ({sql}) AS page ORDER BY at DESC,key DESC LIMIT {query.limit + 1}",
+            *values,
         )
-        return page([(row["key"], json.loads(row["payload"])) for row in records], query, table)
+        return page(await self._documents(records), query, table)
 
     async def definition(self, type_id: str, version: int) -> dict[str, Any] | None:
         if self.pool is None:

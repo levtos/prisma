@@ -51,7 +51,15 @@ def tracked(current, old=None, *, restoring=False, compatible=True):
 
 @pytest.mark.parametrize(
     "old,new,same",
-    [(840.0, 840, True), ([1.0], [1], True), (True, 1, False), ("A", "A", True), ("A", "B", False)],
+    [
+        (840.0, 840, True),
+        ([1.0], [1], True),
+        (True, 1, False),
+        ("A", "A", True),
+        ("A", "B", False),
+        (NOW, NOW, True),  # a wake time is stored as text and computed as a moment
+        (NOW, NOW + timedelta(minutes=1), False),
+    ],
 )
 def test_recomputation_uses_b13_equivalence(old, new, same):
     before = NOW - timedelta(minutes=5)
