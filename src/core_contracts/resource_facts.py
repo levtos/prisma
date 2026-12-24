@@ -182,12 +182,34 @@ def group(ev: Any) -> dict[str, FieldValue]:
     }
 
 
+def raw_readings(ev: Any) -> dict[str, FieldValue]:
+    """What each meter read before any lamp is taken off, with its time and quality (#330).
+
+    A meter the room does not have is not applicable; a connected one without a
+    reading stays unknown.
+    """
+    contract = getattr(ev.context, "contract", None)
+    connected = {item.name for item in contract.inputs} if contract else set(ev.inputs)
+    found = {}
+    for name in ("primary", "secondary", "outdoor"):
+        signal = ev.inputs.get(name)
+        if name not in connected:
+            found["raw_" + name] = FieldValue(
+                status="not_applicable", quality="healthy", positively_not_applicable=True
+            )
+        elif signal and signal.usable(ev.now) and signal.value >= 0:
+            found["raw_" + name] = derive(signal.value, [signal], ev.now)
+    return found
+
+
 def darkness(ev: Any) -> dict[str, FieldValue]:
     cfg = Room.model_validate(ev.parameters["measurement"])
     now = ev.now
     memory = ev.context.node.setdefault("room_lux", {}) if ev.context else {}
+    # Independent of the decision: a missing lamp curve must not hide a reading.
+    raw = raw_readings(ev)
     if cfg.room == "bath":
-        return {"value": derive(True, [], now), "reason": derive("bath", [], now)}
+        return {**raw, "value": derive(True, [], now), "reason": derive("bath", [], now)}
     month = now.astimezone(berlin_zone()).month
     outdoor = (
         cfg.winter if month in (12, 1, 2) else cfg.summer if month in (6, 7, 8) else cfg.transition
@@ -256,7 +278,7 @@ def darkness(ev: Any) -> dict[str, FieldValue]:
             elif ev.context:
                 ev.context.node.setdefault("clock_due", []).append(end.isoformat())
         result = {"value": memory.get("dark"), "lux": lux, "reason": ",".join([*failures, name])}
-        return {
+        return raw | {
             k: derive(v, [signal], now).model_copy(
                 update={"quality": "degraded" if failures else signal.quality}
             )
@@ -264,7 +286,7 @@ def darkness(ev: Any) -> dict[str, FieldValue]:
             if v is not None
         }
     memory.clear()
-    return {
+    return raw | {
         "reason": derive(",".join(failures), [], now).model_copy(update={"quality": "degraded"})
     }
 

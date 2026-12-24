@@ -248,7 +248,7 @@ export interface Problems {
 }
 
 export interface TokenRotation {
-  role: 'admin' | 'consumer' | 'mcp_read';
+  role: 'admin' | 'consumer' | 'target_read' | 'mcp_read';
   token: string;
   status: 'rotated';
   rotation_id: string;

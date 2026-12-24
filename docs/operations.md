@@ -135,8 +135,9 @@ erfordert `adopt_installation_id` exakt passend. Unterschiedliche IDs werden
 immer abgewiesen. Nach erfolgreicher Initialisierung die einmaligen Optionen
 wieder deaktivieren/leeren.
 
-`/data/secrets/consumer_token` und `admin_token` besitzen mindestens 256 Bit
-Zufallsentropie und Modus 0600. Consumer benutzen Port 8787 intern und Bearer-
+`/data/secrets/consumer_token`, `admin_token` und ab 2.0 `target_read_token`
+besitzen mindestens 256 Bit Zufallsentropie und Modus 0600. `target_read_token`
+erlaubt nur die [Zielabfrage](api.md#zielabfrage-für-lampen-und-rollos). Consumer benutzen Port 8787 intern und Bearer-
 Authentifizierung. Keine Port-Freigabe nach außen einrichten. Ingress nutzt
 Port 8099 und prüft die Peer-Adresse, nicht vom Browser gesetzte Header.
 Tokens lassen sich in der Admin-UI rotieren; neue Werte erscheinen einmal im

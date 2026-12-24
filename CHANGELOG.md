@@ -19,6 +19,9 @@
 - Taupunkt, absolute Feuchte, gefühlte Temperatur, Strahlung am Fenster und Homeoffice gibt es jetzt auch als Baupläne. Sie antworten genau wie die festen Vorlagen. Deine Verträge bleiben, wie sie sind. [#316](https://github.com/Levtos/prisma/issues/316)
 - Du kannst auf deinem System prüfen, ob diese Baupläne auch bei deinen gespeicherten Fällen gleich antworten. Die Prüfung liest nur und zeigt nur Zahlen. [#316](https://github.com/Levtos/prisma/issues/316)
 - „Alle Einzelheiten“ lässt sich auf dem Handy nicht mehr seitlich verschieben. Erklärungen öffnen sich immer innerhalb des Fensters. [#316](https://github.com/Levtos/prisma/issues/316)
+- Unter Zugänge gibt es den Schlüssel „Geräte-Auskunft“. Er darf nur fragen, welches Gerät zu einer Lampe oder einem Rollo gehört, und sonst nichts. [#330](https://github.com/Levtos/prisma/issues/330)
+- Wenn du einen einzelnen Eintrag änderst, bleiben die anderen Lampen schaltbar. Bisher lehnte Prisma die Abfrage für sie danach dauerhaft ab. [#330](https://github.com/Levtos/prisma/issues/330)
+- Zum Einmessen der Lampen nennt „Raum dunkel“ in Version 2 auch die Messwerte, bevor das Lampenlicht abgezogen wird. Füge dafür die neue Version unter Vorlagen hinzu. Deine bisherigen Verträge bleiben, wie sie sind. [#330](https://github.com/Levtos/prisma/issues/330)
 
 ## 1.3.0
 

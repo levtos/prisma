@@ -128,7 +128,7 @@ export default function DefinitionsPage() {
       {installing && <DraftEditor templateDraft base={installing} dirty input={additions} ready={additions.length > 0}
         title={uiText('package130.install')} description={uiText('package130.help')} onClose={() => setInstalling(null)}
         plan={() => ({config: {...installing, definitions:[...asArray(installing.definitions), ...additions]}})}>
-        <ul>{additions.map(row => <li key={row.type_id}>{row.display_name} · {row.type_version}</li>)}</ul>
+        <ul>{additions.map(row => <li key={`${row.type_id}:${row.type_version}`}>{row.display_name} · {row.type_version}</li>)}</ul>
         {!additions.length && <p>{uiText('package130.current')}</p>}
       </DraftEditor>}
       {doc.starting && <p role="status" className="mb-3 text-sm text-muted">{uiText('alpha7.draft.preparing')}</p>}

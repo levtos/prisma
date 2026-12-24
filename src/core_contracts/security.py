@@ -14,6 +14,10 @@ from .extension_actions import KEYS, live_fingerprints
 from .identity import write_private
 from .model import checksum
 
+# May ask where one lamp or cover leads, and nothing else (#330).
+TARGET_ROLE = "target_read"
+ROLES = ("consumer", "admin", TARGET_ROLE)
+
 
 class Tokens:
     def __init__(self, directory: Path) -> None:
@@ -22,7 +26,7 @@ class Tokens:
         # Keep the optional key outside the REST role lookup, even when enabled.
         self._mcp_read: str | None = None
         self.mcp_enabled = False
-        for role in ("consumer", "admin"):
+        for role in ROLES:
             path = directory / f"{role}_token"
             if path.exists():
                 token = path.read_text(encoding="utf-8").strip()
@@ -34,7 +38,7 @@ class Tokens:
 
     @property
     def rotation_roles(self) -> tuple[str, ...]:
-        return ("consumer", "admin", "mcp_read") if self.mcp_enabled else ("consumer", "admin")
+        return (*ROLES, "mcp_read") if self.mcp_enabled else ROLES
 
     def enable_mcp(self) -> None:
         """Load a previously issued read key. First issuance requires explicit rotation."""

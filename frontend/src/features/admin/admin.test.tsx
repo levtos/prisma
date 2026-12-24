@@ -53,6 +53,23 @@ describe('token rotation is explicit, one-shot and never persisted', () => {
     expect(api.calls.filter((call) => call.path === 'tokens/rotate').map((call) => call.body)).toEqual([{ role: 'mcp_read' }]);
   });
 
+  it('explains the narrow device lookup key in plain words and renews only that one', async () => {
+    const api = adminApi();
+    api.routes.unshift(
+      { match: /^tokens$/, respond: () => reply(200, { roles: ['consumer', 'admin', 'target_read'], tokens_visible: false }) },
+      { match: /^tokens\/rotate$/, method: 'POST', respond: () => reply(200, { role: 'target_read', token: '[REDACTED:API key param]', status: 'rotated', rotation_id: 'rot-target', audit_status: 'complete' }) },
+    );
+    mount();
+    const item = (await screen.findByText('Geräte-Auskunft')).closest('li')!;
+    expect(within(item).getByText(/Darf nur fragen, welches Gerät/)).toBeInTheDocument();
+    await user.click(within(item).getByRole('button'));
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(within(dialog).getByRole('checkbox'));
+    await user.click(within(dialog).getByRole('button', { name: 'Jetzt erneuern' }));
+    await screen.findByLabelText('Neuer Zugangsschlüssel');
+    expect(api.calls.filter((call) => call.path === 'tokens/rotate').map((call) => call.body)).toEqual([{ role: 'target_read' }]);
+  });
+
   it('requires acknowledgement, shows the new token once and writes nothing to browser storage', async () => {
     const api = adminApi();
     api.routes.push({ match: /^tokens\/rotate$/, method: 'POST', respond: () => reply(200, { role: 'consumer', token: 'NEW-SECRET-TOKEN', status: 'rotated', rotation_id: 'rot-1', audit_status: 'complete' }) });

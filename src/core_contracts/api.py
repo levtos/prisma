@@ -41,7 +41,7 @@ from .registry_objects import (
 )
 from .retention import EvidenceOutsideRetention
 from .runtime import Runtime
-from .security import RateLimiter, Tokens, extension_actor
+from .security import TARGET_ROLE, RateLimiter, Tokens, extension_actor
 from .setup import Setup
 from .validation import RegistryValidationError
 from .work_client import WorkClient
@@ -161,6 +161,15 @@ def ingress_lane(request: web.Request) -> str:
     return "poll" if request.method == "GET" and path == "/api/v1/system/state" else "page"
 
 
+def target_query(request: web.Request) -> bool:
+    """The one request a target key may make: where one lamp or cover leads."""
+    return (
+        request.method == "GET"
+        and request.path == "/api/v1/registry/active"
+        and "resource" in request.query
+    )
+
+
 def too_many(limiter: RateLimiter, key: str) -> web.HTTPTooManyRequests:
     return web.HTTPTooManyRequests(headers={"Retry-After": str(limiter.retry_after(key))})
 
@@ -260,6 +269,8 @@ class API:
                         role = "extension"
                 if not role:
                     raise web.HTTPUnauthorized()
+                if role == TARGET_ROLE and not target_query(request):
+                    raise web.HTTPForbidden()
             limiter = self.job_poll_limiter if job_poll and role == "admin" else self.limiter
             key = f"{request.remote}:{role}"
             if ingress and work_actor is None:
@@ -586,6 +597,8 @@ class API:
             "diagnostics/problems",
             "commands",
         } or path.startswith(("contracts/", "commands/"))
+        if request["role"] == TARGET_ROLE:
+            public = target_query(request)
         if not public and request["role"] != "admin":
             raise web.HTTPForbidden()
         if (
@@ -789,7 +802,7 @@ class API:
         if path == "registry/active" and method == "GET" and "resource" in request.query:
             from .resource_facts import targets
 
-            if request["role"] != "admin":
+            if request["role"] not in {"admin", TARGET_ROLE}:
                 raise web.HTTPForbidden()
             key = request.query["resource"]
             resource = (
@@ -808,8 +821,12 @@ class API:
             )
             if resource is None:
                 raise web.HTTPNotFound()
-            revision = str(state.active_revision)
-            if request.query.get("binding_revision") != revision:
+            # A partial save leaves untouched lamps at the revision they were last
+            # evaluated with, and that publication is what the caller has read (#330).
+            current = state.peek("contract_state_current", key) or {}
+            published = current.get("fields", {}).get("binding_revision", {}).get("value")
+            revision = request.query.get("binding_revision")
+            if revision is None or revision not in {str(state.active_revision), published}:
                 raise web.HTTPConflict()
             return web.json_response(
                 {
