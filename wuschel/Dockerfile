@@ -20,11 +20,16 @@ RUN uv sync --frozen --no-dev
 # Separate tool environment: it never mixes with the packages of the application.
 FROM python:3.14.5-slim-bookworm AS libraries
 COPY --from=uv /uv /usr/local/bin/uv
+RUN apt-get update && apt-get install -y --no-install-recommends binutils
 COPY wuschel/libraries/ /build/
-RUN uv pip install --no-cache --compile-bytecode --require-hashes --no-deps \
+# Tests, headers and symbol tables go before bytecode is written. The bytecode never looks
+# at the time of its source, so equal libraries give an equal layer.
+RUN uv pip install --no-cache --require-hashes --no-deps \
       --build-constraints /build/build.lock --python /usr/local/bin/python3.14 \
       --target /opt/prisma-libraries -r /build/amd64.lock \
-    && rm -rf /opt/prisma-libraries/bin
+    && rm -rf /opt/prisma-libraries/bin \
+    && python -W ignore /build/slim.py /opt/prisma-libraries --strip \
+    && python -W ignore -m compileall -q -j 0 --invalidation-mode unchecked-hash /opt/prisma-libraries
 
 FROM python:3.14.5-slim-bookworm
 RUN apt-get update && apt-get install -y --no-install-recommends util-linux ca-certificates \

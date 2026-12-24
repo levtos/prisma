@@ -102,7 +102,29 @@ jobs:
           libraries=$(docker run --rm --entrypoint sh prisma:isolation -c 'du -sb /opt/prisma-libraries | cut -f1')
           packed=$(docker save prisma:isolation | gzip -6 | wc -c)
           packed_libraries=$(docker run --rm --entrypoint tar prisma:isolation -C /opt -c prisma-libraries | gzip -6 | wc -c)
+          packed_zstd=$(docker save prisma:isolation | zstd -3 -T0 | wc -c)
+          docker run --rm --entrypoint sh prisma:isolation -c 'du -sm /app /app/.venv /app/frontend /usr /opt/prisma-libraries; find /opt/prisma-libraries -name "*.pyc" -print0 | du -cm --files0-from=- | tail -1; find /opt/prisma-libraries -name "*.so*" -print0 | du -cm --files0-from=- | tail -1'
+          docker history prisma:isolation --format '{{.Size}} {{.CreatedBy}}' | cut -c1-120
+          echo "ZSTD $packed_zstd"
           echo "SIZES {\"before\": $((unpacked - libraries)), \"after\": $unpacked, \"before_gz\": $((packed - packed_libraries)), \"after_gz\": $packed}"
+      - name: TEMPORARY cold start without bytecode
+        if: ${{ !cancelled() && inputs.repeat }}
+        run: |
+          docker run --name bare --user 0 --entrypoint sh prisma:isolation -c 'find /opt/prisma-libraries -name __pycache__ -prune -exec rm -rf {} +'
+          docker commit --change 'ENTRYPOINT ["python"]' bare prisma:bare > /dev/null
+          docker run --rm --network none --user 10002:10002 --cap-drop ALL \
+            --security-opt no-new-privileges --read-only --tmpfs /tmp:mode=1777 \
+            --entrypoint python prisma:bare -m prisma_worker.admission \
+            --libraries /opt/prisma-libraries --lock /opt/prisma-libraries.lock \
+            --repeat 5 --level basic > bare.json || true
+          python3 - <<'PY'
+          import json
+          a, b = (json.load(open(n)) for n in ("admission.json", "bare.json"))
+          find = lambda d: d.get("libraries") or d.get("results")
+          for name, row in find(a).items():
+              other = find(b)[name]
+              print("COLD", name, (row.get("cold_start") or {}).get("p95_ms"), (other.get("cold_start") or {}).get("p95_ms"), other.get("failure"))
+          PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
