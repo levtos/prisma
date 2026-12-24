@@ -42,6 +42,11 @@ WORKDIR /app
 COPY --from=libraries /opt/prisma-libraries /opt/prisma-libraries
 COPY wuschel/libraries/amd64.lock /opt/prisma-libraries.lock
 COPY --from=build /app /app
+# The base image ships its standard library without bytecode and nothing here may write it
+# later: every start, worker and health check would compile the same modules again.
+RUN python -m compileall -q -j 0 --invalidation-mode unchecked-hash \
+      -x '/(test|tests|idlelib|tkinter|turtledemo|ensurepip|pydoc_data|site-packages)/' \
+      /usr/local/lib/python3.14 /app/src
 COPY --from=frontend /build/dist /app/frontend
 COPY migrations/ /app/migrations/
 COPY wuschel/rootfs/entrypoint.sh /entrypoint.sh

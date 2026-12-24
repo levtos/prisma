@@ -32,6 +32,8 @@ on:
 
 permissions:
   contents: read
+env:
+  TRABER_TAG: v1.0.0rc1
 
 jobs:
   probe:
@@ -50,6 +52,13 @@ jobs:
       TEST_DATABASE_DSN: postgresql://core_contracts_test:core_contracts_test@localhost:5432/core_contracts_test
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - if: inputs.probe == 'activation'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: Levtos/traber
+          ref: ${{ env.TRABER_TAG }}
+          path: .traber
+          persist-credentials: false
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           python-version: '3.14.5'
