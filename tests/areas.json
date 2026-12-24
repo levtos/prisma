@@ -4,6 +4,7 @@
       "src/core_contracts/extensions/wake/"
     ],
     "tests": [
+      "tests/equivalence/test_built_in.py",
       "tests/test_beta_command_ingress.py",
       "tests/test_beta_completion_context.py",
       "tests/test_beta_media.py",
@@ -26,6 +27,7 @@
       "src/core_contracts/dated_rules.py"
     ],
     "tests": [
+      "tests/equivalence/test_built_in.py",
       "tests/test_alpha9_calendar.py",
       "tests/test_b22_p11.py",
       "tests/test_b22_p8.py",

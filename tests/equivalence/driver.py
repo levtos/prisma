@@ -12,7 +12,7 @@ import logging
 import sys
 import uuid
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 calls: Counter[str] = Counter()
@@ -28,14 +28,17 @@ def repeatable() -> uuid.UUID:
 
 uuid.uuid4 = repeatable
 
-from core_contracts import wiring  # noqa: E402, F401
+from core_contracts import solar, wiring  # noqa: E402, F401
 from core_contracts.clock import FakeClock  # noqa: E402
 from core_contracts.evidence import Observation  # noqa: E402
+from core_contracts.manual_source import ManualEvidence  # noqa: E402
 from core_contracts.persistence import MemoryStore  # noqa: E402
+from core_contracts.registry import fingerprints  # noqa: E402
 from core_contracts.runtime import Runtime  # noqa: E402
 from core_contracts.testing.contract_types import type_registry  # noqa: E402
 
 START = datetime(2026, 1, 1, 12, tzinfo=UTC)
+solar.SITE = (52.0, 10.0)  # A round invented place.
 
 
 async def activate(runtime, config):
@@ -75,6 +78,53 @@ def record(runtime, watched):
     }
 
 
+async def observe(runtime, step, number):
+    now = runtime.clock.now_utc()
+    source = "source." + step["source"]
+    binding = next(row for row in runtime.config.bindings if row.source_id == source)
+    row = {
+        "adapter": binding.adapter.kind,
+        "observation_kind": "live_change",
+        "ha_time_fired": now,
+        "ha_last_reported": now,
+        "received_at": now,
+        "epoch_id": runtime.state.epoch_id,
+        "ingest_seq": number,
+        "source_id": source,
+        "binding_id": binding.binding_id,
+        "value_raw": step["value"],
+        **step.get("more", {}),
+    }
+    if binding.adapter.kind == "manual":
+        row["registry_revision"] = runtime.state.active_revision
+        row["reference_version"] = 2
+        row["manual"] = ManualEvidence(
+            request_id=str(uuid.uuid4()),
+            source_fingerprint=fingerprints(runtime.config, runtime.types)[source],
+            recorded_at=now,
+            valid_from=now,
+            actor={"kind": "synthetic"},
+        )
+    await runtime.submit("observation", Observation.model_validate(row))
+
+
+async def command(runtime, step):
+    now = runtime.clock.now_utc()
+    await runtime.submit(
+        "command",
+        {
+            "command_id": str(uuid.uuid4()),
+            "contract_id": step["contract"],
+            "command": step["command"],
+            "args": step.get("args", {}),
+            "issued_at": now.isoformat(),
+            "valid_until": (now + timedelta(seconds=30)).isoformat(),
+            "expected_registry_revision": runtime.state.active_revision,
+            "origin": {"kind": "synthetic", "actor": "synthetic", "client_name": "synthetic"},
+        },
+    )
+
+
 async def scenario(job):
     clock = FakeClock(datetime.fromisoformat(job["start"]) if "start" in job else START)
     runtime = Runtime(MemoryStore(), clock, type_registry())
@@ -85,21 +135,9 @@ async def scenario(job):
     for step in job["steps"]:
         kind = step["do"]
         if kind == "observe":
-            now = runtime.clock.now_utc()
-            row = {
-                "adapter": "ha_state",
-                "observation_kind": "live_change",
-                "ha_time_fired": now,
-                "ha_last_reported": now,
-                "received_at": now,
-                "epoch_id": runtime.state.epoch_id,
-                "ingest_seq": next(numbers),
-                "source_id": "source." + step["source"],
-                "binding_id": "binding." + step["source"],
-                "value_raw": step["value"],
-                **step.get("more", {}),
-            }
-            await runtime.submit("observation", Observation.model_validate(row))
+            await observe(runtime, step, next(numbers))
+        elif kind == "command":
+            await command(runtime, step)
         elif kind == "advance":
             clock.advance(step["seconds"])
             await runtime.submit("tick")

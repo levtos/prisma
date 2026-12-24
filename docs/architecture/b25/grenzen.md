@@ -684,6 +684,27 @@ Fristen. Nur der Name der Vorlage muss sich unterscheiden; auch das prüft der T
 Alle festen Zweige bleiben aktiv, bis der Vergleich mit echten Fällen gelaufen ist. Entfernt
 wird ein abgeschalteter Zweig erst mit dem nächsten regulären Kern-Release.
 
-| Zweig | Stand | Heute zuständig |
-|---|---|---|
-| Rechner | Bauplan bereit | `environment_formulas` |
+| Zweig | Stand | Heute zuständig | Was dem Werkzeugkasten fehlt |
+|---|---|---|---|
+| Rechner | Bauplan bereit | `environment_formulas` | nichts |
+| Ressourcen | bleibt fest | `resource_facts.resource` | Objekte als Antwort, Auskunft „wer hat geschaltet“ mit Wartefrist, Kennung der Zuordnung |
+| Gruppen | bleibt fest | `resource_facts.group` | Objekte als Eingang und Antwort, Namen der Mitglieder aus der Zuordnung |
+| Raumhelligkeit | bleibt fest | `resource_facts.darkness` | Objekte als Eingang, verschachtelte Einstellungen, Speicher mit eigener Güte |
+| Flur | bleibt fest | `motion.hallway` | Ereignisse statt Werte, geordneter Ereignisstrom mit Lesezeichen |
+| Arbeitslicht | bleibt fest | `motion.work_light` | erneuter Druck mit gleichem Wert, Befehl aus dem Schlaf-Ablauf |
+| Arbeitslicht: Homeoffice | Bauplan bereit | `motion.homeoffice` | nichts |
+| Medien | bleibt fest | `media_lead` | neue zufällige Kennung je Wiedergabe, dauerhafter Titelspeicher |
+| Tagesphase | bleibt fest | `solar` | Objekte als Antwort, Sonnenstand am Wohnort, Rechnen über mehrere Tage |
+| Kalender | bleibt fest | `calendar_rules`, `dated_rules` | Kalender als Eingang, Nachweis der Abdeckung |
+| Schlaf | bleibt fest | Kartusche `wake` | Kalender als Eingang, Befehle, Weckplanung, Ablauf mit gemerktem Zustand |
+
+Python-Werkzeuge schließen die Lücke nicht: Sie rechnen außerhalb des Schreibers, und der
+Vertrag meldet dazwischen `calculation_pending`. Das hat 1.3.0 nie gemeldet.
+
+Die Gründe sind Tests (`tests/equivalence/test_blockers.py`): entweder verlangt der Zweig ein
+Objekt, oder v1.3.0 antwortet bei gleichen Werten zur gleichen Zeit verschieden. Kommt eine der
+fehlenden Fähigkeiten in den Werkzeugkasten, ist der Zweig neu zu prüfen. Die Kernfunktion nur
+hinter einem Werkzeugnamen zu verstecken, wäre keine Ablösung.
+
+`tests/equivalence/test_built_in.py` vergleicht auch die festen Zweige mit v1.3.0, weil sich der
+Kern darunter geändert hat. Gewollt anders ist nur der Kalendernachweis aus #327.
