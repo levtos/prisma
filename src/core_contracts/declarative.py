@@ -617,6 +617,17 @@ def check_definition(definition: dm.DeclarativeDefinition) -> None:
         raise DefinitionValidationErrors(issues)
 
 
+def records_answers(definition: dm.DeclarativeDefinition) -> bool:
+    """A tracked blueprint answers from its inputs alone, like any built-in type.
+
+    The others keep memory, own deadlines and a history row per evaluation.
+    """
+    return bool(definition.blueprint) and not any(
+        isinstance(rule, dm.BlueprintOutput) and rule.evidence
+        for rule in definition.outputs.values()
+    )
+
+
 @dataclass(frozen=True)
 class EvaluationGroup:
     """One budget and one immutable acceptance token for all sibling outputs."""
@@ -1276,7 +1287,7 @@ def compile_definition(definition: dm.DeclarativeDefinition) -> ContractType:
             elif ctx.origin == "input" and not requested.get(name):
                 ctx.request_refresh(name)
                 requested[name] = True
-        group = EvaluationGroup.begin(ctx) if definition.blueprint else None
+        group = EvaluationGroup.begin(ctx) if records_answers(definition) else None
         evaluation = Evaluation(definition, ctx.inputs, ctx.now, ctx)
         if definition.language_version == 6 and definition.machine:
             for event_rule in all_rules(definition):

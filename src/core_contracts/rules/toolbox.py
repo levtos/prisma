@@ -12,13 +12,14 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from fractions import Fraction
 from functools import lru_cache
+from math import isfinite
 from typing import Any, Literal, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field
 
 from ..model import canonical, utc
-from .blueprint_expression import Tree, ordered, parse, refs, run, unit_of
+from .blueprint_expression import Tree, ordered, parse, refs, run, run_binary64, unit_of
 from .document import (
     Data,
     Name,
@@ -157,22 +158,29 @@ class Guarded(Strict):
     otherwise: Name
 
 
+# "exact" counts in fractions, "binary64" like program code: same steps, same last digit.
+type Arithmetic = Literal["exact", "binary64"]
+
+
 class CalculationSpec(Strict):
+    arithmetic: Arithmetic = Field(default="exact", exclude_if=lambda value: value == "exact")
     guards: list[Guarded] = Field(default_factory=list, max_length=32)
     steps: dict[Name, str] = Field(min_length=1, max_length=64)
 
 
 class FormulaSpec(Strict):
+    arithmetic: Arithmetic = Field(default="exact", exclude_if=lambda value: value == "exact")
     expr: str
 
 
 def _calculation(f: Frame) -> Data:
     env = {"now": f.now, **f.inputs, **f.settings}
+    solve = run_binary64 if f.tool.native else run
     for tree, reason in f.tool.guards:
-        if run(tree, env) is not True:
+        if solve(tree, env) is not True:
             raise Reject(reason)
     for name, tree in f.tool.steps:
-        env[name] = run(tree, env)
+        env[name] = solve(tree, env)
     return {name: env[name] for name in f.tool.header.outputs}
 
 
@@ -1048,6 +1056,21 @@ def checked_value(port: ToolPort, value: Any) -> Any:
     return result
 
 
+def native_value(port: ToolPort, value: Any) -> Any:
+    """A number stays the number it is; only its type and declared range are checked."""
+    if port.type not in ("integer", "number"):
+        return checked_value(port, value)
+    if type(value) not in (int, float) or (port.type == "integer" and value % 1):
+        raise Reject("invalid_type")
+    if (
+        not isfinite(value)
+        or (port.minimum is not None and value < port.minimum)
+        or (port.maximum is not None and value > port.maximum)
+    ):
+        raise Reject("invalid_range")
+    return value
+
+
 def plain(value: Any) -> Any:
     """JSON form of a result, including nested rows."""
     if isinstance(value, dict):
@@ -1074,6 +1097,7 @@ class Tool:
         self.header, self.source, self.kind = header, source, kind
         self.digest = hashlib.sha256(source.encode()).hexdigest()
         self.spec: Any = kind.spec.model_validate(header.spec)
+        self.native = getattr(self.spec, "arithmetic", "exact") == "binary64"
         for declared, fixed in (
             (header.inputs, kind.inputs),
             (header.outputs, kind.outputs),
@@ -1105,10 +1129,10 @@ class Tool:
                 else {next(iter(header.outputs)): spec.expr}
             )
             guards = getattr(spec, "guards", [])
-            self.guards = [(parse(g.require), g.otherwise) for g in guards]
+            self.guards = [(parse(g.require, self.native), g.otherwise) for g in guards]
             if any(refs(tree) - names for tree, _ in self.guards):
                 raise ValueError("unknown_name")
-            trees = {key: parse(text) for key, text in sources.items()}
+            trees = {key: parse(text, self.native) for key, text in sources.items()}
             if names & trees.keys() or not header.outputs.keys() <= trees.keys():
                 raise ValueError("output_mismatch")
             for tree, _ in self.guards:
@@ -1171,21 +1195,22 @@ class Tool:
         # The copy goes through JSON: what survives here also survives a restart.
         frame = Frame(self, now, json.loads(canonical(state)))
         status, reason, outputs = "valid", None, {}
+        check = native_value if self.native else checked_value
         try:
             for name, port in header.inputs.items():
                 value = inputs.get(name)
                 if value is not None:
-                    frame.inputs[name] = checked_value(port, value)
+                    frame.inputs[name] = check(port, value)
                 elif port.required:
                     if self.kind.stateful:
                         frame.state = after_gap(frame.state)
                     raise Reject("input_unavailable")
             for name, setting in header.settings.items():
-                frame.settings[name] = checked_value(setting, settings.get(name, setting.default))
+                frame.settings[name] = check(setting, settings.get(name, setting.default))
             result = self.kind.evaluate(frame)
             for name, out in header.outputs.items():
                 value = result[name]
-                outputs[name] = None if value is None else plain(checked_value(out, value))
+                outputs[name] = None if value is None else plain(check(out, value))
             reason = frame.reason
         except Reject as refusal:
             status, reason, outputs = refusal.status, refusal.reason, {}

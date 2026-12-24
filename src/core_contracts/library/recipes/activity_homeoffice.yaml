@@ -1,0 +1,36 @@
+kind: contract_blueprint
+id: activity_homeoffice
+version: 1
+interface: 1
+origin: local
+evidence: tracked
+fixture: true
+text:
+  name: "Homeoffice"
+  description: "Zeigt, ob du an einem Arbeitstag zu Hause arbeitest."
+  help: "Wähle das Arbeitssignal, deinen Ort und die Art des Tages."
+  diagnosis: "Homeoffice: {value}."
+  unavailable: "Prüfe die gewählten Quellen."
+inputs:
+  signal: {type: boolean, required: false, quality: valid, label: "Arbeitssignal", help: "Zum Beispiel ein laufender Arbeitsrechner."}
+  location: {type: text, required: false, quality: valid, label: "Ort", help: "Wähle, wo du gerade bist."}
+  kind: {type: text, required: false, quality: valid, label: "Tagesart", help: "Wähle die Art des Tages."}
+settings: {}
+outputs:
+  value: {type: boolean, required: false, label: "Homeoffice", help: "Hier siehst du, ob du im Homeoffice bist."}
+requires: {formula: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    value: {expr: 'signal and location == "home" and kind == "workday"'}
+  return: [value]
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+tests:
+  defaults: {signal: true, location: home, kind: workday}
+  cases:
+    - {case: working, now: "2030-01-01T12:00:00Z", expect: {status: valid, value: true}}
+    - {case: away, now: "2030-01-01T12:00:00Z", input: {location: away, kind: null}, expect: {status: valid, value: false}}
+    - {case: missing, now: "2030-01-01T12:00:00Z", input: {signal: null}, expect: {status: unknown, reason: input_absent}}

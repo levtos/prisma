@@ -1,0 +1,46 @@
+kind: tool
+category: calculation
+id: window_radiation_float
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Strahlung am Fenster"
+  description: "Rechnet aus, wie viel Sonne auf ein Fenster trifft."
+  help: "Wähle Sonnenstand, Strahlung und Lage des Fensters."
+  diagnosis: "Am Fenster kommen {radiation} W/m² an."
+  unavailable: "Prüfe die gewählten Werte."
+inputs:
+  sun_elevation: {type: number, unit: "°", label: "Sonnenhöhe", help: "Wähle die Höhe der Sonne."}
+  sun_azimuth: {type: number, unit: "°", label: "Sonnenrichtung", help: "Wähle die Richtung der Sonne."}
+  dni: {type: number, unit: "W/m²", label: "Direkte Strahlung", help: "Wähle die direkte Strahlung."}
+  diffuse: {type: number, unit: "W/m²", label: "Diffuse Strahlung", help: "Wähle die diffuse Strahlung."}
+  window_azimuth: {type: number, unit: "°", label: "Fensterrichtung", help: "Norden ist 0, Süden ist 180."}
+  window_tilt: {type: number, unit: "°", label: "Fensterneigung", help: "Ein senkrechtes Fenster hat 90."}
+settings: {}
+outputs:
+  radiation: {type: number, unit: "W/m²", label: "Strahlung", help: "So viel Sonne trifft auf das Fenster."}
+requires: {tool: 1}
+cost: small
+spec:
+  arithmetic: binary64
+  guards:
+    - {require: 'sun_elevation >= -90 and sun_elevation <= 90 and window_tilt >= 0 and window_tilt <= 180', otherwise: solar_geometry_outside_range}
+  steps:
+    elevation: 'radians(sun_elevation)'
+    sun: 'radians(mod(sun_azimuth, 360))'
+    window: 'radians(mod(window_azimuth, 360))'
+    tilt: 'radians(window_tilt)'
+    east: 'cos(elevation) * sin(sun) * (sin(tilt) * sin(window))'
+    north: 'cos(elevation) * cos(sun) * (sin(tilt) * cos(window))'
+    up: 'sin(elevation) * cos(tilt)'
+    incidence: 'max(0, min(1, sum(east, north, up)))'
+    day: 'max(0, dni) * incidence + max(0, diffuse) * 0.5'
+    radiation: 'select(sun_elevation <= 0, 0, day)'
+tests:
+  defaults: {sun_elevation: 30, sun_azimuth: 180, dni: 800, diffuse: 100, window_azimuth: 180, window_tilt: 60}
+  cases:
+    - {case: south, input: {window_tilt: 90, window_azimuth: 0}, expect: {status: valid, radiation: 50.0}}
+    - {case: night, input: {sun_elevation: -20}, expect: {status: valid, radiation: 0.0}}
+    - {case: below, input: {sun_elevation: -91}, expect: {status: unknown, reason: solar_geometry_outside_range}}
+    - {case: missing, input: {dni: null}, expect: {status: unknown, reason: input_unavailable}}

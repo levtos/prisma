@@ -1,0 +1,38 @@
+kind: contract_blueprint
+id: climate_expected_radiation
+version: 1
+interface: 1
+origin: local
+evidence: tracked
+text:
+  name: "Erwartete Strahlung"
+  description: "Zeigt, wie viel Sonne auf ein Fenster trifft."
+  help: "Wähle Sonnenstand und Strahlung und trage die Lage des Fensters ein."
+  diagnosis: "Am Fenster kommen {value} W/m² an."
+  unavailable: "Prüfe die gewählten Quellen."
+inputs:
+  sun_elevation: {type: number, unit: "°", required: true, quality: valid, label: "Sonnenhöhe", help: "Wähle die Höhe der Sonne."}
+  sun_azimuth: {type: number, unit: "°", required: true, quality: valid, label: "Sonnenrichtung", help: "Wähle die Richtung der Sonne."}
+  dni: {type: number, unit: "W/m²", required: true, quality: valid, label: "Direkte Strahlung", help: "Wähle die direkte Strahlung."}
+  diffuse: {type: number, unit: "W/m²", required: true, quality: valid, label: "Diffuse Strahlung", help: "Wähle die diffuse Strahlung."}
+settings:
+  window_azimuth: {type: number, unit: "°", minimum: 0, maximum: 360, default: 180, label: "Fensterrichtung", help: "Norden ist 0, Süden ist 180."}
+  window_tilt: {type: number, unit: "°", minimum: 0, maximum: 180, default: 90, label: "Fensterneigung", help: "Ein senkrechtes Fenster hat 90."}
+outputs:
+  value: {type: number, unit: "W/m²", origin: {kind: model, provider: window_geometry}, label: "Erwartete Strahlung", help: "So viel Sonne trifft auf das Fenster."}
+requires: {formula: 1, tool: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    value: {use: window_radiation_float@1, take: radiation, with: {sun_elevation: sun_elevation, sun_azimuth: sun_azimuth, dni: dni, diffuse: diffuse, window_azimuth: window_azimuth, window_tilt: window_tilt}}
+  return: [value]
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+tests:
+  defaults: {sun_elevation: 30, sun_azimuth: 180, dni: 800, diffuse: 100}
+  cases:
+    - {case: night, now: "2030-01-01T12:00:00Z", input: {sun_elevation: -20}, expect: {status: valid, value: 0.0}}
+    - {case: north, now: "2030-01-01T12:00:00Z", input: {sun_azimuth: 0}, expect: {status: valid, value: 50.0}}
+    - {case: missing, now: "2030-01-01T12:00:00Z", input: {dni: null}, expect: {status: unknown, reason: input_absent}}

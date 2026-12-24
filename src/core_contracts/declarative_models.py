@@ -544,6 +544,9 @@ class OpeningZoneRule(Model):
 class BlueprintOutput(Model):
     op: Literal["blueprint_output"]
     field: Identifier
+    evidence: Literal["tracked"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 Rule = Annotated[

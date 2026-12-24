@@ -11,6 +11,8 @@ from typing import Any, Literal
 from pydantic import Field
 
 from ..model import canonical, checksum, utc
+from ..value_origin import OriginDeclaration
+from . import blueprint_evidence
 from .blueprint_expression import Tree, ordered, parse, refs, run, unit_of
 from .document import (
     Data,
@@ -64,6 +66,13 @@ class Source(Port):
 
     required: bool
     quality: Literal["valid"]
+
+
+class Output(Port):
+    """``origin`` marks a computed value as a model or a replacement, as built-in types can."""
+
+    required: bool = Field(default=True, exclude_if=lambda value: value is True)
+    origin: OriginDeclaration | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class Guard(Strict):
@@ -128,12 +137,18 @@ class Blueprint(Strict):
     text: Text
     inputs: dict[Name, Source] = Field(min_length=1, max_length=32)
     settings: dict[Name, Setting] = Field(max_length=32)
-    outputs: dict[Name, Port] = Field(min_length=1, max_length=32)
+    outputs: dict[Name, Output] = Field(min_length=1, max_length=32)
     requires: dict[Name, int]
     cost: Literal["small"]
     compute: Compute
     state: dict[Name, Memory] = Field(max_length=16)
     schedule: Schedule
+    # "tracked": status, quality, reasons and origin of the deciding inputs stay visible.
+    evidence: Literal["tracked"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    # Some templates of 1.3.0 mark their answers as test data. An exact successor does too.
+    fixture: bool = Field(default=False, strict=True, exclude_if=lambda value: not value)
     tests: Tests
     attach: list[Attach] = Field(default_factory=list, max_length=16)
     # Sources of the exact tool versions. Prisma fills it, so a definition is complete.
@@ -184,7 +199,11 @@ class Program:
             raise ValueError("reserved_output")
         for p in b.settings.values():
             checked(p, p.default)
-        for port in [*b.inputs.values(), *b.settings.values(), *b.outputs.values()]:
+        ports = [*b.inputs.values(), *b.outputs.values()]
+        if b.evidence:
+            # The contract types built into 1.3.0 set their readings no limits either.
+            ports = [p for p in ports if (p.minimum, p.maximum) != (None, None)]
+        for port in [*ports, *b.settings.values()]:
             if port.type in ("integer", "number") and (
                 port.minimum is None or port.maximum is None or port.minimum > port.maximum
             ):
@@ -228,6 +247,8 @@ class Program:
                     raise ValueError("unit_mismatch")
                 units[key] = inferred
         self._attached()
+        if b.evidence:
+            blueprint_evidence.check(self)
         for field in re.findall(r"{([^{}]*)}", b.text.diagnosis):
             if field not in names:
                 raise ValueError("invalid_placeholder")
@@ -316,6 +337,13 @@ class Program:
         """``memory`` carries tool states, findings and results; it is updated in place."""
         b = self.spec
         now = utc(now)
+        if settings.keys() - b.settings.keys():
+            raise ValueError("unknown_setting")
+        if b.evidence:
+            try:
+                return blueprint_evidence.summary(self, inputs, settings, now)
+            except (ArithmeticError, KeyError, TypeError) as exc:
+                raise ValueError("evaluation_error") from exc
         memory = {} if memory is None else memory
         env: Data = {"now": now}
         failure: Data = {"status": "unknown", "next_due": None}
@@ -335,8 +363,6 @@ class Program:
                 result["next_due"] = wire(min(moments))
             return {**result, **extra}
 
-        if settings.keys() - b.settings.keys():
-            raise ValueError("unknown_setting")
         if findings := self._watch(inputs, now, memory, due):
             extra["findings"] = findings
         if any(inputs.get(k) is None for k, port in b.inputs.items() if port.required):

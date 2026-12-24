@@ -71,3 +71,23 @@ Ausführer lässt sich ein solcher Vertrag nicht aktivieren.
 `tests/test_toolbox_matrix.py` führt 22 Arten und den Bauplan durch N1 bis N7 (161 Nachweise).
 `test_readers.py`, `test_tool_runs.py`, `test_extension_moving.py` und
 `test_extension_views.py` decken Leserprofile, Python-Schritte, Umzug und Rechte ab.
+
+## Antworten wie ein fester Vertrag (`evidence: tracked`)
+
+Paket 7 (#316). Zwei Angaben erlauben einem Bauplan dieselbe Antwort wie eine fest eingebaute
+Vorlage. Ohne sie bleibt jeder Bauplan und jedes Werkzeug, wie es war.
+
+| Angabe | Wirkung |
+|---|---|
+| `evidence: tracked` im Bauplan | Die Antwort übernimmt Status, Güte, Gründe, Belege und Herkunft der Angaben, die sie entschieden haben. Überbrückte Werte zählen. Jede Ausgabe hat einen eigenen Status. |
+| `arithmetic: binary64` im `spec` von `calculation` und `formula` | Rechnet in Gleitkommazahlen und genau in der geschriebenen Reihenfolge. Dazu kommen `exp`, `ln`, `sin`, `cos`, `radians`, `mod`, `min`, `max` und `sum(a, b, c)`. |
+
+Mit `evidence: tracked` gilt:
+
+- Nur Rechnungen sind erlaubt: kein Speicher, kein Zeitplan, keine Voraussetzungen, kein `problem`.
+- Zahlen brauchen keine Grenzen, Einstellungen schon.
+- Bei `and` entscheidet das erste bekannte Nein allein, bei `or` das erste bekannte Ja.
+- Eine Ausgabe darf mit `required: false` fehlen und mit `origin` sagen, dass sie berechnet ist.
+- Scheitert eine Rechnung, meldet der Vertrag `evaluation_error`, wie jede feste Vorlage.
+- `fixture: true` übernimmt das Kennzeichen „Testdaten“, das einige Vorlagen aus 1.3.0 setzen.
+- Der Verlauf bekommt nur dann eine neue Zeile, wenn sich etwas ändert.

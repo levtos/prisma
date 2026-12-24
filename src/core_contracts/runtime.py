@@ -19,7 +19,7 @@ from pydantic import Field, ValidationError, field_validator
 from . import slots
 from .calendar_inputs import project
 from .clock import Alarm, Clock
-from .declarative import GuardEvaluationError
+from .declarative import GuardEvaluationError, records_answers
 from .errors import AuthoringError, RegistryValidationError, diagnostic_code
 from .evaluation_deadlines import DeadlineOwner, EvaluationDeadlines
 from .evidence import Observation, assess, is_new, is_older
@@ -60,6 +60,7 @@ from .registry import (
 )
 from .resolver import Bucket
 from .retention import RetentionPolicy
+from .rules.replacements import same_answer
 from .schema import Envelope, TypeRegistry, validate_fields
 from .state_tracking import Changes, Owner, RowDict, detached
 from .statemachine import MachineState
@@ -648,6 +649,14 @@ class Runtime:
 
     def _structure(self, config: RegistryConfig) -> Any:
         return slots.CONFIGURATION["_structure"](self, config)
+
+    def _records_answers(self, contract: Contract, config: RegistryConfig) -> bool:
+        if not contract.type_id.startswith("blueprint."):
+            return False
+        positions = self._structure(config).definition_positions
+        return records_answers(
+            config.definitions[positions[contract.type_id, contract.type_version]]
+        )
 
     def _resolve(self, ref: str, config: RegistryConfig) -> tuple[str, str | None]:
         references = self._structure(config).references
@@ -1824,6 +1833,7 @@ class Runtime:
         structure = self._structure(config)
         by_source = structure.by_source
         sources = structure.sources
+        records = self._records_answers(contract, config)
         if observations is None:
             observations = self._observations(state)
         dependencies = structure.dependencies
@@ -1948,7 +1958,7 @@ class Runtime:
                 )
             else:
                 value = source_value(ref, set())
-                if contract.type_id.startswith("blueprint.") and value.status == "valid":
+                if records and value.status == "valid":
                     policy = sources[ref].freshness
                     observed = observations.get(by_source.get(ref, ""))
                     stamp = value.measured_at
@@ -2105,7 +2115,7 @@ class Runtime:
             ):
                 contract_origin = "input"
             original_node = state.peek("node_state", key)
-            blueprint = contract.type_id.startswith("blueprint.")
+            blueprint = self._records_answers(contract, config)
             replay_inputs: dict[str, Any] = {}
             if blueprint:
                 # A child inherits the earliest parent end. Independent roots
@@ -2234,7 +2244,11 @@ class Runtime:
                 fields,
                 (previous_envelope or {}).get("fields", {}),
                 now,
-                compatible=case == "valid",
+                compatible=case == "valid"
+                or same_answer(
+                    (previous_envelope or {}).get("type"),
+                    (contract.type_id, contract.type_version),
+                ),
                 restoring=origin == "restore",
             )
             required = [fields[k] for k, v in declaration.schema.fields.items() if v.required]

@@ -1,0 +1,33 @@
+kind: tool
+category: calculation
+id: dew_point_float
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Taupunkt"
+  description: "Rechnet den Taupunkt mit der Magnus-Formel auf zwei Stellen."
+  help: "Wähle Temperatur und Luftfeuchte vom selben Ort."
+  diagnosis: "Der Taupunkt liegt bei {dew_point} °C."
+  unavailable: "Prüfe die gewählten Werte."
+inputs:
+  temperature: {type: number, unit: "°C", label: "Temperatur", help: "Wähle die Temperatur."}
+  relative_humidity: {type: number, unit: "%", label: "Luftfeuchte", help: "Wähle die relative Feuchte."}
+settings: {}
+outputs:
+  dew_point: {type: number, unit: "°C", label: "Taupunkt", help: "Bei dieser Temperatur schlägt sich Wasser nieder."}
+requires: {tool: 1}
+cost: small
+spec:
+  arithmetic: binary64
+  steps:
+    humidity: 'max(0.1, min(100, relative_humidity))'
+    gamma: 'ln(humidity / 100) + (17.62 * temperature) / (243.12 + temperature)'
+    dew_point: 'round((243.12 * gamma) / (17.62 - gamma), 2)'
+tests:
+  defaults: {temperature: 20, relative_humidity: 50}
+  cases:
+    - {case: mild, expect: {status: valid, dew_point: 9.26}}
+    - {case: damp, input: {temperature: 24, relative_humidity: 80}, expect: {status: valid, dew_point: 20.33}}
+    - {case: no_water, input: {temperature: 30, relative_humidity: 0}, expect: {status: valid, dew_point: -53.51}}
+    - {case: missing, input: {temperature: null}, expect: {status: unknown, reason: input_unavailable}}

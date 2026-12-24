@@ -2,7 +2,9 @@
 
 import json
 import math
+import operator
 import re
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from fractions import Fraction
 from typing import Any
@@ -36,10 +38,40 @@ _FUNCTIONS = {
     "lookup": 2,
 }
 
+# Only for ``binary64`` calculations: the processor's own numbers and mathematics.
+NATIVE: dict[str, tuple[int, Callable[..., Any]]] = {
+    "exp": (1, math.exp),
+    "ln": (1, math.log),
+    "sin": (1, math.sin),
+    "cos": (1, math.cos),
+    "radians": (1, math.radians),
+    "mod": (2, operator.mod),
+    "min": (2, min),
+    "max": (2, max),
+    # Python adds floats with a correction term; ``a + b + c`` can differ in the last digit.
+    "sum": (3, lambda *values: sum(values)),
+}
+_BINARY64: dict[str, Callable[..., Any]] = {
+    "+": operator.add,
+    "-": operator.sub,
+    "*": operator.mul,
+    "/": operator.truediv,
+    "<": operator.lt,
+    "<=": operator.le,
+    ">": operator.gt,
+    ">=": operator.ge,
+    "==": operator.eq,
+    "!=": operator.ne,
+    "neg": operator.neg,
+    "not": operator.not_,
+    "round": lambda value, digits: round(value, int(digits)),
+    **{name: function for name, (_, function) in NATIVE.items()},
+}
+
 type Tree = tuple[Any, ...]
 
 
-def parse(text: str) -> Tree:
+def parse(text: str, native: bool = False) -> Tree:
     if type(text) is not str or len(text) > 2048:
         raise ValueError("expression_size")
     parts: list[str] = []
@@ -83,13 +115,16 @@ def parse(text: str) -> Tree:
         elif word[0].isalpha() and word not in ("and", "or", "in", "null"):
             if parts[at] == "(":
                 take()
-                if word not in _FUNCTIONS:
+                count = _FUNCTIONS.get(word) or (NATIVE[word][0] if word in NATIVE else 0)
+                if not count or (native and word not in _BINARY64 and word != "select"):
+                    raise ValueError("operation_unknown")
+                if not native and word in NATIVE:
                     raise ValueError("operation_unknown")
                 args = [read(1, depth + 1)]
                 while parts[at] == ",":
                     take()
                     args.append(read(1, depth + 1))
-                if take() != ")" or len(args) != _FUNCTIONS[word]:
+                if take() != ")" or len(args) != count:
                     raise ValueError("argument_count")
                 node = (word, *args)
             else:
@@ -186,6 +221,26 @@ def run(node: Tree, values: dict[str, Any]) -> Any:
     if max(result.numerator.bit_length(), result.denominator.bit_length()) > 256:
         raise ValueError("numeric_limit")
     return result
+
+
+def run_binary64(node: Tree, values: dict[str, Any]) -> Any:
+    """The same steps in the same order as program code, so the last digit agrees too."""
+    op = node[0]
+    if op == "ref":
+        return values[node[1]]
+    if op == "literal":
+        return float(node[1]) if isinstance(node[1], Fraction) else node[1]
+    args = [run_binary64(child, values) for child in node[1:]]
+    if op in ("and", "or", "not", "select"):
+        if type(args[0]) is not bool or (op in ("and", "or") and type(args[1]) is not bool):
+            raise ValueError("boolean_required")
+        if op == "select":
+            return args[1] if args[0] else args[2]
+        if op != "not":
+            return (args[0] and args[1]) if op == "and" else (args[0] or args[1])
+    if op not in _BINARY64:
+        raise ValueError("operation_unknown")
+    return _BINARY64[op](*args)
 
 
 def ordered(dependencies: dict[str, set[str]], names: set[str]) -> list[str]:

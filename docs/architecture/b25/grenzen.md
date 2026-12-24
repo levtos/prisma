@@ -668,3 +668,22 @@ sind nach Abzug der verschobenen reinen Formate unverändert. Konfigurations-
 schema und vollständige Capability-Antwort stimmen mit `b25@406d57d` überein.
 Prüfläufe, Checkpoints und CI-Nachweis stehen in Issue #119. Dieser Schritt
 veröffentlicht und installiert nichts; Version bleibt `1.0.0b24`.
+
+## Ablösung fester Zweige (2.0 Paket 7, #316)
+
+`rules/replacements.py` nennt, welcher mitgelieferte Bauplan einen festen Zweig ersetzt.
+`replacement.py` baut daraus die geänderte Konfiguration und den Rückweg. Beides aktiviert
+nichts. Ein Vertrag hat genau eine Vorlage, deshalb veröffentlicht immer nur ein Erzeuger.
+„Seit wann“ läuft beim Wechsel in beide Richtungen weiter.
+
+`tests/equivalence/` startet v1.3.0 aus dem Tag in einem eigenen Prozess und den heutigen Stand
+in einem zweiten. Beide bekommen dieselbe Uhr, dieselben Eingänge und dieselben Neustarts.
+Verglichen werden nach jedem Schritt die ganze Antwort, der Verlauf, die Reihenfolge und die
+Fristen. Nur der Name der Vorlage muss sich unterscheiden; auch das prüft der Test.
+
+Alle festen Zweige bleiben aktiv, bis der Vergleich mit echten Fällen gelaufen ist. Entfernt
+wird ein abgeschalteter Zweig erst mit dem nächsten regulären Kern-Release.
+
+| Zweig | Stand | Heute zuständig |
+|---|---|---|
+| Rechner | Bauplan bereit | `environment_formulas` |
