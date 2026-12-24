@@ -1078,9 +1078,19 @@ class PostgresStore:
             raise
 
     async def complete_history(
-        self, sleep: Callable[[float], Awaitable[None]], busy: Callable[[], bool]
+        self,
+        sleep: Callable[[float], Awaitable[None]],
+        busy: Callable[[], bool],
+        *,
+        now: Callable[[], datetime] | None = None,
+        replay_days: Callable[[], int] | None = None,
     ) -> None:
-        """Give rows from before the time column their time, beside the writer."""
+        """Give rows from before the time column their time, beside the writer.
+
+        With the clock ``now``, clean-ups the owner asks for follow.
+        """
+        self.care.now = now or self.care.now
+        self.care.replay_days = replay_days or self.care.replay_days
 
         async def connect() -> asyncpg.Connection[Any]:
             await self.probe()
@@ -2293,7 +2303,12 @@ class MemoryStore:
         return None
 
     async def complete_history(
-        self, sleep: Callable[[float], Awaitable[None]], busy: Callable[[], bool]
+        self,
+        sleep: Callable[[float], Awaitable[None]],
+        busy: Callable[[], bool],
+        *,
+        now: Callable[[], datetime] | None = None,
+        replay_days: Callable[[], int] | None = None,
     ) -> None:
         """Nothing here is older than the time column."""
 

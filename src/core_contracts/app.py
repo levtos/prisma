@@ -458,14 +458,18 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
             return
         installation_id = initialization.result()
         api.installation_id = installation_id
-        store.care.now = clock.now_utc
-        store.care.replay_days = lambda: (
-            policy.raw_days
-            if runtime.config and (policy := runtime.config.history_retention)
-            else 1
-        )
+
+        def replay_days() -> int:
+            policy = runtime.config.history_retention if runtime.config else None
+            return policy.raw_days if policy else 1
+
         history_task = asyncio.create_task(
-            store.complete_history(clock.sleep, lambda: runtime.load_guard.state != "normal"),
+            store.complete_history(
+                clock.sleep,
+                lambda: runtime.load_guard.state != "normal",
+                now=clock.now_utc,
+                replay_days=replay_days,
+            ),
             name="history_time",
         )
         connection = setup.connection

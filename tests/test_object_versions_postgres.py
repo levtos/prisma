@@ -136,7 +136,12 @@ async def test_a_removed_source_keeps_its_type_on_row_storage(
         changed = {
             **extra,
             "source_type": "numeric",
-            "value_schema": {"type": "number", "unit": "W", "required": True},
+            "value_schema": {
+                "type": "number",
+                "unit": "W",
+                "required": True,
+                "physical_state": False,
+            },
         }
         refused = await preview(client, admin, "source", "source.extra", changed)
         assert refused.status == 400, await refused.text()
