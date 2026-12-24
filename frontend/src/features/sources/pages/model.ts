@@ -32,7 +32,7 @@ export interface CurrentSource {
  * request: the last good list stays, and no source is called silent because of it.
  */
 export function currentSourceRows(answer: unknown): CurrentSource[] {
-  if (!Array.isArray(answer)) throw new Error('sources/current: no list');
+  if (!Array.isArray(answer)) throw new Error('sources_current_invalid');
   return answer.filter(row => isObject(row) && typeof row.source_id === 'string') as CurrentSource[];
 }
 
