@@ -668,3 +668,71 @@ sind nach Abzug der verschobenen reinen Formate unverändert. Konfigurations-
 schema und vollständige Capability-Antwort stimmen mit `b25@406d57d` überein.
 Prüfläufe, Checkpoints und CI-Nachweis stehen in Issue #119. Dieser Schritt
 veröffentlicht und installiert nichts; Version bleibt `1.0.0b24`.
+
+## Ablösung fester Zweige (2.0 Paket 7, #316)
+
+`rules/replacements.py` nennt, welcher mitgelieferte Bauplan einen festen Zweig ersetzt.
+`replacement.py` baut daraus die geänderte Konfiguration und den Rückweg. Beides aktiviert
+nichts. Ein Vertrag hat genau eine Vorlage, deshalb veröffentlicht immer nur ein Erzeuger.
+„Seit wann“ läuft beim Wechsel in beide Richtungen weiter.
+
+`tests/equivalence/` startet v1.3.0 aus dem Tag in einem eigenen Prozess und den heutigen Stand
+in einem zweiten. Beide bekommen dieselbe Uhr, dieselben Eingänge und dieselben Neustarts.
+Verglichen werden nach jedem Schritt die ganze Antwort, der Verlauf, die Reihenfolge und die
+Fristen. Nur der Name der Vorlage muss sich unterscheiden; auch das prüft der Test.
+
+Alle festen Zweige bleiben aktiv, bis der Vergleich mit echten Fällen gelaufen ist. Entfernt
+wird ein abgeschalteter Zweig erst mit dem nächsten regulären Kern-Release.
+
+| Zweig | Stand | Heute zuständig | Was dem Werkzeugkasten fehlt |
+|---|---|---|---|
+| Rechner | Bauplan bereit | `environment_formulas` | nichts |
+| Ressourcen | bleibt fest | `resource_facts.resource` | Objekte als Antwort, Auskunft „wer hat geschaltet“ mit Wartefrist, Kennung der Zuordnung |
+| Gruppen | bleibt fest | `resource_facts.group` | Objekte als Eingang und Antwort, Namen der Mitglieder aus der Zuordnung |
+| Raumhelligkeit | bleibt fest | `resource_facts.darkness` | Objekte als Eingang, verschachtelte Einstellungen, Speicher mit eigener Güte |
+| Flur | bleibt fest | `motion.hallway` | Ereignisse statt Werte, geordneter Ereignisstrom mit Lesezeichen |
+| Arbeitslicht | bleibt fest | `motion.work_light` | erneuter Druck mit gleichem Wert, Befehl aus dem Schlaf-Ablauf |
+| Arbeitslicht: Homeoffice | Bauplan bereit | `motion.homeoffice` | nichts |
+| Medien | bleibt fest | `media_lead` | neue zufällige Kennung je Wiedergabe, dauerhafter Titelspeicher |
+| Tagesphase | bleibt fest | `solar` | Objekte als Antwort, Sonnenstand am Wohnort, Rechnen über mehrere Tage |
+| Kalender | bleibt fest | `calendar_rules`, `dated_rules` | Kalender als Eingang, Nachweis der Abdeckung |
+| Schlaf | bleibt fest | Kartusche `wake` | Kalender als Eingang, Befehle, Weckplanung, Ablauf mit gemerktem Zustand |
+
+Python-Werkzeuge schließen die Lücke nicht: Sie rechnen außerhalb des Schreibers, und der
+Vertrag meldet dazwischen `calculation_pending`. Das hat 1.3.0 nie gemeldet.
+
+Die Gründe sind Tests (`tests/equivalence/test_blockers.py`): entweder verlangt der Zweig ein
+Objekt, oder v1.3.0 antwortet bei gleichen Werten zur gleichen Zeit verschieden. Kommt eine der
+fehlenden Fähigkeiten in den Werkzeugkasten, ist der Zweig neu zu prüfen. Die Kernfunktion nur
+hinter einem Werkzeugnamen zu verstecken, wäre keine Ablösung.
+
+`tests/equivalence/test_built_in.py` vergleicht auch die festen Zweige mit v1.3.0, weil sich der
+Kern darunter geändert hat. Gewollt anders ist nur der Kalendernachweis aus #327.
+
+### Vergleich mit echten Fällen
+
+`replacement_check.py` läuft auf dem eigenen System und liest nur. Der Aufruf braucht einen
+Zugang mit dem Recht „Lesen“ (unter „Zugänge“ anlegen):
+
+```sh
+prisma extension equivalence
+```
+
+Für jede gespeicherte Antwort eines festen Zweigs mit Bauplan stellt er die Eingänge dieses
+Augenblicks wieder her. Zuerst muss der feste Zweig daraus genau die gespeicherte Antwort
+geben. Erst dann zählt der Fall, und der Bauplan muss dasselbe antworten. Es gibt keine Toleranz.
+
+| `verdict` | Bedeutung |
+|---|---|
+| `equal` | Alle Fälle verglichen, kein Unterschied |
+| `different` | Mindestens ein Unterschied, `differences` zählt ihn je Feld |
+| `incomplete` | Kein Unterschied, aber `open` nennt Fälle, die nicht beurteilt werden konnten |
+| `no_cases` | Es gibt keinen Vertrag oder keinen gespeicherten Fall |
+
+Nur `equal` erlaubt die Umschaltung. Die Ausgabe enthält Zahlen, feste Codes und Namen
+mitgelieferter Vorlagen, aber keine eigenen Namen, Werte, Zeiten oder Kennungen.
+
+Der Zeitraum ist der, für den Prisma Messwerte einzeln aufhebt (Vorgabe: ein Tag). „Seit wann“
+hängt an früheren Zeilen und nicht an der Regel; das prüft `tests/equivalence/`. Wurde in dem
+Zeitraum die Einstellung einer Quelle geändert, bleiben ältere Fälle offen: einen Zeitraum später
+erneut laufen lassen. Die übrigen Zweige haben keinen Bauplan und werden hier nicht verglichen.

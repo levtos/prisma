@@ -1,0 +1,34 @@
+kind: contract_blueprint
+id: climate_dew_point
+version: 1
+interface: 1
+origin: local
+evidence: tracked
+text:
+  name: "Taupunkt"
+  description: "Zeigt, ab welcher Temperatur sich Wasser niederschlägt."
+  help: "Wähle Temperatur und Luftfeuchte vom selben Ort."
+  diagnosis: "Der Taupunkt liegt bei {value} °C."
+  unavailable: "Prüfe die gewählten Quellen."
+inputs:
+  temperature: {type: number, unit: "°C", required: true, quality: valid, label: "Temperatur", help: "Wähle die Temperatur."}
+  relative_humidity: {type: number, unit: "%", required: true, quality: valid, label: "Luftfeuchte", help: "Wähle die relative Feuchte."}
+settings: {}
+outputs:
+  value: {type: number, unit: "°C", label: "Taupunkt", help: "Hier siehst du den Taupunkt."}
+requires: {formula: 1, tool: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    value: {use: dew_point_float@1, take: dew_point, with: {temperature: temperature, relative_humidity: relative_humidity}}
+  return: [value]
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+tests:
+  defaults: {temperature: 20, relative_humidity: 50}
+  cases:
+    - {case: mild, now: "2030-01-01T12:00:00Z", expect: {status: valid, value: 9.26}}
+    - {case: damp, now: "2030-01-01T12:00:00Z", input: {temperature: 24, relative_humidity: 80}, expect: {status: valid, value: 20.33}}
+    - {case: missing, now: "2030-01-01T12:00:00Z", input: {temperature: null}, expect: {status: unknown, reason: input_absent}}

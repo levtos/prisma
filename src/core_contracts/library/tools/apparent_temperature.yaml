@@ -1,0 +1,35 @@
+kind: tool
+category: calculation
+id: apparent_temperature_float
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Gefühlte Temperatur"
+  description: "Rechnet Wind und Feuchte in die Temperatur ein."
+  help: "Wähle Temperatur, Luftfeuchte und Wind vom selben Ort."
+  diagnosis: "Es fühlt sich an wie {apparent_temperature} °C."
+  unavailable: "Prüfe die gewählten Werte."
+inputs:
+  temperature: {type: number, unit: "°C", label: "Temperatur", help: "Wähle die Temperatur."}
+  relative_humidity: {type: number, unit: "%", label: "Luftfeuchte", help: "Wähle die relative Feuchte."}
+  wind_speed: {type: number, unit: "m/s", label: "Wind", help: "Wähle die Windgeschwindigkeit."}
+settings: {}
+outputs:
+  apparent_temperature: {type: number, unit: "°C", label: "Gefühlte Temperatur", help: "So warm fühlt sich die Luft an."}
+requires: {tool: 1}
+cost: small
+spec:
+  arithmetic: binary64
+  steps:
+    humidity: 'max(0, min(100, relative_humidity))'
+    wind: 'max(0, wind_speed)'
+    pressure: 'humidity / 100 * 6.105 * exp((17.27 * temperature) / (237.7 + temperature))'
+    apparent_temperature: 'round(temperature + 0.33 * pressure - 0.7 * wind - 4, 2)'
+tests:
+  defaults: {temperature: 20, relative_humidity: 50, wind_speed: 1}
+  cases:
+    - {case: mild, expect: {status: valid, apparent_temperature: 19.15}}
+    - {case: frost, input: {temperature: 0, relative_humidity: 100, wind_speed: 0}, expect: {status: valid, apparent_temperature: -1.99}}
+    - {case: hot, input: {temperature: 30, relative_humidity: 70, wind_speed: 2}, expect: {status: valid, apparent_temperature: 34.37}}
+    - {case: missing, input: {wind_speed: null}, expect: {status: unknown, reason: input_unavailable}}

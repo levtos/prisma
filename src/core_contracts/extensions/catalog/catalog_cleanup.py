@@ -84,6 +84,7 @@ def transitions(
             or row.get("ha_restored")
             or row.get("mqtt_retained")
             or row.get("assumed_state")
+            and not row.get("assumed_accepted")
             or row.get("invalid_timestamp")
             or row.get("transform_error")
             or row.get("availability") != "available"

@@ -17,6 +17,7 @@ from .quality import CalendarCoverage, FieldValue, Reason, ReasonCode, unknown
 
 PREFIX = "calendar_coverage:"
 DEFAULT_MAX_GAP_MONTHS = 4
+PROOF = ("signature", "complete", "covered", "evidence_end", "horizon", "gap", "expires_at")
 
 
 def add_months(value: datetime, months: int) -> datetime:
@@ -77,6 +78,9 @@ def plan(
             or row.get("complete")
             and datetime.fromisoformat(row["next_at"]) <= now
         ):
+            # The finished proof counts until its own end; the new sweep replaces it.
+            if row.get("complete"):
+                row["proof"] = {key: row.get(key) for key in PROOF}
             row.update(
                 scan_day=start.isoformat(),
                 cursor=start.isoformat(),
@@ -175,6 +179,7 @@ def complete(
                 row["gap"] = {"start": previous.isoformat(), "end": end.isoformat()}
             row.update(
                 complete=True,
+                proof=None,
                 covered=previous is not None and row.get("gap") is None,
                 evidence_end=previous.isoformat() if previous else None,
                 checked_at=now.isoformat(),
@@ -199,6 +204,8 @@ def _completed_row(
     state: Any, binding: Any, months: int, now: datetime, max_gap_months: int | None
 ) -> dict[str, Any]:
     row: dict[str, Any] = state.tables["service_state"].get(PREFIX + binding.binding_id, {})
+    if not row.get("complete"):
+        row = row.get("proof") or {}
     if (
         row.get("signature") == identity(binding, months, max_gap_months)
         and row.get("complete")

@@ -4,6 +4,7 @@
       "src/core_contracts/extensions/wake/"
     ],
     "tests": [
+      "tests/equivalence/test_built_in.py",
       "tests/test_beta_command_ingress.py",
       "tests/test_beta_completion_context.py",
       "tests/test_beta_media.py",
@@ -11,7 +12,9 @@
       "tests/test_beta_sleep_boundaries.py",
       "tests/test_beta_sleep_calendars.py",
       "tests/test_beta_wake.py",
+      "tests/test_calendar_refresh.py",
       "tests/test_replay.py",
+      "tests/test_sleep_night.py",
       "tests/test_wake_port.py"
     ]
   },
@@ -24,6 +27,7 @@
       "src/core_contracts/dated_rules.py"
     ],
     "tests": [
+      "tests/equivalence/test_built_in.py",
       "tests/test_alpha9_calendar.py",
       "tests/test_b22_p11.py",
       "tests/test_b22_p8.py",
@@ -34,7 +38,9 @@
       "tests/test_beta_sleep_boundaries.py",
       "tests/test_beta_sleep_calendars.py",
       "tests/test_calendar_inputs.py",
+      "tests/test_calendar_refresh.py",
       "tests/test_calendar_rules.py",
+      "tests/test_sleep_night.py",
       "tests/test_time_templates.py",
       "tests/test_workbench_api.py"
     ]
@@ -68,6 +74,7 @@
       "src/core_contracts/environment_formulas.py"
     ],
     "tests": [
+      "tests/equivalence/test_climate.py",
       "tests/test_environment_formulas.py"
     ]
   },
@@ -126,6 +133,7 @@
       "tests/test_alpha9_notifications.py",
       "tests/test_alpha9_refresh.py",
       "tests/test_alpha9_sensor_origin.py",
+      "tests/test_assumed_state.py",
       "tests/test_b20_a1_repro.py",
       "tests/test_b22_p1.py",
       "tests/test_b22_p10.py",
@@ -265,6 +273,7 @@
       "tests/test_alpha9_notifications.py",
       "tests/test_alpha9_refresh.py",
       "tests/test_alpha9_sensor_origin.py",
+      "tests/test_assumed_state.py",
       "tests/test_b20_a1_repro.py",
       "tests/test_b22_p1.py",
       "tests/test_b22_p11.py",

@@ -1320,6 +1320,10 @@ async def execute(runtime: Runtime, action: str, body: Data, actor: str) -> Data
         return show_view(runtime, body, actor)
     if action == "suggest":
         return suggest(runtime, body)
+    if action == "equivalence":
+        from .replacement_check import check
+
+        return await check(runtime)
     if "base_revision" in body:
         require(body["base_revision"] == runtime.state.active_revision, "revision_conflict")
     if body.get("dry_run") is True and action not in (

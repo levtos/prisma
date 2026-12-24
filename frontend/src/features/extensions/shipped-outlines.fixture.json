@@ -243,8 +243,35 @@
      "pattern": "^[a-z][a-z0-9_]{0,63}$",
      "type": "string"
     },
-    "Port": {
+    "OriginDeclaration": {
      "additionalProperties": false,
+     "properties": {
+      "kind": {
+       "enum": [
+        "measured",
+        "replacement",
+        "model",
+        "forecast"
+       ],
+       "title": "Kind",
+       "type": "string"
+      },
+      "provider": {
+       "default": "",
+       "maxLength": 128,
+       "title": "Provider",
+       "type": "string"
+      }
+     },
+     "required": [
+      "kind"
+     ],
+     "title": "OriginDeclaration",
+     "type": "object"
+    },
+    "Output": {
+     "additionalProperties": false,
+     "description": "``origin`` marks a computed value as a model or a replacement, as built-in types can.",
      "properties": {
       "type": {
        "enum": [
@@ -315,6 +342,22 @@
        ],
        "default": null,
        "title": "Range"
+      },
+      "required": {
+       "default": true,
+       "title": "Required",
+       "type": "boolean"
+      },
+      "origin": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/OriginDeclaration"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null
       }
      },
      "required": [
@@ -322,7 +365,7 @@
       "label",
       "help"
      ],
-     "title": "Port",
+     "title": "Output",
      "type": "object"
     },
     "Scalar": {
@@ -796,7 +839,7 @@
     },
     "outputs": {
      "additionalProperties": {
-      "$ref": "#/$defs/Port"
+      "$ref": "#/$defs/Output"
      },
      "maxProperties": 32,
      "minProperties": 1,
@@ -837,6 +880,24 @@
     },
     "schedule": {
      "$ref": "#/$defs/Schedule"
+    },
+    "evidence": {
+     "anyOf": [
+      {
+       "const": "tracked",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Evidence"
+    },
+    "fixture": {
+     "default": false,
+     "title": "Fixture",
+     "type": "boolean"
     },
     "tests": {
      "$ref": "#/$defs/Tests"
@@ -889,6 +950,559 @@
     "tests"
    ],
    "title": "Blueprint",
+   "type": "object"
+  },
+  {
+   "$defs": {
+    "Example": {
+     "additionalProperties": false,
+     "properties": {
+      "case": {
+       "$ref": "#/$defs/Name"
+      },
+      "now": {
+       "default": "1970-01-01T00:00:00Z",
+       "title": "Now",
+       "type": "string"
+      },
+      "input": {
+       "$ref": "#/$defs/core_contracts__rules__document__Data__1"
+      },
+      "settings": {
+       "$ref": "#/$defs/core_contracts__rules__document__Data__1"
+      },
+      "after": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/Name"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null
+      },
+      "expect": {
+       "$ref": "#/$defs/core_contracts__rules__document__Data__2"
+      }
+     },
+     "required": [
+      "case",
+      "expect"
+     ],
+     "title": "Example",
+     "type": "object"
+    },
+    "Examples": {
+     "additionalProperties": false,
+     "properties": {
+      "defaults": {
+       "$ref": "#/$defs/core_contracts__rules__document__Data__1"
+      },
+      "cases": {
+       "items": {
+        "$ref": "#/$defs/Example"
+       },
+       "maxItems": 64,
+       "minItems": 3,
+       "title": "Cases",
+       "type": "array"
+      }
+     },
+     "required": [
+      "cases"
+     ],
+     "title": "Examples",
+     "type": "object"
+    },
+    "Name": {
+     "pattern": "^[a-z][a-z0-9_]{0,63}$",
+     "type": "string"
+    },
+    "Text": {
+     "additionalProperties": false,
+     "properties": {
+      "name": {
+       "minLength": 1,
+       "title": "Name",
+       "type": "string"
+      },
+      "description": {
+       "minLength": 1,
+       "title": "Description",
+       "type": "string"
+      },
+      "help": {
+       "minLength": 1,
+       "title": "Help",
+       "type": "string"
+      },
+      "diagnosis": {
+       "minLength": 1,
+       "title": "Diagnosis",
+       "type": "string"
+      },
+      "unavailable": {
+       "minLength": 1,
+       "title": "Unavailable",
+       "type": "string"
+      }
+     },
+     "required": [
+      "name",
+      "description",
+      "help",
+      "diagnosis",
+      "unavailable"
+     ],
+     "title": "Text",
+     "type": "object"
+    },
+    "ToolInput": {
+     "additionalProperties": false,
+     "properties": {
+      "type": {
+       "enum": [
+        "integer",
+        "number",
+        "instant",
+        "text",
+        "boolean",
+        "list",
+        "object"
+       ],
+       "title": "Type",
+       "type": "string"
+      },
+      "label": {
+       "minLength": 1,
+       "title": "Label",
+       "type": "string"
+      },
+      "help": {
+       "minLength": 1,
+       "title": "Help",
+       "type": "string"
+      },
+      "minimum": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Minimum"
+      },
+      "maximum": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Maximum"
+      },
+      "unit": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Unit"
+      },
+      "options": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 64,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Options"
+      },
+      "required": {
+       "default": true,
+       "title": "Required",
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "type",
+      "label",
+      "help"
+     ],
+     "title": "ToolInput",
+     "type": "object"
+    },
+    "ToolPort": {
+     "additionalProperties": false,
+     "properties": {
+      "type": {
+       "enum": [
+        "integer",
+        "number",
+        "instant",
+        "text",
+        "boolean",
+        "list",
+        "object"
+       ],
+       "title": "Type",
+       "type": "string"
+      },
+      "label": {
+       "minLength": 1,
+       "title": "Label",
+       "type": "string"
+      },
+      "help": {
+       "minLength": 1,
+       "title": "Help",
+       "type": "string"
+      },
+      "minimum": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Minimum"
+      },
+      "maximum": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Maximum"
+      },
+      "unit": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Unit"
+      },
+      "options": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 64,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Options"
+      }
+     },
+     "required": [
+      "type",
+      "label",
+      "help"
+     ],
+     "title": "ToolPort",
+     "type": "object"
+    },
+    "ToolSetting": {
+     "additionalProperties": false,
+     "properties": {
+      "type": {
+       "enum": [
+        "integer",
+        "number",
+        "instant",
+        "text",
+        "boolean",
+        "list",
+        "object"
+       ],
+       "title": "Type",
+       "type": "string"
+      },
+      "label": {
+       "minLength": 1,
+       "title": "Label",
+       "type": "string"
+      },
+      "help": {
+       "minLength": 1,
+       "title": "Help",
+       "type": "string"
+      },
+      "minimum": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Minimum"
+      },
+      "maximum": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Maximum"
+      },
+      "unit": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Unit"
+      },
+      "options": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 64,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Options"
+      },
+      "default": {
+       "title": "Default"
+      }
+     },
+     "required": [
+      "type",
+      "label",
+      "help",
+      "default"
+     ],
+     "title": "ToolSetting",
+     "type": "object"
+    },
+    "core_contracts__rules__document__Data__1": {
+     "additionalProperties": true,
+     "type": "object"
+    },
+    "core_contracts__rules__document__Data__2": {
+     "additionalProperties": true,
+     "minProperties": 1,
+     "type": "object"
+    },
+    "Arithmetic": {
+     "enum": [
+      "exact",
+      "binary64"
+     ],
+     "type": "string"
+    },
+    "Guarded": {
+     "additionalProperties": false,
+     "properties": {
+      "require": {
+       "title": "Require",
+       "type": "string"
+      },
+      "otherwise": {
+       "$ref": "#/$defs/Name"
+      }
+     },
+     "required": [
+      "require",
+      "otherwise"
+     ],
+     "title": "Guarded",
+     "type": "object"
+    }
+   },
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "tool",
+     "title": "Kind",
+     "type": "string"
+    },
+    "category": {
+     "$ref": "#/$defs/Name"
+    },
+    "id": {
+     "$ref": "#/$defs/Name"
+    },
+    "interface": {
+     "const": 1,
+     "title": "Interface",
+     "type": "integer"
+    },
+    "version": {
+     "maximum": 2147483647,
+     "minimum": 1,
+     "title": "Version",
+     "type": "integer"
+    },
+    "origin": {
+     "enum": [
+      "local",
+      "imported"
+     ],
+     "title": "Origin",
+     "type": "string"
+    },
+    "text": {
+     "$ref": "#/$defs/Text"
+    },
+    "inputs": {
+     "additionalProperties": {
+      "$ref": "#/$defs/ToolInput"
+     },
+     "maxProperties": 32,
+     "minProperties": 1,
+     "propertyNames": {
+      "$ref": "#/$defs/Name"
+     },
+     "title": "Inputs",
+     "type": "object"
+    },
+    "settings": {
+     "additionalProperties": {
+      "$ref": "#/$defs/ToolSetting"
+     },
+     "maxProperties": 32,
+     "propertyNames": {
+      "$ref": "#/$defs/Name"
+     },
+     "title": "Settings",
+     "type": "object"
+    },
+    "outputs": {
+     "additionalProperties": {
+      "$ref": "#/$defs/ToolPort"
+     },
+     "maxProperties": 32,
+     "minProperties": 1,
+     "propertyNames": {
+      "$ref": "#/$defs/Name"
+     },
+     "title": "Outputs",
+     "type": "object"
+    },
+    "requires": {
+     "additionalProperties": {
+      "type": "integer"
+     },
+     "propertyNames": {
+      "$ref": "#/$defs/Name"
+     },
+     "title": "Requires",
+     "type": "object"
+    },
+    "cost": {
+     "const": "small",
+     "title": "Cost",
+     "type": "string"
+    },
+    "spec": {
+     "additionalProperties": false,
+     "properties": {
+      "arithmetic": {
+       "$ref": "#/$defs/Arithmetic",
+       "default": "exact"
+      },
+      "guards": {
+       "items": {
+        "$ref": "#/$defs/Guarded"
+       },
+       "maxItems": 32,
+       "title": "Guards",
+       "type": "array"
+      },
+      "steps": {
+       "additionalProperties": {
+        "type": "string"
+       },
+       "maxProperties": 64,
+       "minProperties": 1,
+       "propertyNames": {
+        "$ref": "#/$defs/Name"
+       },
+       "title": "Steps",
+       "type": "object"
+      }
+     },
+     "required": [
+      "steps"
+     ],
+     "title": "CalculationSpec",
+     "type": "object"
+    },
+    "tests": {
+     "$ref": "#/$defs/Examples"
+    }
+   },
+   "required": [
+    "kind",
+    "category",
+    "id",
+    "interface",
+    "version",
+    "origin",
+    "text",
+    "inputs",
+    "settings",
+    "outputs",
+    "requires",
+    "cost",
+    "spec",
+    "tests"
+   ],
+   "title": "ToolHeader",
    "type": "object"
   },
   {
@@ -3035,548 +3649,6 @@
       "mode"
      ],
      "title": "TimerSpec",
-     "type": "object"
-    },
-    "tests": {
-     "$ref": "#/$defs/Examples"
-    }
-   },
-   "required": [
-    "kind",
-    "category",
-    "id",
-    "interface",
-    "version",
-    "origin",
-    "text",
-    "inputs",
-    "settings",
-    "outputs",
-    "requires",
-    "cost",
-    "spec",
-    "tests"
-   ],
-   "title": "ToolHeader",
-   "type": "object"
-  },
-  {
-   "$defs": {
-    "Example": {
-     "additionalProperties": false,
-     "properties": {
-      "case": {
-       "$ref": "#/$defs/Name"
-      },
-      "now": {
-       "default": "1970-01-01T00:00:00Z",
-       "title": "Now",
-       "type": "string"
-      },
-      "input": {
-       "$ref": "#/$defs/core_contracts__rules__document__Data__1"
-      },
-      "settings": {
-       "$ref": "#/$defs/core_contracts__rules__document__Data__1"
-      },
-      "after": {
-       "anyOf": [
-        {
-         "$ref": "#/$defs/Name"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null
-      },
-      "expect": {
-       "$ref": "#/$defs/core_contracts__rules__document__Data__2"
-      }
-     },
-     "required": [
-      "case",
-      "expect"
-     ],
-     "title": "Example",
-     "type": "object"
-    },
-    "Examples": {
-     "additionalProperties": false,
-     "properties": {
-      "defaults": {
-       "$ref": "#/$defs/core_contracts__rules__document__Data__1"
-      },
-      "cases": {
-       "items": {
-        "$ref": "#/$defs/Example"
-       },
-       "maxItems": 64,
-       "minItems": 3,
-       "title": "Cases",
-       "type": "array"
-      }
-     },
-     "required": [
-      "cases"
-     ],
-     "title": "Examples",
-     "type": "object"
-    },
-    "Name": {
-     "pattern": "^[a-z][a-z0-9_]{0,63}$",
-     "type": "string"
-    },
-    "Text": {
-     "additionalProperties": false,
-     "properties": {
-      "name": {
-       "minLength": 1,
-       "title": "Name",
-       "type": "string"
-      },
-      "description": {
-       "minLength": 1,
-       "title": "Description",
-       "type": "string"
-      },
-      "help": {
-       "minLength": 1,
-       "title": "Help",
-       "type": "string"
-      },
-      "diagnosis": {
-       "minLength": 1,
-       "title": "Diagnosis",
-       "type": "string"
-      },
-      "unavailable": {
-       "minLength": 1,
-       "title": "Unavailable",
-       "type": "string"
-      }
-     },
-     "required": [
-      "name",
-      "description",
-      "help",
-      "diagnosis",
-      "unavailable"
-     ],
-     "title": "Text",
-     "type": "object"
-    },
-    "ToolInput": {
-     "additionalProperties": false,
-     "properties": {
-      "type": {
-       "enum": [
-        "integer",
-        "number",
-        "instant",
-        "text",
-        "boolean",
-        "list",
-        "object"
-       ],
-       "title": "Type",
-       "type": "string"
-      },
-      "label": {
-       "minLength": 1,
-       "title": "Label",
-       "type": "string"
-      },
-      "help": {
-       "minLength": 1,
-       "title": "Help",
-       "type": "string"
-      },
-      "minimum": {
-       "anyOf": [
-        {
-         "type": "number"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Minimum"
-      },
-      "maximum": {
-       "anyOf": [
-        {
-         "type": "number"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Maximum"
-      },
-      "unit": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Unit"
-      },
-      "options": {
-       "anyOf": [
-        {
-         "items": {
-          "type": "string"
-         },
-         "maxItems": 64,
-         "type": "array"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Options"
-      },
-      "required": {
-       "default": true,
-       "title": "Required",
-       "type": "boolean"
-      }
-     },
-     "required": [
-      "type",
-      "label",
-      "help"
-     ],
-     "title": "ToolInput",
-     "type": "object"
-    },
-    "ToolPort": {
-     "additionalProperties": false,
-     "properties": {
-      "type": {
-       "enum": [
-        "integer",
-        "number",
-        "instant",
-        "text",
-        "boolean",
-        "list",
-        "object"
-       ],
-       "title": "Type",
-       "type": "string"
-      },
-      "label": {
-       "minLength": 1,
-       "title": "Label",
-       "type": "string"
-      },
-      "help": {
-       "minLength": 1,
-       "title": "Help",
-       "type": "string"
-      },
-      "minimum": {
-       "anyOf": [
-        {
-         "type": "number"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Minimum"
-      },
-      "maximum": {
-       "anyOf": [
-        {
-         "type": "number"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Maximum"
-      },
-      "unit": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Unit"
-      },
-      "options": {
-       "anyOf": [
-        {
-         "items": {
-          "type": "string"
-         },
-         "maxItems": 64,
-         "type": "array"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Options"
-      }
-     },
-     "required": [
-      "type",
-      "label",
-      "help"
-     ],
-     "title": "ToolPort",
-     "type": "object"
-    },
-    "ToolSetting": {
-     "additionalProperties": false,
-     "properties": {
-      "type": {
-       "enum": [
-        "integer",
-        "number",
-        "instant",
-        "text",
-        "boolean",
-        "list",
-        "object"
-       ],
-       "title": "Type",
-       "type": "string"
-      },
-      "label": {
-       "minLength": 1,
-       "title": "Label",
-       "type": "string"
-      },
-      "help": {
-       "minLength": 1,
-       "title": "Help",
-       "type": "string"
-      },
-      "minimum": {
-       "anyOf": [
-        {
-         "type": "number"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Minimum"
-      },
-      "maximum": {
-       "anyOf": [
-        {
-         "type": "number"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Maximum"
-      },
-      "unit": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Unit"
-      },
-      "options": {
-       "anyOf": [
-        {
-         "items": {
-          "type": "string"
-         },
-         "maxItems": 64,
-         "type": "array"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Options"
-      },
-      "default": {
-       "title": "Default"
-      }
-     },
-     "required": [
-      "type",
-      "label",
-      "help",
-      "default"
-     ],
-     "title": "ToolSetting",
-     "type": "object"
-    },
-    "core_contracts__rules__document__Data__1": {
-     "additionalProperties": true,
-     "type": "object"
-    },
-    "core_contracts__rules__document__Data__2": {
-     "additionalProperties": true,
-     "minProperties": 1,
-     "type": "object"
-    },
-    "Guarded": {
-     "additionalProperties": false,
-     "properties": {
-      "require": {
-       "title": "Require",
-       "type": "string"
-      },
-      "otherwise": {
-       "$ref": "#/$defs/Name"
-      }
-     },
-     "required": [
-      "require",
-      "otherwise"
-     ],
-     "title": "Guarded",
-     "type": "object"
-    }
-   },
-   "additionalProperties": false,
-   "properties": {
-    "kind": {
-     "const": "tool",
-     "title": "Kind",
-     "type": "string"
-    },
-    "category": {
-     "$ref": "#/$defs/Name"
-    },
-    "id": {
-     "$ref": "#/$defs/Name"
-    },
-    "interface": {
-     "const": 1,
-     "title": "Interface",
-     "type": "integer"
-    },
-    "version": {
-     "maximum": 2147483647,
-     "minimum": 1,
-     "title": "Version",
-     "type": "integer"
-    },
-    "origin": {
-     "enum": [
-      "local",
-      "imported"
-     ],
-     "title": "Origin",
-     "type": "string"
-    },
-    "text": {
-     "$ref": "#/$defs/Text"
-    },
-    "inputs": {
-     "additionalProperties": {
-      "$ref": "#/$defs/ToolInput"
-     },
-     "maxProperties": 32,
-     "minProperties": 1,
-     "propertyNames": {
-      "$ref": "#/$defs/Name"
-     },
-     "title": "Inputs",
-     "type": "object"
-    },
-    "settings": {
-     "additionalProperties": {
-      "$ref": "#/$defs/ToolSetting"
-     },
-     "maxProperties": 32,
-     "propertyNames": {
-      "$ref": "#/$defs/Name"
-     },
-     "title": "Settings",
-     "type": "object"
-    },
-    "outputs": {
-     "additionalProperties": {
-      "$ref": "#/$defs/ToolPort"
-     },
-     "maxProperties": 32,
-     "minProperties": 1,
-     "propertyNames": {
-      "$ref": "#/$defs/Name"
-     },
-     "title": "Outputs",
-     "type": "object"
-    },
-    "requires": {
-     "additionalProperties": {
-      "type": "integer"
-     },
-     "propertyNames": {
-      "$ref": "#/$defs/Name"
-     },
-     "title": "Requires",
-     "type": "object"
-    },
-    "cost": {
-     "const": "small",
-     "title": "Cost",
-     "type": "string"
-    },
-    "spec": {
-     "additionalProperties": false,
-     "properties": {
-      "guards": {
-       "items": {
-        "$ref": "#/$defs/Guarded"
-       },
-       "maxItems": 32,
-       "title": "Guards",
-       "type": "array"
-      },
-      "steps": {
-       "additionalProperties": {
-        "type": "string"
-       },
-       "maxProperties": 64,
-       "minProperties": 1,
-       "propertyNames": {
-        "$ref": "#/$defs/Name"
-       },
-       "title": "Steps",
-       "type": "object"
-      }
-     },
-     "required": [
-      "steps"
-     ],
-     "title": "CalculationSpec",
      "type": "object"
     },
     "tests": {
@@ -6330,6 +6402,13 @@
      "additionalProperties": true,
      "minProperties": 1,
      "type": "object"
+    },
+    "Arithmetic": {
+     "enum": [
+      "exact",
+      "binary64"
+     ],
+     "type": "string"
     }
    },
    "additionalProperties": false,
@@ -6420,6 +6499,10 @@
     "spec": {
      "additionalProperties": false,
      "properties": {
+      "arithmetic": {
+       "$ref": "#/$defs/Arithmetic",
+       "default": "exact"
+      },
       "expr": {
        "title": "Expr",
        "type": "string"
@@ -13520,6 +13603,125 @@
   }
  ],
  "files": {
+  "activity_homeoffice@1": {
+   "document": {
+    "kind": "contract_blueprint",
+    "id": "activity_homeoffice",
+    "version": 1,
+    "interface": 1,
+    "origin": "local",
+    "evidence": "tracked",
+    "fixture": true,
+    "text": {
+     "name": "Homeoffice",
+     "description": "Zeigt, ob du an einem Arbeitstag zu Hause arbeitest.",
+     "help": "Wähle das Arbeitssignal, deinen Ort und die Art des Tages.",
+     "diagnosis": "Homeoffice: {value}.",
+     "unavailable": "Prüfe die gewählten Quellen."
+    },
+    "inputs": {
+     "signal": {
+      "type": "boolean",
+      "required": false,
+      "quality": "valid",
+      "label": "Arbeitssignal",
+      "help": "Zum Beispiel ein laufender Arbeitsrechner."
+     },
+     "location": {
+      "type": "text",
+      "required": false,
+      "quality": "valid",
+      "label": "Ort",
+      "help": "Wähle, wo du gerade bist."
+     },
+     "kind": {
+      "type": "text",
+      "required": false,
+      "quality": "valid",
+      "label": "Tagesart",
+      "help": "Wähle die Art des Tages."
+     }
+    },
+    "settings": {},
+    "outputs": {
+     "value": {
+      "type": "boolean",
+      "required": false,
+      "label": "Homeoffice",
+      "help": "Hier siehst du, ob du im Homeoffice bist."
+     }
+    },
+    "requires": {
+     "formula": 1
+    },
+    "cost": "small",
+    "compute": {
+     "missing": {
+      "status": "unknown",
+      "reason": "input_unavailable"
+     },
+     "guards": [],
+     "steps": {
+      "value": {
+       "expr": "signal and location == \"home\" and kind == \"workday\""
+      }
+     },
+     "return": [
+      "value"
+     ]
+    },
+    "state": {},
+    "schedule": {
+     "on": [
+      "input_change",
+      "settings_change",
+      "start_up"
+     ]
+    },
+    "tests": {
+     "defaults": {
+      "signal": true,
+      "location": "home",
+      "kind": "workday"
+     },
+     "cases": [
+      {
+       "case": "working",
+       "now": "2030-01-01T12:00:00Z",
+       "expect": {
+        "status": "valid",
+        "value": true
+       }
+      },
+      {
+       "case": "away",
+       "now": "2030-01-01T12:00:00Z",
+       "input": {
+        "location": "away",
+        "kind": null
+       },
+       "expect": {
+        "status": "valid",
+        "value": false
+       }
+      },
+      {
+       "case": "missing",
+       "now": "2030-01-01T12:00:00Z",
+       "input": {
+        "signal": null
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "input_absent"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 0,
+   "python": false
+  },
   "brightness@1": {
    "document": {
     "kind": "contract_blueprint",
@@ -13740,6 +13942,536 @@
        "expect": {
         "status": "unknown",
         "reason": "input_unavailable"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 0,
+   "python": false
+  },
+  "climate_absolute_humidity@1": {
+   "document": {
+    "kind": "contract_blueprint",
+    "id": "climate_absolute_humidity",
+    "version": 1,
+    "interface": 1,
+    "origin": "local",
+    "evidence": "tracked",
+    "text": {
+     "name": "Absolute Feuchte",
+     "description": "Zeigt, wie viel Wasser die Luft enthält.",
+     "help": "Wähle Temperatur und Luftfeuchte vom selben Ort.",
+     "diagnosis": "Die Luft enthält {value} g/m³ Wasser.",
+     "unavailable": "Prüfe die gewählten Quellen."
+    },
+    "inputs": {
+     "temperature": {
+      "type": "number",
+      "unit": "°C",
+      "required": true,
+      "quality": "valid",
+      "label": "Temperatur",
+      "help": "Wähle die Temperatur."
+     },
+     "relative_humidity": {
+      "type": "number",
+      "unit": "%",
+      "required": true,
+      "quality": "valid",
+      "label": "Luftfeuchte",
+      "help": "Wähle die relative Feuchte."
+     }
+    },
+    "settings": {},
+    "outputs": {
+     "value": {
+      "type": "number",
+      "unit": "g/m³",
+      "label": "Absolute Feuchte",
+      "help": "Hier siehst du die Wassermenge."
+     }
+    },
+    "requires": {
+     "formula": 1,
+     "tool": 1
+    },
+    "cost": "small",
+    "compute": {
+     "missing": {
+      "status": "unknown",
+      "reason": "input_unavailable"
+     },
+     "guards": [],
+     "steps": {
+      "value": {
+       "use": "absolute_humidity_float@1",
+       "take": "absolute_humidity",
+       "with": {
+        "temperature": "temperature",
+        "relative_humidity": "relative_humidity"
+       }
+      }
+     },
+     "return": [
+      "value"
+     ]
+    },
+    "state": {},
+    "schedule": {
+     "on": [
+      "input_change",
+      "settings_change",
+      "start_up"
+     ]
+    },
+    "tests": {
+     "defaults": {
+      "temperature": 20,
+      "relative_humidity": 50
+     },
+     "cases": [
+      {
+       "case": "mild",
+       "now": "2030-01-01T12:00:00Z",
+       "expect": {
+        "status": "valid",
+        "value": 8.64
+       }
+      },
+      {
+       "case": "damp",
+       "now": "2030-01-01T12:00:00Z",
+       "input": {
+        "temperature": 24,
+        "relative_humidity": 80
+       },
+       "expect": {
+        "status": "valid",
+        "value": 17.4
+       }
+      },
+      {
+       "case": "missing",
+       "now": "2030-01-01T12:00:00Z",
+       "input": {
+        "temperature": null
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "input_absent"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 0,
+   "python": false
+  },
+  "climate_apparent_temperature@1": {
+   "document": {
+    "kind": "contract_blueprint",
+    "id": "climate_apparent_temperature",
+    "version": 1,
+    "interface": 1,
+    "origin": "local",
+    "evidence": "tracked",
+    "text": {
+     "name": "Gefühlte Temperatur",
+     "description": "Zeigt, wie warm sich die Luft anfühlt.",
+     "help": "Wähle Temperatur, Luftfeuchte und Wind vom selben Ort.",
+     "diagnosis": "Es fühlt sich an wie {value} °C.",
+     "unavailable": "Prüfe die gewählten Quellen."
+    },
+    "inputs": {
+     "temperature": {
+      "type": "number",
+      "unit": "°C",
+      "required": true,
+      "quality": "valid",
+      "label": "Temperatur",
+      "help": "Wähle die Temperatur."
+     },
+     "relative_humidity": {
+      "type": "number",
+      "unit": "%",
+      "required": true,
+      "quality": "valid",
+      "label": "Luftfeuchte",
+      "help": "Wähle die relative Feuchte."
+     },
+     "wind_speed": {
+      "type": "number",
+      "unit": "m/s",
+      "required": true,
+      "quality": "valid",
+      "label": "Wind",
+      "help": "Wähle die Windgeschwindigkeit."
+     }
+    },
+    "settings": {},
+    "outputs": {
+     "value": {
+      "type": "number",
+      "unit": "°C",
+      "label": "Gefühlte Temperatur",
+      "help": "Hier siehst du die gefühlte Temperatur."
+     }
+    },
+    "requires": {
+     "formula": 1,
+     "tool": 1
+    },
+    "cost": "small",
+    "compute": {
+     "missing": {
+      "status": "unknown",
+      "reason": "input_unavailable"
+     },
+     "guards": [],
+     "steps": {
+      "value": {
+       "use": "apparent_temperature_float@1",
+       "take": "apparent_temperature",
+       "with": {
+        "temperature": "temperature",
+        "relative_humidity": "relative_humidity",
+        "wind_speed": "wind_speed"
+       }
+      }
+     },
+     "return": [
+      "value"
+     ]
+    },
+    "state": {},
+    "schedule": {
+     "on": [
+      "input_change",
+      "settings_change",
+      "start_up"
+     ]
+    },
+    "tests": {
+     "defaults": {
+      "temperature": 20,
+      "relative_humidity": 50,
+      "wind_speed": 1
+     },
+     "cases": [
+      {
+       "case": "mild",
+       "now": "2030-01-01T12:00:00Z",
+       "expect": {
+        "status": "valid",
+        "value": 19.15
+       }
+      },
+      {
+       "case": "hot",
+       "now": "2030-01-01T12:00:00Z",
+       "input": {
+        "temperature": 30,
+        "relative_humidity": 70,
+        "wind_speed": 2
+       },
+       "expect": {
+        "status": "valid",
+        "value": 34.37
+       }
+      },
+      {
+       "case": "missing",
+       "now": "2030-01-01T12:00:00Z",
+       "input": {
+        "temperature": null
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "input_absent"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 0,
+   "python": false
+  },
+  "climate_dew_point@1": {
+   "document": {
+    "kind": "contract_blueprint",
+    "id": "climate_dew_point",
+    "version": 1,
+    "interface": 1,
+    "origin": "local",
+    "evidence": "tracked",
+    "text": {
+     "name": "Taupunkt",
+     "description": "Zeigt, ab welcher Temperatur sich Wasser niederschlägt.",
+     "help": "Wähle Temperatur und Luftfeuchte vom selben Ort.",
+     "diagnosis": "Der Taupunkt liegt bei {value} °C.",
+     "unavailable": "Prüfe die gewählten Quellen."
+    },
+    "inputs": {
+     "temperature": {
+      "type": "number",
+      "unit": "°C",
+      "required": true,
+      "quality": "valid",
+      "label": "Temperatur",
+      "help": "Wähle die Temperatur."
+     },
+     "relative_humidity": {
+      "type": "number",
+      "unit": "%",
+      "required": true,
+      "quality": "valid",
+      "label": "Luftfeuchte",
+      "help": "Wähle die relative Feuchte."
+     }
+    },
+    "settings": {},
+    "outputs": {
+     "value": {
+      "type": "number",
+      "unit": "°C",
+      "label": "Taupunkt",
+      "help": "Hier siehst du den Taupunkt."
+     }
+    },
+    "requires": {
+     "formula": 1,
+     "tool": 1
+    },
+    "cost": "small",
+    "compute": {
+     "missing": {
+      "status": "unknown",
+      "reason": "input_unavailable"
+     },
+     "guards": [],
+     "steps": {
+      "value": {
+       "use": "dew_point_float@1",
+       "take": "dew_point",
+       "with": {
+        "temperature": "temperature",
+        "relative_humidity": "relative_humidity"
+       }
+      }
+     },
+     "return": [
+      "value"
+     ]
+    },
+    "state": {},
+    "schedule": {
+     "on": [
+      "input_change",
+      "settings_change",
+      "start_up"
+     ]
+    },
+    "tests": {
+     "defaults": {
+      "temperature": 20,
+      "relative_humidity": 50
+     },
+     "cases": [
+      {
+       "case": "mild",
+       "now": "2030-01-01T12:00:00Z",
+       "expect": {
+        "status": "valid",
+        "value": 9.26
+       }
+      },
+      {
+       "case": "damp",
+       "now": "2030-01-01T12:00:00Z",
+       "input": {
+        "temperature": 24,
+        "relative_humidity": 80
+       },
+       "expect": {
+        "status": "valid",
+        "value": 20.33
+       }
+      },
+      {
+       "case": "missing",
+       "now": "2030-01-01T12:00:00Z",
+       "input": {
+        "temperature": null
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "input_absent"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 0,
+   "python": false
+  },
+  "climate_expected_radiation@1": {
+   "document": {
+    "kind": "contract_blueprint",
+    "id": "climate_expected_radiation",
+    "version": 1,
+    "interface": 1,
+    "origin": "local",
+    "evidence": "tracked",
+    "text": {
+     "name": "Erwartete Strahlung",
+     "description": "Zeigt, wie viel Sonne auf ein Fenster trifft.",
+     "help": "Wähle Sonnenstand und Strahlung und trage die Lage des Fensters ein.",
+     "diagnosis": "Am Fenster kommen {value} W/m² an.",
+     "unavailable": "Prüfe die gewählten Quellen."
+    },
+    "inputs": {
+     "sun_elevation": {
+      "type": "number",
+      "unit": "°",
+      "required": true,
+      "quality": "valid",
+      "label": "Sonnenhöhe",
+      "help": "Wähle die Höhe der Sonne."
+     },
+     "sun_azimuth": {
+      "type": "number",
+      "unit": "°",
+      "required": true,
+      "quality": "valid",
+      "label": "Sonnenrichtung",
+      "help": "Wähle die Richtung der Sonne."
+     },
+     "dni": {
+      "type": "number",
+      "unit": "W/m²",
+      "required": true,
+      "quality": "valid",
+      "label": "Direkte Strahlung",
+      "help": "Wähle die direkte Strahlung."
+     },
+     "diffuse": {
+      "type": "number",
+      "unit": "W/m²",
+      "required": true,
+      "quality": "valid",
+      "label": "Diffuse Strahlung",
+      "help": "Wähle die diffuse Strahlung."
+     }
+    },
+    "settings": {
+     "window_azimuth": {
+      "type": "number",
+      "unit": "°",
+      "minimum": 0,
+      "maximum": 360,
+      "default": 180,
+      "label": "Fensterrichtung",
+      "help": "Norden ist 0, Süden ist 180."
+     },
+     "window_tilt": {
+      "type": "number",
+      "unit": "°",
+      "minimum": 0,
+      "maximum": 180,
+      "default": 90,
+      "label": "Fensterneigung",
+      "help": "Ein senkrechtes Fenster hat 90."
+     }
+    },
+    "outputs": {
+     "value": {
+      "type": "number",
+      "unit": "W/m²",
+      "origin": {
+       "kind": "model",
+       "provider": "window_geometry"
+      },
+      "label": "Erwartete Strahlung",
+      "help": "So viel Sonne trifft auf das Fenster."
+     }
+    },
+    "requires": {
+     "formula": 1,
+     "tool": 1
+    },
+    "cost": "small",
+    "compute": {
+     "missing": {
+      "status": "unknown",
+      "reason": "input_unavailable"
+     },
+     "guards": [],
+     "steps": {
+      "value": {
+       "use": "window_radiation_float@1",
+       "take": "radiation",
+       "with": {
+        "sun_elevation": "sun_elevation",
+        "sun_azimuth": "sun_azimuth",
+        "dni": "dni",
+        "diffuse": "diffuse",
+        "window_azimuth": "window_azimuth",
+        "window_tilt": "window_tilt"
+       }
+      }
+     },
+     "return": [
+      "value"
+     ]
+    },
+    "state": {},
+    "schedule": {
+     "on": [
+      "input_change",
+      "settings_change",
+      "start_up"
+     ]
+    },
+    "tests": {
+     "defaults": {
+      "sun_elevation": 30,
+      "sun_azimuth": 180,
+      "dni": 800,
+      "diffuse": 100
+     },
+     "cases": [
+      {
+       "case": "night",
+       "now": "2030-01-01T12:00:00Z",
+       "input": {
+        "sun_elevation": -20
+       },
+       "expect": {
+        "status": "valid",
+        "value": 0.0
+       }
+      },
+      {
+       "case": "north",
+       "now": "2030-01-01T12:00:00Z",
+       "input": {
+        "sun_azimuth": 0
+       },
+       "expect": {
+        "status": "valid",
+        "value": 50.0
+       }
+      },
+      {
+       "case": "missing",
+       "now": "2030-01-01T12:00:00Z",
+       "input": {
+        "dni": null
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "input_absent"
        }
       }
      ]
@@ -14425,6 +15157,108 @@
    "schema": 0,
    "python": false
   },
+  "tool:absolute_humidity_float@1": {
+   "document": {
+    "kind": "tool",
+    "category": "calculation",
+    "id": "absolute_humidity_float",
+    "interface": 1,
+    "version": 1,
+    "origin": "local",
+    "text": {
+     "name": "Absolute Feuchte",
+     "description": "Rechnet aus, wie viel Wasser in einem Kubikmeter Luft steckt.",
+     "help": "Wähle Temperatur und Luftfeuchte vom selben Ort.",
+     "diagnosis": "Die Luft enthält {absolute_humidity} g/m³ Wasser.",
+     "unavailable": "Prüfe die gewählten Werte."
+    },
+    "inputs": {
+     "temperature": {
+      "type": "number",
+      "unit": "°C",
+      "label": "Temperatur",
+      "help": "Wähle die Temperatur."
+     },
+     "relative_humidity": {
+      "type": "number",
+      "unit": "%",
+      "label": "Luftfeuchte",
+      "help": "Wähle die relative Feuchte."
+     }
+    },
+    "settings": {},
+    "outputs": {
+     "absolute_humidity": {
+      "type": "number",
+      "unit": "g/m³",
+      "label": "Absolute Feuchte",
+      "help": "So viel Wasser enthält die Luft."
+     }
+    },
+    "requires": {
+     "tool": 1
+    },
+    "cost": "small",
+    "spec": {
+     "arithmetic": "binary64",
+     "steps": {
+      "humidity": "max(0, min(100, relative_humidity))",
+      "saturation": "6.112 * exp((17.67 * temperature) / (temperature + 243.5))",
+      "pressure": "humidity / 100 * saturation",
+      "absolute_humidity": "round(216.7 * pressure / (temperature + 273.15), 2)"
+     }
+    },
+    "tests": {
+     "defaults": {
+      "temperature": 20,
+      "relative_humidity": 50
+     },
+     "cases": [
+      {
+       "case": "mild",
+       "expect": {
+        "status": "valid",
+        "absolute_humidity": 8.64
+       }
+      },
+      {
+       "case": "damp",
+       "input": {
+        "temperature": 24,
+        "relative_humidity": 80
+       },
+       "expect": {
+        "status": "valid",
+        "absolute_humidity": 17.4
+       }
+      },
+      {
+       "case": "frost",
+       "input": {
+        "temperature": -10,
+        "relative_humidity": 80
+       },
+       "expect": {
+        "status": "valid",
+        "absolute_humidity": 1.89
+       }
+      },
+      {
+       "case": "missing",
+       "input": {
+        "temperature": null
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "input_unavailable"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 1,
+   "python": false
+  },
   "tool:all_closed@1": {
    "document": {
     "kind": "tool",
@@ -14588,7 +15422,118 @@
      ]
     }
    },
-   "schema": 2,
+   "schema": 3,
+   "python": false
+  },
+  "tool:apparent_temperature_float@1": {
+   "document": {
+    "kind": "tool",
+    "category": "calculation",
+    "id": "apparent_temperature_float",
+    "interface": 1,
+    "version": 1,
+    "origin": "local",
+    "text": {
+     "name": "Gefühlte Temperatur",
+     "description": "Rechnet Wind und Feuchte in die Temperatur ein.",
+     "help": "Wähle Temperatur, Luftfeuchte und Wind vom selben Ort.",
+     "diagnosis": "Es fühlt sich an wie {apparent_temperature} °C.",
+     "unavailable": "Prüfe die gewählten Werte."
+    },
+    "inputs": {
+     "temperature": {
+      "type": "number",
+      "unit": "°C",
+      "label": "Temperatur",
+      "help": "Wähle die Temperatur."
+     },
+     "relative_humidity": {
+      "type": "number",
+      "unit": "%",
+      "label": "Luftfeuchte",
+      "help": "Wähle die relative Feuchte."
+     },
+     "wind_speed": {
+      "type": "number",
+      "unit": "m/s",
+      "label": "Wind",
+      "help": "Wähle die Windgeschwindigkeit."
+     }
+    },
+    "settings": {},
+    "outputs": {
+     "apparent_temperature": {
+      "type": "number",
+      "unit": "°C",
+      "label": "Gefühlte Temperatur",
+      "help": "So warm fühlt sich die Luft an."
+     }
+    },
+    "requires": {
+     "tool": 1
+    },
+    "cost": "small",
+    "spec": {
+     "arithmetic": "binary64",
+     "steps": {
+      "humidity": "max(0, min(100, relative_humidity))",
+      "wind": "max(0, wind_speed)",
+      "pressure": "humidity / 100 * 6.105 * exp((17.27 * temperature) / (237.7 + temperature))",
+      "apparent_temperature": "round(temperature + 0.33 * pressure - 0.7 * wind - 4, 2)"
+     }
+    },
+    "tests": {
+     "defaults": {
+      "temperature": 20,
+      "relative_humidity": 50,
+      "wind_speed": 1
+     },
+     "cases": [
+      {
+       "case": "mild",
+       "expect": {
+        "status": "valid",
+        "apparent_temperature": 19.15
+       }
+      },
+      {
+       "case": "frost",
+       "input": {
+        "temperature": 0,
+        "relative_humidity": 100,
+        "wind_speed": 0
+       },
+       "expect": {
+        "status": "valid",
+        "apparent_temperature": -1.99
+       }
+      },
+      {
+       "case": "hot",
+       "input": {
+        "temperature": 30,
+        "relative_humidity": 70,
+        "wind_speed": 2
+       },
+       "expect": {
+        "status": "valid",
+        "apparent_temperature": 34.37
+       }
+      },
+      {
+       "case": "missing",
+       "input": {
+        "wind_speed": null
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "input_unavailable"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 1,
    "python": false
   },
   "tool:bed_flow@1": {
@@ -14733,7 +15678,7 @@
      ]
     }
    },
-   "schema": 3,
+   "schema": 4,
    "python": false
   },
   "tool:bright_switch@1": {
@@ -14834,7 +15779,7 @@
      ]
     }
    },
-   "schema": 4,
+   "schema": 5,
    "python": false
   },
   "tool:climate_sensor_set@1": {
@@ -15514,7 +16459,7 @@
      ]
     }
    },
-   "schema": 1,
+   "schema": 2,
    "python": false
   },
   "tool:daily_sum@1": {
@@ -15604,7 +16549,7 @@
      ]
     }
    },
-   "schema": 1,
+   "schema": 2,
    "python": false
   },
   "tool:dew_point@1": {
@@ -15710,7 +16655,7 @@
      ]
     }
    },
-   "schema": 5,
+   "schema": 1,
    "python": false
   },
   "tool:dew_point_exact@1": {
@@ -15820,6 +16765,107 @@
    },
    "schema": 9,
    "python": true
+  },
+  "tool:dew_point_float@1": {
+   "document": {
+    "kind": "tool",
+    "category": "calculation",
+    "id": "dew_point_float",
+    "interface": 1,
+    "version": 1,
+    "origin": "local",
+    "text": {
+     "name": "Taupunkt",
+     "description": "Rechnet den Taupunkt mit der Magnus-Formel auf zwei Stellen.",
+     "help": "Wähle Temperatur und Luftfeuchte vom selben Ort.",
+     "diagnosis": "Der Taupunkt liegt bei {dew_point} °C.",
+     "unavailable": "Prüfe die gewählten Werte."
+    },
+    "inputs": {
+     "temperature": {
+      "type": "number",
+      "unit": "°C",
+      "label": "Temperatur",
+      "help": "Wähle die Temperatur."
+     },
+     "relative_humidity": {
+      "type": "number",
+      "unit": "%",
+      "label": "Luftfeuchte",
+      "help": "Wähle die relative Feuchte."
+     }
+    },
+    "settings": {},
+    "outputs": {
+     "dew_point": {
+      "type": "number",
+      "unit": "°C",
+      "label": "Taupunkt",
+      "help": "Bei dieser Temperatur schlägt sich Wasser nieder."
+     }
+    },
+    "requires": {
+     "tool": 1
+    },
+    "cost": "small",
+    "spec": {
+     "arithmetic": "binary64",
+     "steps": {
+      "humidity": "max(0.1, min(100, relative_humidity))",
+      "gamma": "ln(humidity / 100) + (17.62 * temperature) / (243.12 + temperature)",
+      "dew_point": "round((243.12 * gamma) / (17.62 - gamma), 2)"
+     }
+    },
+    "tests": {
+     "defaults": {
+      "temperature": 20,
+      "relative_humidity": 50
+     },
+     "cases": [
+      {
+       "case": "mild",
+       "expect": {
+        "status": "valid",
+        "dew_point": 9.26
+       }
+      },
+      {
+       "case": "damp",
+       "input": {
+        "temperature": 24,
+        "relative_humidity": 80
+       },
+       "expect": {
+        "status": "valid",
+        "dew_point": 20.33
+       }
+      },
+      {
+       "case": "no_water",
+       "input": {
+        "temperature": 30,
+        "relative_humidity": 0
+       },
+       "expect": {
+        "status": "valid",
+        "dew_point": -53.51
+       }
+      },
+      {
+       "case": "missing",
+       "input": {
+        "temperature": null
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "input_unavailable"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 1,
+   "python": false
   },
   "tool:double_press@1": {
    "document": {
@@ -16734,7 +17780,7 @@
      ]
     }
    },
-   "schema": 4,
+   "schema": 5,
    "python": false
   },
   "tool:minutes_to_seconds@1": {
@@ -17319,7 +18365,7 @@
      ]
     }
    },
-   "schema": 3,
+   "schema": 4,
    "python": false
   },
   "tool:open_problems@1": {
@@ -17714,6 +18760,150 @@
     }
    },
    "schema": 12,
+   "python": false
+  },
+  "tool:window_radiation_float@1": {
+   "document": {
+    "kind": "tool",
+    "category": "calculation",
+    "id": "window_radiation_float",
+    "interface": 1,
+    "version": 1,
+    "origin": "local",
+    "text": {
+     "name": "Strahlung am Fenster",
+     "description": "Rechnet aus, wie viel Sonne auf ein Fenster trifft.",
+     "help": "Wähle Sonnenstand, Strahlung und Lage des Fensters.",
+     "diagnosis": "Am Fenster kommen {radiation} W/m² an.",
+     "unavailable": "Prüfe die gewählten Werte."
+    },
+    "inputs": {
+     "sun_elevation": {
+      "type": "number",
+      "unit": "°",
+      "label": "Sonnenhöhe",
+      "help": "Wähle die Höhe der Sonne."
+     },
+     "sun_azimuth": {
+      "type": "number",
+      "unit": "°",
+      "label": "Sonnenrichtung",
+      "help": "Wähle die Richtung der Sonne."
+     },
+     "dni": {
+      "type": "number",
+      "unit": "W/m²",
+      "label": "Direkte Strahlung",
+      "help": "Wähle die direkte Strahlung."
+     },
+     "diffuse": {
+      "type": "number",
+      "unit": "W/m²",
+      "label": "Diffuse Strahlung",
+      "help": "Wähle die diffuse Strahlung."
+     },
+     "window_azimuth": {
+      "type": "number",
+      "unit": "°",
+      "label": "Fensterrichtung",
+      "help": "Norden ist 0, Süden ist 180."
+     },
+     "window_tilt": {
+      "type": "number",
+      "unit": "°",
+      "label": "Fensterneigung",
+      "help": "Ein senkrechtes Fenster hat 90."
+     }
+    },
+    "settings": {},
+    "outputs": {
+     "radiation": {
+      "type": "number",
+      "unit": "W/m²",
+      "label": "Strahlung",
+      "help": "So viel Sonne trifft auf das Fenster."
+     }
+    },
+    "requires": {
+     "tool": 1
+    },
+    "cost": "small",
+    "spec": {
+     "arithmetic": "binary64",
+     "guards": [
+      {
+       "require": "sun_elevation >= -90 and sun_elevation <= 90 and window_tilt >= 0 and window_tilt <= 180",
+       "otherwise": "solar_geometry_outside_range"
+      }
+     ],
+     "steps": {
+      "elevation": "radians(sun_elevation)",
+      "sun": "radians(mod(sun_azimuth, 360))",
+      "window": "radians(mod(window_azimuth, 360))",
+      "tilt": "radians(window_tilt)",
+      "east": "cos(elevation) * sin(sun) * (sin(tilt) * sin(window))",
+      "north": "cos(elevation) * cos(sun) * (sin(tilt) * cos(window))",
+      "up": "sin(elevation) * cos(tilt)",
+      "incidence": "max(0, min(1, sum(east, north, up)))",
+      "day": "max(0, dni) * incidence + max(0, diffuse) * 0.5",
+      "radiation": "select(sun_elevation <= 0, 0, day)"
+     }
+    },
+    "tests": {
+     "defaults": {
+      "sun_elevation": 30,
+      "sun_azimuth": 180,
+      "dni": 800,
+      "diffuse": 100,
+      "window_azimuth": 180,
+      "window_tilt": 60
+     },
+     "cases": [
+      {
+       "case": "south",
+       "input": {
+        "window_tilt": 90,
+        "window_azimuth": 0
+       },
+       "expect": {
+        "status": "valid",
+        "radiation": 50.0
+       }
+      },
+      {
+       "case": "night",
+       "input": {
+        "sun_elevation": -20
+       },
+       "expect": {
+        "status": "valid",
+        "radiation": 0.0
+       }
+      },
+      {
+       "case": "below",
+       "input": {
+        "sun_elevation": -91
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "solar_geometry_outside_range"
+       }
+      },
+      {
+       "case": "missing",
+       "input": {
+        "dni": null
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "input_unavailable"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 1,
    "python": false
   },
   "windows_closed@1": {

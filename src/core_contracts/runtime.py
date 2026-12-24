@@ -19,7 +19,7 @@ from pydantic import Field, ValidationError, field_validator
 from . import slots
 from .calendar_inputs import project
 from .clock import Alarm, Clock
-from .declarative import GuardEvaluationError
+from .declarative import GuardEvaluationError, records_answers
 from .errors import AuthoringError, RegistryValidationError, diagnostic_code
 from .evaluation_deadlines import DeadlineOwner, EvaluationDeadlines
 from .evidence import Observation, assess, is_new, is_older
@@ -60,6 +60,7 @@ from .registry import (
 )
 from .resolver import Bucket
 from .retention import RetentionPolicy
+from .rules.replacements import same_answer
 from .schema import Envelope, TypeRegistry, validate_fields
 from .state_tracking import Changes, Owner, RowDict, detached
 from .statemachine import MachineState
@@ -649,6 +650,14 @@ class Runtime:
     def _structure(self, config: RegistryConfig) -> Any:
         return slots.CONFIGURATION["_structure"](self, config)
 
+    def _records_answers(self, contract: Contract, config: RegistryConfig) -> bool:
+        if not contract.type_id.startswith("blueprint."):
+            return False
+        positions = self._structure(config).definition_positions
+        return records_answers(
+            config.definitions[positions[contract.type_id, contract.type_version]]
+        )
+
     def _resolve(self, ref: str, config: RegistryConfig) -> tuple[str, str | None]:
         references = self._structure(config).references
         if ref not in references:
@@ -681,9 +690,31 @@ class Runtime:
             previous = newest.get(observation.source_id)
             if previous is None or observation.received_at > previous.received_at:
                 newest[observation.source_id] = observation
+        config = self._config(state)
+        sources = {source.source_id: source for source in config.sources} if config else {}
+        now = self.clock.now_utc()
+
+        def assumed(item: Observation) -> str | None:
+            """Refused means: nothing but the assumption keeps this report from counting."""
+            source = sources.get(item.source_id)
+            if source is None or not item.assumed_state:
+                return None
+            admitted = assess(
+                item,
+                source.freshness,
+                now,
+                source.source_id,
+                newest.get(source.freshness.liveness_source or ""),
+                accept_assumed=True,
+            )
+            if admitted.status != "valid":
+                return None
+            return "accepted" if source.accept_assumed_state else "refused"
+
         return [
             {
                 "source_id": source_id,
+                **({"assumed": mark} if (mark := assumed(item)) else {}),
                 "value": None if item.forecast else item.value,
                 "forecast_points": len(item.forecast),
                 "availability": item.availability,
@@ -766,6 +797,7 @@ class Runtime:
                 source.freshness,
                 self.clock.now_utc(),
                 source.source_id,
+                accept_assumed=source.accept_assumed_state,
             ).status
             == "valid"
         )
@@ -1801,6 +1833,7 @@ class Runtime:
         structure = self._structure(config)
         by_source = structure.by_source
         sources = structure.sources
+        records = self._records_answers(contract, config)
         if observations is None:
             observations = self._observations(state)
         dependencies = structure.dependencies
@@ -1865,7 +1898,14 @@ class Runtime:
                 != self._evaluation_plan(state, config).fingerprints[ref]
             ):
                 observation = observation.model_copy(update={"mqtt_revalidated": False})
-            value = assess(observation, source.freshness, now, ref, liveness)
+            value = assess(
+                observation,
+                source.freshness,
+                now,
+                ref,
+                liveness,
+                accept_assumed=source.accept_assumed_state,
+            )
             if calendar_binding and source.calendar_coverage_months:
                 from .calendar_coverage import assess as assess_coverage
 
@@ -1918,7 +1958,7 @@ class Runtime:
                 )
             else:
                 value = source_value(ref, set())
-                if contract.type_id.startswith("blueprint.") and value.status == "valid":
+                if records and value.status == "valid":
                     policy = sources[ref].freshness
                     observed = observations.get(by_source.get(ref, ""))
                     stamp = value.measured_at
@@ -2075,7 +2115,7 @@ class Runtime:
             ):
                 contract_origin = "input"
             original_node = state.peek("node_state", key)
-            blueprint = contract.type_id.startswith("blueprint.")
+            blueprint = self._records_answers(contract, config)
             replay_inputs: dict[str, Any] = {}
             if blueprint:
                 # A child inherits the earliest parent end. Independent roots
@@ -2121,6 +2161,7 @@ class Runtime:
                                 policy.model_dump(exclude={"interval_s"}),
                                 structure.dependencies[source.dependency_id].model_dump(),
                                 fps.get(policy.liveness_source or ""),
+                                *(["assumed"] if source.accept_assumed_state else []),
                             ]
                         )
                     node["input_lineage"] = lineage
@@ -2203,7 +2244,11 @@ class Runtime:
                 fields,
                 (previous_envelope or {}).get("fields", {}),
                 now,
-                compatible=case == "valid",
+                compatible=case == "valid"
+                or same_answer(
+                    (previous_envelope or {}).get("type"),
+                    (contract.type_id, contract.type_version),
+                ),
                 restoring=origin == "restore",
             )
             required = [fields[k] for k, v in declaration.schema.fields.items() if v.required]

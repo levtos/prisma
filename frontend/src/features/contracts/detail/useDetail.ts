@@ -8,6 +8,8 @@ import { asArray, asObject, str, type FieldSchema } from '@/features/authoring/m
 import { useAuthoringSource } from '@/features/authoring/useAuthoringSource';
 import { consumersOfContract, resolveRef } from '@/features/authoring/usage';
 import { effectiveRule } from '@/features/sources/freshness';
+import { refusedAssumptions } from '@/features/sources/pages/assumed';
+import { useCurrentSources } from '@/features/sources/pages/model';
 import { useHaCatalog } from '@/features/sources/useHaCatalog';
 import { api } from '@/lib/api';
 import { isObject, type JsonObject } from '@/lib/json';
@@ -41,6 +43,8 @@ export interface Detail {
   /** Until when the last report of that source counts. */
   validUntil: number | null;
   answers: Asked[];
+  /** Sources that stay unknown only because their device assumes the value. */
+  refused: ReadonlySet<string>;
 }
 
 export function useDetail(id: string): { detail: Detail | null; pending: boolean } {
@@ -54,13 +58,14 @@ export function useDetail(id: string): { detail: Detail | null; pending: boolean
   const envelope = live.contracts?.[id] ?? null;
   const sources = useMemo(() => contractSources(id, config, ha.entities), [id, config, ha.entities]);
   const facts = useQuery({ queryKey: ['contract-inputs', id, envelope?.registry_revision, envelope?.epoch_id, envelope?.publication_seq], queryFn: () => api<ContractDiagnosis>(`diagnostics/contracts/${encodeURIComponent(id)}?include_inputs=1`), enabled: !!envelope && sources.length > 0 && !live.stale, retry: false });
+  const current = useCurrentSources(); const refused = useMemo(() => refusedAssumptions(current.data), [current.data]);
   if (!config || !contract) return { detail: null, pending: pending || source.loading };
   const types = config === active ? activeTypes : source.types;
   const answers = [...asked, ...internal];
   const reporter = reporterOf(id, { config, live: live.contracts }, ha.entities);
   const inputs = facts.data?.registry_revision === envelope?.registry_revision && facts.data?.input_epoch_id === envelope?.epoch_id ? facts.data?.inputs ?? {} : {};
   return { pending: false, detail: {
-    id, contract, config, rows, draftOnly, envelope, live: live.contracts ?? null, stale: live.stale, now, types, sources, inputs, reporter, answers,
+    id, contract, config, rows, draftOnly, envelope, live: live.contracts ?? null, stale: live.stale, now, types, sources, inputs, reporter, answers, refused,
     asked: answers.find(item => item.id === id) ?? askContract(contract, { config, live: null, now }),
     entry: types.find(item => item.key === typeKey(str(contract.type_id), Number(contract.type_version))),
     fields: existing ? fieldsForContract(contract, config, types) : {},

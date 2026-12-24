@@ -196,6 +196,8 @@ export function SourceEditor({ value, onChange, pointer, dependencyIds, sourceId
         <Extras def="Freshness" value={freshness} pointer={fp} onChange={(next) => onChange({ ...value, freshness: next })} />
       </section>}
 
+      {!manual && <Switch label={uiText('ux.assumed.accept')} checked={value.accept_assumed_state === true} onCheckedChange={on => set({ accept_assumed_state: on || undefined })} />}
+
       <Collapsible title={uiText('alpha7.device.schemaDetails')}>
         <Switch checked={hasSchema} onCheckedChange={(on) => set({ value_schema: on ? newFieldSchema(value.source_type === 'boolean' ? 'bool' : value.source_type === 'text' ? 'text' : 'number') : undefined })} label={uiText("editors.RegistryObjects.eigenes_wertschema_deklarieren_value_schema_82fd15")} />
         <p className="text-xs text-muted">{uiText("editors.RegistryObjects.quellen_der_typen_boolean_numeric_text_haben_ihr_e970bc")}</p>

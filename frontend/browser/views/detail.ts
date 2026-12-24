@@ -24,6 +24,8 @@ const chain: Scenario = { ...readers, config: config => { readers.config!(config
 export const detailViews: View[] = [
   { key: 'vertrag', path: WINDOWS, sees: 'Warum weiß ich das?', light: true, scenario: readers },
   { key: 'fenstergrund', path: `${WINDOWS}?why=1`, sees: 'Warum ist ein Fenster offen?', scenario: readers },
+  { key: 'einzelheiten', path: `${WINDOWS}/details`, sees: 'Wert jetzt' },
+  { key: 'einzelheiten-tagesart', path: at('day.kind', '/details'), sees: 'Wert jetzt' },
   { key: 'nutzer', path: `${WINDOWS}/users`, sees: 'Über „Heizung“', scenario: chain },
   { key: 'anwesenheit', path: at('presence.household'), sees: 'Woher weiß ich das?', scenario: distance },
   { key: 'tuer', path: at('opening.door'), sees: 'Woher weiß ich das?' },

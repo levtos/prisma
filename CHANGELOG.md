@@ -14,6 +14,11 @@
 - Unter „Wartet auf dich“ entscheidest du, was die KI vorbereitet hat. „KI-Aktivierungen“ zeigt, was sie geändert hat, und nimmt es zurück.
 - Unter Werkzeuge liest du Baupläne ein, probierst sie aus und siehst die Folgen, bevor sich etwas ändert.
 - Unter Zugänge legst du fest, was Kommandozeile und KI dürfen. Mit der Notbremse sperrst du sie sofort.
+- Manche Geräte vermuten ihren Zustand nur, zum Beispiel ein Fernseher. Bei der Quelle erlaubst du jetzt, dass die Vermutung zählt. Ohne deine Erlaubnis bleibt alles wie bisher. [#326](https://github.com/Levtos/prisma/issues/326)
+- Während Prisma den Feiertagskalender neu abfragt, gilt die letzte Prüfung weiter, bis sie abläuft. Weckplan, Arbeitstag und Vor-Schlaf werden nicht mehr kurz „unbekannt“. Fällt die Weckzeit genau darauf, weckt Prisma trotzdem. [#327](https://github.com/Levtos/prisma/issues/327)
+- Taupunkt, absolute Feuchte, gefühlte Temperatur, Strahlung am Fenster und Homeoffice gibt es jetzt auch als Baupläne. Sie antworten genau wie die festen Vorlagen. Deine Verträge bleiben, wie sie sind. [#316](https://github.com/Levtos/prisma/issues/316)
+- Du kannst auf deinem System prüfen, ob diese Baupläne auch bei deinen gespeicherten Fällen gleich antworten. Die Prüfung liest nur und zeigt nur Zahlen. [#316](https://github.com/Levtos/prisma/issues/316)
+- „Alle Einzelheiten“ lässt sich auf dem Handy nicht mehr seitlich verschieben. Erklärungen öffnen sich immer innerhalb des Fensters. [#316](https://github.com/Levtos/prisma/issues/316)
 
 ## 1.3.0
 

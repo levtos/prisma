@@ -1,0 +1,35 @@
+kind: contract_blueprint
+id: climate_apparent_temperature
+version: 1
+interface: 1
+origin: local
+evidence: tracked
+text:
+  name: "Gefühlte Temperatur"
+  description: "Zeigt, wie warm sich die Luft anfühlt."
+  help: "Wähle Temperatur, Luftfeuchte und Wind vom selben Ort."
+  diagnosis: "Es fühlt sich an wie {value} °C."
+  unavailable: "Prüfe die gewählten Quellen."
+inputs:
+  temperature: {type: number, unit: "°C", required: true, quality: valid, label: "Temperatur", help: "Wähle die Temperatur."}
+  relative_humidity: {type: number, unit: "%", required: true, quality: valid, label: "Luftfeuchte", help: "Wähle die relative Feuchte."}
+  wind_speed: {type: number, unit: "m/s", required: true, quality: valid, label: "Wind", help: "Wähle die Windgeschwindigkeit."}
+settings: {}
+outputs:
+  value: {type: number, unit: "°C", label: "Gefühlte Temperatur", help: "Hier siehst du die gefühlte Temperatur."}
+requires: {formula: 1, tool: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    value: {use: apparent_temperature_float@1, take: apparent_temperature, with: {temperature: temperature, relative_humidity: relative_humidity, wind_speed: wind_speed}}
+  return: [value]
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+tests:
+  defaults: {temperature: 20, relative_humidity: 50, wind_speed: 1}
+  cases:
+    - {case: mild, now: "2030-01-01T12:00:00Z", expect: {status: valid, value: 19.15}}
+    - {case: hot, now: "2030-01-01T12:00:00Z", input: {temperature: 30, relative_humidity: 70, wind_speed: 2}, expect: {status: valid, value: 34.37}}
+    - {case: missing, now: "2030-01-01T12:00:00Z", input: {temperature: null}, expect: {status: unknown, reason: input_absent}}

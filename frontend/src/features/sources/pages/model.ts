@@ -20,14 +20,25 @@ export interface CurrentSource {
   forecast_points: number;
   availability: string;
   problem: string | null;
+  /** Only assumed by the device: refused by the setting of the source, or admitted. */
+  assumed?: 'refused' | 'accepted';
   received_at: string;
   measured_at: string | null;
   valid_until: string | null;
 }
 
+/**
+ * Several pages read this list next to their own content. Anything but a list is a failed
+ * request: the last good list stays, and no source is called silent because of it.
+ */
+export function currentSourceRows(answer: unknown): CurrentSource[] {
+  if (!Array.isArray(answer)) throw new Error('sources_current_invalid');
+  return answer.filter(row => isObject(row) && typeof row.source_id === 'string') as CurrentSource[];
+}
+
 export const useCurrentSources = () => useQuery({
   queryKey: ['sources', 'current'],
-  queryFn: () => api<CurrentSource[]>('sources/current', { workIntent: 'background' }),
+  queryFn: async () => currentSourceRows(await api<unknown>('sources/current', { workIntent: 'background' })),
   refetchInterval: POLL_MS,
 });
 
@@ -48,6 +59,8 @@ export interface SourceItem {
   at: number | null;
   until: number | null;
   contracts: { id: string; name: string }[];
+  /** The device only assumes this value. */
+  assumed?: 'refused' | 'accepted';
   /** Why it needs a person; empty when it answers. */
   problem?: string;
   line: string;
@@ -106,6 +119,7 @@ export function sourceItems(config: Registry | null | undefined, current: Curren
       : !report ? t(manual ? 'ux.sources.problem.empty' : 'ux.sources.problem.silent')
       : report.availability !== 'available' ? t('ux.sources.problem.gone')
       : report.problem ? t('ux.sources.problem.invalid')
+      : report.assumed === 'refused' ? t('ux.sources.problem.assumed')
       : until !== null && until <= now ? t(manual ? 'ux.sources.problem.ended' : 'ux.sources.problem.old')
       : undefined;
     const line = problem ?? (idle ? t('ux.sources.noException') : calendar ? t('ux.sources.calendarAnswers')
@@ -121,7 +135,7 @@ export function sourceItems(config: Registry | null | undefined, current: Curren
       bindingId: str(own[0]?.binding_id) || undefined,
       value, at, until,
       contracts: consumersOfSource(config, id).contracts.map(contract => ({ id: contract, name: contractTitle(contractRows.find(row => row.contract_id === contract), contract) })),
-      problem, line,
+      assumed: report?.assumed, problem, line,
     };
   });
 }

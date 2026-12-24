@@ -8,6 +8,7 @@ from . import declarative_models as dm
 from . import slots
 from .model import canonical, checksum
 from .quality import FieldValue, ReasonCode, derive, unknown
+from .rules import blueprint_evidence
 from .rules.blueprint import Data, Port, Program, compile_blueprint, instant, wire
 from .schema import FieldSchema
 
@@ -37,9 +38,17 @@ def definition(program: Program) -> dm.DeclarativeDefinition:
             "schema": {
                 "fields": {k: port_schema(v) for k, v in b.outputs.items()},
                 "available_projection": sorted(b.outputs),
-                "fixture": False,
+                "fixture": b.fixture,
             },
-            "outputs": {k: {"op": "blueprint_output", "field": k} for k in b.outputs},
+            "outputs": {
+                k: {
+                    "op": "blueprint_output",
+                    "field": k,
+                    **({"evidence": b.evidence} if b.evidence else {}),
+                }
+                for k in b.outputs
+            },
+            "output_origins": {k: v.origin for k, v in b.outputs.items() if v.origin},
             "parameter_schema": {
                 k: {
                     "schema": port_schema(v),
@@ -132,6 +141,8 @@ def carried(program: Program, settings: Data, lineage: Data, memory: Data) -> Da
 def compute(ev: Any) -> dict[str, FieldValue]:
     program = compile_blueprint(ev.definition.blueprint)
     spec = program.spec
+    if spec.evidence:
+        return blueprint_evidence.answers(program, ev.inputs, ev.parameters, ev.now)
     inputs = {k: wire(v.value) for k, v in ev.inputs.items() if v.fresh_evidence(ev.now)}
     remembered: dict[str, Any] = {}
     lineage: Data = {}

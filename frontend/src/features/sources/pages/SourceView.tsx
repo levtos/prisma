@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
-import { BackLink, ButtonLink, Card, Grid, Hero, PageHead, Row, Rows, Section, Stack } from '@/components/ui/blocks';
+import { BackLink, ButtonLink, Card, Grid, Hero, PageHead, Row, Rows, Section, Stack, TextLink } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/layout';
 import { ReadOnlyNotice } from '@/features/authoring/DraftBar';
@@ -11,6 +11,7 @@ import { useActiveRevision } from '@/lib/queries';
 import { isObject } from '@/lib/json';
 import { asArray } from '@/features/authoring/model';
 import { CalendarSourceStatus } from '../CalendarSourceStatus';
+import { acceptsAssumed, assumedHref } from './assumed';
 import { agoText } from './model';
 import { useSources } from './useSources';
 
@@ -47,7 +48,9 @@ export default function SourceView({ sourceId }: { sourceId: string }) {
       <Stack>
         <Card className="space-y-3">
           <Hero sub={item.at !== null ? <p>{t('ux.sources.lastReport', { time: clockOf(item.at) })} · {deadline}</p> : <p>{t('ux.sources.neverReported')}</p>}>{item.calendar ? item.problem ?? t('ux.sources.calendarAnswers') : item.value ?? t('ux.sources.noValue')}</Hero>
-          {item.problem && !item.calendar && <p className="text-warn">{item.problem}</p>}
+          {item.problem && !item.calendar && item.assumed !== 'refused' && <p className="text-warn">{item.problem}</p>}
+          {item.assumed === 'refused' && <p className="text-warn">{t('ux.assumed.refused')} <TextLink to={assumedHref(sourceId)}>{t('ux.assumed.decide')}</TextLink></p>}
+          {item.assumed === 'accepted' && <p className="ux-small">{t('ux.assumed.accepted')}</p>}
           {item.entityId && checkedAt > 0 && !ha.isError && <p role="status" className={reachable ? 'text-ok' : 'text-warn'}>{t(reachable ? 'ux.sources.reachable' : 'ux.sources.unreachable')} · {t('ux.sources.checked', { when: agoText(checkedAt, Math.max(now, checkedAt)) })}</p>}
           {item.entityId && ha.isError && <p role="alert" className="text-warn">{t('ux.sources.checkFailed')}</p>}
           {item.manual
@@ -68,6 +71,7 @@ export default function SourceView({ sourceId }: { sourceId: string }) {
         <Rows>
           {item.entityId && !!config && <Row title={t('ux.sources.reconnect')} sub={t('ux.sources.reconnect.sub')} to={path('device')} />}
           {!item.manual && !item.calendar && <Row title={t('ux.sources.otherKind')} sub={t('ux.sources.otherKind.sub')} to={move} />}
+          {item.entityId && !item.calendar && !!config && <Row title={t('ux.assumed.title')} sub={t(acceptsAssumed(config, sourceId) ? 'ux.assumed.row.on' : 'ux.assumed.row.off')} to={assumedHref(sourceId)} />}
           <Row title={t('ux.sources.edit')} to={path('edit')} />
         </Rows>
       </Section>

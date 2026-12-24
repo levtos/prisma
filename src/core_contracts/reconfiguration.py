@@ -100,8 +100,12 @@ def assessment_only(before: RegistryConfig | None, after: RegistryConfig | None)
         return False
     old = {source.source_id: source for source in before.sources}
     return all(
-        (old[source.source_id].freshness.mode, old[source.source_id].freshness.liveness_source)
-        == (source.freshness.mode, source.freshness.liveness_source)
+        (
+            old[source.source_id].freshness.mode,
+            old[source.source_id].freshness.liveness_source,
+            old[source.source_id].accept_assumed_state,
+        )
+        == (source.freshness.mode, source.freshness.liveness_source, source.accept_assumed_state)
         for source in after.sources
     )
 

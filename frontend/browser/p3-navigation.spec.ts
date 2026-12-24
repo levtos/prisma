@@ -17,7 +17,7 @@ async function syntheticContracts(page: Page, rowStorage: boolean) {
     else if (name === 'registry/active') data = active;
     else if (name === 'registry/active/export') data = config;
     else if (name === 'registry/revisions') data = [active];
-    else if (name === 'registry/drafts' || name === 'catalogs') data = [];
+    else if (name === 'registry/drafts' || name === 'catalogs' || name === 'sources/current') data = [];
     else if (name?.startsWith('registry/objects/contract/')) data = { row_version: 1, payload: contracts.find(contract => contract.contract_id === decodeURIComponent(name.split('/').at(-1)!)) };
     else if (name === 'editorial') data = { items: contracts.map(contract => ({ object: { kind: 'contract', id: contract.contract_id }, editorial_version: 1, category: 'media', room: { mode: 'none', area_id: null, name: '', icon: 'mdi:home', missing: false } })), draft_items: [] };
     else if (name?.startsWith('history/query/')) data = { items: [], next_cursor: null };
