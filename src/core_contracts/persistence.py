@@ -29,6 +29,7 @@ from .history_days import read_days
 from .history_rows import history_key, lengthen, parse_key, shorten
 from .history_upgrade import (
     HISTORY_TIME_MIGRATION,
+    RETRY_S,
     SOURCE_SQL,
     complete_history,
     ready_tables,
@@ -50,6 +51,14 @@ from .object_storage import (
     read_object,
     read_objects,
     require_object_versions,
+)
+from .object_versions import (
+    OBJECT_VERSION_MIGRATION,
+    VERSION_FUNCTION,
+    collect_small,
+    collect_versions,
+    known_versions,
+    versions_complete,
 )
 from .operations import OperationsSettings
 from .retention import (
@@ -85,6 +94,7 @@ DATABASE_FUNCTIONS = (
     "cc_history_time",
     "cc_stamp_history",
     *CARE_FUNCTIONS,
+    VERSION_FUNCTION,
 )
 TABLES = (
     *EXTENSION_TABLES,
@@ -916,17 +926,9 @@ class PostgresStore:
     async def sensor_profile(self, profile_id: str, version: int) -> dict[str, Any] | None:
         if self.pool is None:
             raise PersistenceUnavailable("persistence_unavailable")
-        if self.object_storage:
-            # Row storage keeps new profile versions in source rows (ADR 0035).
-            value = await self.pool.fetchval(
-                "SELECT payload->'sensor_profile' FROM cc_object_source "
-                "WHERE payload->'sensor_profile'->>'id'=$1 "
-                "AND payload->'sensor_profile'->>'version'=$2 LIMIT 1",
-                profile_id,
-                str(version),
-            )
-            if value is not None:
-                return dict(json.loads(value))
+        complete, found = await self._versions("sensor_profile", f"{profile_id}:{version}")
+        if complete or found:
+            return found[-1][1] if found else None
         value = await self.pool.fetchval(
             "SELECT source->'sensor_profile' FROM registry_revision, LATERAL jsonb_array_elements(payload->'config'->'sources') AS entries(source) WHERE source->'sensor_profile'->>'id'=$1 AND source->'sensor_profile'->>'version'=$2 ORDER BY (payload->>'revision')::bigint DESC LIMIT 1",
             profile_id,
@@ -1026,6 +1028,7 @@ class PostgresStore:
         # Last full history row per contract; a new process starts with full rows again.
         self._history_bases: dict[str, tuple[int, dict[str, Any]]] = {}
         self._history_ready: set[str] = set()
+        self._versions_ready: bool | None = False
         self._confirmations: bool | None = None
         self.history_progress: dict[str, Any] | None = None
         self.care = HistoryCare(lambda: self.pool)
@@ -1091,9 +1094,46 @@ class PostgresStore:
         def report(progress: dict[str, Any] | None) -> None:
             self.history_progress = progress
 
+        if OBJECT_VERSION_MIGRATION in self.migration_files():
+            await self._complete_versions(connect, sleep, busy)
         await complete_history(connect, sleep, busy, report)
         if self.care.now is not None and HISTORY_CARE_MIGRATION in self.migration_files():
             await self.care.run(connect, sleep, busy)
+
+    async def _complete_versions(
+        self,
+        connect: Callable[[], Awaitable[asyncpg.Connection[Any]]],
+        sleep: Callable[[float], Awaitable[None]],
+        busy: Callable[[], bool],
+    ) -> None:
+        """Collect the versions of the old whole documents, beside the writer."""
+
+        async def pause() -> None:
+            await sleep(0.2)
+            while busy():
+                await sleep(5)
+
+        while True:
+            connection = None
+            try:
+                connection = await connect()
+                await collect_versions(connection, pause)
+                return
+            except (TimeoutError, asyncpg.PostgresError, asyncpg.InterfaceError, OSError) as error:
+                LOGGER.warning("object_versions_retry", extra={"error_type": type(error).__name__})
+                await sleep(RETRY_S)
+            finally:
+                if connection is not None:
+                    connection.terminate()
+
+    async def _versions(self, kind: str, key: str) -> tuple[bool, list[tuple[int, dict[str, Any]]]]:
+        """Known versions, oldest first, and whether the old documents hold no others."""
+        assert self.pool is not None
+        if not self._versions_ready:
+            self._versions_ready = await versions_complete(self.pool)
+        if self._versions_ready is None:
+            return False, []
+        return self._versions_ready, await known_versions(self.pool, kind, key)
 
     async def storage(self) -> dict[str, Any]:
         if self.pool is None:
@@ -1151,6 +1191,8 @@ class PostgresStore:
             LOGGER.info("migration_applied", extra={"revision": version})
         if HISTORY_TIME_MIGRATION in known:
             await upgrade_small(connection)
+        if OBJECT_VERSION_MIGRATION in known:
+            await collect_small(connection)
 
     def _writer(self) -> asyncpg.Connection[Any]:
         if self.writer is None or self.writer.is_closed():
@@ -1821,6 +1863,9 @@ class PostgresStore:
         stored = await self._object_history(ObjectKind.DEFINITION, checksum([type_id, version]))
         if stored is not None:
             return stored
+        complete, found = await self._versions("definition", f"{type_id}:{version}")
+        if complete or found:
+            return found[-1][1] if found else None
         value = await self.pool.fetchval(
             "SELECT definition FROM registry_revision, "
             "LATERAL jsonb_array_elements(COALESCE(payload->'config'->'definitions','[]'::jsonb)) AS entries(definition) "
@@ -1836,6 +1881,9 @@ class PostgresStore:
         stored = await self._object_history(ObjectKind.CATALOG, checksum([catalog_id, version]))
         if stored is not None:
             return stored
+        complete, found = await self._versions("catalog", f"{catalog_id}:{version}")
+        if complete or found:
+            return found[-1][1] if found else None
         value = await self.pool.fetchval(
             "SELECT catalog FROM registry_revision, LATERAL jsonb_array_elements(COALESCE(payload->'config'->'catalogs','[]'::jsonb)) AS entries(catalog) "
             "WHERE catalog->>'catalog_id'=$1 AND catalog->>'version'=$2 ORDER BY (payload->>'revision')::bigint DESC LIMIT 1",
@@ -1849,18 +1897,21 @@ class PostgresStore:
     ) -> list[dict[str, Any]]:
         if self.pool is None:
             raise PersistenceUnavailable("persistence_unavailable")
-        records = await self.pool.fetch(
-            "SELECT source, MIN((payload->>'revision')::integer) AS revision FROM registry_revision, "
-            "LATERAL jsonb_array_elements(payload->'config'->'sources') AS entries(source) "
-            "WHERE source->>'source_id'=$1 GROUP BY source ORDER BY revision",
-            source_id,
-        )
+        complete, found = await self._versions("source", source_id)
+        if not complete:
+            records = await self.pool.fetch(
+                "SELECT source, MAX((payload->>'revision')::integer) AS revision FROM registry_revision, "
+                "LATERAL jsonb_array_elements(payload->'config'->'sources') AS entries(source) "
+                "WHERE source->>'source_id'=$1 GROUP BY source",
+                source_id,
+            )
+            known = [source for _, source in found]
+            older = [(row["revision"], json.loads(row["source"])) for row in records]
+            found += [entry for entry in older if entry[1] not in known]
+            found.sort(key=lambda entry: entry[0])
         return [
-            {
-                **json.loads(row["source"]),
-                **({"_registry_revision": str(row["revision"])} if include_revision else {}),
-            }
-            for row in records
+            {**source, **({"_registry_revision": str(revision)} if include_revision else {})}
+            for revision, source in found
         ]
 
     async def evidence(self, reference: str) -> dict[str, Any] | None:

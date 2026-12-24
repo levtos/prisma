@@ -22,6 +22,7 @@ from .history_care import CARE_TABLES, WORK_TABLES
 from .identity import load_id, reconcile, write_private
 from .model import Model, canonical
 from .object_storage import OBJECT_TABLES
+from .object_versions import VERSION_TABLES
 from .operations import OperationsSettings
 from .persistence import DATABASE_FUNCTIONS, TABLES
 
@@ -214,6 +215,7 @@ async def probe(
                     "contract_confirmation",
                     *CARE_TABLES,
                     *WORK_TABLES,
+                    *VERSION_TABLES,
                     *OBJECT_TABLES,
                     *(SNAPSHOT_PREFIX + table for table in B37_TABLES),
                 }
