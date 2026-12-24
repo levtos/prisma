@@ -1093,7 +1093,8 @@ class PostgresStore:
         self.care.replay_days = replay_days or self.care.replay_days
 
         async def connect() -> asyncpg.Connection[Any]:
-            await self.probe()
+            async with self._mutex:  # the writer's connection carries one statement at a time
+                await self.probe()
             return await asyncpg.connect(
                 self.dsn,
                 ssl=self.tls,

@@ -510,6 +510,19 @@ async def test_a_restart_in_between_cleans_up_and_asks_again(household):
         await asyncio.gather(task, return_exceptions=True)
 
 
+async def test_background_work_never_meets_a_running_commit(household):
+    """Its first look at the writer lock waits until the writer's connection is free."""
+    _, store, _, _ = household
+
+    async def sleep(_seconds):
+        raise AssertionError("the background work had to try again")
+
+    async with store._mutex:  # as a commit holds it
+        task = asyncio.create_task(store.complete_history(sleep, lambda: False))
+        await store.writer.execute("SELECT pg_sleep(0.2)")
+    await asyncio.wait_for(task, 30)
+
+
 async def test_the_meaning_in_sql_is_the_meaning_in_python(household):
     _, store, helper, _ = household
     rows = await helper.fetch(

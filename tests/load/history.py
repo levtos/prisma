@@ -242,7 +242,7 @@ async def run(rows: int, results: dict, *, paced: bool = True) -> None:
                 await store.complete_history(asyncio.sleep if paced else hurry, lambda: False)
                 results["background_s"] = round(perf_counter() - at)
                 results["writes"] = pauses(writes)
-                results["sizes_updated"] = await sizes(store.writer)
+                results["sizes_updated"] = await sizes(store.pool)
                 results["updated"] = await pages(store, rows)
                 await store.pool.execute(
                     "CREATE TABLE cc_pre_b38_contract_state_history AS SELECT key,payload"
