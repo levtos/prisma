@@ -183,7 +183,7 @@ def compute(
         effective,
         head,
         head_key,
-        semantic,
+        meaning,
         trace_key,
     )
 
@@ -261,8 +261,8 @@ def compute(
             trace_key(key, class_key)
             for key in candidates
             for class_key in (None, *catalog.assigned_classes)
-            if semantic(cast(dict[str, Any], after_view), key, catalog, class_key)
-            != semantic(cast(dict[str, Any], before_view), key, catalog, class_key)
+            if repr(meaning(cast(dict[str, Any], after_view), key, catalog, class_key))
+            != repr(meaning(cast(dict[str, Any], before_view), key, catalog, class_key))
         }
     except ValueError as error:
         raise AuthoringError(

@@ -52,11 +52,11 @@ erklären sich, wechseln die Fassung und werden zurückgenommen. Zuständig: Pri
 | [#137](https://github.com/Levtos/prisma/issues/137) zurückgestellte Architektur | Prisma | [Abschlussprüfung aus Paket 7](https://github.com/Levtos/prisma/issues/137) | teilweise | Vorschlag liegt Benni vor |
 | [#151](https://github.com/Levtos/prisma/issues/151) Bedienprüfung | Prisma | Browser-Prüfungen `frontend/browser/` | teilweise | moderierte Bedienprobe |
 | [#250](https://github.com/Levtos/prisma/issues/250) Kennung ändern | Prisma | `identity.test.tsx`, `ux-matrix.spec.ts`, [UX-Abnahme](ux/abnahme/teil-1/README.md) | teilweise | in der UX-Abnahme als abweichend vermerkt |
-| [#258](https://github.com/Levtos/prisma/issues/258) stockende Übernahme | Prisma | Messlauf `tests/load scale` | teilweise | Messung im echten Haushalt |
+| [#258](https://github.com/Levtos/prisma/issues/258) stockende Übernahme | Prisma | [Messwerte](messwerte-2.0-paket-9.md) | teilweise | Messung im echten Haushalt |
 | [#263](https://github.com/Levtos/prisma/issues/263) Wirkungsbeleg | Kaleido, Traber | keiner in Prisma | offen | gemeinsamer Sendeweg dort |
 | [#269](https://github.com/Levtos/prisma/issues/269) Folgen bis zum Speichern | Prisma | `test_activation_effects.py` | bestanden | keine |
-| [#273](https://github.com/Levtos/prisma/issues/273) Cover | Prisma, Medien- und Quelldienste | `test_binary_input.py` (Eingang) | teilweise | Ablage und Beschaffung der Bilder |
-| [#274](https://github.com/Levtos/prisma/issues/274) Bildschirmreferenz | Prisma, Traber | `test_binary_input.py` (Eingang) | teilweise | Aufnahme am Gerät |
+| [#273](https://github.com/Levtos/prisma/issues/273) Cover | Prisma, Medien- und Quelldienste | `test_binary_input.py` (Eingang, nicht angeschlossen) | teilweise | Ablage und Beschaffung der Bilder |
+| [#274](https://github.com/Levtos/prisma/issues/274) Bildschirmreferenz | Prisma, Traber | `test_binary_input.py` (Eingang, nicht angeschlossen) | teilweise | Aufnahme am Gerät über Traber |
 | [#284](https://github.com/Levtos/prisma/issues/284) Sammlung Luma | Prisma, Luma | `test_readers.py` | teilweise | Plugin-Anteile in Luma |
 | [#289](https://github.com/Levtos/prisma/issues/289) Sammlung Umbra | Prisma, Kaleido | `test_readers.py` | teilweise | Rückkanal [Kaleido #24](https://github.com/Levtos/kaleido/issues/24) |
 | [#294](https://github.com/Levtos/prisma/issues/294) Import, Vorschau, Verlauf | Prisma | `paket-6.spec.ts`, `activation-lifecycle.spec.ts` | teilweise | Abnahme der Befunde durch Benni |

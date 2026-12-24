@@ -51,3 +51,19 @@ describe.each(files)('%s', (_, file) => {
     expect(changed.map(leaf => leaf.model.name)).toEqual([]);
   });
 });
+
+describe('the pace of a blueprint', () => {
+  const [, recipe] = files.find(([name]) => name.startsWith('climate_dew_point@'))!;
+  const [, tool] = files.find(([name]) => name.startsWith('tool:'))!;
+  const pace = (file: { document: Data; schema: number }) => leavesOf(sections(file.document, schemas[file.schema]!, context)).filter(leaf => leaf.path[0] === 'schedule');
+
+  it('offers two optional times and leaves the dates to the file', () => {
+    expect(pace(recipe).map(leaf => leaf.model.label)).toEqual(['Mindestabstand', 'Längste Wartezeit']);
+    expect(pace(recipe).map(leaf => leaf.write(''))).toEqual([undefined, undefined]);
+    expect(pace(recipe)[0]!.write('10')).toBe(10);
+    expect(validateField(pace(recipe)[0]!.model, '')).toEqual([]);
+    expect(validateField(pace(recipe)[0]!.model, '0')).toHaveLength(1);
+  });
+
+  it('has no place in a tool', () => expect(pace(tool)).toEqual([]));
+});

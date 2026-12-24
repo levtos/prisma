@@ -13,6 +13,7 @@ import { ContractEditDialog } from './ContractEditDialog';
 import { BedtimePage } from './detail/BedtimePage';
 import { WhyRows } from './detail/blocks';
 import { DetailsPage } from './detail/DetailsPage';
+import { DaysPage } from './detail/DaysPage';
 import { ChangeList, HistoryView } from './detail/HistoryView';
 import { IdentityPage } from './detail/IdentityPage';
 import { LimitsPage } from './detail/LimitsPage';
@@ -66,7 +67,7 @@ function ContractDetail({ id }: { id: string }) {
 /** Where a page of the contract was opened from. */
 function PartBack({ part, detail, from }: { part: string; detail: Detail; from: string | null }) {
   const { id, asked } = detail;
-  if (part === 'changes') return <BackLink to={detailHref(id, undefined, '?tab=history')}>{t('ux.history.backTo', { name: asked.name })}</BackLink>;
+  if (part === 'changes' || part === 'days') return <BackLink to={detailHref(id, undefined, '?tab=history')}>{t('ux.history.backTo', { name: asked.name })}</BackLink>;
   if (part === 'order') return <BackLink to={detailHref(id, 'rules')}>{t('ux.wake.edit')}</BackLink>;
   if (part in WAKE_PARTS) return <BackLink to={detailHref(id, undefined, '?tab=config')}>{t('ux.wake.title')}</BackLink>;
   const origin = part === 'limits' && from ? detail.answers.find(item => item.id === from) : undefined;
@@ -75,6 +76,7 @@ function PartBack({ part, detail, from }: { part: string; detail: Detail; from: 
 
 function Part({ part, detail, onExact, onMore }: { part: string; detail: Detail; onExact: () => void; onMore: () => void }) {
   if (part === 'changes') return <><PageHead title={t('ux.history.changes')} sub={t('ux.contract.named', { name: detail.asked.name })} /><ChangeList detail={detail} /></>;
+  if (part === 'days') return <DaysPage detail={detail} />;
   if (part === 'users') return <UsersPage detail={detail} />;
   if (part === 'identity') return <IdentityPage detail={detail} />;
   if (part === 'limits') return <LimitsPage detail={detail} />;

@@ -108,6 +108,7 @@ export function workbenchRoutes(onSetup: () => void): RouteObject[] {
         { path: 'settings/diagnostics', element: lazyPage(() => import('@/features/expert/DiagnosePage')) },
         { path: 'settings/diagnostics/all', element: lazyPage(() => import('@/features/diagnostics/DiagnosticsPage')) },
         { path: 'settings/diagnostics/evidence', element: lazyPage(() => import('@/features/expert/EvidencePage')) },
+        { path: 'settings/diagnostics/storage', element: lazyPage(() => import('@/features/expert/StoragePage')) },
         { path: 'settings/diagnostics/restart', element: lazyPage(() => import('@/features/expert/RestartPage')) },
         { path: 'settings/notifications', element: lazyPage(() => import('@/features/admin/NotificationsPage')) },
         { path: 'settings/retention', element: lazyPage(() => import('@/features/admin/RetentionPage')) },

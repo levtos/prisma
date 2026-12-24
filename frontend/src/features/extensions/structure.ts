@@ -22,7 +22,7 @@ export interface Add { label: string; path: Path; named?: boolean; choices?: Fie
 export interface Group { path: Path; title: string; help?: string; leaves: Leaf[]; groups: Group[]; add?: Add; drop?: { label: string; path: Path }[]; remove?: Path }
 
 /** Fields that belong to the file format, not to a decision of yours. */
-const HIDDEN = new Set(['kind', 'id', 'version', 'interface', 'origin', 'requires', 'cost', 'category', 'lock', 'variant', 'state', 'schedule', 'missing', 'return', 'range', 'restore', 'sequences', 'entry']);
+const HIDDEN = new Set(['kind', 'id', 'version', 'interface', 'origin', 'requires', 'cost', 'category', 'lock', 'variant', 'state', 'missing', 'return', 'range', 'restore', 'sequences', 'entry']);
 const EXPRESSIONS = new Set(['expr', 'when', 'require']);
 const isData = (value: unknown): value is Data => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isInstant = (value: unknown) => typeof value === 'string' && /^\d{4}-\d\d-\d\dT/.test(value);
@@ -174,6 +174,8 @@ const LIST_TOKENS = ['unknown', 'unresolved', 'valid', 'held', 'not_applicable',
 function walk(key: string, raw: Schema, value: unknown, path: Path, required: boolean, env: Env, into: Group): void {
   const { schema, nullable } = plain(raw, env.defs);
   if (schema.const !== undefined || HIDDEN.has(key)) return;
+  // Only the pace of a blueprint is a decision; its dates belong to the file.
+  if (path[0] === 'schedule' && (env.document.kind !== 'contract_blueprint' || path.length === 2 && !key.endsWith('_s'))) return;
   const text = () => labels(key);
   const optional = !required || nullable;
   if (key === 'with') { into.groups.push(feeds(value, path, env)); return; }
@@ -388,7 +390,7 @@ function environment(document: Data, schema: Schema, context: Context): Env {
 export function sections(document: Data, schema: Schema, context: Context): Group[] {
   const env = environment(document, schema, context);
   const found: Group[] = [];
-  for (const key of ['text', 'inputs', 'settings', 'outputs', 'spec', 'compute', 'attach', 'tests']) {
+  for (const key of ['text', 'inputs', 'settings', 'outputs', 'spec', 'compute', 'schedule', 'attach', 'tests']) {
     const child = schema.properties?.[key];
     if (!child) continue;
     const holder: Group = { path: [], title: '', leaves: [], groups: [] };

@@ -53,6 +53,10 @@ Der Client installiert sich aus `client/` und importiert keinen Plattformcode.
 | POST / GET | commands / commands/{id} | persistiertes Command-Ergebnis |
 | GET | diagnostics | Admin: Komponenten, Queues, Epoche, Gaps, `database_bytes` |
 | GET | sources, bindings, evidence/{source_id}, history/{contract_id} | Admin-Diagnose |
+| GET | history/storage | Admin: Größe je Tabelle und Stand des Aufräumens |
+| GET | history/days?contract_id=&since=&until=&by= | Admin: Tageswerte vor den letzten 365 Tagen; `by` = day, month oder year |
+| POST | history/care/{duplicates,copies}/{preview,start,stop} | Admin: Vorschau, Start und Abbruch. `start` verlangt `preview_at` und `backup_confirmed`, bei duplicates auch `space_confirmed` |
+| POST | history/care/condense/{on,off} | Admin: Kürzen nach 365 Tagen; `on` verlangt `backup_confirmed` |
 | GET | registry/active, registry/active/export | Revision bzw. reine Konfiguration |
 | GET | registry/revisions, registry/revisions/{n} | unveränderliche Historie |
 | GET / POST | registry/drafts | offene Entwurfs-Kopfdaten auflisten (`?lifecycle=completed` für abgeschlossene und fortgeführte) / JSON-Konfiguration als Draft importieren |
@@ -123,6 +127,12 @@ Lampenkurve fehlt. Eine Messquelle, die der Vertrag nicht anbindet, ist
 Rohwerte zählen nicht für `available` und die Gesundheit des Vertrags. Alle
 Felder der Version 1 bleiben unverändert.
 
+`activity.work_light` geht bei langem „An“ an, gleich an welcher Tasterquelle aus
+`button_sources`. Ausgenommen ist der lange Druck, der als Wecken zählt (`wake_only`).
+Version 2 hat zusätzlich die freien Eingänge `left` und `left_at`. Verbinde sie mit `left`
+und `changed_at` von `presence.hallway`: Dann endet das Arbeitslicht, sobald die Wohnung
+nach dem Einschalten verlassen wurde. Ohne die beiden Eingänge bleibt alles wie in Version 1.
+
 ## WebSocket
 
 `GET /api/v1/ws` mit Bearer-Header. Zuerst
@@ -132,6 +142,13 @@ Antwort `welcome` oder `installation_mismatch`. Anschließend
 abonniert alle aktiven Instanzen. `snapshot` liefert Epoche, Sequenz und Envelopes.
 `delta` enthält `prev_seq`, `publication_seq`, Epoche und den konsistenten neuen
 Stand. Gelöschte/deaktivierte Instanzen fehlen im neuen Stand.
+
+Mit `protocol_version:2` im `hello` enthält `delta` nur noch die geänderten Verträge in
+`contracts` und die Namen entfallener Verträge in `removed`. Alles andere gilt weiter. Die
+Kette aus `prev_seq` und `publication_seq` bleibt lückenlos: Betrifft eine Änderung keinen
+abonnierten Vertrag, kommt ein leeres `delta`. Leser mit `protocol_version:1` erhalten
+unverändert den vollen Stand. `CoreContractsClient` ab 0.2.0 wählt Protokoll 2, setzt den
+vollen Stand selbst zusammen und fällt bei einem älteren Server auf Protokoll 1 zurück.
 
 Lücken, Epochenwechsel und langsame Subscriber ergeben `resync_required`.
 Es gibt kein Replay; neu subscriben liefert einen atomaren Snapshot. `service_state`

@@ -8,6 +8,7 @@ from typing import Any, Self
 from pydantic import Field, model_validator
 
 from .evidence import Observation
+from .history_upgrade import ready_tables
 from .model import Model
 
 
@@ -144,15 +145,26 @@ class RetentionBatch(Model):
         }
 
 
+async def _observations(connection: Any) -> tuple[str, str]:
+    """Rows and their time; older databases ask the directory until their column is complete."""
+    if "source_observation_history" in await ready_tables(connection):
+        return "source_observation_history h", "h.at"
+    return (
+        "cc_observation_index i JOIN source_observation_history h ON h.key=i.reference",
+        "i.received_at",
+    )
+
+
 async def collect_retention_batch(
     connection: Any, now: datetime, policy: RetentionPolicy, pins: set[str], *, lock: bool = False
 ) -> RetentionBatch:
     import json
 
     raw_before = now - timedelta(days=policy.raw_days)
+    source, at = await _observations(connection)
     rows = await connection.fetch(
-        "SELECT h.key,h.payload FROM cc_observation_index i JOIN source_observation_history h ON h.key=i.reference "
-        "WHERE i.received_at<$1 AND NOT(h.key=ANY($2::text[])) ORDER BY i.received_at,i.reference LIMIT $3"
+        f"SELECT h.key,h.payload FROM {source} "
+        f"WHERE {at}<$1 AND NOT(h.key=ANY($2::text[])) ORDER BY {at},h.key LIMIT $3"
         + (" FOR UPDATE OF h" if lock else ""),
         raw_before,
         list(pins),
@@ -186,9 +198,9 @@ async def collect_retention_batch(
 async def verify_retention_batch(connection: Any, batch: RetentionBatch, pins: set[str]) -> None:
     if pins.intersection(batch.references):
         raise ValueError("retention_plan_conflict")
+    source, at = await _observations(connection)
     current = await connection.fetch(
-        "SELECT h.key FROM cc_observation_index i JOIN source_observation_history h ON h.key=i.reference "
-        "WHERE i.received_at<$1 AND h.key=ANY($2::text[]) FOR UPDATE OF h",
+        f"SELECT h.key FROM {source} WHERE {at}<$1 AND h.key=ANY($2::text[]) FOR UPDATE OF h",
         batch.raw_before,
         batch.references,
     )

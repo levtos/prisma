@@ -174,7 +174,7 @@ export function ToolSteps({ file }: { file: ToolFile }) {
     <Grid>
       <Stack>
         {block(t('ux.tools.steps.need'), ['inputs', 'settings'])}
-        {block(t('ux.tools.steps.do'), ['compute', 'attach'])}
+        {block(t('ux.tools.steps.do'), ['compute', 'schedule', 'attach'])}
         {block(t('ux.tools.steps.out'), ['outputs', 'text'])}
       </Stack>
       <Stack>

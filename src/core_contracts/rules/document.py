@@ -128,6 +128,19 @@ class Schedule(Strict):
     before_interval: Name | None = None
     on_missing_or_expired: Literal["wait_for_input"] | None = None
     on_invalid: Literal["wait_for_input"] | None = None
+    # Newer measurements wait so long after a calculation, under load at most ``max_wait_s``.
+    min_interval_s: float | None = Field(
+        default=None, ge=1, le=3600, exclude_if=lambda value: value is None
+    )
+    max_wait_s: float | None = Field(
+        default=None, ge=1, le=86400, exclude_if=lambda value: value is None
+    )
+
+    @property
+    def pace(self) -> tuple[float, float] | None:
+        if self.min_interval_s is None:
+            return None
+        return self.min_interval_s, self.max_wait_s or self.min_interval_s
 
 
 def instant(value: Any) -> datetime:

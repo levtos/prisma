@@ -1,6 +1,7 @@
 """Supervisor process bootstrap and supervised asynchronous services."""
 
 import asyncio
+import gc
 import json
 import logging
 import os
@@ -16,11 +17,10 @@ import asyncpg
 from aiohttp import web
 from pydantic import Field, SecretStr, StrictBool, ValidationError
 
-from . import tool_runs, wiring  # noqa: F401
+from . import blueprint_changes, tool_runs, wiring  # noqa: F401
 from .adapters.ha import BridgeAdapter
 from .adapters.mqtt import MQTTAdapter
 from .api import API
-from .b38_backup import restore_b37
 from .clock import SystemClock
 from .contract_types import type_registry
 from .identity import load_id, reconcile, write_private
@@ -58,7 +58,6 @@ class Options(Model):
     installation_label: str
     initialize_empty_database: bool
     adopt_installation_id: str
-    rollback_to_b37: StrictBool = False
     mqtt_mode: Literal["supervisor", "external", "disabled"]
     mqtt_host: str
     mqtt_port: int
@@ -87,7 +86,6 @@ class JsonFormatter(logging.Formatter):
                         "installation_id",
                         "epoch_id",
                         "revision",
-                        "archive",
                         "table",
                         "rows",
                         "object_kind",
@@ -271,6 +269,13 @@ async def apply_work(runtime: Runtime, operation: str, raw: dict[str, Any]) -> d
     return result
 
 
+def settle() -> None:
+    """Everything loaded at start stays. A full collection pauses the loop for as long as it
+    looks through living objects, so it no longer looks through these."""
+    gc.collect()
+    gc.freeze()
+
+
 async def run(options: Options | None, data: Path, migrations: Path, frontend: Path) -> None:
     operations_file = OperationsFile(data / "operations.json")
     operations = operations_file.active
@@ -280,29 +285,9 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
     handler = logging.StreamHandler()
     handler.setFormatter(JsonFormatter() if options.log_format == "json" else TextFormatter())
     level = options.log_level
-    if options.rollback_to_b37 and level in {"WARNING", "ERROR"}:
-        level = "INFO"
     logging.basicConfig(level=level, handlers=[handler], force=True)
     logging.getLogger("aiohttp.access").disabled = True
     connection = setup.connection
-    if options.rollback_to_b37:
-        if connection is None:
-            raise ValueError("b38_restore_database_not_configured")
-        installation_id = load_id(data)
-        if installation_id is None:
-            raise ValueError("b38_restore_installation_missing")
-        client = await asyncpg.connect(
-            connection.dsn(),
-            ssl=connection.tls(),
-            timeout=operations.database_connect_timeout_s,
-            command_timeout=operations.database_command_timeout_s,
-        )
-        try:
-            archive = await restore_b37(client, expected_installation_id=installation_id)
-        finally:
-            await client.close()
-        LOGGER.info("b37_restored", extra={"archive": archive})
-        return
     store = PostgresStore(
         connection.dsn() if connection else "",
         migrations,
@@ -331,6 +316,8 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
     )
     runtime.retention_dispatch = work.retention_due.set
     work_task: asyncio.Task[None] | None = None
+    history_task: asyncio.Task[None] | None = None
+    library_task: asyncio.Task[None] | None = None
     tokens = Tokens(data / "secrets")
     api = API(
         runtime,
@@ -479,7 +466,25 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
         if stop_waiter in done:
             return
         installation_id = initialization.result()
+        settle()
         api.installation_id = installation_id
+
+        def replay_days() -> int:
+            policy = runtime.config.history_retention if runtime.config else None
+            return policy.raw_days if policy else 1
+
+        history_task = asyncio.create_task(
+            store.complete_history(
+                clock.sleep,
+                lambda: runtime.load_guard.state != "normal",
+                now=clock.now_utc,
+                replay_days=replay_days,
+            ),
+            name="history_time",
+        )
+        library_task = asyncio.create_task(
+            blueprint_changes.read_library(runtime), name="library_reading"
+        )
         connection = setup.connection
         assert connection is not None
         work_task = asyncio.create_task(
@@ -567,9 +572,10 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
     finally:
         if mcp is not None:
             await mcp.cleanup()
-        if work_task:
-            work_task.cancel()
-            await asyncio.gather(work_task, return_exceptions=True)
+        for beside in (work_task, history_task, library_task):
+            if beside:
+                beside.cancel()
+                await asyncio.gather(beside, return_exceptions=True)
         for background in (ticker, loop_meter, tool_loop, stop_waiter, initialization):
             background.cancel()
         await asyncio.gather(
@@ -606,21 +612,10 @@ def main() -> None:
         try:
             options: Options | None = Options.model_validate_json(raw_options)
         except ValidationError:
-            try:
-                options_document = json.loads(raw_options)
-            except ValueError:
-                options_document = None
-            if (
-                isinstance(options_document, dict)
-                and options_document.get("rollback_to_b37") is True
-            ):
-                raise ValueError("b38_restore_options_invalid") from None
             options = None
         asyncio.run(run(options, data, Path("/app/migrations"), Path("/app/frontend")))
     except Exception as error:
         details = {"error_type": type(error).__name__}
-        if isinstance(error, ValueError) and str(error).startswith("b38_restore_"):
-            details["error_code"] = str(error)
         LOGGER.error("startup_failed", extra=details)
         raise SystemExit(1) from None
 

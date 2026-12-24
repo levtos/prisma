@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import logging
 from datetime import datetime
@@ -1566,7 +1567,11 @@ async def publish_activation(
             )
     checked = None
     if draft is not None:
-        checked = prepare_activation(runtime, state, draft, payload, candidate=plan.config)
+        # Compares every imported catalog entry again. The fork belongs to this operation alone,
+        # so a thread may read it while the loop answers.
+        checked = await asyncio.to_thread(
+            prepare_activation, runtime, state, draft, payload, candidate=plan.config
+        )
     for table, rows in plan.tables.items():
         if table not in ACTIVATION_TABLES:
             raise ValueError("work_commit_invalid")
@@ -1793,8 +1798,6 @@ async def finish_activation(
     rows_mode = getattr(runtime.store, "object_storage", False) is True
     if operation == "activate":
         assert draft is not None
-    import asyncio
-
     from . import solar
 
     for contract in new_config.contracts:
@@ -1858,7 +1861,9 @@ async def finish_activation(
         ),
     }
     runtime._audit(state, operation, payload, revision=revision, **({"note": note} if note else {}))
+    kept: frozenset[str] = frozenset()
     if config:
+        from .activation_scope import unaffected
         from .reconfiguration import preserve
 
         next_latches = copy.deepcopy(next_latches)
@@ -1874,6 +1879,8 @@ async def finish_activation(
             for observation in state.tables["source_observation_current"].values():
                 if observation["adapter"] in {"ha_state", "ha_attribute"}:
                     observation["observation_kind"] = "restore"
+        elif rows_mode and machine_override is None:
+            kept = unaffected(runtime, state, config, new_config, next_latches)
     activation_result = (
         complete(state, draft, payload, state.tables["registry_revision"][str(revision)], now)
         if draft is not None
@@ -1900,6 +1907,7 @@ async def finish_activation(
         machine_override=machine_override,
         reassessment=config is not None,
         initial_latches=next_latches,
+        unaffected=kept,
     )
     if rows_mode:
         from .object_activation import activation_write

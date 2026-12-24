@@ -17,10 +17,14 @@ import aiohttp
 import asyncpg
 from pydantic import Field, SecretStr, StrictBool, field_validator
 
+from .b38_backup import B37_TABLES, SNAPSHOT_PREFIX
+from .history_care import CARE_TABLES, WORK_TABLES
 from .identity import load_id, reconcile, write_private
 from .model import Model, canonical
+from .object_storage import OBJECT_TABLES
+from .object_versions import VERSION_TABLES
 from .operations import OperationsSettings
-from .persistence import TABLES
+from .persistence import DATABASE_FUNCTIONS, TABLES
 
 
 class Connection(Model):
@@ -186,7 +190,8 @@ async def probe(
             )
             public_functions = await client.fetchval(
                 "SELECT EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n "
-                "ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname<>'cc_index_observation')"
+                "ON n.oid=p.pronamespace WHERE n.nspname='public' AND NOT(p.proname=ANY($1::text[])))",
+                list(DATABASE_FUNCTIONS),
             )
             identity = None
             if "cc_meta" in tables:
@@ -207,6 +212,12 @@ async def probe(
                     "cc_observation_index",
                     "cc_observation_rollup",
                     "cc_evidence_watermark",
+                    "contract_confirmation",
+                    *CARE_TABLES,
+                    *WORK_TABLES,
+                    *VERSION_TABLES,
+                    *OBJECT_TABLES,
+                    *(SNAPSHOT_PREFIX + table for table in B37_TABLES),
                 }
             if (
                 tables - allowed

@@ -32,9 +32,6 @@ configuration:
   adopt_installation_id:
     name: "Vorhandene Installationskennung übernehmen"
     description: "Nur für einen ausdrücklich geplanten Wiederherstellungsfall. Bei der neuen Prisma-Installation leer lassen."
-  rollback_to_b37:
-    name: "Datenbankstand für b37 wiederherstellen"
-    description: "Stellt beim nächsten Start die automatische Sicherung vor b38 wieder her und beendet Prisma danach. Installiere anschließend b37."
   mcp_enabled:
     name: MCP-Lesezugang
     description: Aktiviert den getrennten Lesezugang. Die Portzuordnung musst du separat einrichten.

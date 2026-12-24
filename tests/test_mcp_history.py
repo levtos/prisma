@@ -134,8 +134,15 @@ async def test_worker_projects_before_writing_result(tmp_path, monkeypatch):
     conn = MagicMock()
     conn.close = AsyncMock()
     conn.fetch = AsyncMock(
-        side_effect=[[{"key": "x", "payload": json.dumps(publication(10, False))}], []]
+        # The page and the gaps, each after the question whether its time column is complete.
+        side_effect=[
+            [],
+            [{"key": "x", "base": None, "payload": json.dumps(publication(10, False))}],
+            [],
+            [],
+        ]
     )
+    conn.fetchval = AsyncMock(return_value=False)  # no shortened rows
     connect = AsyncMock(return_value=conn)
     monkeypatch.setattr(work_worker.asyncpg, "connect", connect)
     frames = []

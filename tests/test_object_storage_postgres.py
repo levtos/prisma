@@ -1,11 +1,8 @@
-"""Synthetic PostgreSQL evidence for the b38 storage and b37 return path."""
+"""Synthetic PostgreSQL evidence for the b38 storage."""
 
 import asyncio
 import json
-import os
 import shutil
-import subprocess
-import sys
 from datetime import timedelta
 from time import perf_counter
 from urllib.parse import urlsplit
@@ -13,14 +10,13 @@ from uuid import uuid4
 
 import asyncpg
 import pytest
-import yaml
 
-from core_contracts.b38_backup import B37_TABLES, restore_b37
+from core_contracts.b38_backup import B37_TABLES
 from core_contracts.clock import FakeClock, SystemClock
 from core_contracts.extensions.catalog.catalog_operations import prepare_work_cleanup
 from core_contracts.extensions.catalog.managed_catalog import entry_view, head_key, identity
 from core_contracts.ha_projection import snapshot as ha_snapshot
-from core_contracts.identity import write_private
+from core_contracts.history_care import WORK_TABLES, prove_copies
 from core_contracts.model import canonical, checksum
 from core_contracts.object_migration import prepare_object_storage
 from core_contracts.object_storage import (
@@ -397,100 +393,6 @@ async def test_three_prepared_rows_of_10_000_ignore_live_state(
         await store.close()
 
 
-async def test_b37_restart_after_documented_rollback_command(database, b37_schema, config):
-    store = PostgresStore(database, b37_schema, tls=False)
-    await store.open()
-    runtime = Runtime(store, FakeClock(NOW), type_registry())
-    await runtime.start()
-    try:
-        await activate(runtime, config)
-        await runtime.submit("observation", obs(runtime))
-        original = runtime.snapshot()["contracts"]["fixture.echo"]["fields"]["value"]["value"]
-        assert original is True
-    finally:
-        await runtime.stop()
-    try:
-        writer = store.writer
-        inventory = await writer.fetch("SELECT tablename FROM pg_tables WHERE schemaname='public'")
-        assert {row["tablename"] for row in inventory} == set(B37_TABLES)
-        await writer.execute("CREATE TABLE other_service (id int PRIMARY KEY)")
-        await writer.execute("INSERT INTO other_service VALUES (42)")
-        original_history = await writer.fetchval("SELECT count(*) FROM cc_observation_index")
-        await prepare_object_storage(writer, OBJECT_SCHEMA)
-        assert await writer.fetchval("SELECT to_regclass('cc_object_discovered_master')")
-        assert await writer.fetchval("SELECT to_regclass('cc_object_sighting_search_terms')")
-        assert await writer.fetchval(
-            "SELECT to_regprocedure('public.cc_b38_catalog_search(jsonb)')"
-        )
-        second = await asyncpg.connect(database, ssl=False)
-        try:
-            with pytest.raises(ValueError, match="b38_restore_writer_running"):
-                await restore_b37(second)
-        finally:
-            await second.close()
-        await writer.execute("DELETE FROM registry_revision WHERE key='1'")
-    finally:
-        await store.close()
-
-    parsed = urlsplit(database)
-    process = subprocess.run(
-        [sys.executable, "-m", "core_contracts.b38_backup", "--confirm"],
-        env={
-            **os.environ,
-            "PGHOST": parsed.hostname or "",
-            "PGPORT": str(parsed.port or 5432),
-            "PGDATABASE": parsed.path[1:],
-            "PGUSER": parsed.username or "",
-            "PGPASSWORD": parsed.password or "",
-            "PGSSLMODE": "disable",
-        },
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    assert process.returncode == 0, process.stderr
-    archive = int(process.stdout.strip().split("=")[-1])
-    await store.open()
-    restarted = Runtime(store, FakeClock(NOW), type_registry())
-    await restarted.start()
-    try:
-        writer = store.writer
-        assert await writer.fetchval("SELECT max(version) FROM cc_schema_migrations") == 11
-        assert await writer.fetchval("SELECT to_regclass('cc_object_discovered_master')") is None
-        assert (
-            await writer.fetchval("SELECT to_regclass('cc_object_sighting_search_terms')") is None
-        )
-        assert (
-            await writer.fetchval("SELECT to_regprocedure('public.cc_b38_catalog_search(jsonb)')")
-            is None
-        )
-        assert (
-            await writer.fetchval("SELECT count(*) FROM cc_observation_index") >= original_history
-        )
-        assert await writer.fetchval("SELECT id FROM other_service") == 42
-        assert (
-            await writer.fetchval(
-                "SELECT value->>'rows' FROM cc_meta WHERE key=$1",
-                f"b38_archive:{archive}:b38:registry_revision",
-            )
-            == "0"
-        )
-        archived = await writer.fetchval(
-            "SELECT value->'payload'->>'revision' FROM cc_meta WHERE key=$1",
-            f"b38_archive:{archive}:b37:registry_revision:1",
-        )
-        assert archived == "1"
-        restarted.clock.advance(1)
-        await restarted.submit("observation", obs(restarted).model_copy(update={"ingest_seq": 2}))
-        assert (
-            restarted.snapshot()["contracts"]["fixture.echo"]["fields"]["value"]["value"]
-            is original
-        )
-    finally:
-        await restarted.stop()
-        await store.close()
-
-
 @pytest.fixture
 async def dedicated_connection(database):
     parsed = urlsplit(database)
@@ -514,10 +416,14 @@ async def dedicated_connection(database):
         await admin.close()
 
 
-@pytest.mark.parametrize("authority", ["supervisor", "wizard"])
-async def test_supervisor_rollback_exits_and_b37_setup_and_runtime_can_restart(
-    dedicated_connection, b37_schema, config, tmp_path, authority
+async def nothing():
+    pass
+
+
+async def test_own_database_is_recognised_after_every_update(
+    dedicated_connection, b37_schema, config
 ):
+    """The wizard checks the database at each start and must know Prisma's own objects."""
     connection = dedicated_connection
     installation = str(uuid4())
     store = PostgresStore(connection.dsn(), b37_schema, tls=False)
@@ -528,83 +434,32 @@ async def test_supervisor_rollback_exits_and_b37_setup_and_runtime_can_restart(
     try:
         await activate(runtime, config)
         await runtime.submit("observation", obs(runtime))
-        expected = runtime.snapshot()["contracts"]["fixture.echo"]["fields"]["value"]["value"]
-        assert expected is True
+        copied = await store.writer.fetchval("SELECT count(*) FROM contract_state_history")
+        assert copied
     finally:
         await runtime.stop()
-    try:
-        await prepare_object_storage(store.writer, OBJECT_SCHEMA)
-        await store.writer.execute(
-            "INSERT INTO cc_object_change VALUES (2,'contract','','synthetic',$1,'{}',NULL,'{}')",
-            NOW,
-        )
-    finally:
         await store.close()
-
-    options = yaml.safe_load(
-        (MIGRATIONS.parent / "wuschel/config.yaml").read_text(encoding="utf-8")
-    )["options"]
-    assert options["rollback_to_b37"] is False
-    options.update(rollback_to_b37=True, log_format="json", log_level="ERROR")
-    if authority == "supervisor":
-        options.update(
-            {f"postgres_{field}": value for field, value in connection.private().items()}
-        )
-    else:
-        write_private(
-            tmp_path / "setup/connection.json", canonical({"connection": connection.private()})
-        )
-    write_private(tmp_path / "options.json", canonical(options))
-    identity_path = tmp_path / "installation.json"
-
-    async def start_app():
-        return await asyncio.to_thread(
-            subprocess.run,
-            [sys.executable, "-m", "core_contracts.app"],
-            env={**os.environ, "CORE_CONTRACTS_DATA": str(tmp_path)},
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-
-    write_private(identity_path, canonical({"installation_id": str(uuid4())}))
-    wrong_database = await start_app()
-    assert wrong_database.returncode == 1
-    assert "b38_restore_installation_mismatch" in wrong_database.stderr
-
-    write_private(identity_path, canonical({"installation_id": installation}))
-    archives = []
-    for _ in range(2):
-        process = await start_app()
-        assert process.returncode == 0, process.stderr
-        log = [json.loads(line) for line in process.stderr.splitlines()]
-        archives.append(next(row["archive"] for row in log if row["event"] == "b37_restored"))
-    assert archives[0] == archives[1]
     assert (await probe(connection))["database_id"] == installation
 
+    store = PostgresStore(connection.dsn(), MIGRATIONS, tls=False, object_storage=True)
     await store.open()
-    restarted = Runtime(store, FakeClock(NOW), type_registry())
-    await restarted.start()
     try:
-        inventory = await store.writer.fetch(
-            "SELECT tablename FROM pg_tables WHERE schemaname='public'"
+        assert (await probe(connection))["database_id"] == installation
+        # The update keeps the copies; only their owner removes them.
+        for table in B37_TABLES:
+            assert await store.writer.fetchval(f"SELECT to_regclass('cc_pre_b38_{table}')")
+        assert copied == await store.writer.fetchval(
+            "SELECT count(*) FROM cc_pre_b38_contract_state_history"
         )
-        assert {row["tablename"] for row in inventory} == set(B37_TABLES)
-        assert (
-            await store.writer.fetchval(
-                "SELECT value->>'key' FROM cc_meta WHERE key=$1",
-                f"b38_archive:{archives[0]}:b38:cc_object_change:1",
-            )
-            == "synthetic"
-        )
-        restarted.clock.advance(1)
-        await restarted.submit("observation", obs(restarted).model_copy(update={"ingest_seq": 2}))
-        assert (
-            restarted.snapshot()["contracts"]["fixture.echo"]["fields"]["value"]["value"]
-            is expected
-        )
+        # Every copied row of a really updated database is found again.
+        assert (await prove_copies(store.writer, nothing, lambda _: None))["open"] == {}
+        for table in WORK_TABLES:
+            await store.writer.execute(f"CREATE TABLE {table} (key text)")
+        assert (await probe(connection))["database_id"] == installation
+        await store.writer.execute("CREATE TABLE other_service (id int PRIMARY KEY)")
+        with pytest.raises(ValueError, match="foreign_database"):
+            await probe(connection)
     finally:
-        await restarted.stop()
         await store.close()
 
 

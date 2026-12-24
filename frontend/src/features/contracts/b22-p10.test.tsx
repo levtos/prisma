@@ -4,12 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, expect, it } from 'vitest';
 import type { Json, JsonObject } from '@/lib/json';
-import type { Envelope, FieldValue } from '@/lib/types';
+import type { ContractDiagnosis, Envelope, FieldValue } from '@/lib/types';
 import type { FieldSchema } from '@/features/authoring/model';
 import { ContractSummary } from './ContractSummary';
 import { CurrentValues } from './CurrentValues';
 import { outputFields } from './outputPresentation';
-import { groupedInputs, contractSources, contractFieldValue } from './presentation';
+import { groupedInputs, contractInputs, contractSources, contractFieldValue } from './presentation';
 import { notApplicableValue } from './inputPresentation';
 import { installFakeApi, reply, sampleConfig } from '../../../test/fakeApi';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -129,6 +129,15 @@ it('explains an already confirmed not-applicable value only from a proven input 
   expect(notApplicableValue(current, 'value', config, { applicable: { ...field(null), status: 'unknown' } })).toBe('Gilt gerade nicht; der auslösende Eingang ist noch nicht belegt');
   expect(inputs.applicable.value).toBe(false);
   expect(current.fields.value!.status).toBe('not_applicable');
+});
+
+it('keeps the inputs of a contract that an unrelated activation left alone', () => {
+  const facts = (revision: number, epoch = 'synthetic') => ({ registry_revision: revision, input_epoch_id: epoch, inputs: { value: field(true) } }) as unknown as ContractDiagnosis;
+  const current = { ...envelope({ value: field(true) }), registry_revision: 4 };
+  expect(contractInputs(facts(4), current)).toHaveProperty('value');
+  expect(contractInputs(facts(9), current)).toHaveProperty('value');
+  expect(contractInputs(facts(3), current)).toEqual({});
+  expect(contractInputs(facts(9, 'other'), current)).toEqual({});
 });
 
 it('uses one origin panel, revision/epoch checked input values and a technical-only episode identifier', async () => {

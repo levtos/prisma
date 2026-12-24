@@ -4,7 +4,7 @@ import asyncio
 import logging
 import re
 import secrets
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection, Mapping
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -19,6 +19,7 @@ from .authoring import AuthoringError
 from .capabilities import capabilities, configuration_schema, describe_types, reasons
 from .extension_actions import KEYS, refusal
 from .history import HISTORY_TABLES, HistoryQuery
+from .history_days import DaysQuery
 from .isolation_probe import self_check
 from .model import canonical, checksum
 from .object_storage import ObjectKey, ObjectKind
@@ -40,7 +41,7 @@ from .registry_objects import (
     resolve_identifier,
 )
 from .retention import EvidenceOutsideRetention
-from .runtime import Runtime
+from .runtime import Delta, Runtime
 from .security import TARGET_ROLE, RateLimiter, Tokens, extension_actor
 from .setup import Setup
 from .validation import RegistryValidationError
@@ -172,6 +173,28 @@ def target_query(request: web.Request) -> bool:
 
 def too_many(limiter: RateLimiter, key: str) -> web.HTTPTooManyRequests:
     return web.HTTPTooManyRequests(headers={"Retry-After": str(limiter.retry_after(key))})
+
+
+# 1 sends every contract with each delta, 2 only the changed ones and the removed names.
+LIVE_PROTOCOLS = (1, 2)
+
+
+def live_delta(
+    event: Mapping[str, Any], protocol: int, selected: Collection[str] | None
+) -> dict[str, Any]:
+    """What one reader gets; the sequence moves even when none of its contracts changed."""
+    result = dict(event)
+    contracts = event["contracts"]
+    if protocol == 1:
+        if selected is not None:
+            result["contracts"] = {k: v for k, v in contracts.items() if k in selected}
+        return result
+    # Without the names everything counts as changed.
+    named = event.touched if isinstance(event, Delta) else contracts
+    touched = sorted(k for k in named if selected is None or k in selected)
+    result["contracts"] = {key: contracts[key] for key in touched if key in contracts}
+    result["removed"] = [key for key in touched if key not in contracts]
+    return result
 
 
 class API:
@@ -419,6 +442,12 @@ class API:
                         "editorial_object_not_found",
                         "editorial_draft_limit",
                         "editorial_restore_conflict",
+                        "history_care_not_ready",
+                        "history_care_busy",
+                        "history_care_preview_required",
+                        "history_care_confirmation_required",
+                        "invalid_history_care",
+                        "copies_not_proven",
                         "person_look_conflict",
                         "person_look_limit",
                         "person_look_name",
@@ -1261,6 +1290,38 @@ class API:
             result = await runtime.submit(
                 "retention_preview" if path.endswith("preview") else "retention_run"
             )
+        elif path == "history/storage" and method == "GET":
+            storage = getattr(runtime.store, "storage", None)
+            if storage is None:
+                raise web.HTTPNotFound()
+            result = await storage()
+        elif path.startswith("history/care/") and method == "POST":
+            care = getattr(runtime.store, "care", None)
+            kind, _, action = path.removeprefix("history/care/").partition("/")
+            if care is None:
+                raise web.HTTPNotFound()
+            result = await care.request(kind, action, await self.object_body(request))
+            await runtime.submit(
+                "audit",
+                {
+                    "operation": "history_care",
+                    "_actor": request["actor"],
+                    "details": {"kind": kind, "action": action},
+                },
+            )
+        elif path == "history/days" and method == "GET":
+            days = getattr(runtime.store, "history_days", None)
+            wanted = DaysQuery.model_validate(dict(request.query))
+            result = (
+                await days(
+                    resolve_identifier(state, "contract", wanted.contract_id),
+                    wanted.since,
+                    wanted.until,
+                    wanted.by,
+                )
+                if days
+                else {"by": wanted.by, "items": [], "condensed_until": None}
+            )
         elif path == "history/rollups" and method == "GET":
             result = await runtime.store.rollups(HistoryQuery.model_validate(dict(request.query)))
         elif path.startswith("history/query/") and method == "GET":
@@ -1629,16 +1690,14 @@ class API:
         queue = None
         sender = None
         selected: list[str] | None = None
+        protocol = 1
 
         async def send_events() -> None:
             assert queue is not None
             while True:
                 event = await queue.get()
-                if event["type"] == "delta" and selected is not None:
-                    event = {
-                        **event,
-                        "contracts": {k: v for k, v in event["contracts"].items() if k in selected},
-                    }
+                if event["type"] == "delta":
+                    event = live_delta(event, protocol, selected)
                 await socket.send_json(event)
                 if event["type"] == "going_away":
                     await socket.close(code=1001)
@@ -1646,14 +1705,15 @@ class API:
 
         try:
             hello = await socket.receive_json(timeout=10)
-            if hello.get("type") != "hello" or hello.get("protocol_version") != 1:
+            protocol = hello.get("protocol_version")
+            if hello.get("type") != "hello" or protocol not in LIVE_PROTOCOLS:
                 await socket.close(code=1002)
                 return socket
             if hello.get("expected_installation_id", self.installation_id) != self.installation_id:
                 await socket.send_json({"type": "installation_mismatch"})
                 await socket.close(code=1008)
                 return socket
-            await socket.send_json({"type": "welcome", **self.info(), "protocol_version": 1})
+            await socket.send_json({"type": "welcome", **self.info(), "protocol_version": protocol})
             await socket.send_json(self.runtime.service_state())
             async for message in socket:
                 if message.type != WSMsgType.TEXT:

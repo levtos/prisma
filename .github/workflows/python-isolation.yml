@@ -102,6 +102,11 @@ jobs:
           libraries=$(docker run --rm --entrypoint sh prisma:isolation -c 'du -sb /opt/prisma-libraries | cut -f1')
           packed=$(docker save prisma:isolation | gzip -6 | wc -c)
           packed_libraries=$(docker run --rm --entrypoint tar prisma:isolation -C /opt -c prisma-libraries | gzip -6 | wc -c)
+          docker run --rm --entrypoint python prisma:isolation -c '
+          import time; at = time.perf_counter()
+          import core_contracts.app, resource
+          peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
+          print(f"START import_ms={1000 * (time.perf_counter() - at):.0f} peak_mib={peak}")'
           echo "SIZES {\"before\": $((unpacked - libraries)), \"after\": $unpacked, \"before_gz\": $((packed - packed_libraries)), \"after_gz\": $packed}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()

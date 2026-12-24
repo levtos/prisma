@@ -11,7 +11,7 @@ import platform
 import subprocess
 from pathlib import Path
 
-from . import faults, scale, year
+from . import faults, history, scale, year
 from .household import ROOT_DIR, SIZES, progress
 
 
@@ -43,6 +43,8 @@ async def main(args) -> int:
                 report["missed_targets"] = scale.verdicts(report["results"])
             elif args.probe == "faults":
                 await faults.run(sizes[0], report["results"])
+            elif args.probe == "history":
+                await history.run(args.rows, report["results"], paced=not args.hurry)
             else:
                 await year.run(args.days, report["results"])
         report["status"], status = "passed", 0
@@ -65,10 +67,14 @@ async def main(args) -> int:
 
 def arguments():
     parser = argparse.ArgumentParser(prog="python -m tests.load", description=__doc__)
-    parser.add_argument("probe", choices=("scale", "faults", "year"))
+    parser.add_argument("probe", choices=("scale", "faults", "year", "history"))
     parser.add_argument("--sizes", default="small,medium,large", help="faults: the first one")
     parser.add_argument("--days", type=int, default=366)
     parser.add_argument("--changes", type=int, default=100)
+    parser.add_argument("--rows", type=int, default=3_000_000, help="history")
+    parser.add_argument(
+        "--hurry", action="store_true", help="history: update without rests, to measure cleaning"
+    )
     parser.add_argument("--minutes", type=float, default=120, help="stop after this long")
     parser.add_argument("--out")
     return parser.parse_args()

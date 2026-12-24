@@ -7,7 +7,7 @@ on:
       probe:
         description: Which probe to run
         type: choice
-        options: [scale, faults, year]
+        options: [scale, faults, year, history, activation]
         default: scale
       sizes:
         description: Household sizes (small,medium,large); faults use the first
@@ -21,6 +21,10 @@ on:
         description: Simulated days (year)
         type: string
         default: '366'
+      rows:
+        description: Stored contract answers (history)
+        type: string
+        default: '3000000'
       minutes:
         description: Stop the probe after this many minutes and keep what was measured
         type: string
@@ -28,6 +32,8 @@ on:
 
 permissions:
   contents: read
+env:
+  TRABER_TAG: v1.0.0rc1
 
 jobs:
   probe:
@@ -46,21 +52,33 @@ jobs:
       TEST_DATABASE_DSN: postgresql://core_contracts_test:core_contracts_test@localhost:5432/core_contracts_test
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - if: inputs.probe == 'activation'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: Levtos/traber
+          ref: ${{ env.TRABER_TAG }}
+          path: .traber
+          persist-credentials: false
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           python-version: '3.14.5'
       - run: uv sync --frozen
+      - name: Profile the event loop during large activations
+        if: inputs.probe == 'activation'
+        run: uv run pytest -q -s tests/test_rc2_activation_postgres.py
       - name: Run the probe
+        if: inputs.probe != 'activation'
         env:
           PROBE: ${{ inputs.probe }}
           SIZES: ${{ inputs.sizes }}
           CHANGES: ${{ inputs.changes }}
           DAYS: ${{ inputs.days }}
+          ROWS: ${{ inputs.rows }}
           MINUTES: ${{ inputs.minutes }}
         run: >-
           uv run python -m tests.load "$PROBE" --sizes "$SIZES" --changes "$CHANGES"
-          --days "$DAYS" --minutes "$MINUTES" --out load-report.json
-      - if: always()
+          --days "$DAYS" --rows "$ROWS" --minutes "$MINUTES" --out load-report.json
+      - if: always() && inputs.probe != 'activation'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: load-report

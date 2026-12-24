@@ -46,6 +46,18 @@ def click(card):
     return {**{k: card[k] for k in ("pending_id", "display_revision")}, "request_id": str(uuid4())}
 
 
+async def test_the_first_list_after_a_start_reads_no_file_again(runtime, config):
+    await activate(runtime, config)
+    await switch(runtime, {"source": SOURCE})
+    described = blueprint_changes.described
+    described.cache_clear()
+    await blueprint_changes.read_library(runtime)
+    read = described.cache_info().misses
+    assert read > len(library.tools())
+    await execute(runtime, "list", {}, HUMAN)
+    assert described.cache_info().misses == read
+
+
 async def waiting(runtime):
     return (await execute(runtime, "list", {}, HUMAN))["pending"]
 

@@ -22,10 +22,10 @@ it('keeps unknown visible and stale through a resync; only a full snapshot resto
   send({ type: 'snapshot', epoch_id: 'e', registry_revision: 1, publication_seq: 5, contracts: { c: unknown } });
   expect(screen.getByTestId('value-value')).toHaveTextContent('unbekannt');
   expect(screen.getByTestId('confirmed')).toHaveTextContent('null');
-  send({ type: 'delta', epoch_id: 'e', prev_seq: 7, publication_seq: 8, contracts: {} });
+  send({ type: 'delta', epoch_id: 'e', prev_seq: 7, publication_seq: 8, contracts: {}, removed: [] });
   expect(screen.getByText('resyncing')).toBeInTheDocument();
   expect(screen.getByText('Stand möglicherweise veraltet')).toBeInTheDocument();
-  send({ type: 'delta', epoch_id: 'e', prev_seq: 5, publication_seq: 6, contracts: {} });
+  send({ type: 'delta', epoch_id: 'e', prev_seq: 5, publication_seq: 6, contracts: {}, removed: [] });
   expect(screen.getByTestId('value-value')).toHaveTextContent('unbekannt');
   send({ type: 'snapshot', epoch_id: 'new', registry_revision: 2, publication_seq: 1, publication_confirmed: true, contracts: { c: unknown } });
   expect(screen.getByText('open')).toBeInTheDocument();

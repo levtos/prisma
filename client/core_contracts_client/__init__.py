@@ -10,9 +10,17 @@ from typing import Any
 import aiohttp
 from pydantic import BaseModel, ConfigDict
 
+# Protocol 2 sends only the contracts that changed. The older one always sends all.
+PROTOCOL = 2
+PROTOCOL_ERROR = 1002
+
 
 class InstallationMismatch(ValueError):
     pass
+
+
+class ProtocolRefused(ValueError):
+    """An older server closed the connection because of the newer protocol."""
 
 
 class AuthenticationError(PermissionError):
@@ -37,6 +45,7 @@ class CoreContractsClient:
         self.connection_state = "disconnected"
         self.publication_confirmed = False
         self._session: aiohttp.ClientSession | None = None
+        self._protocol = PROTOCOL
 
     async def __aenter__(self) -> CoreContractsClient:
         self._session = aiohttp.ClientSession(
@@ -115,6 +124,7 @@ class CoreContractsClient:
                 return retry
 
     async def subscribe(self, contracts: list[str] | None = None) -> AsyncIterator[dict[str, Any]]:
+        """Every snapshot and delta carries all subscribed contracts, whatever was sent."""
         delay = 1.0
         while self._session is not None:
             self.connection_state = "connecting"
@@ -125,11 +135,15 @@ class CoreContractsClient:
                     await socket.send_json(
                         {
                             "type": "hello",
-                            "protocol_version": 1,
+                            "protocol_version": self._protocol,
                             "expected_installation_id": self.expected_installation_id,
                         }
                     )
-                    welcome = await socket.receive_json()
+                    answer = await socket.receive()
+                    if self._protocol > 1 and PROTOCOL_ERROR in (answer.data, socket.close_code):
+                        self._protocol = 1
+                        raise ProtocolRefused("protocol_refused")
+                    welcome = answer.json()
                     if welcome.get("type") == "installation_mismatch":
                         raise InstallationMismatch("installation_mismatch")
                     if (
@@ -140,6 +154,8 @@ class CoreContractsClient:
                     await socket.send_json(
                         {"type": "subscribe", "id": "client", "contracts": contracts}
                     )
+                    only_changes = welcome.get("protocol_version", 1) >= 2
+                    current: dict[str, Any] = {}
                     seq, epoch = -1, ""
                     self.connection_state = "resyncing"
                     async for message in socket:
@@ -154,6 +170,7 @@ class CoreContractsClient:
                         elif kind == "snapshot":
                             snapshot = Snapshot.model_validate(event)
                             seq, epoch = snapshot.publication_seq, snapshot.epoch_id
+                            current = snapshot.contracts
                             self.publication_confirmed = snapshot.publication_confirmed
                             self.connection_state = "connected"
                             delay = 1.0
@@ -167,6 +184,10 @@ class CoreContractsClient:
                             )
                             continue
                         elif kind == "delta":
+                            if only_changes:
+                                removed = set(event.pop("removed"))
+                                kept = {k: v for k, v in current.items() if k not in removed}
+                                current = event["contracts"] = {**kept, **event["contracts"]}
                             seq = event["publication_seq"]
                         elif kind == "going_away":
                             self.connection_state = "reconnecting"
@@ -180,6 +201,9 @@ class CoreContractsClient:
             except InstallationMismatch:
                 self.connection_state = "installation_mismatch"
                 raise
+            except ProtocolRefused:
+                self.connection_state = "reconnecting"
+                continue
             except (aiohttp.ClientError, TimeoutError, ValueError, KeyError, TypeError):
                 self.connection_state = "reconnecting"
             finally:

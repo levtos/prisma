@@ -22,6 +22,7 @@ from .producer import state_machine as evaluate_machine
 from .producer import temporal as evaluate_temporal
 from .quality import ConfigurationHint, ConfigurationStatus, FieldValue, ReasonCode, derive, unknown
 from .resolver import Bucket, boolean, compare, first_match
+from .rules.document import Schedule
 from .schema import ContractType, FieldSchema, InputDeclaration
 from .statemachine import Definition, Guard, Machine, MachineState, Transition
 from .text_rules import evaluate_text
@@ -626,6 +627,12 @@ def records_answers(definition: dm.DeclarativeDefinition) -> bool:
         isinstance(rule, dm.BlueprintOutput) and rule.evidence
         for rule in definition.outputs.values()
     )
+
+
+def pace(definition: dm.DeclarativeDefinition) -> tuple[float, float] | None:
+    if not definition.blueprint:
+        return None
+    return Schedule.model_validate(json.loads(definition.blueprint).get("schedule", {})).pace
 
 
 @dataclass(frozen=True)
@@ -1371,6 +1378,7 @@ def compile_definition(definition: dm.DeclarativeDefinition) -> ContractType:
         if definition.machine
         else {},
         definition=definition.model_dump(mode="json"),
+        pace=pace(definition),
         refresh_inputs=definition.refresh_inputs,
         grace_outputs=tuple(definition.outputs)
         if any(r.operation == "grace" for r in temporal_rules)

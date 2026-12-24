@@ -10,6 +10,7 @@ from . import slots
 from .evidence import Observation
 from .object_storage import ObjectKey, ObjectWrite
 from .operation_timing import Timing, current, phase
+from .pacing import Pace
 from .persistence import DATABASE_LOST, State
 from .runtime import LatchTransaction, RegistryProjection, Runtime, Work
 
@@ -134,6 +135,8 @@ async def process_block(runtime: Runtime, first: Work) -> None:
     fields = ChainMap({}, runtime._field_models)
     worker._observation_models = observations
     worker._field_models = fields
+    paces: ChainMap[str, Pace] = ChainMap({}, runtime.paces)
+    worker.paces = paces
     worker.pending_latches = None
     worker.pending_refresh = set()
     worker._block_refresh = set()
@@ -169,6 +172,7 @@ async def process_block(runtime: Runtime, first: Work) -> None:
         if worker._block_changed:
             runtime.pending_latches = worker._block_latches
             runtime.pending_refresh = worker._block_refresh
+            runtime.pending_paces = worker.state, dict(paces.maps[0])
             previous_sequence = runtime.state.publication_seq
             await runtime._commit(worker.state, publication=True, measure_load=True)
             if (

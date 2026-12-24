@@ -17,7 +17,7 @@ import type { ContractDiagnosis, Envelope, Registry } from '@/lib/types';
 import { problemAdvice } from '@/features/overview/overviewModel';
 import { refusedAssumptions } from '@/features/sources/pages/assumed';
 import { useCurrentSources } from '@/features/sources/pages/model';
-import { affectedContractInputs, contractSourcePaths, contractSources, contractState, contractTitle } from './presentation';
+import { affectedContractInputs, contractInputs, contractSourcePaths, contractSources, contractState, contractTitle } from './presentation';
 import { reasonLabel } from '@/i18n/codes';
 import { ContractStateChip } from './ContractStateChip';
 import { MachineRestartPanel } from './MachineRestartPanel';
@@ -46,7 +46,7 @@ export function ContractSummary({ envelope, stale, fields, config, machine, cont
   const problems = affectedContractInputs(envelope, config, ha.entities);
   const indirectManual = [...new Map(paths.filter(path => path.owner !== envelope.contract_id && asArray(config?.sources).map(asObject)[path.source.sourceIndex]?.origin === 'manual').map(path => [`${path.owner}:${path.source.id}`, path])).values()];
   const facts = useQuery({ queryKey: ['contract-inputs', envelope.contract_id, envelope.registry_revision, envelope.epoch_id, envelope.publication_seq], queryFn: () => api<ContractDiagnosis>(`diagnostics/contracts/${encodeURIComponent(envelope.contract_id)}?include_inputs=1`), enabled: sources.length > 0 && !stale, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false });
-  const inputs = !stale && facts.data?.registry_revision === envelope.registry_revision && facts.data.input_epoch_id === envelope.epoch_id ? facts.data.inputs ?? {} : {};
+  const inputs = stale ? {} : contractInputs(facts.data, envelope);
   const names = Object.fromEntries(sources.map(source => [source.inputName, source.name]));
   const definition = contractDefinition(envelope, config);
   const internal = (contract: JsonObject | undefined) => contract?.type_id === 'sleep.flow' || /\(intern\)/i.test(str(contract?.display_name));

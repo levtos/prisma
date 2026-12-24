@@ -4,11 +4,13 @@ Times are reported against the targets and never fail the run. A wrong answer do
 """
 
 import asyncio
+import json
 import tracemalloc
 from contextlib import contextmanager
 from time import perf_counter
 
-from core_contracts.blueprint_changes import HUMAN, execute
+from core_contracts.api import LIVE_PROTOCOLS, live_delta
+from core_contracts.blueprint_changes import HUMAN, execute, read_library
 from core_contracts.clock import FakeClock
 from core_contracts.persistence import State
 
@@ -71,6 +73,24 @@ class Writer:
             State._fork = original
 
 
+def live(events: asyncio.Queue) -> dict:
+    """What one reader of all contracts costs per delta, by protocol."""
+    deltas = []
+    while not events.empty():
+        if (event := events.get_nowait())["type"] == "delta":
+            deltas.append(event)
+    out = {}
+    for protocol in LIVE_PROTOCOLS:
+        sizes, ms = [], []
+        for event in deltas:
+            started = perf_counter()
+            text = json.dumps(live_delta(event, protocol, None))
+            ms.append((perf_counter() - started) * 1000)
+            sizes.append(len(text))
+        out[f"protocol_{protocol}"] = {"bytes_p95": round(p95(sizes)), "ms_p95": p95(ms)}
+    return {"deltas": len(deltas), **out}
+
+
 async def rows_touched(store) -> tuple[int, int]:
     await store.writer.execute("SELECT pg_stat_force_next_flush()")
     await asyncio.sleep(1.1)  # other sessions report their counters after a second
@@ -95,6 +115,9 @@ async def measure(size: str, changes: int) -> dict:
             assert answer(runtime, "load.consumer") == 120
             writer = Writer(store)
             times: dict[str, list[float]] = {name: [] for name in TARGETS_MS}
+            # The app reads every stored file once in the background, right after its start.
+            reading: list[float] = []
+            await timed(read_library(runtime), reading)
             first: list[float] = []
             listing = await timed(execute(runtime, "list", {}, HUMAN), first)
             assert len(listing["versions"]) == versions
@@ -108,6 +131,7 @@ async def measure(size: str, changes: int) -> dict:
                 )
 
             writer.ms.clear()
+            events = runtime.subscribe(max_queue=10_000)
             direct, affected = set(), set()
             read_before, written_before = await rows_touched(store)
             with writer.copies():
@@ -125,6 +149,7 @@ async def measure(size: str, changes: int) -> dict:
                     if not number % 10 or number == changes:
                         progress(f"  {size}: change {number}/{changes}")
             read_after, written_after = await rows_touched(store)
+            runtime.subscribers.discard(events)
             commit_ms, commits, forks = list(writer.ms), len(writer.ms), writer.forks
 
             tracemalloc.start()
@@ -151,6 +176,7 @@ async def measure(size: str, changes: int) -> dict:
         "contracts": contracts,
         "local_changes": changes,
         "start_ms": start_ms,
+        "reading_library_after_start_ms": round(reading[0], 1),
         "first_list_after_start_ms": round(first[0], 1),
         "p95_ms": {name: p95(values) for name, values in times.items()},
         "writer_commit_p95_ms": p95(commit_ms),
@@ -163,6 +189,7 @@ async def measure(size: str, changes: int) -> dict:
             "state_copies": round(forks / changes, 2),
             "peak_memory_kib": round((peak - before) / 1024),
         },
+        "live": live(events),
         "all_users": {
             "switched": contracts - 1,
             "preview_ms": round(everyone[0], 1),

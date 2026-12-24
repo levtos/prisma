@@ -92,7 +92,7 @@ describe('live protocol', () => {
   it('says hello with the expected installation id, subscribes after welcome and takes the snapshot', () => {
     const store = create();
     current().open();
-    expect(current().sent[0]).toEqual({ type: 'hello', protocol_version: 1, expected_installation_id: 'inst-1' });
+    expect(current().sent[0]).toEqual({ type: 'hello', protocol_version: 2, expected_installation_id: 'inst-1' });
     current().receive({ type: 'welcome', installation_id: 'inst-1' });
     expect(current().sent[1]).toMatchObject({ type: 'subscribe', contracts: null });
     current().receive(snapshot(5));
@@ -104,9 +104,36 @@ describe('live protocol', () => {
     current().open();
     current().receive({ type: 'welcome' });
     current().receive(snapshot(5));
-    current().receive({ type: 'delta', epoch_id: 'e1', prev_seq: 5, publication_seq: 6, registry_revision: 3, contracts: { a: envelope('a', false) } });
+    current().receive({ type: 'delta', epoch_id: 'e1', prev_seq: 5, publication_seq: 6, registry_revision: 3, contracts: { a: envelope('a', false) }, removed: [] });
     expect(store.getSnapshot().publicationSeq).toBe(6);
     expect(store.getSnapshot().contracts?.a?.fields.value?.value).toBe(false);
+  });
+
+  it('takes over what changed and leaves every other contract untouched', () => {
+    const store = create();
+    current().open();
+    current().receive({ type: 'welcome' });
+    current().receive(snapshot(5, 'e1', { a: envelope('a', true), b: envelope('b', true), c: envelope('c', true) }));
+    const before = store.getSnapshot().contracts!;
+    const delta = (prev: number, contracts: Record<string, unknown>, removed: string[]) => current().receive({ type: 'delta', epoch_id: 'e1', prev_seq: prev, publication_seq: prev + 1, registry_revision: 3, contracts, removed });
+    delta(5, { a: envelope('a', false) }, ['c']);
+    const after = store.getSnapshot().contracts!;
+    expect(Object.keys(after)).toEqual(['a', 'b']);
+    expect(after.a?.fields.value?.value).toBe(false);
+    expect(after.b).toBe(before.b);
+    // Something you do not see here changed: the sequence moves, the view rests.
+    delta(6, {}, []);
+    expect(store.getSnapshot()).toMatchObject({ connection: 'open', publicationSeq: 7 });
+    expect(store.getSnapshot().contracts).toBe(after);
+  });
+
+  it('asks for the whole state when a delta does not say what was removed', () => {
+    const store = create();
+    current().open();
+    current().receive({ type: 'welcome' });
+    current().receive(snapshot(5));
+    current().receive({ type: 'delta', epoch_id: 'e1', prev_seq: 5, publication_seq: 6, contracts: {} });
+    expect(store.getSnapshot().connection).toBe('resyncing');
   });
 
   it('treats a sequence gap as resync: stale, re-subscribed, no guessed state', () => {
@@ -115,7 +142,7 @@ describe('live protocol', () => {
     current().receive({ type: 'welcome' });
     current().receive(snapshot(5));
     const before = current().sent.length;
-    current().receive({ type: 'delta', epoch_id: 'e1', prev_seq: 7, publication_seq: 8, registry_revision: 3, contracts: { a: envelope('a', false) } });
+    current().receive({ type: 'delta', epoch_id: 'e1', prev_seq: 7, publication_seq: 8, registry_revision: 3, contracts: { a: envelope('a', false) }, removed: [] });
     expect(store.getSnapshot()).toMatchObject({ connection: 'resyncing', stale: true, publicationSeq: 5, resyncCount: 1 });
     expect(store.getSnapshot().contracts?.a?.fields.value?.value).toBe(true);
     expect(current().sent.length).toBe(before + 1);
@@ -128,7 +155,7 @@ describe('live protocol', () => {
     current().open();
     current().receive({ type: 'welcome' });
     current().receive(snapshot(5));
-    current().receive({ type: 'delta', epoch_id: 'e2', prev_seq: 5, publication_seq: 6, contracts: {} });
+    current().receive({ type: 'delta', epoch_id: 'e2', prev_seq: 5, publication_seq: 6, contracts: {}, removed: [] });
     expect(store.getSnapshot().connection).toBe('resyncing');
     current().receive(snapshot(1, 'e2'));
     current().receive({ type: 'resync_required', reason: 'slow_subscriber' });

@@ -889,6 +889,13 @@ def card_row(state: State, key: str, card: Data) -> Data:
     }
 
 
+async def read_library(runtime: Runtime) -> None:
+    """Read every stored file once after a start, so the first list does not wait for it."""
+    sources = [str(v["source"]) for v in dict.values(runtime.state.tables["extension_version"])]
+    for source in (*sources, *library.tools().values(), *library.recipes()):
+        await asyncio.to_thread(described, source)
+
+
 def overview(runtime: Runtime, actor: str) -> Data:
     state, config, now = runtime.state, runtime.config, runtime.clock.now_utc()
     marks = set((state.peek("extension_policy", "protected") or {}).get("ids", []))

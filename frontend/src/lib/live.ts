@@ -2,12 +2,14 @@ import type { Envelope, ServiceState } from './types';
 import { api } from './api';
 
 /**
- * Live contract state over the Alpha-4 WebSocket (protocol 1).
+ * Live contract state over the Alpha-4 WebSocket (protocol 2).
  *
  * Rules implemented here, all taken from docs/api.md:
  *  - hello → welcome → subscribe(all) → snapshot, then deltas;
  *  - a delta is only applied when it continues the known epoch and publication
  *    sequence (prev_seq); anything else triggers a fresh subscribe (resync);
+ *  - a delta names the changed and the removed contracts; all others keep their
+ *    object, so nothing that did not change is drawn again;
  *  - resync_required re-subscribes, there is no replay;
  *  - installation_mismatch is terminal, going_away/close reconnect;
  *  - while disconnected the last state stays visible but is flagged `stale`.
@@ -170,7 +172,7 @@ export class LiveStore {
       socket.send(
         JSON.stringify({
           type: 'hello',
-          protocol_version: 1,
+          protocol_version: 2,
           ...(this.options.expectedInstallationId?.()
             ? { expected_installation_id: this.options.expectedInstallationId() }
             : {}),
@@ -248,13 +250,17 @@ export class LiveStore {
           message.epoch_id === this.state.epochId &&
           message.prev_seq === this.state.publicationSeq &&
           Number.isSafeInteger(message.publication_seq) && Number(message.publication_seq) > Number(message.prev_seq) &&
-          message.contracts !== null && typeof message.contracts === 'object';
+          message.contracts !== null && typeof message.contracts === 'object' && Array.isArray(message.removed);
         if (!continues) {
           this.resync(socket);
           break;
         }
+        const changed = message.contracts as Record<string, Envelope>;
+        const removed = new Set(message.removed as string[]);
+        const kept = removed.size ? Object.fromEntries(Object.entries(this.state.contracts!).filter(([key]) => !removed.has(key))) : this.state.contracts!;
         this.patch({
-          contracts: (message.contracts ?? {}) as Record<string, Envelope>,
+          // The same object while nothing of it changed: every view memoised on it stays quiet.
+          contracts: removed.size || Object.keys(changed).length ? { ...kept, ...changed } : kept,
           publicationSeq: Number(message.publication_seq),
           registryRevision: Number(message.registry_revision ?? this.state.registryRevision ?? 0),
           lastEventAt: now,
