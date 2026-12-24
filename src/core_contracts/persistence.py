@@ -1521,6 +1521,11 @@ class PostgresStore:
         )
         return [json.loads(row["payload"]) for row in rows]
 
+    async def database_bytes(self) -> int:
+        if self.pool is None:
+            raise PersistenceUnavailable("persistence_unavailable")
+        return int(await self.pool.fetchval("SELECT pg_database_size(current_database())"))
+
     async def rows(
         self, table: str, *, contract_id: str | None = None, limit: int = 100
     ) -> list[dict[str, Any]]:

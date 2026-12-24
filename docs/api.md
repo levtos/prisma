@@ -51,7 +51,7 @@ Der Client installiert sich aus `client/` und importiert keinen Plattformcode.
 | GET | snapshot?contracts=id1,id2 | konsistenter Stand einer Publication |
 | GET | diagnostics/problems | Service-Zustand und Feldprobleme |
 | POST / GET | commands / commands/{id} | persistiertes Command-Ergebnis |
-| GET | diagnostics | Admin: Komponenten, Queues, Epoche, Gaps |
+| GET | diagnostics | Admin: Komponenten, Queues, Epoche, Gaps, `database_bytes` |
 | GET | sources, bindings, evidence/{source_id}, history/{contract_id} | Admin-Diagnose |
 | GET | registry/active, registry/active/export | Revision bzw. reine Konfiguration |
 | GET | registry/revisions, registry/revisions/{n} | unveränderliche Historie |

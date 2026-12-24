@@ -1147,7 +1147,9 @@ class API:
                 ],
             }
         elif path == "diagnostics" and method == "GET":
+            size = getattr(runtime.store, "database_bytes", None)
             result = {
+                "database_bytes": await size() if size and runtime.persistence else None,
                 **self.info(),
                 "service": runtime.service_state(),
                 "queue_size": runtime.queue.qsize(),
