@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import cached_property
 from math import isfinite
 from typing import Any, Literal, Self
 
@@ -123,6 +124,8 @@ class ContractType:
     definition: dict[str, Any] | None = None
     grace_outputs: tuple[str, ...] = ()
     editable_copy: dict[str, Any] | None = None
+    # Minimum interval and longest wait in seconds, when measurements may replace each other.
+    pace: tuple[float, float] | None = None
 
     def description(self) -> dict[str, Any]:
         return {
@@ -161,6 +164,18 @@ class ContractType:
                 else {}
             ),
         }
+
+    @cached_property
+    def meaning(self) -> dict[str, Any]:
+        """The description fingerprints read, without its lifecycle. Shared: never change it."""
+        result = self.description()
+        if "definition" in result:
+            result["definition"] = {
+                k: v
+                for k, v in result["definition"].items()
+                if k not in {"lifecycle", "reactivation_note"}
+            }
+        return result
 
 
 class TypeRegistry:

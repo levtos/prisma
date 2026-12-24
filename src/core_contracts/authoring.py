@@ -1858,7 +1858,9 @@ async def finish_activation(
         ),
     }
     runtime._audit(state, operation, payload, revision=revision, **({"note": note} if note else {}))
+    kept: frozenset[str] = frozenset()
     if config:
+        from .activation_scope import unaffected
         from .reconfiguration import preserve
 
         next_latches = copy.deepcopy(next_latches)
@@ -1874,6 +1876,8 @@ async def finish_activation(
             for observation in state.tables["source_observation_current"].values():
                 if observation["adapter"] in {"ha_state", "ha_attribute"}:
                     observation["observation_kind"] = "restore"
+        elif rows_mode and machine_override is None:
+            kept = unaffected(runtime, state, config, new_config, next_latches)
     activation_result = (
         complete(state, draft, payload, state.tables["registry_revision"][str(revision)], now)
         if draft is not None
@@ -1900,6 +1904,7 @@ async def finish_activation(
         machine_override=machine_override,
         reassessment=config is not None,
         initial_latches=next_latches,
+        unaffected=kept,
     )
     if rows_mode:
         from .object_activation import activation_write

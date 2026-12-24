@@ -46,6 +46,7 @@ from .operation_timing import (
     timed_sync,
 )
 from .operations import OperationsSettings
+from .pacing import Pace, requested_inputs, waits_until
 from .persistence import DATABASE_LOST, State, Store
 from .producer import Context, Producer
 from .quality import FieldValue, ReasonCode, unknown
@@ -258,6 +259,8 @@ class Runtime:
         # Object saves name the deadline owners whose rules changed with the row.
         self.deadline_hints: set[tuple[str, str]] = set()
         self.evaluation_stats = {"evaluated": 0, "reused": 0}
+        self.paces: MutableMapping[str, Pace] = {}
+        self.pending_paces: tuple[State, dict[str, Pace]] | None = None
         self.evaluation_copies = {"nodes": 0, "latches": 0}
         from .observation_block import IngestQueue
 
@@ -1598,6 +1601,7 @@ class Runtime:
                 await self._commit(state, publication=True)
             else:
                 self.pending_latches = None
+                self._settle_paces(state)
                 self._plan_evaluation(evaluated_at=state._evaluated_at)
         elif operation != "tick":
             await self._commit(state)
@@ -1992,6 +1996,7 @@ class Runtime:
         reassessment: bool = False,
         removed_contracts: set[str] | None = None,
         projected: bool = False,
+        unaffected: frozenset[str] = frozenset(),
     ) -> set[str]:
         """Return transaction-local failures after discarding their staged producer effects."""
         evaluation_errors: set[str] = set()
@@ -2045,6 +2050,8 @@ class Runtime:
                     del state.tables["service_state"][sensor_key]
         self.evaluation_stats = {"evaluated": 0, "reused": 0}
         self.pending_refresh = set()
+        paces: dict[str, Pace] = {}
+        self.pending_paces = state, paces
         previous_config = self.config
         if previous_config and not incremental:
             new_contracts = {c.contract_id: c for c in config.contracts}
@@ -2082,7 +2089,8 @@ class Runtime:
             for key in removed:
                 del current_contracts[key]
         else:
-            selected = order
+            selected = [c for c in order if c.contract_id not in unaffected]
+            self.evaluation_stats["reused"] = len(order) - len(selected)
             removed = current_contracts.keys() - {c.contract_id for c in order if c.enabled}
             for key in removed:
                 del current_contracts[key]
@@ -2107,6 +2115,40 @@ class Runtime:
                 trigger_source=trigger_source if origin == "input" else None,
                 observations=observations,
             )
+            declaration = types.get(contract.type_id, contract.type_version)
+            if limits := declaration.pace:
+                pace = self.paces.get(key) if incremental else None
+                previous = state.peek("contract_state_current", key)
+                known = state.peek("node_state", key) or {}
+                if pace is None or previous is None or known.get("fingerprint") != fps[key]:
+                    paces[key] = Pace(now, inputs)
+                elif key in (affected_contracts or ()):
+                    # An answer from outside belongs to the inputs it was asked for.
+                    asked = requested_inputs(pace, inputs, now) if origin == "input" else inputs
+                    if asked is inputs:
+                        paces[key] = Pace(now, inputs)
+                    inputs = dict(asked)
+                elif (
+                    not (
+                        (source := structure.sources.get(trigger_source or ""))
+                        and source.source_type == "event"
+                    )
+                    and all(datetime.fromisoformat(at) > now for at in known.get("clock_due", ()))
+                    and (
+                        due := waits_until(
+                            pace,
+                            limits,
+                            inputs,
+                            previous["fields"],
+                            now,
+                            strained=self.load_guard.state != "normal",
+                        )
+                    )
+                ):
+                    paces[key] = replace(pace, due=due)
+                    continue
+                else:
+                    paces[key] = Pace(now, inputs)
             self.evaluation_stats["evaluated"] += 1
             contract_origin = "revision" if origin == "input" and not triggered else origin
             if origin == "tick" and triggered:
@@ -2178,7 +2220,6 @@ class Runtime:
             )
             self.evaluation_copies["nodes"] += 1
             machine_state: MachineState | None = None
-            declaration = types.get(contract.type_id, contract.type_version)
             producer_latches = LatchTransaction(latches)
             refresh: set[str] = set()
             try:
@@ -2401,7 +2442,15 @@ class Runtime:
     def _evaluation_latches(self) -> MutableMapping[str, Bucket]:
         return self.latches
 
+    def _settle_paces(self, state: State) -> None:
+        """Dates count only for an evaluation that became the running state."""
+        pending, self.pending_paces = self.pending_paces, None
+        if pending is not None and pending[0] is state:
+            self.paces.update(pending[1])
+            self.deadline_hints.update(("contract", key) for key in pending[1])
+
     def _commit_latches(self) -> None:
+        self._settle_paces(self.state)
         pending = self.pending_latches
         if isinstance(pending, LatchTransaction):
             pending.commit()
@@ -2990,7 +3039,9 @@ class Runtime:
             return ()
         contract = structure.order[position]
         node = self.state.peek("node_state", key) or {}
-        if node.get("clock_due"):
+        pace = self.paces.get(key)
+        waiting = (pace.due,) if pace and pace.due else ()
+        if waiting or node.get("clock_due"):
             self._clock_due_contracts.add(key)
         else:
             self._clock_due_contracts.discard(key)
@@ -2999,11 +3050,11 @@ class Runtime:
         if callback and contract.enabled:
             try:
                 if at := callback(contract.parameters, node, now):
-                    return (at,)
+                    return (at, *waiting)
             except ValueError, TypeError, KeyError, AttributeError:
                 # A scheduling hint must not undo a durable publication.
                 pass
-        return ()
+        return waiting
 
     @timed_sync
     def _plan_evaluation(

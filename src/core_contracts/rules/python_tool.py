@@ -104,6 +104,8 @@ def parse_tool(source: str) -> PythonTool:
     tool = ToolHeader.model_validate(parse_blueprint("\n".join(header)))
     if tool.requires.get("python") != 1 or any(major < 0 for major in tool.requires.values()):
         raise ValueError("unsupported_interface")
+    if tool.schedule.min_interval_s or tool.schedule.max_wait_s:
+        raise ValueError("pace_blueprint_only")
     names = [set(tool.outputs), set(tool.state), {"status", "reason", "next_due"}]
     if len(set().union(*names)) != sum(map(len, names)):
         raise ValueError("name_collision")

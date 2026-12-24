@@ -217,6 +217,16 @@ class Program:
             or b.inputs[b.schedule.before_interval].type != "instant"
         ):
             raise ValueError("deadline_input")
+        if b.schedule.min_interval_s is None:
+            if b.schedule.max_wait_s is not None:
+                raise ValueError("pace_interval")
+        elif (b.schedule.max_wait_s or b.schedule.min_interval_s) < b.schedule.min_interval_s:
+            raise ValueError("pace_interval")
+        elif self.remembers() or any(
+            isinstance(tool, PythonTool) and tool.header.state for tool in self.tools.values()
+        ):
+            # Counters, sums, events and ordered steps would lose what is skipped.
+            raise ValueError("pace_remembers")
         self.guards = [(parse(g.require), g.otherwise) for g in c.guards]
         if any(refs(t) - names for t, _ in self.guards):
             raise ValueError("unknown_name")
@@ -552,7 +562,7 @@ class Program:
                 if k in needed
             },
             "guards": [g.model_dump() for g in self.spec.compute.guards],
-            "schedule": self.spec.schedule.model_dump(),
+            "schedule": self.spec.schedule.model_dump(exclude={"min_interval_s", "max_wait_s"}),
             "settings": {k: v for k, v in settings.items() if k in needed},
             "inputs": {
                 k: v.model_dump(exclude={"label", "help"}) for k, v in self.spec.inputs.items()

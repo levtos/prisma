@@ -25,6 +25,29 @@ reserviert: Gleiche Kennung mit anderem Inhalt ergibt `version_conflict`.
 Ein Schritt nennt `use: <id>@<Fassung>`, `take: <Ausgabe>` und `with:`. Zustandsbehaftete
 Arten behalten ihren Stand im Vertrag. Eine Lücke zählt nie als Zeit.
 
+## Rechentakt
+
+Ein Bauplan kann Messwerte bremsen, die sehr oft kommen:
+
+```yaml
+schedule: {"on": [input_change, settings_change, start_up], min_interval_s: 10, max_wait_s: 30}
+```
+
+- Der erste Wert rechnet sofort. Bis `min_interval_s` nach dem Beginn dieser Rechnung wartet
+  jeder weitere Wert. Zum festen Termin zählt nur der jüngste. Neue Werte verschieben ihn nicht.
+- `max_wait_s` gilt nur unter Last: Dann darf ein Wert länger warten, höchstens so lange.
+  Ohne Angabe bleibt es auch unter Last beim Mindestabstand.
+- Es warten nur Zahlen gleicher Güte. Ein Wechsel von Güte, Text, Zeitpunkt oder Ja/Nein, ein
+  Ereignis und eine eigene Fälligkeit rechnen sofort. Läuft die Antwort vorher ab, rechnet
+  Prisma rechtzeitig neu.
+- Eine Python-Antwort gehört zu den Eingängen, mit denen sie bestellt wurde. Neuere Werte
+  kommen zum nächsten Termin dran.
+- Zähler, Summen, Ereignisse, Zeitglieder und alles andere mit Gedächtnis lehnen den Takt mit
+  `pace_remembers` ab. Dort zählt jeder Wert.
+
+Ohne Angabe rechnet jeder Wert sofort. Mitgelieferte Baupläne und feste Vorlagen haben keinen
+Takt. Die Termine stehen nur im Arbeitsspeicher, denn ein Neustart rechnet ohnehin.
+
 ## Fassungen
 
 Der Bauplan hält die Quelltexte seiner Werkzeuge in `lock`. Damit ist eine Definition ohne

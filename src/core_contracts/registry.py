@@ -3,10 +3,12 @@
 import copy
 import json
 import re
+from collections import OrderedDict
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass
-from functools import cache, lru_cache, partial
+from functools import cache, lru_cache, partial, wraps
 from itertools import islice
+from threading import Lock
 from typing import Annotated, Any, Literal, Self
 
 from pydantic import Field, SerializerFunctionWrapHandler, model_serializer, model_validator
@@ -668,21 +670,39 @@ def topological(
 def _legacy_contract_fingerprint(
     contract: Contract, types: TypeRegistry, *, modern: bool, inputs: list[str]
 ) -> str:
-    description = types.get(contract.type_id, contract.type_version).description()
-    if "definition" in description:
-        description["definition"] = {
-            k: v
-            for k, v in description["definition"].items()
-            if k not in {"lifecycle", "reactivation_note"}
-        }
     return semantic_fingerprint(
         {
             **({"fingerprint_version": 2} if modern else {}),
-            "definition": description,
+            "definition": types.get(contract.type_id, contract.type_version).meaning,
             "contract": contract.model_dump(mode="json", exclude={"enabled", "ha_projection"}),
             "inputs": inputs,
         }
     )
+
+
+def _once_per_config(derive: Callable[..., dict[str, str]]) -> Callable[..., dict[str, str]]:
+    """One activation asks for the same two frozen configurations again and again.
+
+    Every entry holds its configuration and types, so their identities stay unique.
+    """
+    known: OrderedDict[tuple[Any, ...], tuple[Any, ...]] = OrderedDict()
+    lock = Lock()
+
+    @wraps(derive)
+    def remembered(config: RegistryConfig, types: TypeRegistry, **given: Any) -> dict[str, str]:
+        held = tuple(types.types.values())
+        key = (id(config), *map(id, held))
+        with lock:
+            entry = known.get(key)
+        if entry is None:
+            entry = (config, held, derive(config, types, **given))
+            with lock:
+                known[key] = entry
+                while len(known) > 3:
+                    known.popitem(last=False)
+        return dict(entry[2])
+
+    return remembered
 
 
 def fingerprints(
@@ -830,6 +850,7 @@ def assessment_fingerprints(config: RegistryConfig) -> dict[str, str]:
     }
 
 
+@_once_per_config
 def legacy_context_compatibility(config: RegistryConfig, types: TypeRegistry) -> dict[str, str]:
     """The b15 algorithm, retained for evidence lineage and verified stored-state migration."""
     # storage_document already owns its serialized rows. The v3 projection
@@ -854,6 +875,7 @@ def legacy_context_compatibility(config: RegistryConfig, types: TypeRegistry) ->
     return fingerprints(RegistryConfig.model_validate(document), types)
 
 
+@_once_per_config
 def context_compatibility(
     config: RegistryConfig, types: TypeRegistry, *, legacy: dict[str, str] | None = None
 ) -> dict[str, str]:
@@ -880,13 +902,6 @@ def _direct_contract_fingerprint(
     resolve: ReferenceResolver,
     current: Mapping[str, str],
 ) -> str:
-    description = types.get(contract.type_id, contract.type_version).description()
-    if "definition" in description:
-        description["definition"] = {
-            k: v
-            for k, v in description["definition"].items()
-            if k not in {"display_name", "description", "lifecycle", "reactivation_note"}
-        }
     interfaces = []
     for item in contract.inputs:
         ref, field = resolve(item.ref)
@@ -917,7 +932,7 @@ def _direct_contract_fingerprint(
     return semantic_fingerprint(
         {
             "context_algorithm": "direct-interface-v1",
-            "definition": description,
+            "definition": types.get(contract.type_id, contract.type_version).meaning,
             "contract": contract.model_dump(
                 mode="json", exclude={"enabled", "ha_projection", "display_name", "description"}
             ),

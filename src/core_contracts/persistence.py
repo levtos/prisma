@@ -2216,5 +2216,10 @@ class MemoryStore:
                     return copy.deepcopy(value)
         return None
 
+    async def complete_history(
+        self, sleep: Callable[[float], Awaitable[None]], busy: Callable[[], bool]
+    ) -> None:
+        """Nothing here is older than the time column."""
+
     async def close(self) -> None:
         self.locked = False

@@ -446,6 +446,34 @@
        ],
        "default": null,
        "title": "On Invalid"
+      },
+      "min_interval_s": {
+       "anyOf": [
+        {
+         "maximum": 3600,
+         "minimum": 1,
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Min Interval S"
+      },
+      "max_wait_s": {
+       "anyOf": [
+        {
+         "maximum": 86400,
+         "minimum": 1,
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Max Wait S"
       }
      },
      "title": "Schedule",
@@ -5701,6 +5729,34 @@
        ],
        "default": null,
        "title": "On Invalid"
+      },
+      "min_interval_s": {
+       "anyOf": [
+        {
+         "maximum": 3600,
+         "minimum": 1,
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Min Interval S"
+      },
+      "max_wait_s": {
+       "anyOf": [
+        {
+         "maximum": 86400,
+         "minimum": 1,
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Max Wait S"
       }
      },
      "title": "Schedule",

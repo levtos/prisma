@@ -15,7 +15,7 @@ import { api } from '@/lib/api';
 import { isObject, type JsonObject } from '@/lib/json';
 import { useObjectStorage } from '@/lib/queries';
 import type { ContractDiagnosis, Envelope, FieldValue, Registry } from '@/lib/types';
-import { contractSources, fieldsForContract, type ContractSource } from '../presentation';
+import { contractInputs, contractSources, fieldsForContract, type ContractSource } from '../presentation';
 
 export const detailHref = (id: string, part?: string, query = '') => `/contracts/view/${encodeURIComponent(id)}${part ? `/${part}` : ''}${query}`;
 
@@ -63,7 +63,7 @@ export function useDetail(id: string): { detail: Detail | null; pending: boolean
   const types = config === active ? activeTypes : source.types;
   const answers = [...asked, ...internal];
   const reporter = reporterOf(id, { config, live: live.contracts }, ha.entities);
-  const inputs = facts.data?.registry_revision === envelope?.registry_revision && facts.data?.input_epoch_id === envelope?.epoch_id ? facts.data?.inputs ?? {} : {};
+  const inputs = contractInputs(facts.data, envelope);
   return { pending: false, detail: {
     id, contract, config, rows, draftOnly, envelope, live: live.contracts ?? null, stale: live.stale, now, types, sources, inputs, reporter, answers, refused,
     asked: answers.find(item => item.id === id) ?? askContract(contract, { config, live: null, now }),

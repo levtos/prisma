@@ -7,7 +7,7 @@ import { typeName } from '@/features/ask/shipped';
 import { contractHref, sourceHref } from '@/features/authoring/ObjectReadLinks';
 import { isObject, type JsonObject } from '@/lib/json';
 import { displayValue, FIELD_STATUS } from '@/lib/status';
-import type { Envelope, FieldValue, HaEntity, Reason, Registry } from '@/lib/types';
+import type { ContractDiagnosis, Envelope, FieldValue, HaEntity, Reason, Registry } from '@/lib/types';
 import type { Tone } from '@/components/ui/badge';
 import { outputFields, technicalValue } from './outputPresentation';
 
@@ -103,6 +103,11 @@ export function currentContractEnvelope(
     return headRevision === liveRevision && candidate.registry_revision <= headRevision ? candidate : null;
   }
   return candidate.registry_revision === headRevision ? candidate : null;
+}
+
+/** The inputs of this answer. An activation that leaves the contract alone keeps its older revision. */
+export function contractInputs(facts: ContractDiagnosis | undefined, envelope: Envelope | null | undefined) {
+  return facts && envelope && facts.registry_revision >= envelope.registry_revision && facts.input_epoch_id === envelope.epoch_id ? facts.inputs ?? {} : {};
 }
 
 export const CONTRACT_CATEGORIES = ['healthy', 'degraded', 'unknown', 'off', 'draft'] as const;
