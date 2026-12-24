@@ -16,6 +16,7 @@ from core_contracts.clock import FakeClock, SystemClock
 from core_contracts.extensions.catalog.catalog_operations import prepare_work_cleanup
 from core_contracts.extensions.catalog.managed_catalog import entry_view, head_key, identity
 from core_contracts.ha_projection import snapshot as ha_snapshot
+from core_contracts.history_care import WORK_TABLES, prove_copies
 from core_contracts.model import canonical, checksum
 from core_contracts.object_migration import prepare_object_storage
 from core_contracts.object_storage import (
@@ -415,6 +416,10 @@ async def dedicated_connection(database):
         await admin.close()
 
 
+async def nothing():
+    pass
+
+
 async def test_own_database_is_recognised_after_every_update(
     dedicated_connection, b37_schema, config
 ):
@@ -446,6 +451,11 @@ async def test_own_database_is_recognised_after_every_update(
         assert copied == await store.writer.fetchval(
             "SELECT count(*) FROM cc_pre_b38_contract_state_history"
         )
+        # Every copied row of a really updated database is found again.
+        assert (await prove_copies(store.writer, nothing, lambda _: None))["open"] == {}
+        for table in WORK_TABLES:
+            await store.writer.execute(f"CREATE TABLE {table} (key text)")
+        assert (await probe(connection))["database_id"] == installation
         await store.writer.execute("CREATE TABLE other_service (id int PRIMARY KEY)")
         with pytest.raises(ValueError, match="foreign_database"):
             await probe(connection)

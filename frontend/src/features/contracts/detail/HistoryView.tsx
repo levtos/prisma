@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { ButtonLink, Card, Pill, Row, Rows, Section, Stack, TextButton } from '@/components/ui/blocks';
+import { ButtonLink, Card, Pill, Row, Rows, Section, Stack, TextButton, TextLink } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/layout';
 import { hasTranslation, t } from '@/i18n';
+import { formatTime } from '@/lib/format';
 import { historyPoints } from '../historyModel';
 import { useHistoryWindow } from '../historyWindow';
 import { MiniHistory } from '../MiniHistory';
 import { causeOf, momentLabel, seriesNames, seriesTitle, stretches, useCauses, useRecorded, windowStart, type Stretch } from './changes';
+import { useDays } from './DaysPage';
 import { detailHref, type Detail } from './useDetail';
 
 const SHOWN = 12;
@@ -28,6 +30,7 @@ export function HistoryView({ detail }: { detail: Detail }) {
   const series = shown.map(name => ({ name, numeric: detail.fields[name]?.type === 'number', parts: stretches(recorded.rows, recorded.gaps, detail, name, since, until) }));
   const first = series.find(row => row.name === chosen?.name) ?? series[0];
   const selected = first?.parts.find(part => part.start === chosen?.start) ?? first?.parts.at(-1);
+  const older = useDays(detail.id, 'year').data?.condensed_until;
   const before = selected && first ? first.parts[first.parts.indexOf(selected) - 1] : undefined;
   return <Stack>
     <PeriodPills window={window}><ButtonLink to={detailHref(detail.id, 'changes')}>{t('ux.history.list')}</ButtonLink></PeriodPills>
@@ -48,6 +51,7 @@ export function HistoryView({ detail }: { detail: Detail }) {
       {names.more.length > 0 && <div><TextButton aria-expanded={more} onClick={() => setMore(value => !value)}>{t(more ? 'ux.history.less' : 'ux.history.more')}</TextButton></div>}
     </Card>
     {selected && first && !first.numeric && <Section title={t('ux.history.chosen')}><Chosen part={selected} before={before} detail={detail} /></Section>}
+    {older && <p><TextLink to={detailHref(detail.id, 'days')}>{t('ux.days.link', { day: formatTime(older).slice(0, 10) })}</TextLink></p>}
   </Stack>;
 }
 

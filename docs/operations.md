@@ -311,7 +311,68 @@ Bestätigt eine Antwort nur die vorige, also gleicher Wert, Status, gleiche
 Qualität und Gründe, dann steht in `contract_confirmation` nur der Unterschied
 zur letzten vollen Zeile. Beim Lesen entsteht daraus wieder genau die
 veröffentlichte Antwort. Lösche deshalb nie von Hand Zeilen aus
-`contract_state_history`: Bestätigungen brauchen ihre volle Zeile.
+`contract_state_history`: Bestätigungen brauchen ihre volle Zeile. Die Datenbank
+lehnt das Löschen einer noch gebrauchten Zeile ab (`history_row_still_confirmed`).
+
+## Speicherplatz und Aufräumen
+
+Unter **Einstellungen → Fehlersuche → Speicherplatz** siehst du die Größe der
+Datenbank und jeder Tabelle. Beim Update löscht und kürzt Prisma nichts. Jeder
+der drei Schritte startet nur mit deinem Klick, nach einer Vorschau und mit einer
+frischen Sicherung der Datenbank.
+
+1. **Alte Sicherungskopien** (`cc_pre_b38_*`): Prisma vergleicht jede Zeile des
+   kopierten Verlaufs mit dem heutigen Bestand. Fehlt eine Zeile, bleiben alle Kopien.
+   Beginne hiermit, weil dadurch sofort Platz für Schritt 2 frei wird.
+2. **Doppelte Zeilen**: Zeilen, die nur die Antwort davor wiederholen, fallen weg.
+   Immer bleiben: jeder Wechsel, die erste Zeile je Lauf der App, die letzten 7 Tage,
+   die aktuelle Antwort, die letzte Bestätigung je Vertrag und alles, was eine
+   Bestätigung oder eine Wiederholung braucht. Messwerte bleiben unberührt.
+3. **Verlauf nach 365 Tagen kürzen**: siehe unten.
+
+PostgreSQL gibt den Platz gelöschter Zeilen nicht zurück. Darum kopiert Prisma in
+Schritt 2 die bleibenden Zeilen in kleinen Blöcken in eine neue Tabelle und tauscht
+sie am Ende kurz ein. Neue Antworten landen währenddessen in beiden Tabellen. So
+lange liegen beide auf der Platte: Prüfe vorher, ob der Platz aus der Vorschau
+frei ist. Prisma kann den freien Platz des Datenbankservers nicht selbst sehen und
+fragt dich deshalb. Reicht er nicht, bricht Prisma ab, und der Verlauf ist unverändert.
+
+Du kannst jederzeit abbrechen. Auch nach einem Neustart mitten im Lauf ist nichts
+verloren; Prisma entfernt die halbe Kopie und wartet auf deinen nächsten Klick.
+
+Willst du die Baupläne noch mit deinen gespeicherten Fällen vergleichen, dann tue das
+**vor** Schritt 2. Danach findet der Vergleich weniger ältere Fälle.
+
+### Tageswerte
+
+Ist das Kürzen eingeschaltet, bleiben die letzten 365 Tage vollständig. Für jeden
+älteren Tag speichert Prisma je Feld dauerhaft:
+
+- Zahlen: Durchschnitt nach Dauer, kleinster und größter Wert mit Uhrzeit, Lücken.
+- Zustände und Texte: jeden Wechsel mit Uhrzeit.
+
+Zeiten ohne gültigen Wert zählen nicht zum Durchschnitt. Ein Tag ist der Kalendertag
+am Standort, bei der Zeitumstellung also 23 oder 25 Stunden lang. Monate und Jahre
+rechnet Prisma aus den Tagen. Tageswert und Löschen der Zeilen geschehen je Tag in
+einer Transaktion. Begründungen und Nachweise dieser Tage sind danach weg. Beim
+Vertrag stehen die Werte unter **Verlauf → Werte vor dem ...**.
+
+Tageswerte liegen in `contract_history_day` mit dem Tag im Schlüssel. Eine spätere
+Aufteilung nach Zeit, etwa mit TimescaleDB, bleibt damit möglich.
+
+### Vorschlag für die übrigen Tabellen
+
+Diese Tabellen wachsen weiter. Prisma löscht dort nichts; der Vorschlag wartet auf
+eine Entscheidung.
+
+| Tabelle | Vorschlag |
+|---|---|
+| `publication` | 365 Tage. Älteres braucht nur, wer einen alten Stand wörtlich nachlesen will. |
+| `sm_transition`, `sm_episode` | Dauerhaft. Wenige Zeilen, und sie erklären Schlaf und Abläufe. |
+| `deadline` | Erledigte Fristen 90 Tage, offene immer. |
+| `command_log` | 365 Tage. |
+| `diagnostic_event` | 90 Tage. |
+| `history_gap` | Dauerhaft. Sonst sähe eine Lücke wie ein Wert aus. |
 
 ## Messläufe und Störfälle
 
@@ -334,8 +395,8 @@ Neustart, Schwall, langsame Datenbank, Verbindungsverlust, volle Platte,
 abgelaufene Freigabe und ein hängendes Werkzeug, jeweils mit und ohne
 gleichzeitige Probe. `year` läuft ein Kalenderjahr mit Schaltjahr, Neustarts,
 Standzeiten, Funkstille, Datenbankausfällen und Aufbewahrung durch.
-`history` stellt einen großen Verlauf um, während ein Schreiber weiterarbeitet, und
-misst Seiten und Größe vorher und nachher. Falsche,
+`history` stellt einen großen Verlauf um und räumt ihn danach auf, während ein
+Schreiber weiterarbeitet. Er misst Seiten und Größe vorher und nachher. Falsche,
 veraltete oder verlorene Werte brechen den Lauf ab; verfehlte Zeiten stehen nur
 im Bericht. Auf GitHub startet der Workflow „Load probes“ dieselben Läufe von
 Hand.

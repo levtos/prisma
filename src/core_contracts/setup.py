@@ -18,6 +18,7 @@ import asyncpg
 from pydantic import Field, SecretStr, StrictBool, field_validator
 
 from .b38_backup import B37_TABLES, SNAPSHOT_PREFIX
+from .history_care import CARE_TABLES, WORK_TABLES
 from .identity import load_id, reconcile, write_private
 from .model import Model, canonical
 from .object_storage import OBJECT_TABLES
@@ -211,6 +212,8 @@ async def probe(
                     "cc_observation_rollup",
                     "cc_evidence_watermark",
                     "contract_confirmation",
+                    *CARE_TABLES,
+                    *WORK_TABLES,
                     *OBJECT_TABLES,
                     *(SNAPSHOT_PREFIX + table for table in B37_TABLES),
                 }

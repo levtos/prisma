@@ -19,6 +19,7 @@ from .authoring import AuthoringError
 from .capabilities import capabilities, configuration_schema, describe_types, reasons
 from .extension_actions import KEYS, refusal
 from .history import HISTORY_TABLES, HistoryQuery
+from .history_days import DaysQuery
 from .isolation_probe import self_check
 from .model import canonical, checksum
 from .object_storage import ObjectKey, ObjectKind
@@ -441,6 +442,12 @@ class API:
                         "editorial_object_not_found",
                         "editorial_draft_limit",
                         "editorial_restore_conflict",
+                        "history_care_not_ready",
+                        "history_care_busy",
+                        "history_care_preview_required",
+                        "history_care_confirmation_required",
+                        "invalid_history_care",
+                        "copies_not_proven",
                         "person_look_conflict",
                         "person_look_limit",
                         "person_look_name",
@@ -1282,6 +1289,38 @@ class API:
         elif path in {"history/retention/preview", "history/retention/run"} and method == "POST":
             result = await runtime.submit(
                 "retention_preview" if path.endswith("preview") else "retention_run"
+            )
+        elif path == "history/storage" and method == "GET":
+            storage = getattr(runtime.store, "storage", None)
+            if storage is None:
+                raise web.HTTPNotFound()
+            result = await storage()
+        elif path.startswith("history/care/") and method == "POST":
+            care = getattr(runtime.store, "care", None)
+            kind, _, action = path.removeprefix("history/care/").partition("/")
+            if care is None:
+                raise web.HTTPNotFound()
+            result = await care.request(kind, action, await self.object_body(request))
+            await runtime.submit(
+                "audit",
+                {
+                    "operation": "history_care",
+                    "_actor": request["actor"],
+                    "details": {"kind": kind, "action": action},
+                },
+            )
+        elif path == "history/days" and method == "GET":
+            days = getattr(runtime.store, "history_days", None)
+            wanted = DaysQuery.model_validate(dict(request.query))
+            result = (
+                await days(
+                    resolve_identifier(state, "contract", wanted.contract_id),
+                    wanted.since,
+                    wanted.until,
+                    wanted.by,
+                )
+                if days
+                else {"by": wanted.by, "items": [], "condensed_until": None}
             )
         elif path == "history/rollups" and method == "GET":
             result = await runtime.store.rollups(HistoryQuery.model_validate(dict(request.query)))

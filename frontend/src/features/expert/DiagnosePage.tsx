@@ -49,6 +49,7 @@ export default function DiagnosePage() {
         {envelope?.state_machine && <MachineRestartPanel contractId={id} row />}
       </Stack>
     </Grid>}
+    <Rows className="mt-4"><Row title={t('ux.storage.link')} to="/settings/diagnostics/storage" /></Rows>
     <p className="mt-4"><TextLink to={`/settings/diagnostics/all?tab=state${id ? `&${query}` : ''}`}>{t('ux.settings.details')}</TextLink></p>
   </>;
 }

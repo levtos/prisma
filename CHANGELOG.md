@@ -29,6 +29,8 @@
 - Für den Langzeittest gibt es Tagesberichte. Sie enthalten nur Zahlen, keine Namen oder Werte. [#312](https://github.com/Levtos/prisma/issues/312)
 - Der Verlauf öffnet auch mit Millionen Einträgen sofort. Nach dem Update ordnet Prisma die alten Einträge im Hintergrund, du kannst es dabei normal benutzen. [#318](https://github.com/Levtos/prisma/issues/318)
 - Bestätigt eine Meldung nur den alten Wert, braucht sie weniger als die Hälfte des Platzes. Im Verlauf siehst du weiter jede Einzelheit. [#318](https://github.com/Levtos/prisma/issues/318)
+- Unter Fehlersuche siehst du, wie viel Platz die Datenbank braucht. Dort löschst du alte Sicherungskopien und doppelte Zeilen im Verlauf. Prisma zeigt dir vorher, was es bringt, und beginnt nie von selbst. [#318](https://github.com/Levtos/prisma/issues/318)
+- Du kannst den Verlauf nach 365 Tagen kürzen lassen. Dann bleiben für immer der Durchschnitt, der kleinste und der größte Wert je Tag und jeder Wechsel. Von selbst passiert das nicht. [#318](https://github.com/Levtos/prisma/issues/318)
 - Hast du die Datenbank über den Assistenten eingerichtet, erkennt Prisma sie nach dem Update sicher wieder. [#318](https://github.com/Levtos/prisma/issues/318)
 - Änderst du ein Werkzeug, rechnet Prisma nur die betroffenen Verträge neu. Das geht auch mit vielen Verträgen schnell. [#333](https://github.com/Levtos/prisma/issues/333)
 - Ändert sich ein Vertrag, überträgt Prisma an die Oberfläche nur noch diesen. Bisher kamen jedes Mal alle Verträge mit. [#318](https://github.com/Levtos/prisma/issues/318)

@@ -64,3 +64,10 @@ export function relativeTime(value: string, now = Date.now()): string {
   if (seconds < 86400) return t('alpha7.time.hours', { count: Math.floor(seconds / 3600) });
   return t('alpha7.time.days', { count: Math.floor(seconds / 86400) });
 }
+
+/** Sizes as a person compares them; below a tenth of a megabyte the kilobytes count. */
+export function formatBytes(bytes: number): string {
+  if (bytes >= 1e9) return t('bytes.gb', { value: formatNumber(bytes / 1e9, 1) });
+  if (bytes >= 1e5) return t('bytes.mb', { value: formatNumber(bytes / 1e6, bytes >= 1e7 ? 0 : 1) });
+  return t('bytes.kb', { value: formatNumber(bytes / 1e3, 1) });
+}

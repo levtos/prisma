@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BackLink, Card, PageHead, Row, Rows } from '@/components/ui/blocks';
+import { BackLink, Card, PageHead, Row, Rows, TextLink } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Input } from '@/components/ui/form';
@@ -62,6 +62,7 @@ export default function RetentionPage() {
       <div><Button variant="primary" disabled={!dirty || invalid} disabledReason={t(dirty ? 'ux.retention.invalid' : 'ux.looks.unchanged')} onClick={() => { if (shorter.length) setAsking(true); else save(); }}>{t(shorter.length ? 'ux.retention.checkShorter' : 'ux.settings.check')}</Button></div>
       {saved && <p role="status" className="text-ok">{t('alpha9.retention.pending')}</p>}
     </Card>}
+    <p className="mt-4"><TextLink to="/settings/diagnostics/storage">{t('ux.storage.link')}</TextLink></p>
     {guard.confirmation}
     <Dialog open={asking} onOpenChange={setAsking} title={t('ux.retention.lose.title')} footer={<>
       <Button onClick={() => setAsking(false)}>{t('common.cancel')}</Button>

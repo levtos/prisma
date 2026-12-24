@@ -53,6 +53,10 @@ Der Client installiert sich aus `client/` und importiert keinen Plattformcode.
 | POST / GET | commands / commands/{id} | persistiertes Command-Ergebnis |
 | GET | diagnostics | Admin: Komponenten, Queues, Epoche, Gaps, `database_bytes` |
 | GET | sources, bindings, evidence/{source_id}, history/{contract_id} | Admin-Diagnose |
+| GET | history/storage | Admin: Größe je Tabelle und Stand des Aufräumens |
+| GET | history/days?contract_id=&since=&until=&by= | Admin: Tageswerte vor den letzten 365 Tagen; `by` = day, month oder year |
+| POST | history/care/{duplicates,copies}/{preview,start,stop} | Admin: Vorschau, Start und Abbruch. `start` verlangt `preview_at` und `backup_confirmed`, bei duplicates auch `space_confirmed` |
+| POST | history/care/condense/{on,off} | Admin: Kürzen nach 365 Tagen; `on` verlangt `backup_confirmed` |
 | GET | registry/active, registry/active/export | Revision bzw. reine Konfiguration |
 | GET | registry/revisions, registry/revisions/{n} | unveränderliche Historie |
 | GET / POST | registry/drafts | offene Entwurfs-Kopfdaten auflisten (`?lifecycle=completed` für abgeschlossene und fortgeführte) / JSON-Konfiguration als Draft importieren |

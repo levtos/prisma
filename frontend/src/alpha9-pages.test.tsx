@@ -89,6 +89,7 @@ it.each([
   ['/settings/log', 'Protokoll', 'Wer hat was geändert?', []],
   ['/settings/diagnostics', 'Fehlersuche', 'Warum fehlt die Antwort?', ['Nachweis ansehen']],
   ['/settings/diagnostics/evidence', 'Was war damals bekannt?', 'Was war damals bekannt?', []],
+  ['/settings/diagnostics/storage', 'Speicherplatz', 'Prisma räumt nur auf, wenn du es startest.', []],
   ['/settings/diagnostics/restart', 'Wie viel Zeit bleibt?', 'Laufende Zeiten, auch nach einem Neustart.', []],
   ['/settings/operations', 'Betrieb', 'Manche Werte gelten erst nach einem Neustart.', ['Prüfen']],
 ])('%s has a title, a plain sentence and at most one primary action', async (path, title, sentence, primary) => {

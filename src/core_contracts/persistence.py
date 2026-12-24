@@ -10,7 +10,7 @@ import logging
 import ssl
 from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from itertools import batched, groupby
 from pathlib import Path
@@ -24,6 +24,8 @@ from .b38_backup import B38_OBJECT_MIGRATION
 from .catalog_care_pages import CarePageQuery, read_care_page
 from .catalog_object_pages import CatalogPageQuery, read_catalog_page
 from .history import CONTRACT_SQL, HISTORY_TABLES, TIME_SQL, HistoryQuery, page, timestamp
+from .history_care import CARE_FUNCTIONS, HISTORY_CARE_MIGRATION, HistoryCare, storage
+from .history_days import read_days
 from .history_rows import history_key, lengthen, parse_key, shorten
 from .history_upgrade import (
     HISTORY_TIME_MIGRATION,
@@ -82,6 +84,7 @@ DATABASE_FUNCTIONS = (
     "cc_b38_catalog_sighting_grams",
     "cc_history_time",
     "cc_stamp_history",
+    *CARE_FUNCTIONS,
 )
 TABLES = (
     *EXTENSION_TABLES,
@@ -1025,6 +1028,7 @@ class PostgresStore:
         self._history_ready: set[str] = set()
         self._confirmations: bool | None = None
         self.history_progress: dict[str, Any] | None = None
+        self.care = HistoryCare(lambda: self.pool)
 
         self._mutex = asyncio.Lock()
 
@@ -1088,6 +1092,24 @@ class PostgresStore:
             self.history_progress = progress
 
         await complete_history(connect, sleep, busy, report)
+        if self.care.now is not None and HISTORY_CARE_MIGRATION in self.migration_files():
+            await self.care.run(connect, sleep, busy)
+
+    async def storage(self) -> dict[str, Any]:
+        if self.pool is None:
+            raise PersistenceUnavailable("persistence_unavailable")
+        return await storage(self.pool, self.care)
+
+    async def history_days(
+        self,
+        contract_id: str,
+        since: date | None = None,
+        until: date | None = None,
+        by: Literal["day", "month", "year"] = "day",
+    ) -> dict[str, Any]:
+        if self.pool is None:
+            raise PersistenceUnavailable("persistence_unavailable")
+        return await read_days(self.pool, contract_id, since, until, by)
 
     def migration_files(self) -> dict[int, Path]:
         known = {int(p.name.split("_")[0]): p for p in self.migrations.glob("[0-9]*.sql")}
@@ -1570,7 +1592,10 @@ class PostgresStore:
             payload = json.loads(row["payload"])
             if row["base"] is not None:
                 # Parsed again per row: callers own the documents they receive.
-                base = json.loads(bases[history_key(owners[row["key"]], row["base"])])
+                stored = bases.get(history_key(owners[row["key"]], row["base"]))
+                if stored is None:
+                    continue  # cleaned up or condensed between the two reads
+                base = json.loads(stored)
                 payload = lengthen(base, payload, parse_key(row["key"])[1], row["at"])  # type: ignore[index]
             result.append((row["key"], payload))
         return result

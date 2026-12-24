@@ -1,4 +1,4 @@
-"""Update a large history while a writer keeps going, and time its pages before and after."""
+"""Update and clean a large history while a writer keeps going; time its pages throughout."""
 
 import asyncio
 import json
@@ -10,6 +10,7 @@ from time import perf_counter
 import asyncpg
 
 from core_contracts.history import HistoryQuery
+from core_contracts.history_care import SHORT, copies
 from core_contracts.history_upgrade import INDEXES, ready_tables
 from core_contracts.model import canonical
 from core_contracts.persistence import PostgresStore
@@ -108,7 +109,7 @@ async def sizes(connection) -> dict:
     rows = await connection.fetch(
         "SELECT relname AS name,pg_table_size(oid) AS data,pg_indexes_size(oid) AS indexes"
         " FROM pg_class WHERE relname=ANY($1::text[])",
-        ["contract_state_history", "source_observation_history", "cc_observation_index"],
+        ["contract_state_history", SHORT, "source_observation_history", "cc_observation_index"],
     )
     return {
         row["name"]: {
@@ -117,6 +118,49 @@ async def sizes(connection) -> dict:
         }
         for row in rows
     }
+
+
+def pauses(writes: list[float]) -> dict:
+    ordered = sorted(writes)
+    return {
+        "count": len(ordered),
+        "median_ms": round(ordered[len(ordered) // 2], 1),
+        "p99_ms": round(ordered[len(ordered) * 99 // 100], 1),
+        "longest_ms": round(ordered[-1], 1),
+    }
+
+
+async def clean(store: PostgresStore, now: datetime, writes: list[float]) -> dict:
+    """Both clean-ups as the owner starts them, with a copy of the stock to prove first."""
+    care, results = store.care, {}
+    care.now = lambda: now
+    task = asyncio.create_task(store.complete_history(asyncio.sleep, lambda: False))
+    try:
+        while not care.active:
+            await asyncio.sleep(0.1)
+        for kind in ("copies", "duplicates"):
+            for action, wanted in (("preview", "ready"), ("start", "done")):
+                before, at = len(writes), perf_counter()
+                body = {
+                    "preview_at": care.entries.get(kind, {}).get("preview", {}).get("at"),
+                    "backup_confirmed": True,
+                    "space_confirmed": True,
+                }
+                await care.request(kind, action, body)
+                while (entry := care.entries[kind])["state"] in {"checking", "running"}:
+                    await asyncio.sleep(0.2)
+                assert entry["state"] == wanted, entry
+                results[f"{kind}_{action}"] = {
+                    "seconds": round(perf_counter() - at),
+                    "writes": pauses(writes[before:]),
+                    **entry.get("preview", entry.get("result", {})),
+                }
+                progress(f"  {kind} {action}", results[f"{kind}_{action}"])
+        assert not await copies(store.pool)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+    return results
 
 
 async def run(rows: int, results: dict) -> None:
@@ -193,20 +237,24 @@ async def run(rows: int, results: dict) -> None:
                 await asyncio.sleep(1)
                 await store.complete_history(asyncio.sleep, lambda: False)
                 results["background_s"] = round(perf_counter() - at)
+                results["writes"] = pauses(writes)
+                results["sizes_updated"] = await sizes(store.writer)
+                results["updated"] = await pages(store, rows)
+                await store.pool.execute(
+                    "CREATE TABLE cc_pre_b38_contract_state_history AS SELECT key,payload"
+                    " FROM contract_state_history",
+                    timeout=3600,
+                )
+                results["clean"] = await clean(
+                    store, START + timedelta(seconds=rows * STEP_S), writes
+                )
                 finished.set()
             assert await ready_tables(store.writer) == set(INDEXES)
-            writes.sort()
-            results["writes"] = {
-                "count": len(writes),
-                "median_ms": round(writes[len(writes) // 2], 1),
-                "p99_ms": round(writes[len(writes) * 99 // 100], 1),
-                "longest_ms": round(writes[-1], 1),
-            }
             results["page_during_update_longest_ms"] = round(max(reads), 1)
             results["after"] = await pages(store, rows)
             results["sizes_after"] = await sizes(store.writer)
             for name, page in results["before"].items():
-                found = results["after"][name]
+                found = results["updated"][name]
                 assert (page["first"], page["last"]) == (found["first"], found["last"]), name
         finally:
             finished.set()

@@ -56,6 +56,8 @@ function server(preview: Json = plan()): Scenario {
     },
   };
 }
+/** The same file with a pace of its own (#332). */
+export const paceScenario: Scenario = { api: (name, body, url) => name === 'management/extensions/v1/show' ? { document: { ...DOCUMENT, schedule: { min_interval_s: 60, max_wait_s: 900 } }, schema, python: false } : server().api?.(name, body, url) };
 const FILE = '/settings/extensions/file/day_part%403';
 const view = (key: string, path: string, sees: string | RegExp, more: Partial<View> = {}): View => ({ key, path, sees, scenario: server(), ...more });
 const click = (name: string) => (page: Page) => page.getByRole('button', { name, exact: true }).first().click();
