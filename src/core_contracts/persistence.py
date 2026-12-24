@@ -137,6 +137,15 @@ class PersistenceUnavailable(RuntimeError):
     pass
 
 
+# The connection is gone: a read that fails like this is an outage, not a bad request.
+# A bare OSError counts only where the database is the sole thing reached.
+DATABASE_LOST = (
+    PersistenceUnavailable,
+    asyncpg.PostgresConnectionError,
+    asyncpg.InterfaceError,
+)
+
+
 def history_predicates(
     query: HistoryQuery, scope: str, time_column: str, key_column: str, source_column: str
 ) -> tuple[str, list[Any]]:
@@ -1520,6 +1529,11 @@ class PostgresStore:
             min(max(limit, 1), 100),
         )
         return [json.loads(row["payload"]) for row in rows]
+
+    async def database_bytes(self) -> int:
+        if self.pool is None:
+            raise PersistenceUnavailable("persistence_unavailable")
+        return int(await self.pool.fetchval("SELECT pg_database_size(current_database())"))
 
     async def rows(
         self, table: str, *, contract_id: str | None = None, limit: int = 100

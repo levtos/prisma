@@ -10,7 +10,7 @@ from . import slots
 from .evidence import Observation
 from .object_storage import ObjectKey, ObjectWrite
 from .operation_timing import Timing, current, phase
-from .persistence import State
+from .persistence import DATABASE_LOST, State
 from .runtime import LatchTransaction, RegistryProjection, Runtime, Work
 
 LOGGER = logging.getLogger(__name__)
@@ -200,6 +200,9 @@ async def process_block(runtime: Runtime, first: Work) -> None:
         error = caught
         runtime.pending_latches = None
         runtime.pending_refresh.clear()
+        # A report block reaches nothing but the database.
+        if isinstance(caught, (*DATABASE_LOST, OSError)) and runtime.persistence:
+            runtime._unavailable()
         if not runtime.persistence:
             for item in works:
                 if item.future is None:

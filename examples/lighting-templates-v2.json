@@ -1,0 +1,366 @@
+[
+  {
+    "type_id": "room.dark",
+    "type_version": 2,
+    "display_name": "Raum dunkel",
+    "language_version": 6,
+    "inputs": [
+      {
+        "name": "primary",
+        "schema": {
+          "type": "number",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "secondary",
+        "schema": {
+          "type": "number",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "outdoor",
+        "schema": {
+          "type": "number",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_1",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_2",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_3",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_4",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_5",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_6",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_7",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_8",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_9",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_10",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_11",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_12",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_13",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_14",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_15",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_16",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_17",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_18",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_19",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_20",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_21",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_22",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_23",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_24",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_25",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_26",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_27",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_28",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_29",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_30",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_31",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      {
+        "name": "lamp_32",
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": false
+        }
+      }
+    ],
+    "schema": {
+      "fields": {
+        "value": {
+          "type": "bool",
+          "physical_state": false,
+          "required": false
+        },
+        "lux": {
+          "type": "number",
+          "physical_state": false,
+          "required": false
+        },
+        "reason": {
+          "type": "text",
+          "physical_state": false,
+          "required": false
+        },
+        "raw_primary": {
+          "type": "number",
+          "physical_state": false,
+          "required": false
+        },
+        "raw_secondary": {
+          "type": "number",
+          "physical_state": false,
+          "required": false
+        },
+        "raw_outdoor": {
+          "type": "number",
+          "physical_state": false,
+          "required": false
+        }
+      },
+      "available_projection": [
+        "value",
+        "lux",
+        "reason"
+      ]
+    },
+    "outputs": {
+      "value": {
+        "op": "resource_fact",
+        "field": "value"
+      },
+      "lux": {
+        "op": "resource_fact",
+        "field": "lux"
+      },
+      "reason": {
+        "op": "resource_fact",
+        "field": "reason"
+      },
+      "raw_primary": {
+        "op": "resource_fact",
+        "field": "raw_primary"
+      },
+      "raw_secondary": {
+        "op": "resource_fact",
+        "field": "raw_secondary"
+      },
+      "raw_outdoor": {
+        "op": "resource_fact",
+        "field": "raw_outdoor"
+      }
+    },
+    "parameter_schema": {
+      "measurement": {
+        "schema": {
+          "type": "object",
+          "physical_state": false,
+          "required": true
+        },
+        "structured_schema": "room_lux_v1",
+        "label": "Messquellen und Lampenbeiträge"
+      }
+    }
+  }
+]

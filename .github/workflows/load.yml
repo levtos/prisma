@@ -1,0 +1,68 @@
+name: Load probes
+
+# Long runs, started by hand. Pull requests never wait for them.
+on:
+  workflow_dispatch:
+    inputs:
+      probe:
+        description: Which probe to run
+        type: choice
+        options: [scale, faults, year]
+        default: scale
+      sizes:
+        description: Household sizes (small,medium,large); faults use the first
+        type: string
+        default: small,medium,large
+      changes:
+        description: Local changes per size (scale)
+        type: string
+        default: '100'
+      days:
+        description: Simulated days (year)
+        type: string
+        default: '366'
+      minutes:
+        description: Stop the probe after this many minutes and keep what was measured
+        type: string
+        default: '150'
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    services:
+      postgres:
+        image: postgres:18-bookworm
+        env:
+          POSTGRES_USER: core_contracts_test
+          POSTGRES_PASSWORD: core_contracts_test
+          POSTGRES_DB: core_contracts_test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U core_contracts_test" --health-interval 2s --health-retries 20
+    env:
+      TEST_DATABASE_DSN: postgresql://core_contracts_test:core_contracts_test@localhost:5432/core_contracts_test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          python-version: '3.14.5'
+      - run: uv sync --frozen
+      - name: Run the probe
+        env:
+          PROBE: ${{ inputs.probe }}
+          SIZES: ${{ inputs.sizes }}
+          CHANGES: ${{ inputs.changes }}
+          DAYS: ${{ inputs.days }}
+          MINUTES: ${{ inputs.minutes }}
+        run: >-
+          uv run python -m tests.load "$PROBE" --sizes "$SIZES" --changes "$CHANGES"
+          --days "$DAYS" --minutes "$MINUTES" --out load-report.json
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: load-report
+          path: load-report.json
+          retention-days: 90

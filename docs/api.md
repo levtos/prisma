@@ -38,7 +38,9 @@ an active protocol-1 Bridge. It persists only onboarding completion, independent
 of Registry/Snapshot readiness, under the same Ingress/JSON/CSRF boundary.
 
 Consumer: Port 8787, `Authorization: Bearer <consumer_token>`; Admin-Token erlaubt
-zusätzlich Administration. Ingress: Port 8099, ausschließlich Supervisor-Peer.
+zusätzlich Administration. Der Schlüssel `target_read` („Geräte-Auskunft“) erlaubt
+ausschließlich die [Zielabfrage](#zielabfrage-für-lampen-und-rollos).
+Ingress: Port 8099, ausschließlich Supervisor-Peer.
 Health-Endpunkte auf 8787 benötigen kein Token. JSON-Zeiten sind RFC3339 UTC.
 Der Client installiert sich aus `client/` und importiert keinen Plattformcode.
 
@@ -49,7 +51,7 @@ Der Client installiert sich aus `client/` und importiert keinen Plattformcode.
 | GET | snapshot?contracts=id1,id2 | konsistenter Stand einer Publication |
 | GET | diagnostics/problems | Service-Zustand und Feldprobleme |
 | POST / GET | commands / commands/{id} | persistiertes Command-Ergebnis |
-| GET | diagnostics | Admin: Komponenten, Queues, Epoche, Gaps |
+| GET | diagnostics | Admin: Komponenten, Queues, Epoche, Gaps, `database_bytes` |
 | GET | sources, bindings, evidence/{source_id}, history/{contract_id} | Admin-Diagnose |
 | GET | registry/active, registry/active/export | Revision bzw. reine Konfiguration |
 | GET | registry/revisions, registry/revisions/{n} | unveränderliche Historie |
@@ -87,6 +89,39 @@ In Alpha 1 fordert nur `request_b` an `test.state_machine` eine Transition an.
 Der Guard entscheidet. Ergebnisse: accepted, rejected mit Reason, expired,
 not_supported, command_id_conflict. Gleiche ID/Inhalt liefert das gespeicherte
 Ergebnis; bei DB-Ausfall kein Ack. Beliebige Wertmutation ist nicht vorgesehen.
+
+## Zielabfrage für Lampen und Rollos
+
+`GET /api/v1/registry/active?resource=<contract_id>&binding_revision=<Revision>`
+nennt das physische Ziel eines aktiven `resource.light`- oder
+`resource.cover`-Vertrags:
+
+```json
+{"resource": "<contract_id>", "binding_revision": "<Revision>", "entity_id": "<HA-Entität>"}
+```
+
+- Schlüssel: `target_read` („Geräte-Auskunft“) oder `admin`. Der Lese-Schlüssel
+  erhält 403. `target_read` erhält für jede andere Anfrage 403, auch für den
+  WebSocket. Es gelten die üblichen Anfragegrenzen (429).
+- Den Schlüssel erzeugst du unter Einstellungen → Zugänge → Zugangsschlüssel für
+  Anbindungen mit „Zugangsschlüssel erneuern“; er wird einmal angezeigt.
+- `<Revision>` ist der Wert des Felds `binding_revision` aus der Publikation
+  genau dieses Vertrags. Er bleibt gültig, solange sich an diesem Vertrag und
+  seiner Verdrahtung nichts ändert, auch wenn andere Einträge gespeichert
+  werden. Die aktuelle Konfigurationsrevision wird wie bisher angenommen.
+- 409: Die Revision ist veraltet. Publikation neu lesen, dann erneut fragen.
+  404: Es gibt keinen aktiven Vertrag dieser Art mit dieser Kennung.
+- Antworten mit `Cache-Control: no-store`.
+
+### Rohwerte der Raumhelligkeit
+
+`room.dark` Version 2 veröffentlicht zusätzlich `raw_primary`, `raw_secondary`
+und `raw_outdoor`: den gemessenen Wert **vor** dem Abzug des Lampenlichts, mit
+`measured_at` und `quality` der Messung. Sie sind auch dann vorhanden, wenn eine
+Lampenkurve fehlt. Eine Messquelle, die der Vertrag nicht anbindet, ist
+`not_applicable`; eine angebundene ohne verwendbaren Wert ist `unknown`. Die
+Rohwerte zählen nicht für `available` und die Gesundheit des Vertrags. Alle
+Felder der Version 1 bleiben unverändert.
 
 ## WebSocket
 

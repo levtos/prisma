@@ -15,7 +15,7 @@ async def test_mcp_key_is_opt_in_rotates_and_never_grants_api_rights(
     api = API(runtime, keys, str(uuid4()))
     client = await aiohttp_client(api.application())
     admin = {"Authorization": "Bearer " + keys.values["admin"], "X-Authoring-Protocol": "2"}
-    assert keys.rotation_roles == ("consumer", "admin")
+    assert keys.rotation_roles == ("consumer", "admin", "target_read")
     assert not (tmp_path / "mcp_read_token").exists()
     with pytest.raises(ValueError):
         keys.rotate("mcp_read")
@@ -24,7 +24,10 @@ async def test_mcp_key_is_opt_in_rotates_and_never_grants_api_rights(
     assert not keys.accepts_mcp("Bearer " + keys.values["consumer"])
     assert not keys.accepts_mcp("Bearer ")
     roles = await (await client.get("/api/v1/tokens", headers=admin)).json()
-    assert roles == {"roles": ["consumer", "admin", "mcp_read"], "tokens_visible": False}
+    assert roles == {
+        "roles": ["consumer", "admin", "target_read", "mcp_read"],
+        "tokens_visible": False,
+    }
     response = await client.post("/api/v1/tokens/rotate", json={"role": "mcp_read"}, headers=admin)
     assert response.status == 200
     bearer = "Bearer " + (await response.json())["token"]

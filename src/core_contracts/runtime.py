@@ -46,7 +46,7 @@ from .operation_timing import (
     timed_sync,
 )
 from .operations import OperationsSettings
-from .persistence import State, Store
+from .persistence import DATABASE_LOST, State, Store
 from .producer import Context, Producer
 from .quality import FieldValue, ReasonCode, unknown
 from .registry import (
@@ -1203,6 +1203,8 @@ class Runtime:
                 "processor_request_failed",
                 extra={"operation": work.operation, "error_type": type(error).__name__},
             )
+            if isinstance(error, DATABASE_LOST) and self.persistence:
+                self._unavailable()
             if work.future and not work.future.done():
                 work.future.set_exception(error)
         finally:
@@ -3124,7 +3126,11 @@ class Runtime:
             state.tables["runtime_epoch"][state.epoch_id]["ended_at"] = (
                 self.clock.now_utc().isoformat()
             )
-            await self._commit(state)
+            try:
+                await self._commit(state)
+            except Exception as error:
+                # The epoch stays open, so the next start records the gap. Keep shutting down.
+                LOGGER.warning("epoch_end_not_stored", extra={"error_type": type(error).__name__})
         if self.task:
             self.task.cancel()
             await asyncio.gather(self.task, return_exceptions=True)

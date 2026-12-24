@@ -154,7 +154,7 @@ function TokensPanel() {
           <ul className="flex flex-col gap-2">
             {(roles.data?.roles ?? []).map((role) => (
               <li key={role} className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-line px-3 py-2">
-                <span className="flex items-center gap-2 text-sm"><KeyRound size={14} className="text-fg" /> <strong className="font-medium">{codeLabel(role)}</strong></span>
+                <span className="flex min-w-0 flex-1 basis-48 items-center gap-2 text-sm"><KeyRound size={14} className="shrink-0 text-fg" /> <span className="min-w-0"><strong className="font-medium">{codeLabel(role)}</strong>{role === 'target_read' && <span className="block text-xs text-muted">{uiText('ux.access.target.help')}</span>}</span></span>
                 <Button size="sm" variant="danger" disabled={rotating} disabledReason={uiText('alpha7.copy.inProgress')} onClick={() => setPending(role)}>{uiText("features.admin.AdminPage.token_rotieren_ce44a8")}</Button>
               </li>
             ))}
