@@ -137,6 +137,15 @@ class PersistenceUnavailable(RuntimeError):
     pass
 
 
+# The connection is gone: a read that fails like this is an outage, not a bad request.
+# A bare OSError counts only where the database is the sole thing reached.
+DATABASE_LOST = (
+    PersistenceUnavailable,
+    asyncpg.PostgresConnectionError,
+    asyncpg.InterfaceError,
+)
+
+
 def history_predicates(
     query: HistoryQuery, scope: str, time_column: str, key_column: str, source_column: str
 ) -> tuple[str, list[Any]]:
