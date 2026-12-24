@@ -37,6 +37,7 @@
 - Langes „An“ schaltet das Arbeitslicht jetzt an jedem Raumtaster ein, nicht nur am Taster mit der Kennung `room`. Das ist anders als in 1.3.0. Der lange Druck, der dich weckt, zählt weiter nicht. [#334](https://github.com/Levtos/prisma/issues/334)
 - Das Arbeitslicht kann enden, sobald alle die Wohnung verlassen haben. Füge dafür Version 2 unter Vorlagen hinzu und verknüpfe die Meldung aus dem Flur. [#334](https://github.com/Levtos/prisma/issues/334)
 - Ein Bauplan kann jetzt einen Rechentakt haben. Er bremst Messwerte, die alle paar Sekunden kommen. Zähler und Ereignisse zählen weiter jeden Wert. [#332](https://github.com/Levtos/prisma/issues/332)
+- Prisma braucht weniger Platz: Das Programm belegt rund 870 statt 1280 MB, der Download rund 330 statt 420 MB. Alle Bibliotheken für Werkzeuge bleiben. [#318](https://github.com/Levtos/prisma/issues/318)
 - Der Schalter „Datenbankstand für b37 wiederherstellen“ entfällt. Zurück geht es über die Sicherung von vor dem Wechsel. [#318](https://github.com/Levtos/prisma/issues/318)
 
 ## 1.3.0

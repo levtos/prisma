@@ -163,7 +163,11 @@ async def clean(store: PostgresStore, now: datetime, writes: list[float]) -> dic
     return results
 
 
-async def run(rows: int, results: dict) -> None:
+async def hurry(_: float) -> None:
+    await asyncio.sleep(0)
+
+
+async def run(rows: int, results: dict, *, paced: bool = True) -> None:
     observations = rows * 44 // 100
     async with database() as dsn:
         store = Older(dsn, MIGRATIONS, tls=False, object_storage=True)
@@ -235,7 +239,7 @@ async def run(rows: int, results: dict) -> None:
                     group.create_task(task())
                 at = perf_counter()
                 await asyncio.sleep(1)
-                await store.complete_history(asyncio.sleep, lambda: False)
+                await store.complete_history(asyncio.sleep if paced else hurry, lambda: False)
                 results["background_s"] = round(perf_counter() - at)
                 results["writes"] = pauses(writes)
                 results["sizes_updated"] = await sizes(store.writer)

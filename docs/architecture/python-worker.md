@@ -106,7 +106,23 @@ Die kleine Klasse passt, wenn über der warmen Basis noch 64 MiB für die Rechnu
 
 ### Platz
 
-Die Bibliotheken belegen entpackt 1120 MiB: 841 MiB Paketdateien und der Rest vorübersetzter Bytecode, der die Kaltstarts verkürzt. Das ist mehr als die 0,7 bis 1 GB aus der Planung. Das ganze Image wächst entpackt von 157 auf 1277 MiB, der komprimierte Download von 60 auf 421 MiB. Die Werte ohne Bibliotheken sind durch Abzug berechnet, die Kompression mit gzip nachgestellt. Die Bibliotheken liegen in einer eigenen Schicht vor dem Programm. Eine Aktualisierung kann sie wiederverwenden, solange ihre Liste gleich bleibt und der Build-Zwischenspeicher sie noch hält. Nachgemessen ist das nicht. Verbrauch und Download auf deinem Gerät sowie die Reserve von Home Assistant sind nicht gemessen und bleiben unbekannt.
+Vor dem Vorübersetzen entfernt `wuschel/libraries/slim.py`, was keine Rechnung erreicht: Tests, Beispiele, Anleitungen, Testberichte, Kopfdateien, Quelltexte und Typhinweise. Was ein bleibendes Modul einbindet, bleibt, auch wenn es in einem Testordner liegt. Lizenzen, Paketangaben und Daten bleiben ebenfalls. Native Bibliotheken verlieren ihre Symboltabellen. Lädt eine danach nicht mehr, kommt ihr Original zurück, das traf auf zwei zu. Alle 74 Bibliotheken bestehen die Aufnahmeprüfung im fertigen Image wie vorher.
+
+| in MiB | ohne Bibliotheken | vorher | nachher |
+|---|---|---|---|
+| Image entpackt | 162 | 1277 | 869 |
+| Download mit gzip | 60 | 421 | 328 |
+| Bibliotheken entpackt | - | 1120 | 754 |
+
+Gemessen im [Lauf in CI](https://github.com/Levtos/prisma/actions/runs/51611053786). Die Werte ohne Bibliotheken sind durch Abzug berechnet, die Kompression mit gzip nachgestellt. Die Kaltstarts sind praktisch gleich geblieben (zwischen 71 ms schneller und 44 ms langsamer).
+
+Geprüft und nicht übernommen:
+
+- **Vorübersetzten Bytecode weglassen:** spart 160 MiB entpackt, verlängert aber die Kaltstarts der großen Bibliotheken auf das Zwei- bis Dreifache (`statsmodels` 1,6 auf 4,5 s, `metpy` 1,5 auf 4,1 s).
+- **Gleiche Dateien zusammenlegen:** Nur 0,3 MiB sind doppelt. Die beiden Rechenkerne von `numpy` und `scipy` sind verschieden gebaut.
+- **Schichten mit zstd:** Der Download sänke von 328 auf 300 MiB. Ob jede unterstützte Fassung von Home Assistant solche Schichten sicher lädt, ist nicht belegt.
+
+Die Bibliotheken liegen in einer eigenen Schicht vor dem Programm. Eine Aktualisierung kann sie wiederverwenden, solange ihre Liste gleich bleibt und der Build-Zwischenspeicher sie noch hält. Nachgemessen ist das nicht. Verbrauch und Download auf deinem Gerät sowie die Reserve von Home Assistant sind nicht gemessen und bleiben unbekannt.
 
 ### Alle 78 Entscheidungen
 
@@ -117,69 +133,69 @@ Basis und Spitze in MiB, Zeiten als 95-%-Wert in ms, Platz in MiB mit allen Abh�
 | python-dateutil 4.0.0 | klein, groß | 26 | 20 | 252 | 26 | 0.9 |
 | tzdata 2026.6 | klein, groß | 27 | 22 | 299 | 52 | 0.6 |
 | holidays 0.111 | klein, groß | 28 | 22 | 308 | 30 | 6.3 |
-| workalendar 17.0.0 | klein, groß. Mondkalender nur von 1900 bis 2099 | 29 | 23 | 379 | 26 | 4.3 |
+| workalendar 17.0.0 | klein, groß. Mondkalender nur von 1900 bis 2099 | 29 | 23 | 379 | 26 | 3.8 |
 | convertdate 2.4.1 | klein, groß | 26 | 21 | 261 | 26 | 2.4 |
 | lunardate 0.3.0 | Gesperrt: rechnet außerhalb von 1900 bis 2099 ohne Fehler falsch. Ersatz: Eigene Rechnung mit geprüftem Jahresbereich | – | – | – | – | – |
 | isodate 0.7.2 | klein, groß | 26 | 20 | 253 | 27 | 0.1 |
-| icalendar 7.3.3 | klein, groß | 31 | 24 | 366 | 28 | 2.8 |
-| recurring-ical-events 3.10.3 | klein, groß | 31 | 25 | 373 | 29 | 3.9 |
-| croniter 8.0.0 | klein, groß | 29 | 22 | 335 | 27 | 1.2 |
+| icalendar 7.3.3 | klein, groß | 31 | 24 | 366 | 28 | 1.9 |
+| recurring-ical-events 3.10.3 | klein, groß | 31 | 25 | 373 | 29 | 2.1 |
+| croniter 8.0.0 | klein, groß | 29 | 22 | 335 | 27 | 1.0 |
 | astral 3.2 | klein, groß | 26 | 21 | 255 | 26 | 0.7 |
-| ephem 4.2.1 | klein, groß | 27 | 21 | 250 | 26 | 3.2 |
-| skyfield 1.55 | klein, groß | 44 | 33 | 469 | 31 | 52.1 |
-| sgp4 2.27 | klein, groß | 28 | 21 | 249 | 26 | 0.6 |
-| jplephem 2.24 | klein, groß | 34 | 23 | 308 | 26 | 50.5 |
+| ephem 4.2.1 | klein, groß | 27 | 21 | 250 | 26 | 2.1 |
+| skyfield 1.55 | klein, groß | 44 | 33 | 469 | 31 | 41.3 |
+| sgp4 2.27 | klein, groß | 28 | 21 | 249 | 26 | 0.4 |
+| jplephem 2.24 | klein, groß | 34 | 23 | 308 | 26 | 40.2 |
 | pymeeus 0.5.12 | klein, groß | 26 | 21 | 254 | 29 | 2.3 |
 | suntime 1.3.2 | klein, groß | 26 | 21 | 255 | 26 | 0.9 |
-| astropy 8.0.3 | nur groß | 66 | 55 | 734 | 31 | 100.3 |
-| pyerfa 2.0.1.5 | klein, groß | 35 | 25 | 308 | 26 | 53.3 |
+| astropy 8.0.3 | nur groß | 66 | 55 | 734 | 31 | 62.8 |
+| pyerfa 2.0.1.5 | klein, groß | 35 | 25 | 308 | 26 | 41.3 |
 | pyluach 2.3.0 | klein, groß | 26 | 20 | 260 | 28 | 0.1 |
-| numpy 2.5.5 | klein, groß | 36 | 26 | 312 | 27 | 50.3 |
-| scipy 1.18.1 | nur groß | 104 | 77 | 1047 | 36 | 157.0 |
-| pandas 3.1.2 | nur groß | 77 | 64 | 628 | 36 | 93.0 |
-| sympy 1.14.0 | klein, groß | 55 | 51 | 516 | 61 | 27.5 |
-| mpmath 1.3.0 | klein, groß | 27 | 21 | 279 | 26 | 1.9 |
-| statsmodels 0.15.0 | nur groß | 175 | 134 | 1642 | 38 | 244.4 |
-| scikit-learn 1.10.0 | nur groß | 129 | 95 | 1243 | 44 | 193.0 |
+| numpy 2.5.5 | klein, groß | 36 | 26 | 312 | 27 | 40.0 |
+| scipy 1.18.1 | nur groß | 104 | 77 | 1047 | 36 | 123.3 |
+| pandas 3.1.2 | nur groß | 77 | 64 | 628 | 36 | 68.0 |
+| sympy 1.14.0 | klein, groß | 55 | 51 | 516 | 61 | 17.5 |
+| mpmath 1.3.0 | klein, groß | 27 | 21 | 279 | 26 | 1.4 |
+| statsmodels 0.15.0 | nur groß | 175 | 134 | 1642 | 38 | 179.2 |
+| scikit-learn 1.10.0 | nur groß | 129 | 95 | 1243 | 44 | 150.1 |
 | sortedcontainers 2.4.0 | klein, groß | 26 | 20 | 278 | 26 | 0.1 |
 | uncertainties 3.2.3 | klein, groß | 34 | 23 | 313 | 26 | 0.2 |
-| networkx 3.7 | klein, groß | 37 | 30 | 480 | 29 | 7.0 |
-| PyWavelets 1.9.0 | klein, groß | 41 | 31 | 384 | 28 | 58.8 |
-| filterpy 2.0.0 | nur groß | 101 | 71 | 1006 | 33 | 238.6 |
-| bottleneck 1.6.0 | klein, groß | 34 | 23 | 336 | 27 | 51.6 |
+| networkx 3.7 | klein, groß | 37 | 30 | 480 | 29 | 4.0 |
+| PyWavelets 1.9.0 | klein, groß | 41 | 31 | 384 | 28 | 42.6 |
+| filterpy 2.0.0 | nur groß | 101 | 71 | 1006 | 33 | 170.8 |
+| bottleneck 1.6.0 | klein, groß | 34 | 23 | 336 | 27 | 40.4 |
 | ruptures 1.1.10 | Unverträglich: verlangt Python unter 3.14. Ersatz: Gleitende Fenster aus numpy und scipy.signal | – | – | – | – | – |
-| rapidfuzz 4.0.1 | klein, groß | 29 | 22 | 278 | 26 | 10.4 |
-| colorspacious 1.1.2 | klein, groß | 35 | 27 | 331 | 28 | 50.4 |
+| rapidfuzz 4.0.1 | klein, groß | 29 | 22 | 278 | 26 | 10.3 |
+| colorspacious 1.1.2 | klein, groß | 35 | 27 | 331 | 28 | 40.1 |
 | webcolors 25.10.0 | klein, groß | 26 | 20 | 259 | 26 | 0.0 |
-| colour-science 0.4.7 | nur groß | 166 | 127 | 1716 | 36 | 134.3 |
-| pillow 13.0.0 | klein, groß | 29 | 26 | 325 | 58 | 19.5 |
-| imageio 2.38.2 | klein, groß | 42 | 33 | 492 | 52 | 70.9 |
+| colour-science 0.4.7 | nur groß | 166 | 127 | 1716 | 36 | 46.1 |
+| pillow 13.0.0 | klein, groß | 29 | 26 | 325 | 58 | 15.9 |
+| imageio 2.38.2 | klein, groß | 42 | 33 | 492 | 52 | 57.1 |
 | pint 0.26.2 | klein, groß | 47 | 37 | 586 | 154 | 2.2 |
 | babel 2.18.0 | klein, groß | 26 | 24 | 283 | 40 | 30.4 |
 | geographiclib 2.1 | klein, groß | 26 | 21 | 276 | 26 | 0.1 |
 | geopy 2.5.0 | klein, groß | 40 | 32 | 632 | 28 | 0.5 |
-| shapely 2.2.0 | klein, groß | 37 | 26 | 330 | 27 | 57.7 |
-| pyproj 3.8.0 | klein, groß | 39 | 32 | 467 | 42 | 33.3 |
+| shapely 2.2.0 | klein, groß | 37 | 26 | 330 | 27 | 45.7 |
+| pyproj 3.8.0 | klein, groß | 39 | 32 | 467 | 42 | 24.0 |
 | haversine 2.9.0 | klein, groß | 34 | 23 | 308 | 26 | 0.0 |
 | pycountry 26.2.16 | klein, groß | 29 | 23 | 410 | 28 | 20.1 |
-| timezonefinder 8.2.5 | klein, groß | 44 | 40 | 475 | 505 | 118.1 |
+| timezonefinder 8.2.5 | klein, groß | 44 | 40 | 475 | 505 | 107.5 |
 | psychrolib 2.5.0 | klein, groß | 26 | 21 | 255 | 26 | 0.1 |
-| metpy 1.7.1 | nur groß | 165 | 123 | 1586 | 38 | 326.6 |
-| pvlib 0.16.2 | nur groß | 138 | 100 | 1118 | 41 | 248.4 |
-| windpowerlib 0.2.2 | nur groß | 87 | 67 | 755 | 30 | 95.1 |
-| pythermalcomfort 4.9.1 | nur groß. Rechnet als reines Python ohne `numba` | 80 | 55 | 806 | 57 | 158.3 |
+| metpy 1.7.1 | nur groß | 165 | 123 | 1586 | 38 | 231.5 |
+| pvlib 0.16.2 | nur groß | 138 | 100 | 1118 | 41 | 195.2 |
+| windpowerlib 0.2.2 | nur groß | 87 | 67 | 755 | 30 | 70.1 |
+| pythermalcomfort 4.9.1 | nur groß. Rechnet als reines Python ohne `numba` | 80 | 55 | 806 | 57 | 124.2 |
 | psychrochart 0.11.1 | Unverträglich: verlangt Python unter 3.14. Ersatz: Stoffwerte aus psychrolib oder coolprop | – | – | – | – | – |
 | rainflow 3.3.0 | klein, groß | 26 | 20 | 258 | 26 | 0.0 |
-| fluids 1.3.1 | klein, groß | 37 | 26 | 326 | 26 | 159.4 |
-| CoolProp 8.1.0 | nur groß | 97 | 84 | 2067 | 34 | 89.0 |
-| pyyaml 6.0.5 | klein, groß | 26 | 20 | 261 | 27 | 2.8 |
+| fluids 1.3.1 | klein, groß | 37 | 26 | 326 | 26 | 125.7 |
+| CoolProp 8.1.0 | nur groß | 97 | 84 | 2067 | 34 | 50.1 |
+| pyyaml 6.0.5 | klein, groß | 26 | 20 | 261 | 27 | 0.6 |
 | ruamel.yaml 0.19.1 | klein, groß | 27 | 21 | 270 | 28 | 0.5 |
 | orjson 3.13.0 | Gesperrt: bekannte Sicherheitslücken ohne Korrektur, darunter vertauschte Felder. Ersatz: json aus der Standardbibliothek | – | – | – | – | – |
-| msgpack 1.2.4 | klein, groß | 26 | 20 | 255 | 26 | 1.5 |
-| cbor2 6.3.0 | klein, groß | 27 | 21 | 256 | 26 | 1.3 |
+| msgpack 1.2.4 | klein, groß | 26 | 20 | 255 | 26 | 0.2 |
+| cbor2 6.3.0 | klein, groß | 27 | 21 | 256 | 26 | 0.9 |
 | defusedxml 0.7.1 | klein, groß | 26 | 21 | 261 | 57 | 0.1 |
 | tomli-w 1.2.0 | klein, groß | 26 | 20 | 244 | 26 | 0.0 |
-| jsonschema 4.26.0 | klein, groß | 32 | 25 | 390 | 27 | 2.0 |
+| jsonschema 4.26.0 | klein, groß | 32 | 25 | 390 | 27 | 1.3 |
 | pydantic 2.14.4 | klein, groß | 29 | 30 | 279 | 150 | 7.3 |
 | attrs 26.1.0 | klein, groß | 26 | 20 | 264 | 27 | 0.2 |
 | jmespath 1.1.0 | klein, groß | 26 | 20 | 254 | 26 | 0.1 |
@@ -191,7 +207,7 @@ Basis und Spitze in MiB, Zeiten als 95-%-Wert in ms, Platz in MiB mit allen Abh�
 | intervaltree 3.2.1 | klein, groß | 26 | 20 | 271 | 26 | 0.2 |
 | python-slugify 8.0.4 | klein, groß | 29 | 23 | 262 | 26 | 0.3 |
 | packaging 26.4 | klein, groß | 26 | 20 | 249 | 25 | 0.5 |
-| referencing 0.37.0 | klein, groß | 27 | 21 | 289 | 27 | 1.5 |
+| referencing 0.37.0 | klein, groß | 27 | 21 | 289 | 27 | 1.1 |
 
 ### Bewusste Grenzen
 
