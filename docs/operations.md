@@ -261,7 +261,7 @@ ist eine neue Revision. Datenbank-Rollback und Registry-Rollback sind getrennt.
 
 ## Versionswechsel auf 2.0 und Rückweg zu 1.3.0
 
-2.0 ergänzt die Datenbank um eigene Tabellen und eine Zeitspalte im Verlauf (Schritte 13 bis 16). 1.3.0 kennt
+2.0 ergänzt die Datenbank um eigene Tabellen und eine Zeitspalte im Verlauf (Schritte 13 bis 18). 1.3.0 kennt
 das nicht und verweigert deshalb den Start auf dieser Datenbank mit
 `newer_database_schema`, ohne etwas zu ändern. Der Rückweg führt über die
 Sicherung von **vor** dem Upgrade. Lösche keine Migrationseinträge von Hand.
@@ -313,6 +313,22 @@ zur letzten vollen Zeile. Beim Lesen entsteht daraus wieder genau die
 veröffentlichte Antwort. Lösche deshalb nie von Hand Zeilen aus
 `contract_state_history`: Bestätigungen brauchen ihre volle Zeile. Die Datenbank
 lehnt das Löschen einer noch gebrauchten Zeile ab (`history_row_still_confirmed`).
+
+## Fassungen von Quellen und Definitionen
+
+Seit b38 liegt jede Quelle und jede Definition in einer eigenen Zeile. Frühere
+Fassungen standen nur in den alten Gesamtdokumenten (`registry_revision`). Für die
+Frage „Wie sah diese Quelle früher aus?“ las Prisma deshalb alle Gesamtdokumente.
+
+2.0 sammelt jede Fassung einmal in `cc_object_version`. Neue Fassungen schreibt ein
+Trigger beim Speichern dazu. Kleine Bestände (bis 4 MB) sind schon beim Start fertig,
+größere liest Prisma danach im Hintergrund, ein Dokument nach dem anderen. Bis dahin
+antwortet Prisma wie bisher aus den Gesamtdokumenten. Die alten Dokumente bleiben
+unverändert liegen.
+
+Dadurch merkt sich Prisma auch den Typ einer Quelle, die du gelöscht hast. Legst du
+sie unter derselben Kennung neu an, muss der Typ passen. Vorher galt das nur für
+Quellen aus der Zeit vor b38.
 
 ## Speicherplatz und Aufräumen
 
@@ -399,7 +415,8 @@ Standzeiten, Funkstille, Datenbankausfällen und Aufbewahrung durch.
 Schreiber weiterarbeitet. Er misst Seiten und Größe vorher und nachher. Falsche,
 veraltete oder verlorene Werte brechen den Lauf ab; verfehlte Zeiten stehen nur
 im Bericht. Auf GitHub startet der Workflow „Load probes“ dieselben Läufe von
-Hand.
+Hand. Die letzten Werte stehen in
+[messwerte-2.0-paket-9.md](messwerte-2.0-paket-9.md).
 
 ## Tagesberichte für Dauerlast und Beobachtung
 

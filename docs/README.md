@@ -17,6 +17,7 @@
 | [alpha8/ABNAHME.md](alpha8/ABNAHME.md) | Block-Commits, Tests, CI und Firefox-Nachweise |
 | [alpha8/platform.md](alpha8/platform.md) | Datenformate und Verhalten der Alpha-8-Plattform |
 | [alpha8/retention-scaling.md](alpha8/retention-scaling.md) | Aufbewahrung, Verdichtung, Kapazitätsbudget und Restkosten |
+| [messwerte-2.0-paket-9.md](messwerte-2.0-paket-9.md) | Prisma 2.0: Messwerte vor und nach Paket 9 |
 | [naming.md](naming.md) | Prisma, Traber und getrennte Producer-/Policy-Rollen |
 | [alpha4/workbench-api.md](alpha4/workbench-api.md) | Alpha-4-Implementierung: deklarative Definitionen und Manual-first-APIs, noch keine Releasefreigabe |
 | [workbench/README.md](workbench/README.md) | Terra Alpha 7: Module, Aufgabenrouten, Editoren, Diagnose und Nachweise |
