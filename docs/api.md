@@ -133,6 +133,13 @@ abonniert alle aktiven Instanzen. `snapshot` liefert Epoche, Sequenz und Envelop
 `delta` enthält `prev_seq`, `publication_seq`, Epoche und den konsistenten neuen
 Stand. Gelöschte/deaktivierte Instanzen fehlen im neuen Stand.
 
+Mit `protocol_version:2` im `hello` enthält `delta` nur noch die geänderten Verträge in
+`contracts` und die Namen entfallener Verträge in `removed`. Alles andere gilt weiter. Die
+Kette aus `prev_seq` und `publication_seq` bleibt lückenlos: Betrifft eine Änderung keinen
+abonnierten Vertrag, kommt ein leeres `delta`. Leser mit `protocol_version:1` erhalten
+unverändert den vollen Stand. `CoreContractsClient` ab 0.2.0 wählt Protokoll 2, setzt den
+vollen Stand selbst zusammen und fällt bei einem älteren Server auf Protokoll 1 zurück.
+
 Lücken, Epochenwechsel und langsame Subscriber ergeben `resync_required`.
 Es gibt kein Replay; neu subscriben liefert einen atomaren Snapshot. `service_state`
 zeigt Readiness und `publication_confirmed`; alte Quality wird bei DB-Ausfall

@@ -208,6 +208,12 @@ class LatchTransaction(MutableMapping[str, Bucket]):
         self.base.update(self.staged)
 
 
+class Delta(dict[str, Any]):
+    """The delta every reader knows; ``touched`` names what changed since the one before."""
+
+    touched: frozenset[str]
+
+
 class Runtime:
     def __init__(
         self,
@@ -305,6 +311,7 @@ class Runtime:
         self.revision_changed = asyncio.Event()
         self.mqtt_revision_changed = asyncio.Event()
         self.subscribers: set[asyncio.Queue[dict[str, Any]]] = set()
+        self.unannounced: set[str] = set()
         self.latches: dict[str, Bucket] = {}
         self.title_sync_plans: dict[str, dict[str, Any]] = {}
         self.package_previews: dict[tuple[str, str], dict[str, Any]] = {}
@@ -2759,6 +2766,7 @@ class Runtime:
         measured_at = perf_counter()
         with phase("commit_before_store"):
             current_changes = tuple(state._changes.changed.get("contract_state_current", ()))
+            touched = state.dirty_keys("contract_state_current")
             catalog_changed = (
                 state.table_differs(self.state, "catalog_sighting")
                 or state.table_differs(self.state, "catalog_head")
@@ -2879,19 +2887,23 @@ class Runtime:
                                 "status": field["status"],
                             },
                         )
+            self.unannounced |= touched
             if resync:
+                self.unannounced.clear()
                 self._broadcast({"type": "resync_required", "reason": "epoch"})
             elif publication and state.publication_seq != previous_seq:
-                self._broadcast(
-                    {
-                        "type": "delta",
-                        "publication_seq": state.publication_seq,
-                        "prev_seq": previous_seq,
-                        "epoch_id": state.epoch_id,
-                        "registry_revision": state.active_revision,
-                        "contracts": state.tables["contract_state_current"],
-                    }
+                delta = Delta(
+                    type="delta",
+                    publication_seq=state.publication_seq,
+                    prev_seq=previous_seq,
+                    epoch_id=state.epoch_id,
+                    registry_revision=state.active_revision,
+                    contracts=state.tables["contract_state_current"],
                 )
+                # A commit without a publication adds its contracts to the next delta.
+                delta.touched = frozenset(self.unannounced)
+                self.unannounced.clear()
+                self._broadcast(delta)
 
     def _calendar_observations(
         self, state: State, config: RegistryConfig, origin: str, sources: set[str] | None = None
