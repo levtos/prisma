@@ -99,7 +99,9 @@ def spoken(value: Any) -> str | None:
     return None
 
 
-@lru_cache(maxsize=512)
+# Above the stored inventory: the list reads every row in order, so a smaller cache
+# would evict each row just before it is needed again and never hit.
+@lru_cache(maxsize=8192)
 def described(source: str) -> Data:
     """One sentence and one example answer for a list row."""
     head = head_of(source)

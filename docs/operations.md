@@ -259,6 +259,85 @@ separat offen; isolierte Docker-Tests sind kein Installationsnachweis.
 Ein Supervisor-Restore überschreibt die DB niemals. Ein Rollback der Registry
 ist eine neue Revision. Datenbank-Rollback und Registry-Rollback sind getrennt.
 
+## Versionswechsel auf 2.0 und Rückweg zu 1.3.0
+
+2.0 ergänzt die Datenbank um eigene Tabellen (Schritte 13 bis 15). 1.3.0 kennt
+sie nicht und verweigert deshalb den Start auf dieser Datenbank mit
+`newer_database_schema`, ohne etwas zu ändern. Der Rückweg führt über die
+Sicherung von **vor** dem Upgrade. Lösche keine Migrationseinträge von Hand.
+
+**Vor dem Upgrade**
+
+1. App stoppen.
+2. Datenbank sichern: `pg_dump --format=custom --file=vor-2.0.dump <datenbank>`.
+3. In Home Assistant eine Sicherung der App anlegen (enthält `/data` und die
+   Version 1.3.0).
+4. 2.0 installieren. Die Datenbank wird beim ersten Start übernommen.
+
+**Zurück zu 1.3.0**
+
+1. App stoppen.
+2. Die 2.0-Datenbank behalten und nur umbenennen:
+   `ALTER DATABASE <datenbank> RENAME TO <datenbank>_20;`
+3. Eine leere Datenbank mit dem alten Namen und demselben Eigentümer anlegen:
+   `CREATE DATABASE <datenbank> OWNER <rolle>;`
+4. Sicherung einspielen:
+   `pg_restore --exit-on-error --dbname=<datenbank> vor-2.0.dump`
+5. In Home Assistant die App-Sicherung von vor dem Upgrade wiederherstellen.
+6. App starten und `/health/ready` prüfen. Werte sind unbekannt, bis die Quellen
+   neu melden. Rohwerte und die Geräte-Auskunft aus 2.0 gibt es in 1.3.0 nicht.
+
+Alles seit dem Upgrade, also Verlauf, neue Verträge, Baupläne und Werkzeuge,
+steht nur in der umbenannten 2.0-Datenbank. Sie bleibt erhalten, bis du sie
+selbst löschst. `tests/test_rollback_postgres.py` prüft diesen Weg mit
+erfundenen Daten gegen den echten Stand `v1.3.0`.
+
+## Messläufe und Störfälle
+
+Diese Läufe gehören nicht zur normalen PR-CI. Sie brauchen
+`TEST_DATABASE_DSN` auf eine eigene `*_test`-Datenbank, legen je Lauf eine
+Wegwerf-Datenbank an und löschen sie wieder. Fortschritt steht auf der
+Fehlerausgabe. Strg+C oder `--minutes` bricht ab; der Bericht wird trotzdem
+geschrieben (Standard `dist/load-<art>.json`).
+
+```powershell
+uv run python -m tests.load scale --sizes small,medium,large --changes 100
+uv run python -m tests.load faults --sizes small
+uv run python -m tests.load year --days 366
+```
+
+`scale` vergleicht drei Haushaltsgrößen und zählt gelesene und geschriebene
+Zeilen, Zustandskopien und Schreiberzeit je lokaler Änderung. `faults` fährt
+Neustart, Schwall, langsame Datenbank, Verbindungsverlust, volle Platte,
+abgelaufene Freigabe und ein hängendes Werkzeug, jeweils mit und ohne
+gleichzeitige Probe. `year` läuft ein Kalenderjahr mit Schaltjahr, Neustarts,
+Standzeiten, Funkstille, Datenbankausfällen und Aufbewahrung durch. Falsche,
+veraltete oder verlorene Werte brechen den Lauf ab; verfehlte Zeiten stehen nur
+im Bericht. Auf GitHub startet der Workflow „Load probes“ dieselben Läufe von
+Hand.
+
+## Tagesberichte für Dauerlast und Beobachtung
+
+`dev/daily_report.py` liest die laufende App nur lesend (GET) und schreibt je
+UTC-Tag eine Datei mit Zahlen und allgemeinen Codes: Bereitschaft, Verbindungen,
+Neustarts, neue Revisionen, Datenlücken, Datenbankgröße, Warteschlangen,
+Verspätungen, Wiederholungen und Fehler getrennt nach Werkzeug, Eingang, HA und
+Prisma. Namen, Werte, Kennungen und Schlüssel stehen nicht darin. Er braucht den
+Verwalterschlüssel aus einer geschützten Datei; lege ihn nie in die Befehlszeile.
+
+```powershell
+uv run python dev/daily_report.py --url http://<host>:<port> --token-file <datei> --out <ordner>
+```
+
+Läuft er nicht dauerhaft, rufe ihn regelmäßig mit `--once` auf. `--probe <vertrag>`
+kennzeichnet eine absichtliche Fehlerprobe: Bleibt ihr Fehler im eigenen Vertrag,
+zählt er als Erfolg. Ein Tag ist `broken`, wenn Prisma selbst oder ein Werkzeug
+unerwartet fehlschlägt, die Datenbank ausfällt oder die App wiederholt nicht
+antwortet. Fehlende Eingänge und HA-Ausfälle sind kein Prisma-Fehler.
+`clean_days_before` zählt die ungestörten Tage derselben Version davor. Damit
+lassen sich die sieben Tage Dauerlast und die sechs Monate Beobachtung belegen;
+beides startet erst mit deiner Freigabe.
+
 ## Entwicklung
 
 `uv sync --frozen`; `uv run pytest`; `uv run ruff check .`;
