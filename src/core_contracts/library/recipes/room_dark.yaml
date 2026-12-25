@@ -15,14 +15,14 @@ inputs:
   outdoor: {type: number, unit: "lx", minimum: 0, maximum: 200000, required: false, quality: valid, label: "Helligkeit draußen", help: "Springt ein, wenn im Raum kein Sensor meldet."}
   lamp: {type: boolean, required: false, quality: valid, label: "Lampe an", help: "Eine Lampe, deren Licht der Sensor im Raum mitmisst."}
 settings:
-  dark_below: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 40, label: "Im Raum dunkel unter", help: "Grenze in Lux."}
-  bright_above: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 90, label: "Im Raum hell über", help: "Grenze in Lux."}
-  winter_dark: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 250, label: "Draußen im Winter dunkel unter", help: "Grenze in Lux."}
-  winter_bright: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 400, label: "Draußen im Winter hell über", help: "Grenze in Lux."}
-  between_dark: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 350, label: "Draußen im Übergang dunkel unter", help: "Grenze in Lux."}
-  between_bright: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 500, label: "Draußen im Übergang hell über", help: "Grenze in Lux."}
-  summer_dark: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 400, label: "Draußen im Sommer dunkel unter", help: "Grenze in Lux."}
-  summer_bright: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 550, label: "Draußen im Sommer hell über", help: "Grenze in Lux."}
+  dark_below: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 40, label: "Im Raum dunkel unter", help: "Der Grenzwert in Lux, den du anpassen kannst."}
+  bright_above: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 90, label: "Im Raum hell über", help: "Der Grenzwert in Lux, den du anpassen kannst."}
+  winter_dark: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 250, label: "Draußen im Winter dunkel unter", help: "Der Grenzwert in Lux, den du anpassen kannst."}
+  winter_bright: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 400, label: "Draußen im Winter hell über", help: "Der Grenzwert in Lux, den du anpassen kannst."}
+  between_dark: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 350, label: "Draußen im Übergang dunkel unter", help: "Der Grenzwert in Lux, den du anpassen kannst."}
+  between_bright: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 500, label: "Draußen im Übergang hell über", help: "Der Grenzwert in Lux, den du anpassen kannst."}
+  summer_dark: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 400, label: "Draußen im Sommer dunkel unter", help: "Der Grenzwert in Lux, den du anpassen kannst."}
+  summer_bright: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 550, label: "Draußen im Sommer hell über", help: "Der Grenzwert in Lux, den du anpassen kannst."}
   wait: {type: number, unit: "s", minimum: 0, maximum: 86400, default: 300, label: "Wartezeit bis hell", help: "So lange muss es hell bleiben, bevor die Antwort wechselt."}
   lamp_lux: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 0, label: "Licht der Lampe", help: "So viel misst der Sensor im Raum von der Lampe allein."}
 outputs:

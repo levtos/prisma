@@ -67,6 +67,7 @@ export function ToolTry({ file, full }: { file: ToolFile; full?: boolean }) {
           <TextLink to={`${file.route}/why`}>{t('ux.tools.try.why')}</TextLink>
         </Card>}
         {!full && <Rows>
+          <Row title={t('ux.tools.real.title')} sub={t('ux.tools.real.row')} to={`${file.route}/real`} />
           <Row title={t('ux.tools.effects.title')} to={`${file.route}/effects`} />
           <Row title={t('ux.tools.more.title')} sub={t('ux.tools.try.moreSub')} to={`${file.route}/more`} />
         </Rows>}

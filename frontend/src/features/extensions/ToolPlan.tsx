@@ -12,6 +12,7 @@ import { uuid } from '@/lib/uuid';
 import { affectedCount, contractName, EffectsView, gapLines } from './EffectsView';
 import { refusalText, type Form, type Plan } from './server';
 import { exampleAnswer } from './ToolEditor';
+import { useUsable, usableChoices } from './usable';
 import type { Binding, ToolFile } from './useToolFile';
 
 /** What would change. Looking creates no decision; only "Zur Entscheidung" does. */
@@ -57,14 +58,15 @@ export function ToolEffects({ file }: { file: ToolFile }) {
 const NAME = 'name';
 
 /** A new contract of this blueprint: a name, its sources and its settings. */
-function useNewContract(file: ToolFile, plan: Plan | undefined, wanted: boolean) {
+function useNewContract(plan: Plan | undefined, wanted: boolean) {
   const [values, setValues] = useState<FieldValues>({});
   const [errors, setErrors] = useState<FieldErrors>({});
   const [focus, setFocus] = useState(0);
-  const sources = (file.overview.data?.sources ?? []).map((row, index) => ({ value: row.ref, label: row.name || t('extensions.sourceNumbered', { label: t('extensions.source'), number: index + 1 }) }));
+  const usable = useUsable(wanted);
+  const rows = usable.data?.rows ?? [];
   const fields: FieldModel[] = !wanted || !plan ? [] : [
     { name: NAME, kind: 'text', label: t('extensions.name.label'), help: t('extensions.name.help'), required: true },
-    ...Object.entries(plan.form.inputs).map(([key, spec]) => fieldFromSpec('input.' + key, spec, { kind: 'choice', choices: sources, required: true })),
+    ...Object.entries(plan.form.inputs).map(([key, spec]) => fieldFromSpec('input.' + key, spec, { kind: 'choice', choices: usableChoices(rows, spec.type), required: spec.required !== false })),
     ...Object.entries(plan.form.settings).map(([key, spec]) => fieldFromSpec('setting.' + key, spec)),
   ];
   const all = { ...initialValues(fields), ...values };
@@ -76,11 +78,11 @@ function useNewContract(file: ToolFile, plan: Plan | undefined, wanted: boolean)
     const part = (prefix: string) => fields.filter(field => field.name.startsWith(prefix));
     return {
       contract_id: 'user.' + uuid(), name: String(all[NAME]).trim(),
-      inputs: Object.fromEntries(part('input.').map(field => [field.name.slice(6), String(all[field.name])])),
+      inputs: Object.fromEntries(part('input.').filter(field => all[field.name]).map(field => [field.name.slice(6), String(all[field.name])])),
       settings: Object.fromEntries(part('setting.').flatMap(field => { const value = typedValue(field, all[field.name]); return value === undefined ? [] : [[field.name.slice(8), value]]; })),
     };
   };
-  const mask = <Mask fields={fields} values={all} errors={errors} focusErrorToken={focus} onChange={(name, value) => { setValues(current => ({ ...current, [name]: value })); setErrors(current => { const next = { ...current }; delete next[name]; return next; }); }} />;
+  const mask = usable.isError ? <Notice tone="bad">{refusalText(usable.error)}</Notice> : usable.isPending ? <Spinner /> : <Mask fields={fields} values={all} errors={errors} focusErrorToken={focus} onChange={(name, value) => { setValues(current => ({ ...current, [name]: value })); setErrors(current => { const next = { ...current }; delete next[name]; return next; }); }} />;
   return { binding, mask };
 }
 
@@ -91,7 +93,7 @@ export function ToolSwitch({ file }: { file: ToolFile }) {
   const users = (known.data as (Plan & { users?: Binding[] }) | undefined)?.users ?? [];
   const [chosen, setChosen] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
-  const fresh = useNewContract(file, known.data, adding);
+  const fresh = useNewContract(known.data, adding);
   const contracts = file.overview.data?.contracts ?? [];
   const review = () => {
     const added = adding ? fresh.binding() : undefined;
@@ -152,6 +154,7 @@ export function ToolChain({ file }: { file: ToolFile }) {
         <Stack>
           <Rows>
             <Row title={t('ux.tools.chain.affected')} sub={data.effects.affected.length ? names(data.effects.affected) : t('ux.decide.readersNone')} />
+            {(data.effects.tools ?? []).length > 0 && <Row title={t('ux.tools.chain.tools')} sub={data.effects.tools!.map(row => row.name ?? row.target).join(', ')} />}
             <Row title={t('ux.tools.switch.past')} to={`${file.route}/effects`} />
           </Rows>
         </Stack>

@@ -1,4 +1,4 @@
-import { Lock, Radio, TriangleAlert, UsersRound } from 'lucide-react';
+import { Lock, Radio, TriangleAlert, UsersRound, Wrench } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Card, Grid, Hero, Row, Rows, Section, Stack } from '@/components/ui/blocks';
 import { t } from '@/i18n';
@@ -36,6 +36,7 @@ export function EffectsView({ plan, children, aside, now }: { plan: Plan; childr
         {children}
       </Card>
       {protection.length > 0 && <Rows>{protection.map(line => <Row key={line} icon={Lock} title={line} />)}</Rows>}
+      {(plan.effects.tools ?? []).length > 0 && <Section title={t('ux.tools.chain.tools')}><Rows>{plan.effects.tools!.map(row => <Row key={row.target} icon={Wrench} title={row.name ?? row.target} tone={row.issue ? 'bad' : 'ok'} sub={t(row.issue ? 'ux.tools.chain.breaks' : 'ux.tools.chain.works')} />)}</Rows></Section>}
       {aside}
     </Stack>
     <Stack>

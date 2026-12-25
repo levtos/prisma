@@ -6,7 +6,7 @@ import { useOverview } from './server';
 import { firstTrial, restructure, swapTool, type Context, type Data, type Leaf, type Schema, type ToolHead } from './structure';
 import { useFields, type Fields } from './useFields';
 import { catalog, draftPath, filePath } from './tools';
-import type { FieldValue } from '@/components/field/model';
+import type { FieldValue, FieldValues } from '@/components/field/model';
 
 export interface FileView { document: Data; schema: Schema; python: boolean; draft_id?: string; edit_no?: number }
 export type Binding = { contract_id: string; inputs?: Record<string, string>; settings?: Record<string, unknown>; name?: string };
@@ -32,6 +32,8 @@ export function useToolFile(kind: 'file' | 'draft', key: string) {
   if (!started && query.data) setStarted(firstTrial(query.data.document, now));
   const trial = useFields(started);
   const [bindings, setBindings] = useState<Binding[]>();
+  // What you chose for a trial stays while you go back and change a step.
+  const [real, setReal] = useState<FieldValues>({});
   const document = fields.value;
   const all = overview.data ? catalog(overview.data) : undefined;
 
@@ -61,6 +63,6 @@ export function useToolFile(kind: 'file' | 'draft', key: string) {
   const isTool = document?.kind === 'tool';
   const route = kind === 'draft' ? draftPath(key) : filePath(key);
   return { kind, key, route, overview, query, catalog: all, context, document, schema: query.data?.schema, python: !!query.data?.python, isTool,
-    fields: { ...fields, setLeaf } as Fields, trial, now, source, request, bindings, setBindings };
+    fields: { ...fields, setLeaf } as Fields, trial, now, source, request, bindings, setBindings, real, setReal };
 }
 export type ToolFile = ReturnType<typeof useToolFile>;

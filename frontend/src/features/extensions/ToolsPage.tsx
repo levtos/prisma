@@ -1,6 +1,6 @@
-import { Calculator, Clock, FileUp, PencilLine, Play } from 'lucide-react';
+import { Calculator, Clock, FileUp, PencilLine, Play, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { Card, Grid, PageHead, Row, Rows, SearchField, Section, Stack } from '@/components/ui/blocks';
+import { ButtonLink, Card, Grid, PageHead, Row, Rows, SearchField, Section, Stack } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { Notice, Spinner } from '@/components/ui/layout';
 import { t } from '@/i18n';
@@ -22,7 +22,7 @@ export default function ToolsPage() {
     <Row key={entry.id} icon={icon} title={entry.name} sub={sub} value={value} to={filePath(entry.target)} />;
 
   return <>
-    <PageHead title={t('ux.tools.title')} sub={t('ux.tools.intro')} />
+    <PageHead title={t('ux.tools.title')} sub={t('ux.tools.intro')} action={<ButtonLink primary icon={Plus} to="/tools/new">{t('ux.tools.new.title')}</ButtonLink>} />
     <FileImport>{(choose, busy) => <div className="mb-4 flex gap-2">
       <SearchField className="min-w-0 flex-1" label={t('ux.tools.search')} value={words} onChange={event => setWords(event.target.value)} />
       <Button disabled={busy} onClick={choose}><FileUp size={18} strokeWidth={1.75} aria-hidden="true" />{t('ux.tools.file.choose')}</Button>

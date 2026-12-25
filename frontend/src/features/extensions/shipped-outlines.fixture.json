@@ -16547,7 +16547,7 @@
       "maximum": 100000,
       "default": 40,
       "label": "Im Raum dunkel unter",
-      "help": "Grenze in Lux."
+      "help": "Der Grenzwert in Lux, den du anpassen kannst."
      },
      "bright_above": {
       "type": "number",
@@ -16556,7 +16556,7 @@
       "maximum": 100000,
       "default": 90,
       "label": "Im Raum hell über",
-      "help": "Grenze in Lux."
+      "help": "Der Grenzwert in Lux, den du anpassen kannst."
      },
      "winter_dark": {
       "type": "number",
@@ -16565,7 +16565,7 @@
       "maximum": 100000,
       "default": 250,
       "label": "Draußen im Winter dunkel unter",
-      "help": "Grenze in Lux."
+      "help": "Der Grenzwert in Lux, den du anpassen kannst."
      },
      "winter_bright": {
       "type": "number",
@@ -16574,7 +16574,7 @@
       "maximum": 100000,
       "default": 400,
       "label": "Draußen im Winter hell über",
-      "help": "Grenze in Lux."
+      "help": "Der Grenzwert in Lux, den du anpassen kannst."
      },
      "between_dark": {
       "type": "number",
@@ -16583,7 +16583,7 @@
       "maximum": 100000,
       "default": 350,
       "label": "Draußen im Übergang dunkel unter",
-      "help": "Grenze in Lux."
+      "help": "Der Grenzwert in Lux, den du anpassen kannst."
      },
      "between_bright": {
       "type": "number",
@@ -16592,7 +16592,7 @@
       "maximum": 100000,
       "default": 500,
       "label": "Draußen im Übergang hell über",
-      "help": "Grenze in Lux."
+      "help": "Der Grenzwert in Lux, den du anpassen kannst."
      },
      "summer_dark": {
       "type": "number",
@@ -16601,7 +16601,7 @@
       "maximum": 100000,
       "default": 400,
       "label": "Draußen im Sommer dunkel unter",
-      "help": "Grenze in Lux."
+      "help": "Der Grenzwert in Lux, den du anpassen kannst."
      },
      "summer_bright": {
       "type": "number",
@@ -16610,7 +16610,7 @@
       "maximum": 100000,
       "default": 550,
       "label": "Draußen im Sommer hell über",
-      "help": "Grenze in Lux."
+      "help": "Der Grenzwert in Lux, den du anpassen kannst."
      },
      "wait": {
       "type": "number",

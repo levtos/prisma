@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { t } from '@/i18n';
 import { ApiError, describeError } from '@/lib/api';
 import { extensions } from '@/features/changes/library';
+import { whenLabel } from '@/lib/when';
 
 /** What the extension management answers, as far as the pages of package 6 read it. */
 export type Result = Record<string, unknown>;
@@ -16,6 +17,8 @@ export interface Effects {
   protected_change: boolean;
   protection?: { code: string; contract: string | null }[];
   readers?: Record<string, unknown[]>;
+  /** Tools built from this one, with what stops them on the new version. */
+  tools?: { target: string; name?: string; issue: string | null }[];
 }
 export interface Plan {
   plan_id?: string;
@@ -71,11 +74,19 @@ export function refusalText(error: unknown): string {
   return (error instanceof ApiError && error.issues[0]?.message) || describeError(error);
 }
 
+/** Where the server stopped in a file, in the words of the file: a line, or the way to a place. */
+export function refusalPlace(error: unknown): string | null {
+  const path = error instanceof ApiError ? error.issues[0]?.path : undefined;
+  if (!path) return null;
+  const line = /^line\.(\d+)$/.exec(path);
+  return line ? t('ux.tools.text.line', { line: line[1] }) : t('ux.tools.text.place', { place: path.split('.').join(' › ') });
+}
+
 /** The answer of a blueprint as its own sentence. */
 export function answerText(form: Form, result: Result | null | undefined): string {
   if (!result) return t('extensions.none');
   if (result.status !== 'valid') return form.text.unavailable || t('extensions.none');
-  return form.text.diagnosis.replace(/\{([a-z0-9_]+)\}/g, (_, key: string) => valueText(result[key]));
+  return form.text.diagnosis.replace(/\{([a-z0-9_]+)\}/g, (_, key: string) => shownValue(result[key], Date.now()));
 }
 const UNIT_WORDS: Record<string, string> = { s: 'ux.ai.unit.seconds', min: 'ux.ai.unit.minutes', h: 'ux.ai.unit.hours', lx: 'ux.ai.unit.lux' };
 /** A stored value as a person says it: "Ja", "15 Minuten", "18 °C". */
@@ -84,6 +95,21 @@ export function valueText(value: unknown, unit?: string | null): string {
   const text = typeof value === 'number' ? value.toLocaleString('de-DE') : typeof value === 'string' && value ? value : '–';
   return unit ? `${text} ${UNIT_WORDS[unit] ? t(UNIT_WORDS[unit]) : unit}` : text;
 }
+
+const INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d/;
+/** Any value in words: moments as a clock shows them, big ones by their size. */
+export function shownValue(value: unknown, now: number, unit?: string | null): string {
+  if (typeof value === 'string' && INSTANT.test(value)) return whenLabel(value, now);
+  if (Array.isArray(value)) return entryCount(value.length);
+  if (typeof value === 'object' && value !== null) {
+    const fields = value as Record<string, unknown>;
+    if (typeof fields.entries === 'number' && Object.keys(fields).length === 1) return entryCount(fields.entries);
+    const parts = Object.entries(fields).filter(([, part]) => part !== null && typeof part !== 'object');
+    return parts.length ? parts.slice(0, 4).map(([name, part]) => t('ux.tools.usable.pair', { name, value: shownValue(part, now) })).join(', ') : entryCount(Object.keys(fields).length);
+  }
+  return valueText(value, unit);
+}
+const entryCount = (count: number) => t(count === 1 ? 'ux.tools.usable.entriesOne' : 'ux.tools.usable.entries', { count });
 
 export type CardKind = 'locked' | 'failed' | 'gaps' | 'protected' | 'limit' | 'ready';
 export function cardKind(card: Card, budget: Budget | undefined): CardKind {

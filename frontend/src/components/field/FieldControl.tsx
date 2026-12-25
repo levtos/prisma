@@ -5,6 +5,10 @@ import { Input, Select } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
 import type { FieldError, FieldModel, FieldValue } from './model';
 
+/** Above this many entries a list gets a field that narrows it. */
+const LONG = 20;
+const matches = (label: string, words: string) => label.toLocaleLowerCase('de').includes(words.trim().toLocaleLowerCase('de'));
+
 interface Props {
   model: FieldModel;
   value: FieldValue | undefined;
@@ -23,6 +27,7 @@ interface Props {
 export function FieldControl({ model, value, errors = [], onChange, inputRef, disabled }: Props) {
   const id = useId();
   const [helpOpen, setHelpOpen] = useState(false);
+  const [words, setWords] = useState('');
   const helpId = `${id}-help`;
   const errorId = `${id}-error`;
   const unitId = `${id}-unit`;
@@ -52,10 +57,13 @@ export function FieldControl({ model, value, errors = [], onChange, inputRef, di
           <option value="false">{t('field.no')}</option>
         </Select>
       : model.kind === 'choice'
-        ? <Select {...common} ref={inputRef as Ref<HTMLSelectElement>} value={String(value ?? '')} onChange={event => onChange(event.target.value)} className="min-h-11">
-          <option value="">{t('field.choice.empty')}</option>
-          {model.choices?.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
-        </Select>
+        ? <>
+          {(model.choices?.length ?? 0) > LONG && <Input type="search" disabled={disabled} aria-label={t('field.choice.filter', { label: model.label })} placeholder={t('field.choice.filterShort')} value={words} onChange={event => setWords(event.target.value)} className="min-h-11" />}
+          <Select {...common} ref={inputRef as Ref<HTMLSelectElement>} value={String(value ?? '')} onChange={event => onChange(event.target.value)} className="min-h-11">
+            <option value="">{t(model.required ? 'field.choice.empty' : 'field.choice.none')}</option>
+            {model.choices?.filter(choice => choice.value === value || matches(choice.label, words)).map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
+          </Select>
+        </>
         : <div className="flex min-w-0 items-center gap-2">
           <Input {...common} ref={inputRef as Ref<HTMLInputElement>} type={model.kind === 'instant' ? 'datetime-local' : 'text'} step={model.kind === 'instant' ? 'any' : undefined} inputMode={model.kind === 'text' || model.kind === 'instant' ? undefined : model.kind === 'integer' ? 'numeric' : 'decimal'} value={String(value ?? '')} onChange={event => onChange(event.target.value)} className={cn('min-h-11 min-w-0 flex-1', invalid && 'border-bad')} />
           {model.unit && <span id={unitId} className="shrink-0 text-sm text-muted">{model.unit}</span>}
