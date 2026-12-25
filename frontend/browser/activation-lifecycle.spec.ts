@@ -19,6 +19,7 @@ async function installRegistry(page: Page) {
     if (name === 'setup/status') data = { phase: 'completed', onboarding_complete: true, database_configured: true, installation_id: 'synthetic' };
     else if (name === 'info') data = { version: 'synthetic', installation_id: 'synthetic', epoch_id: 'synthetic', server_time: '2032-04-05T12:00:00Z' };
     else if (name === 'capabilities') data = capabilities;
+    else if (name === 'registry/adopted') data = { collections: {}, catalogs: {}, versions: [] };
     else if (name === 'registry/active') data = active;
     else if (name === 'registry/active/export') data = active.config;
     else if (name === 'registry/revisions') data = [active];

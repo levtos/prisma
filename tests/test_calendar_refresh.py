@@ -2,7 +2,11 @@
 
 from datetime import datetime, timedelta
 
+import pytest
+
+from core_contracts.calendar_coverage import identity
 from core_contracts.clock import berlin_zone
+from core_contracts.model import checksum
 from core_contracts.service_jobs import calendar_status
 
 from .conftest import activate
@@ -90,3 +94,67 @@ async def test_a_new_day_never_uses_a_proof_of_other_settings(runtime, config):
     await activate(runtime, document)
     assert not coverage(runtime)["covered"]
     assert answer(runtime)["status"] == "unknown"
+
+
+def renamed(document):
+    document["sources"][0]["display_name"] = "Anderer Name"
+    document["bindings"][0]["display_name"] = "Noch ein Name"
+
+
+def asked_more_often(document):
+    document["bindings"][0]["adapter"]["refresh_s"] = 600
+
+
+def other_contract(document):
+    document["contracts"][0]["display_name"] = "Anderer Vertrag"
+
+
+@pytest.mark.parametrize("change", [renamed, asked_more_often, other_contract])
+async def test_saving_never_forgets_confirmed_calendar_data(runtime, config, change):
+    """#345: every save made "Arbeitstag heute" unknown until the calendar had answered again."""
+    data = await covered(runtime, config)
+    published = []
+    envelopes = runtime.state.publications
+    before = set(envelopes)
+    document = runtime.config.model_dump(mode="json", exclude_unset=True)
+    change(document)
+    await activate(runtime, document)
+    assert coverage(runtime)["covered"]
+    await refresh(runtime, data, published)
+    assert set(published) == {"valid"}
+    told = [
+        row["fields"]["value"]["status"]
+        for key, row in runtime.state.publications.items()
+        if key not in before and row.get("contract_id") == "fixture.echo"
+    ]
+    assert set(told) <= {"valid"}
+
+
+async def test_another_calendar_is_never_answered_with_the_old_one(runtime, config):
+    await covered(runtime, config)
+    document = runtime.config.model_dump(mode="json", exclude_unset=True)
+    document["bindings"][0]["adapter"]["ha_entity_id"] = "calendar.other"
+    await activate(runtime, document)
+    assert not coverage(runtime)["covered"]
+    assert answer(runtime)["status"] == "unknown"
+
+
+async def test_an_update_keeps_the_proof_written_by_the_version_before(runtime, config):
+    data = await covered(runtime, config)
+    binding, source = runtime.config.bindings[0], runtime.config.sources[0]
+    rows = runtime.state.tables["service_state"]
+    rows[COVERAGE]["signature"] = identity(
+        binding, source.calendar_coverage_months, source.calendar_max_gap_months, stored=True
+    )
+    document = {
+        "binding": binding.model_dump(mode="json"),
+        "source": source.model_dump(mode="json"),
+    }
+    rows["calendar:binding.a"]["evidence_key"] = checksum(document)
+    seen = []
+    # Across midnight both rows are written anew.
+    while runtime.clock.now_utc().astimezone(berlin_zone()).hour != 1:
+        runtime.clock.advance(900)
+        await runtime.submit("tick")
+        await refresh(runtime, data, seen)
+    assert set(seen) == {"valid"}

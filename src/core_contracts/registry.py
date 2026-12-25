@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from functools import cache, lru_cache, partial, wraps
 from itertools import islice
 from threading import Lock
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Any, Literal, NamedTuple, Self
 
 from pydantic import Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
@@ -145,6 +145,34 @@ class Source(Model):
             ):
                 raise ValueError("manual_numeric_bounds_required")
         return self
+
+
+class SourceIdentity(NamedTuple):
+    """What an adopted source may never change, read from a row as it was stored."""
+
+    source_type: Any
+    value_type: Any
+    unit: Any
+    catalog: tuple[Any, ...]
+
+    @classmethod
+    def of(cls, row: Mapping[str, Any]) -> Self:
+        schema = row.get("value_schema") or {}
+        inferred = {"boolean": "bool", "numeric": "number", "text": "text"}
+        return cls(
+            row.get("source_type"),
+            schema.get("type") or inferred.get(row.get("source_type", "")),
+            schema.get("unit"),
+            tuple(schema.get("value_catalog") or ()),
+        )
+
+    @property
+    def fixed(self) -> tuple[Any, Any, Any]:
+        return self.source_type, self.value_type, self.unit
+
+    @property
+    def values(self) -> frozenset[Any]:
+        return frozenset(self.catalog)
 
 
 class Transform(Model):
@@ -788,10 +816,17 @@ def fingerprints(
 
 
 def observation_fingerprints(
-    config: RegistryConfig, *, source_id: str | None = None
+    config: RegistryConfig, *, source_id: str | None = None, held: bool = False
 ) -> dict[str, str]:
-    """No assessment or authoring provenance may invent a new observation."""
+    """No assessment or authoring provenance may invent a new observation.
+
+    With ``held``, only what decides whether an observation already made still counts: how often
+    a calendar is asked changes the next question, not the last answer.
+    """
     result = {}
+    ignored: dict[str, Any] = {"display_name": True}
+    if held:
+        ignored["adapter"] = {"refresh_s", "max_age_s"}
     for source in config.sources:
         if source_id is not None and source.source_id != source_id:
             continue
@@ -808,7 +843,7 @@ def observation_fingerprints(
         ):
             document.pop(field, None)
         bindings = [
-            b.model_dump(mode="json", exclude={"display_name"})
+            b.model_dump(mode="json", exclude=ignored)
             for b in config.bindings
             if b.source_id == source.source_id
         ]

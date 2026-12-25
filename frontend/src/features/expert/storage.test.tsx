@@ -77,8 +77,13 @@ it('turns the yearly condensing on only with a backup', async () => {
 
 it('waits while the history is still being prepared', async () => {
   storage({ available: false });
-  expect(await screen.findByText(/Prisma bereitet den Verlauf noch vor/)).toBeVisible();
+  expect(await screen.findByText(/Prisma ordnet gerade die früheren Stände/)).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Vorschau rechnen' })).toBeNull();
+});
+
+it.each([['history', /den Verlauf nach der Zeit/], ['database', /erreicht den Speicher.*versucht es weiter/]])('names the real reason: %s', async (waiting_for, text) => {
+  storage({ available: false, waiting_for });
+  expect(await screen.findByText(text)).toBeVisible();
 });
 
 it('says that older days are daily values without a reason', async () => {

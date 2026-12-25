@@ -83,6 +83,8 @@ def test_route_manifest_matches_core_and_extensions(runtime, tmp_path):
     }
     work_core = {
         "diagnostics/problems",
+        "history/changes",
+        "history/events",
         "history/retention/preview",
         "history/retention/run",
         "history/rollups",
@@ -91,6 +93,7 @@ def test_route_manifest_matches_core_and_extensions(runtime, tmp_path):
         "portable/stage",
         "registry/freshness",
         "registry/freshness/proposals",
+        "registry/adopted",
         "registry/revisions",
         "registry/validate",
     }
@@ -163,6 +166,8 @@ def test_route_manifest_matches_core_and_extensions(runtime, tmp_path):
         "/api/v1/{path}",
     }
     assert not job_route("PUT", "work/jobs/../../pressure")
+    assert not read_route("GET", "history/storage")
+    assert read_route("GET", "history/days")
     assert read_route("GET", "registry/revisions")
     assert read_route("GET", "registry/revisions/1")
     assert read_route("GET", "catalogs/revision")

@@ -26,6 +26,7 @@ export const BRIDGE_LABELS: Record<string, string> = {
 function statusError(error: string): string {
   if (error === 'invalid_supervisor_options')
     return uiText("setup.SetupWizard.vorhandene_app_optionen_sind_ungultig_bitte_in_d_33e2cc");
+  if (error === 'database_address_refused') return uiText('setup.databaseAddressRefused');
   if (error === 'database_connection_failed')
     return uiText("setup.SetupWizard.postgresql_nicht_erreichbar_oder_anmeldung_tls_f_968aed");
   return uiText("setup.SetupWizard.identitat_oder_schema_abgewiesen_verbindung_pruf_0debd0");

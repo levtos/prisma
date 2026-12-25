@@ -26,6 +26,24 @@ from .work_routes import work_route, write_operation
 LOGGER = logging.getLogger(__name__)
 
 
+# RFC 7240: how long an answer may be held back until the work is done.
+LONGEST_WAIT = 5
+FIRST_LOOK = 0.05
+LAST_LOOK = 0.4
+
+
+def preferences(request: web.Request) -> set[str]:
+    return {item.strip() for item in request.headers.get("Prefer", "").split(",")}
+
+
+def wait_preference(request: web.Request) -> int:
+    for item in preferences(request):
+        name, _, seconds = item.partition("=")
+        if name == "wait" and seconds.isdecimal():
+            return min(int(seconds), LONGEST_WAIT)
+    return 0
+
+
 class WorkClient:
     def __init__(
         self,
@@ -388,9 +406,7 @@ class WorkClient:
                     return await self.forward(request, response)
                 accepted = await response.json()
             location = f"work/jobs/{key}"
-            if "respond-async" in {
-                item.strip() for item in request.headers.get("Prefer", "").split(",")
-            }:
+            if "respond-async" in preferences(request):
                 return web.json_response(
                     accepted,
                     status=202,
@@ -429,21 +445,32 @@ class WorkClient:
     async def jobs(self, request: web.Request, path: str) -> web.StreamResponse:
         try:
             session = await self.connected()
-            async with session.request(
-                request.method,
-                "http://localhost/" + path.removeprefix("work/"),
-                headers=self.owner(request),
-            ) as response:
-                if response.status == 202 and path.endswith("/result"):
-                    return web.json_response(
-                        await response.json(),
-                        status=202,
-                        headers={
-                            "Location": path.removesuffix("/result"),
-                            "Preference-Applied": "respond-async",
-                        },
-                    )
-                return await self.forward(request, response)
+            patience = wait_preference(request) if path.endswith("/result") else 0
+            ends = self.clock.monotonic() + patience
+            pause = FIRST_LOOK
+            while True:
+                async with session.request(
+                    request.method,
+                    "http://localhost/" + path.removeprefix("work/"),
+                    headers=self.owner(request),
+                ) as response:
+                    if response.status != 202 or not path.endswith("/result"):
+                        return await self.forward(request, response)
+                    if self.clock.monotonic() + pause > ends:
+                        return web.json_response(
+                            await response.json(),
+                            status=202,
+                            headers={
+                                "Location": path.removesuffix("/result"),
+                                "Preference-Applied": f"respond-async, wait={patience}"
+                                if patience
+                                else "respond-async",
+                            },
+                        )
+                # Most reads end within a moment. Asking sooner at first spares the reader
+                # a whole second, asking later then spares the machine.
+                await self.clock.sleep(pause)
+                pause = min(pause * 1.5, LAST_LOOK)
         except aiohttp.ClientError:
             raise web.HTTPServiceUnavailable() from None
 

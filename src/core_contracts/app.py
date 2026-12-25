@@ -23,6 +23,8 @@ from .adapters.mqtt import MQTTAdapter
 from .api import API
 from .clock import SystemClock
 from .contract_types import type_registry
+from .database_address import REFUSED, DatabaseAddressRefused, known_address
+from .errors import failure_details
 from .identity import load_id, reconcile, write_private
 from .mcp import start_listener
 from .model import Model, canonical
@@ -33,6 +35,7 @@ from .retention_work import PreparedRetention
 from .runtime import Runtime
 from .security import Tokens
 from .setup import Connection, Setup, probe
+from .supervisor_options import forget_retired_options
 from .wiring import (
     Credentials,
     PreparedCatalogCleanup,
@@ -81,6 +84,7 @@ class JsonFormatter(logging.Formatter):
                     k: record.__dict__[k]
                     for k in (
                         "error_type",
+                        "error_text",
                         "reason",
                         "contract_id",
                         "installation_id",
@@ -170,7 +174,7 @@ async def connect_with_health(store: PostgresStore, clock: SystemClock) -> None:
             await store.open()
             return
         except RETRYABLE_DATABASE as error:
-            LOGGER.warning("database_start_pending", extra={"error_type": type(error).__name__})
+            LOGGER.warning("database_start_pending", extra=failure_details(error))
             await store.close()
             await clock.sleep(delay)
             delay = min(delay * 2, settings.startup_retry_max_s)
@@ -444,8 +448,12 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
             except RETRYABLE_DATABASE as error:
                 runtime.retry_failed("startup", error)
                 runtime._unavailable()
-                setup.error = "database_connection_failed"
-                LOGGER.warning("initialization_retry", extra={"error_type": type(error).__name__})
+                setup.error = (
+                    REFUSED
+                    if isinstance(error, DatabaseAddressRefused)
+                    else "database_connection_failed"
+                )
+                LOGGER.warning("initialization_retry", extra=failure_details(error))
                 await store.close()
                 await clock.sleep(delay)
                 delay = min(delay * 2, operations.startup_retry_max_s)
@@ -491,6 +499,8 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
             work.supervise(
                 {
                     "connection": connection.private(),
+                    # Helpers start with the address that lets the main connection in.
+                    "database_address": known_address(connection.host, connection.port),
                     "operations": operations.model_dump(mode="json"),
                     "installation_id": installation_id,
                     "title_classifier": {
@@ -555,7 +565,7 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
                     supervisor_token,
                 )
                 async with asyncio.TaskGroup() as group:
-                    tasks = [
+                    tasks: list[asyncio.Task[Any]] = [
                         group.create_task(bridge.run(), name="ha_adapter"),
                         group.create_task(bridge.refresh_worker(), name="ha_refresh"),
                         group.create_task(bridge.service_worker(), name="ha_services"),
@@ -563,6 +573,10 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
                         group.create_task(mqtt.run(), name="mqtt_adapter"),
                         group.create_task(clock.run(), name="clock"),
                         group.create_task(health(), name="health"),
+                        group.create_task(
+                            forget_retired_options(session, supervisor_token),
+                            name="supervisor_options",
+                        ),
                     ]
                     await stopped.wait()
                     for task in tasks:

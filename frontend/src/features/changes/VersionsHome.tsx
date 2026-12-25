@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Card, Grid, Pill, Row, Rows, Stack, TextLink } from '@/components/ui/blocks';
+import { Actions, Card, Grid, Pill, Row, Rows, Stack, TextButton, TextLink } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { Field, Select } from '@/components/ui/form';
 import { Spinner } from '@/components/ui/layout';
@@ -14,9 +14,10 @@ import { useActiveRevision, useCapabilities, useRevisions } from '@/lib/queries'
 import { ChangesHead } from './ChangesHead';
 import { extensions, NONE_KEY, type Library } from './library';
 import { contractsOf, editions } from './history';
-import { changeLines, changeSummary, stateTime } from './words';
+import { authorText, stateSummary, stateTime } from './words';
 
 type Art = 'states' | 'tool' | 'blueprint' | 'contract';
+const STATES_SHOWN = 20;
 const ARTS: Art[] = ['states', 'tool', 'blueprint', 'contract'];
 export const objectPage = (kind: Exclude<Art, 'states'>, id: string) => `/changes/versions/${kind}/${encodeURIComponent(id)}`;
 
@@ -31,10 +32,10 @@ function States() {
     const sorted = [...revisions.data ?? []].sort((a, b) => b.revision - a.revision);
     const types = typeCatalog(caps.data, sorted[0]?.config);
     return sorted.map((row, index) => {
-      const before = sorted[index + 1];
-      return { ...row, summary: before ? changeSummary(changeLines(before.config, row.config, types)) : t('ux.changes.versions.firstState') };
+      return { ...row, summary: t('ux.changes.by', { summary: stateSummary(row, sorted[index + 1], types), who: authorText(row.actor) }) };
     });
   }, [revisions.data, caps.data]);
+  const [shown, setShown] = useState(STATES_SHOWN);
   if (revisions.isPending) return <Card><Spinner /></Card>;
   if (revisions.isError) return <Card role="alert"><p>{describeError(revisions.error)}</p></Card>;
   if (!rows.length) return <Card><p>{t('ux.changes.drafts.noStateHelp')}</p></Card>;
@@ -54,9 +55,9 @@ function States() {
       </Card>
     </Stack>
     <Stack>
-      <Rows>{rows.map(row => <Row key={row.revision} title={stateTime(row.created_at, now)} to={`/changes/all/versions?revision=${row.revision}`}
+      <Rows>{rows.slice(0, shown).map(row => <Row key={row.revision} title={stateTime(row.created_at, now)} to={`/changes/all/versions?revision=${row.revision}`}
         sub={row.revision === active.data?.revision ? t('ux.changes.versions.applies', { summary: row.summary }) : row.summary} />)}</Rows>
-      <div><TextLink to="/changes/all/versions">{t('ux.changes.all')}</TextLink></div>
+      <Actions className="gap-x-5">{rows.length > shown && <TextButton onClick={() => setShown(shown + STATES_SHOWN)}>{t('ux.ai.older')}</TextButton>}<TextLink to="/changes/all/versions">{t('ux.changes.all')}</TextLink></Actions>
     </Stack>
   </Grid>;
 }

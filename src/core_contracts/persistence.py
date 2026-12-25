@@ -8,8 +8,8 @@ import hashlib
 import json
 import logging
 import ssl
-from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator, Mapping
+from contextlib import asynccontextmanager, contextmanager
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from itertools import batched, groupby
@@ -23,8 +23,19 @@ from pydantic import BaseModel, Field, PrivateAttr
 from .b38_backup import B38_OBJECT_MIGRATION
 from .catalog_care_pages import CarePageQuery, read_care_page
 from .catalog_object_pages import CatalogPageQuery, read_catalog_page
+from .database_address import connect as connect_database
+from .errors import failure_details
 from .history import CONTRACT_SQL, HISTORY_TABLES, TIME_SQL, HistoryQuery, page, timestamp
 from .history_care import CARE_FUNCTIONS, HISTORY_CARE_MIGRATION, HistoryCare, storage
+from .history_changes import (
+    ChangesQuery,
+    EventsQuery,
+    Origins,
+    changes_in_memory,
+    events_in_memory,
+    read_changes,
+    read_events,
+)
 from .history_days import read_days
 from .history_rows import history_key, lengthen, parse_key, shorten
 from .history_upgrade import (
@@ -43,10 +54,12 @@ from .object_storage import (
     ObjectKind,
     ObjectRow,
     ObjectWrite,
+    adoption_of,
     apply_object_changes,
     list_objects,
     load_catalog_snapshot,
     load_registry_document,
+    read_adopted,
     read_catalog_editor_rows,
     read_object,
     read_objects,
@@ -702,12 +715,17 @@ class Store(Protocol):
         self, table: str, *, contract_id: str | None = None, limit: int = 100
     ) -> list[dict[str, Any]]: ...
     async def history(self, table: str, query: HistoryQuery) -> dict[str, Any]: ...
+    async def adopted(self) -> dict[str, Any] | None: ...
     async def definition(self, type_id: str, version: int) -> dict[str, Any] | None: ...
     async def sensor_profile(self, profile_id: str, version: int) -> dict[str, Any] | None: ...
     async def source_history(
         self, source_id: str, *, include_revision: bool = False
     ) -> list[dict[str, Any]]: ...
     async def evidence(self, reference: str) -> dict[str, Any] | None: ...
+
+
+def decoded(rows: list[asyncpg.Record]) -> dict[str, dict[str, Any]]:
+    return {row["key"]: json.loads(row["payload"]) for row in rows}
 
 
 HISTORY_INSERT = "INSERT INTO contract_state_history VALUES ($1,$2::jsonb)"
@@ -964,7 +982,7 @@ class PostgresStore:
     async def maintain_history(
         self, state: State, now: datetime, policy: RetentionPolicy, *, dry_run: bool = False
     ) -> dict[str, Any]:
-        async with self._mutex:
+        async with self._writing():
             await self.probe()
             return await maintain_postgres(
                 self._writer(), now, policy, pinned_references(state), dry_run=dry_run
@@ -973,7 +991,7 @@ class PostgresStore:
     async def apply_prepared_retention(
         self, state: State, key: str, batch: RetentionBatch
     ) -> dict[str, Any]:
-        async with self._mutex:
+        async with self._writing():
             await self.probe()
             connection = self._writer()
             async with connection.transaction():
@@ -1033,10 +1051,30 @@ class PostgresStore:
         self.history_progress: dict[str, Any] | None = None
         self.care = HistoryCare(lambda: self.pool)
 
+        # The writer's connection carries one statement at a time: every use of it waits here.
         self._mutex = asyncio.Lock()
+        self._mutex_holder: asyncio.Task[Any] | None = None
+
+    @asynccontextmanager
+    async def _writing(self) -> AsyncIterator[None]:
+        """The writer's connection for this task alone; a task that already has it keeps it."""
+        task = asyncio.current_task()
+        if task is not None and self._mutex_holder is task:
+            yield
+            return
+        async with self._mutex:
+            self._mutex_holder = task
+            try:
+                yield
+            finally:
+                self._mutex_holder = None
 
     async def open(self) -> None:
-        connection = await asyncpg.connect(
+        async with self._writing():
+            await self._open()
+
+    async def _open(self) -> None:
+        connection = await connect_database(
             self.dsn,
             ssl=self.tls,
             timeout=self.operations.database_connect_timeout_s,
@@ -1065,6 +1103,7 @@ class PostgresStore:
             await self.migrate()
             self.pool = await asyncpg.create_pool(
                 self.dsn,
+                connect=connect_database,
                 ssl=self.tls,
                 min_size=1,
                 max_size=self.operations.database_pool_size,
@@ -1093,9 +1132,8 @@ class PostgresStore:
         self.care.replay_days = replay_days or self.care.replay_days
 
         async def connect() -> asyncpg.Connection[Any]:
-            async with self._mutex:  # the writer's connection carries one statement at a time
-                await self.probe()
-            return await asyncpg.connect(
+            await self.probe()
+            return await connect_database(
                 self.dsn,
                 ssl=self.tls,
                 timeout=self.operations.database_connect_timeout_s,
@@ -1107,6 +1145,7 @@ class PostgresStore:
 
         if OBJECT_VERSION_MIGRATION in self.migration_files():
             await self._complete_versions(connect, sleep, busy)
+        self.care.waiting_for = "history"
         await complete_history(connect, sleep, busy, report)
         if self.care.now is not None and HISTORY_CARE_MIGRATION in self.migration_files():
             await self.care.run(connect, sleep, busy)
@@ -1131,7 +1170,7 @@ class PostgresStore:
                 await collect_versions(connection, pause)
                 return
             except (TimeoutError, asyncpg.PostgresError, asyncpg.InterfaceError, OSError) as error:
-                LOGGER.warning("object_versions_retry", extra={"error_type": type(error).__name__})
+                LOGGER.warning("object_versions_retry", extra=failure_details(error))
                 await sleep(RETRY_S)
             finally:
                 if connection is not None:
@@ -1161,6 +1200,22 @@ class PostgresStore:
         if self.pool is None:
             raise PersistenceUnavailable("persistence_unavailable")
         return await read_days(self.pool, contract_id, since, until, by)
+
+    async def history_changes(self, query: ChangesQuery, origins: Origins) -> dict[str, Any]:
+        timed = await self._timed_tables()
+        confirmations = await self._has_confirmations()
+        return await read_changes(
+            self.pool, query, origins, timed=timed, confirmations=confirmations
+        )
+
+    async def history_events(self, query: EventsQuery) -> dict[str, Any]:
+        return await read_events(self.pool, query, timed=await self._timed_tables())
+
+    async def _timed_tables(self) -> set[str]:
+        if self.pool is None:
+            raise PersistenceUnavailable("persistence_unavailable")
+        tables = ("contract_state_history", "history_gap", "source_observation_history")
+        return {table for table in tables if await self._timed(table)}
 
     def migration_files(self) -> dict[int, Path]:
         known = {int(p.name.split("_")[0]): p for p in self.migrations.glob("[0-9]*.sql")}
@@ -1211,27 +1266,29 @@ class PostgresStore:
         return self.writer
 
     async def probe(self) -> None:
-        connection = self._writer()
-        held = await connection.fetchval(
-            "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype='advisory' "
-            "AND pid=pg_backend_pid() AND objid=$1 AND classid=0 AND objsubid=1 AND granted)",
-            LOCK_ID,
-        )
+        async with self._writing():
+            held = await self._writer().fetchval(
+                "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype='advisory' "
+                "AND pid=pg_backend_pid() AND objid=$1 AND classid=0 AND objsubid=1 AND granted)",
+                LOCK_ID,
+            )
         if not held:
             raise PersistenceUnavailable("writer_lock_unavailable")
 
     async def metadata(self, key: str) -> Any:
-        value = await self._writer().fetchval("SELECT value FROM cc_meta WHERE key=$1", key)
+        async with self._writing():
+            value = await self._writer().fetchval("SELECT value FROM cc_meta WHERE key=$1", key)
         return json.loads(value) if value is not None else None
 
     async def put_metadata(self, key: str, value: Any) -> None:
-        await self.probe()
-        await self._writer().execute(
-            "INSERT INTO cc_meta VALUES ($1,$2::jsonb) "
-            "ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value",
-            key,
-            canonical(value),
-        )
+        async with self._writing():
+            await self.probe()
+            await self._writer().execute(
+                "INSERT INTO cc_meta VALUES ($1,$2::jsonb) "
+                "ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value",
+                key,
+                canonical(value),
+            )
 
     @staticmethod
     async def load_read_state(
@@ -1261,7 +1318,8 @@ class PostgresStore:
                     state.tables[table][str(state.active_revision)] = {
                         "revision": state.active_revision,
                         "config": document,
-                        "checksum": checksum(document),
+                        "checksum": await asyncio.to_thread(checksum, document),
+                        **await adoption_of(connection, state.active_revision),
                     }
                 continue
             if object_storage and table == "catalog_head":
@@ -1280,17 +1338,20 @@ class PostgresStore:
                 continue
             else:
                 rows = await connection.fetch(f"SELECT key,payload FROM {table}")
-            state.tables[table] = {row["key"]: json.loads(row["payload"]) for row in rows}
-        state.clean()
+            state.tables[table] = await asyncio.to_thread(decoded, rows)
+        # Nobody else knows this state yet; beside the loop, the app keeps answering.
+        await asyncio.to_thread(state.clean)
         return state
 
     async def load(self) -> State:
-        await self.probe()
-        connection = self._writer()
-        async with connection.transaction(isolation="repeatable_read", readonly=True):
-            state = await self.load_read_state(connection, object_storage=self.object_storage)
-        self._committed = state.clone()
-        self._committed.clean()
+        async with self._writing():
+            await self.probe()
+            connection = self._writer()
+            async with connection.transaction(isolation="repeatable_read", readonly=True):
+                state = await self.load_read_state(connection, object_storage=self.object_storage)
+        committed = state.clone()
+        await asyncio.to_thread(committed.clean)
+        self._committed = committed
         return state
 
     async def commit(
@@ -1301,7 +1362,7 @@ class PostgresStore:
         object_write: ObjectWrite | None = None,
     ) -> None:
         started = perf_counter()
-        async with self._mutex:
+        async with self._writing():
             await self.probe()
             connection = self._writer()
             previous = self._committed
@@ -1790,6 +1851,14 @@ class PostgresStore:
         )
         return [json.loads(row["payload"]) for row in records]
 
+    async def adopted(self) -> dict[str, Any] | None:
+        """What row storage adopted since it keeps no whole configurations."""
+        if self.pool is None:
+            raise PersistenceUnavailable("persistence_unavailable")
+        if not self.object_storage:
+            return None
+        return await read_adopted(self.pool)
+
     async def _latest_answers(self, contract_id: str | None, limit: int) -> list[dict[str, Any]]:
         assert self.pool is not None
         values: list[Any] = [limit]
@@ -1964,7 +2033,12 @@ class PostgresStore:
             self.pool = None
         if self.writer and not self.writer.is_closed():
             # Session lock is released by PostgreSQL.
-            await self.writer.close(timeout=self.operations.database_close_timeout_s)
+            try:
+                async with asyncio.timeout(self.operations.database_close_timeout_s):
+                    async with self._writing():
+                        await self.writer.close(timeout=self.operations.database_close_timeout_s)
+            except TimeoutError:
+                self.writer.terminate()
         self.writer = None
 
 
@@ -2215,6 +2289,9 @@ class MemoryStore:
             )[:limit]
         )
 
+    async def adopted(self) -> dict[str, Any] | None:
+        return None
+
     async def history(self, table: str, query: HistoryQuery) -> dict[str, Any]:
         await self.probe()
         if table not in HISTORY_TABLES.values():
@@ -2245,6 +2322,14 @@ class MemoryStore:
         ]
         records.sort(key=lambda row: (timestamp(row[1]), row[0]), reverse=True)
         return page(copy.deepcopy(records[: query.limit + 1]), query, table)
+
+    async def history_changes(self, query: ChangesQuery, origins: Origins) -> dict[str, Any]:
+        await self.probe()
+        return copy.deepcopy(changes_in_memory(self.state.tables, query, origins))
+
+    async def history_events(self, query: EventsQuery) -> dict[str, Any]:
+        await self.probe()
+        return copy.deepcopy(events_in_memory(self.state.tables, query))
 
     async def definition(self, type_id: str, version: int) -> dict[str, Any] | None:
         await self.probe()

@@ -292,8 +292,8 @@ def preserve(
         checked = context_effects(state, before, after, types, latches)
     apply_context_effects(state, checked, latches)
     old_observations, new_observations = (
-        observation_fingerprints(before),
-        observation_fingerprints(after),
+        observation_fingerprints(before, held=True),
+        observation_fingerprints(after, held=True),
     )
     old_context, new_context = (
         context_compatibility(before, types),
@@ -489,107 +489,68 @@ slots.CONFIGURATION["_definition_versions"] = _definition_versions
 
 @timed_phase
 async def _source_types(runtime: Runtime, config: RegistryConfig) -> None:
-    from .registry import Source
+    """Adopted sources keep type and unit; their value list may only grow.
+
+    Old versions are read as stored: a rule added later can not make one unreadable.
+    """
+    from .registry import SourceIdentity
     from .validation import RegistryValidationError, ValidationIssue
 
-    issues = []
-    revisions: dict[int, dict[str, Source]] = {}
+    issues = {}
     active_sources = {s.source_id: s for s in runtime.config.sources} if runtime.config else {}
     for index, source in enumerate(config.sources):
         if source == active_sources.get(source.source_id):
             continue
+        mine = SourceIdentity.of(source.model_dump(mode="json"))
         for document in await runtime.store.source_history(source.source_id, include_revision=True):
+            old = SourceIdentity.of(document)
             previous_revision = document["_registry_revision"]
-            if previous_revision not in revisions:
-                historical = await runtime.store.get("registry_revision", str(previous_revision))
-                revisions[previous_revision] = (
-                    {
-                        s.source_id: s
-                        for s in RegistryConfig.model_validate(historical["config"]).sources
-                    }
-                    if historical and historical["config"].get("config_schema_version") in {4, 5}
-                    else {}
-                )
-            if source.source_id in revisions[previous_revision]:
-                old = revisions[previous_revision][source.source_id]
-            else:
-                old = Source.model_validate(
-                    {k: v for k, v in document.items() if k != "_registry_revision"}
-                )
-            schema, previous = source.value_schema, old.value_schema
-            inferred = {"boolean": "bool", "numeric": "number", "text": "text"}
-            checks = (
-                ("source_type", source.source_type != old.source_type),
+            checks: tuple[tuple[str, bool, Any, Any], ...] = (
+                (
+                    "source_type",
+                    mine.source_type != old.source_type,
+                    old.source_type,
+                    mine.source_type,
+                ),
                 (
                     "value_schema/type",
-                    (schema.type if schema else inferred.get(source.source_type))
-                    != (previous.type if previous else inferred.get(old.source_type)),
+                    mine.value_type != old.value_type,
+                    old.value_type,
+                    mine.value_type,
                 ),
-                (
-                    "value_schema/unit",
-                    (schema.unit if schema else None) != (previous.unit if previous else None),
-                ),
+                ("value_schema/unit", mine.unit != old.unit, old.unit, mine.unit),
                 (
                     "value_schema/value_catalog",
-                    bool(
-                        previous
-                        and not set(previous.value_catalog).issubset(
-                            schema.value_catalog if schema else ()
-                        )
-                    ),
+                    not old.values <= mine.values,
+                    list(old.catalog),
+                    list(mine.catalog),
                 ),
             )
-            for field, changed in checks:
-                if changed:
-                    old_value = (
-                        old.source_type
-                        if field == "source_type"
-                        else {
-                            "value_schema/type": previous.type
-                            if previous
-                            else inferred.get(old.source_type),
-                            "value_schema/unit": previous.unit if previous else None,
-                            "value_schema/value_catalog": list(previous.value_catalog)
-                            if previous
-                            else [],
-                        }[field]
-                    )
-                    new_value = (
-                        source.source_type
-                        if field == "source_type"
-                        else {
-                            "value_schema/type": schema.type
-                            if schema
-                            else inferred.get(source.source_type),
-                            "value_schema/unit": schema.unit if schema else None,
-                            "value_schema/value_catalog": list(schema.value_catalog)
-                            if schema
-                            else [],
-                        }[field]
-                    )
-                    old_text = str(old_value) if old_value is not None else None
-                    new_text = str(new_value) if new_value is not None else None
-                    issues.append(
-                        ValidationIssue(
-                            code="immutable_source_catalog"
-                            if field.endswith("value_catalog")
-                            else "immutable_source_type",
-                            path=f"/sources/{index}/{field}",
-                            object_id=source.source_id,
-                            message=f"{field}: {old_text!r} aus Version {previous_revision} → {new_text!r}. Übernommene Quellen behalten Typ und Einheit; ihre Werteliste darf nur ergänzt werden.",
-                            parameters={
-                                "source_name": source.display_name
-                                or old.display_name
-                                or source.source_id,
-                                "field": field,
-                                "oldValue": old_text,
-                                "newValue": new_text,
-                                "revision": previous_revision,
-                            },
-                        )
-                    )
+            for field, changed, old_value, new_value in checks:
+                if not changed:
+                    continue
+                old_text = str(old_value) if old_value is not None else None
+                new_text = str(new_value) if new_value is not None else None
+                issue = ValidationIssue(
+                    code="immutable_source_catalog"
+                    if field.endswith("value_catalog")
+                    else "immutable_source_type",
+                    path=f"/sources/{index}/{field}",
+                    object_id=source.source_id,
+                    message=f"{field}: {old_text!r} aus Version {previous_revision} → {new_text!r}. Übernommene Quellen behalten Typ und Einheit; ihre Werteliste darf nur ergänzt werden.",
+                    parameters={
+                        "source_name": source.display_name
+                        or document.get("display_name")
+                        or source.source_id,
+                        "field": field,
+                        "oldValue": old_text,
+                        "newValue": new_text,
+                        "revision": previous_revision,
+                    },
+                )
+                issues[issue.code, issue.path] = issue
     if issues:
-        raise RegistryValidationError(list({(i.code, i.path): i for i in issues}.values()))
+        raise RegistryValidationError(list(issues.values()))
 
 
 slots.CONFIGURATION["_source_types"] = _source_types

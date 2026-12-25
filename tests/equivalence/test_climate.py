@@ -4,7 +4,16 @@ import pytest
 
 from core_contracts import replacement
 from tests.equivalence import cases, digits
-from tests.equivalence.harness import ROOT, differences, later, named, original, run, types
+from tests.equivalence.harness import (
+    ROOT,
+    checked_since,
+    differences,
+    later,
+    named,
+    original,
+    run,
+    types,
+)
 
 IDS = ["climate.dew", "climate.dew_bridged", "climate.water", "climate.feels"]
 IDS += ["climate.south", "climate.roof"]
@@ -18,11 +27,14 @@ def traces():
     jobs = lambda config: [  # noqa: E731
         {"configs": [config], "watched": [*IDS, "climate.bridged"], "steps": rows} for rows in steps
     ]
-    return {
-        "original": [named(t, types(fixed)) for t in run(original(), jobs(fixed))],
-        "fixed": [named(t, types(fixed)) for t in run(ROOT / "src", jobs(fixed))],
-        "blueprint": [named(t, types(moved)) for t in run(ROOT / "src", jobs(moved))],
-    }
+    before = run(original(), jobs(fixed))
+
+    def today(config):
+        rows = zip(steps, before, run(ROOT / "src", jobs(config)), strict=True)
+        return [named(checked_since(*row), types(config)) for row in rows]
+
+    results = {"fixed": today(fixed), "blueprint": today(moved)}
+    return {"original": [named(t, types(fixed)) for t in before], **results}
 
 
 @pytest.mark.parametrize("candidate", ["fixed", "blueprint"])

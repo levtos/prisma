@@ -15,9 +15,10 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
-import asyncpg
 from aiohttp import web
 
+from .database_address import connect as connect_database
+from .database_address import remember_address
 from .errors import diagnostic_code
 from .model import canonical, checksum
 from .operations import OperationsSettings
@@ -343,7 +344,9 @@ class Coordinator:
                             else {}
                         ),
                     },
-                    status=409,
+                    # A process that ended early is a fault here, not a conflict with
+                    # somebody else's change.
+                    status=500 if job["error"] == "work_worker_failed" else 409,
                 )
             response = web.StreamResponse(
                 status=job["status"], headers={"Content-Type": "application/json"}
@@ -407,7 +410,8 @@ async def run(configuration: dict[str, Any], socket: Path) -> None:
     settings = OperationsSettings.model_validate(configuration["operations"])
     capacity = WorkCapacity.detect(settings.work_max_workers)
     database = Connection.model_validate(configuration["connection"])
-    connection = await asyncpg.connect(
+    remember_address(database.host, database.port, configuration.get("database_address"))
+    connection = await connect_database(
         database.dsn(),
         ssl=database.tls(),
         timeout=settings.database_connect_timeout_s,

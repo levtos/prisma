@@ -116,7 +116,9 @@ it('says that everything runs and keeps every former way out of the overview', a
   expect(main.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent).filter(text => ['Gerade bei dir', 'Tagesphase', 'Heute passiert'].includes(text ?? ''))).toEqual(['Gerade bei dir', 'Tagesphase', 'Heute passiert']);
   for (const [name, href] of [['Alle Verträge', '#/contracts/list/all'], ['Alle Ereignisse', '#/events'], ['Dateien', '#/import-export'], ['Aufträge', '#/jobs']]) expect(main.getByRole('link', { name })).toHaveAttribute('href', href);
   expect(api.calls.some(call => call.path.startsWith('history/query/activations'))).toBe(false);
-  expect(api.calls.some(call => call.path.startsWith('history/query/observations?') && call.path.includes('compact=true'))).toBe(true);
+  // #345: the whole day without repetitions, never the newest rows of all contracts.
+  expect(api.calls.some(call => call.path.startsWith('history/events?'))).toBe(true);
+  expect(api.calls.some(call => call.path.startsWith('history/query/'))).toBe(false);
   expect(api.calls.some(call => call.method === 'GET' && call.path === 'registry/drafts')).toBe(false);
   await user.click(main.getByRole('link', { name: 'Neuer Vertrag' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Neuer Vertrag' })).toBeVisible();

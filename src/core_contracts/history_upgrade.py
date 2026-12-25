@@ -13,6 +13,7 @@ from typing import Any
 
 import asyncpg
 
+from .errors import failure_details
 from .history import CONTRACT_SQL
 
 LOGGER = logging.getLogger(__name__)
@@ -187,7 +188,7 @@ async def complete_history(
             report(None)
             return
         except (TimeoutError, asyncpg.PostgresError, asyncpg.InterfaceError, OSError) as error:
-            LOGGER.warning("history_time_retry", extra={"error_type": type(error).__name__})
+            LOGGER.warning("history_time_retry", extra=failure_details(error))
             await sleep(RETRY_S)
         finally:
             if connection is not None:

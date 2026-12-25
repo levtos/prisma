@@ -36,6 +36,7 @@ export const storageViews: View[] = [
   { key: 'speicherplatz-frage', path: '/settings/diagnostics/storage', sees: 'Alte Kopien löschen?', scenario: server(ready), act: click('Aufräumen') },
   { key: 'speicherplatz-laeuft', path: '/settings/diagnostics/storage', sees: /Prisma räumt auf: 34 %/, scenario: server({ ...ready, duplicates: { state: 'running' }, progress: { kind: 'duplicates', percent: 34 } }) },
   { key: 'speicherplatz-kuerzen', path: '/settings/diagnostics/storage', sees: 'Älteren Verlauf kürzen?', scenario: server(), act: click('Einschalten') },
+  { key: 'weitere-daten', path: '/settings/retention', sees: 'Stände der Antworten', scenario: { api: name => name === 'history/care/limits/preview' ? { rows: 1_310_000 } : undefined }, act: async page => { await page.getByRole('button', { name: /Stände der Antworten/ }).click(); await page.getByRole('dialog').getByLabel('Wie lange bleiben deine Werte?').selectOption('limit'); await page.getByText('Mehr als 100.000 ältere Einträge gehen damit für immer verloren.').waitFor(); } },
   { key: 'tageswerte-monate', path: DAYS, sees: 'Februar 2026', scenario: days, light: true },
   { key: 'tageswerte-tage', path: DAYS, sees: /2 Stunden und 30 Minuten ohne Wert/, scenario: days, act: page => page.getByLabel('Je Zeile').selectOption('day') },
   { key: 'tageswerte-link', path: '/contracts/view/climate.bath.temperature?tab=history', sees: 'Werte vor dem 21.12.2026', scenario: days },

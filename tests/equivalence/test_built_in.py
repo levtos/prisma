@@ -1,13 +1,14 @@
 """The branches that stay built in still answer exactly as in v1.3.0.
 
 Their code did not change, but the core below them did. With the new switch off nothing
-may differ. The one wanted difference, the calendar proof of #327, has its own tests.
+may differ. Two differences are wanted: the calendar proof of #327 has its own tests, and an
+answer keeps its beginning over a restart (#346), which ``checked_since`` proves.
 """
 
 import pytest
 
 from tests.equivalence import branches as b
-from tests.equivalence.harness import ROOT, differences, original, run
+from tests.equivalence.harness import ROOT, checked_since, differences, original, run
 
 CASES = {
     "lighting": (b.lighting, b.LIGHTING, [1, 6, 59, 299, 300, 301], ()),
@@ -34,7 +35,10 @@ def traces(request):
             *[b.steps(values, seed, waits, commands=commands) for seed in range(4)],
         ]
     ]
-    return request.param, watched, run(original(), jobs), run(ROOT / "src", jobs)
+    before, after = run(original(), jobs), run(ROOT / "src", jobs)
+    rows = zip(jobs, before, after, strict=True)
+    after = [checked_since(job["steps"], old, new) for job, old, new in rows]
+    return request.param, watched, before, after
 
 
 def test_the_answers_equal_v130(traces):

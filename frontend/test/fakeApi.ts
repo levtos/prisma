@@ -1,3 +1,6 @@
+import type { Cause } from '@/features/contracts/historyChanges';
+import type { HistoryItem } from '@/lib/types';
+import { changesFrom } from './history';
 import { vi } from 'vitest';
 import type { Issue } from '@/lib/api';
 import type { JsonObject } from '@/lib/json';
@@ -45,6 +48,8 @@ export interface FakeApi {
   /** Route overrides, consulted first (first match wins). */
   routes: { match: RegExp; method?: string; respond: (path: string, body: any) => Response | Promise<Response> }[];
   active: () => number;
+  /** Which source an evidence reference belongs to. */
+  causeOf: (reference: string) => Cause | null;
   fetch: ReturnType<typeof vi.fn>;
 }
 
@@ -74,6 +79,7 @@ export function installFakeApi(initial: { revisions?: FakeRevision[]; drafts?: F
     },
     failNext: [],
     routes: [],
+    causeOf: () => null,
     active: () => api.revisions.at(-1)?.revision ?? 0,
     fetch: vi.fn(),
   };
@@ -113,6 +119,7 @@ export function installFakeApi(initial: { revisions?: FakeRevision[]; drafts?: F
     if (path === 'info') return json(200, { version: '1.0.0a4', api_protocol: 1, bridge_protocol: 1, config_schema_version: 1, installation_id: 'inst-1', installation_label: 'Test', epoch_id: 'e1', publication_seq: 1, server_time: stamp() });
     if (path === 'registry/active') return json(200, api.revisions.at(-1) ?? null);
     if (path === 'registry/active/export') return api.revisions.length ? json(200, api.revisions.at(-1)!.config) : json(409, { error: 'no_active_registry' });
+    if (path === 'registry/adopted') return json(200, { collections: {}, catalogs: {}, versions: [] });
     if (path === 'registry/revisions') return json(200, api.revisions);
     if ((path === 'registry/drafts' || path === 'registry/drafts?lifecycle=completed') && method === 'GET') {
       const completed = path.endsWith('=completed');
@@ -195,6 +202,19 @@ export function installFakeApi(initial: { revisions?: FakeRevision[]; drafts?: F
       api.activations.push({ revision: revision.revision, at: revision.created_at, operation: 'rollback' });
       return json(200, revision);
     }
+    if (path.startsWith('history/changes?')) {
+      // Scenarios are written as stored rows; the answer is what the server makes of them.
+      const wanted = new URLSearchParams(path.split('?')[1]); const since = Date.parse(wanted.get('since')!); const until = Date.parse(wanted.get('until')!);
+      const stored = async (kind: string) => {
+        const query = `history/query/${kind}?${wanted}`; const route = api.routes.find(row => row.match.test(query) && (!row.method || row.method === 'GET'));
+        const response = await route?.respond(query, undefined);
+        if (response && !response.ok) throw response;
+        return ((await response?.json()) as { items: HistoryItem[] } | undefined)?.items ?? [];
+      };
+      try { return json(200, changesFrom(await stored('contracts'), await stored('gaps'), wanted.get('contract_id')!, since, until, api.causeOf)); }
+      catch (error) { if (error instanceof Response) return error; throw error; }
+    }
+    if (path.startsWith('history/events?')) { const wanted = new URLSearchParams(path.split('?')[1]); return json(200, { since: wanted.get('since'), until: wanted.get('until'), contracts: [], sources: [], edge: { contracts: [], sources: [] }, earlier: false }); }
     if (path.startsWith('history/query/activations')) return json(200, { items: api.activations.map((a) => ({ id: String(a.revision), ...a })), next_cursor: null, limit: 200, order: 'time_desc_key_desc' });
     if (path.startsWith('history/query/')) return json(200, { items: [], next_cursor: null, limit: 100, order: 'time_desc_key_desc' });
     if (path === 'diagnostics/problems') return json(200, { service: { ready: true, publication_confirmed: true, persistence: 'available', ha: 'connected', bridge: 'connected', mqtt: 'disabled', reasons: [] }, problems: [] });

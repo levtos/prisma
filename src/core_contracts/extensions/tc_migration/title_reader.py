@@ -10,6 +10,7 @@ from uuid import UUID
 import asyncpg
 from pydantic import Field, SecretStr
 
+from core_contracts.database_address import connect as connect_database
 from core_contracts.extensions.tc_migration.title_import import MAX_BYTES, MAX_ENTRIES
 from core_contracts.model import Model, canonical
 from core_contracts.operations import OperationsSettings
@@ -124,7 +125,7 @@ async def read(
     try:
         settings = connection_settings(base, credentials, operations=limits)
         async with asyncio.timeout(limits.title_read_timeout_s):
-            connection = await asyncpg.connect(**settings)
+            connection = await connect_database(**settings)
             async with connection.transaction(isolation="repeatable_read", readonly=True):
                 if not await connection.fetchval(READER_SQL):
                     raise ValueError("title_sync_reader_required")

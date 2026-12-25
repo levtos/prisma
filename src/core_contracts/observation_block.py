@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from time import perf_counter
 
 from . import slots
+from .errors import failure_details
 from .evidence import Observation
 from .object_storage import ObjectKey, ObjectWrite
 from .operation_timing import Timing, current, phase
@@ -211,7 +212,7 @@ async def process_block(runtime: Runtime, first: Work) -> None:
             for item in works:
                 if item.future is None:
                     runtime._buffer_outage(item.payload)
-        LOGGER.warning("observation_block_failed", extra={"error_type": type(caught).__name__})
+        LOGGER.warning("observation_block_failed", extra=failure_details(caught))
     finally:
         if (
             runtime.overflow
@@ -224,7 +225,7 @@ async def process_block(runtime: Runtime, first: Work) -> None:
                     await runtime._drain_overflow()
             except Exception as caught:
                 error = error or caught
-                LOGGER.warning("buffer_drain_failed", extra={"error_type": type(caught).__name__})
+                LOGGER.warning("buffer_drain_failed", extra=failure_details(caught))
         finished = perf_counter()
         writer_ms = (finished - fork_started) * 1000
         runtime.truth_timings.record("observation_block", timing, writer_ms)

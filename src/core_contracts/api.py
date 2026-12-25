@@ -17,8 +17,10 @@ from pydantic import ValidationError
 from . import __version__, slots
 from .authoring import AuthoringError
 from .capabilities import capabilities, configuration_schema, describe_types, reasons
+from .database_address import DatabaseAddressRefused
 from .extension_actions import KEYS, refusal
 from .history import HISTORY_TABLES, HistoryQuery
+from .history_changes import SONG, ChangesQuery, EventsQuery, Origins
 from .history_days import DaysQuery
 from .isolation_probe import self_check
 from .model import canonical, checksum
@@ -63,6 +65,8 @@ LOGICAL_ROUTES = frozenset(
         "editorial",
         "ha/contexts",
         "ha/entities",
+        "history/changes",
+        "history/events",
         "history/retention/preview",
         "history/retention/run",
         "history/rollups",
@@ -78,6 +82,7 @@ LOGICAL_ROUTES = frozenset(
         "reasons",
         "registry/active",
         "registry/active/export",
+        "registry/adopted",
         "registry/batch/preview",
         "registry/batch/save",
         "registry/drafts",
@@ -129,6 +134,18 @@ PARAMETERIZED_ROUTES = (
         "registry/drafts/{id}",
     ),
 )
+
+
+def history_origins(config: RegistryConfig | None) -> Origins:
+    bindings = config.bindings if config else ()
+    return Origins(
+        {binding.binding_id: binding.source_id for binding in bindings},
+        {
+            binding.binding_id: binding.adapter.ha_attribute
+            for binding in bindings
+            if binding.adapter.ha_attribute in SONG
+        },
+    )
 
 
 def logical_route(pattern: str, path: str) -> str:
@@ -447,6 +464,7 @@ class API:
                         "history_care_preview_required",
                         "history_care_confirmation_required",
                         "invalid_history_care",
+                        "invalid_history_limit",
                         "copies_not_proven",
                         "person_look_conflict",
                         "person_look_limit",
@@ -536,6 +554,8 @@ class API:
             return web.json_response(result)
         except aiohttp.ClientError:
             return web.json_response({"error": "ha_connection_failed"}, status=503)
+        except DatabaseAddressRefused:
+            return web.json_response({"error": "database_address_refused"}, status=503)
         except asyncpg.PostgresError, asyncpg.InterfaceError, OSError, TimeoutError:
             return web.json_response({"error": "database_connection_failed"}, status=503)
         except (ValueError, RuntimeError) as error:
@@ -1300,15 +1320,24 @@ class API:
             kind, _, action = path.removeprefix("history/care/").partition("/")
             if care is None:
                 raise web.HTTPNotFound()
-            result = await care.request(kind, action, await self.object_body(request))
-            await runtime.submit(
-                "audit",
-                {
-                    "operation": "history_care",
-                    "_actor": request["actor"],
-                    "details": {"kind": kind, "action": action},
-                },
-            )
+            choice = await self.object_body(request)
+            limit = kind == "limits"
+            result = await care.request(kind, action, choice)
+            if not (limit and action == "preview"):
+                await runtime.submit(
+                    "audit",
+                    {
+                        "operation": "history_care",
+                        "_actor": request["actor"],
+                        "details": {
+                            "kind": kind,
+                            "action": action,
+                            **(
+                                {key: choice.get(key) for key in ("table", "days")} if limit else {}
+                            ),
+                        },
+                    },
+                )
         elif path == "history/days" and method == "GET":
             days = getattr(runtime.store, "history_days", None)
             wanted = DaysQuery.model_validate(dict(request.query))
@@ -1321,6 +1350,18 @@ class API:
                 )
                 if days
                 else {"by": wanted.by, "items": [], "condensed_until": None}
+            )
+        elif path == "history/changes" and method == "GET":
+            window = dict(request.query)
+            window["contract_id"] = resolve_identifier(
+                state, "contract", window.get("contract_id", "")
+            )
+            result = await runtime.store.history_changes(
+                ChangesQuery.model_validate(window), history_origins(config)
+            )
+        elif path == "history/events" and method == "GET":
+            result = await runtime.store.history_events(
+                EventsQuery.model_validate(dict(request.query))
             )
         elif path == "history/rollups" and method == "GET":
             result = await runtime.store.rollups(HistoryQuery.model_validate(dict(request.query)))
@@ -1397,6 +1438,12 @@ class API:
                     path, config, lambda: config.model_dump(mode="json"), state=state
                 )
             return await self.configuration_metadata(path, config, state.registry_head, state=state)
+        elif path == "registry/adopted" and method == "GET":
+            result = await runtime.store.adopted() or {
+                "collections": {},
+                "catalogs": {},
+                "versions": [],
+            }
         elif path == "registry/revisions" and method == "GET":
             result = await runtime.store.rows("registry_revision")
         elif path.startswith("registry/revisions/") and method == "GET":

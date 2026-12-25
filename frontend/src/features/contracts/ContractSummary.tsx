@@ -23,7 +23,6 @@ import { ContractStateChip } from './ContractStateChip';
 import { MachineRestartPanel } from './MachineRestartPanel';
 import { ManualSourcePanel } from '@/features/sources/ManualSourcePanel';
 
-export { historyPoints } from './historyModel';
 export { MiniHistory } from './MiniHistory';
 
 /** Measurement clock from stored observations, never the receipt time or reason onset. */

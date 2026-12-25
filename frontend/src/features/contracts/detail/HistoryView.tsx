@@ -4,10 +4,10 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/layout';
 import { hasTranslation, t } from '@/i18n';
 import { formatTime } from '@/lib/format';
-import { historyPoints } from '../historyModel';
-import { useHistoryWindow } from '../historyWindow';
+import { seriesPoints } from '../historyChanges';
+import { useHistoryWindow, windowBounds } from '../historyWindow';
 import { MiniHistory } from '../MiniHistory';
-import { causeOf, momentLabel, seriesNames, seriesTitle, stretches, useCauses, useRecorded, windowStart, type Stretch } from './changes';
+import { briefText, causeOf, entries, gapText, momentLabel, seriesNames, seriesTitle, stretches, useRecorded, windowStart, type Stretch } from './changes';
 import { useDays } from './DaysPage';
 import { detailHref, type Detail } from './useDetail';
 
@@ -20,34 +20,46 @@ export function PeriodPills({ window, children }: { window: ReturnType<typeof us
   </span>{children}</div>;
 }
 
+/** Loading, a way out of a long wait, and what to do when it failed. */
+export function HistoryStatus({ recorded, children }: { recorded: ReturnType<typeof useRecorded>; children: React.ReactNode }) {
+  if (recorded.pending) return <div><Spinner label={recorded.slow ? t('ux.history.slow') : undefined} />{recorded.slow && <Button onClick={recorded.stop}>{t('ux.history.stop')}</Button>}</div>;
+  if (recorded.stopped && !recorded.changes || recorded.failed) return <div role={recorded.failed ? 'alert' : undefined}><p>{t(recorded.failed ? 'ux.history.failed' : 'ux.history.stopped')}</p><Button className="mt-2" onClick={recorded.retry}>{t('ux.history.retry')}</Button></div>;
+  return children;
+}
+/** Says what a long history leaves out, only when it does. */
+function Shortened({ recorded, name, now }: { recorded: ReturnType<typeof useRecorded>; name: string; now: number }) {
+  const field = recorded.changes?.fields[name];
+  if (!field?.thinned && !field?.complete_from) return null;
+  return <p className="ux-small">{field.thinned ? t('ux.history.thinned') : t('ux.history.completeFrom', { when: momentLabel(Date.parse(field.complete_from!), now) })}</p>;
+}
+
 /** What the answer was before: the core values first, everything else on request (UX §5.2). */
 export function HistoryView({ detail }: { detail: Detail }) {
   const window = useHistoryWindow(); const [more, setMore] = useState(false); const [all, setAll] = useState<string[]>([]);
   const [chosen, setChosen] = useState<{ name: string; start: number } | null>(null);
-  const until = Math.max(window.until, Date.parse(detail.envelope?.published_at ?? '') || 0); const since = until - window.hours * 3_600_000;
-  const recorded = useRecorded(detail.id, detail.envelope, window.since, window.until);
+  const recorded = useRecorded(detail.id, detail.envelope, { hours: window.hours }); const { since, until } = windowBounds(recorded.changes?.until, window.hours, detail.now);
   const names = seriesNames(detail); const shown = more ? [...names.core, ...names.more] : names.core;
-  const series = shown.map(name => ({ name, numeric: detail.fields[name]?.type === 'number', parts: stretches(recorded.rows, recorded.gaps, detail, name, since, until) }));
+  const series = shown.map(name => ({ name, numeric: detail.fields[name]?.type === 'number', parts: stretches(recorded.changes, detail, name, since, until) }));
   const first = series.find(row => row.name === chosen?.name) ?? series[0];
   const selected = first?.parts.find(part => part.start === chosen?.start) ?? first?.parts.at(-1);
   const older = useDays(detail.id, 'year').data?.condensed_until;
-  const before = selected && first ? first.parts[first.parts.indexOf(selected) - 1] : undefined;
+  const before = selected && first ? first.parts.slice(0, first.parts.indexOf(selected)).filter(part => !part.gap).at(-1) : undefined;
   return <Stack>
     <PeriodPills window={window}><ButtonLink to={detailHref(detail.id, 'changes')}>{t('ux.history.list')}</ButtonLink></PeriodPills>
     <Card>
       <p className="ux-small">{windowStart(since, detail.now)}</p>
-      {recorded.pending ? <Spinner /> : recorded.failed ? <div role="alert"><p>{t('ux.history.failed')}</p><Button className="mt-2" onClick={recorded.retry}>{t('ux.history.retry')}</Button></div>
-        : series.every(row => !row.parts.length) ? <p>{t('ux.history.none')}</p>
-          : series.map(({ name, numeric, parts }) => <section key={name} aria-label={seriesTitle(detail, name)}>
-            {numeric ? <MiniHistory name={name} contractTypeId={detail.asked.typeId} schema={detail.fields[name]} since={since} until={until} now={until} stale={detail.stale} current={detail.envelope?.fields[name]} points={historyPoints(recorded.rows, detail.id, name, undefined, recorded.gaps)} /> : <>
-              <h3 className="ux-h3 mb-2">{seriesTitle(detail, name)}</h3>
-              <div className="ux-actions">
-                {parts.length > SHOWN && !all.includes(name) && <TextButton onClick={() => setAll([...all, name])}>{t('ux.history.older', { count: parts.length - SHOWN })}</TextButton>}
-                {(all.includes(name) ? parts : parts.slice(-SHOWN)).map(part => <button key={part.start} type="button" className="ux-pill" aria-pressed={part === selected && name === first?.name} onClick={() => setChosen({ name, start: part.start })}
-                  aria-label={t('ux.history.series', { name: seriesTitle(detail, name), value: part.text, from: momentLabel(part.start, detail.now), to: momentLabel(part.end, detail.now) })}>{part.text}</button>)}
-                {!parts.length && <p className="ux-small">{t('ux.history.none')}</p>}
-              </div></>}
-          </section>)}
+      <HistoryStatus recorded={recorded}>{series.every(row => !row.parts.length) ? <p>{t('ux.history.none')}</p>
+        : series.map(({ name, numeric, parts }) => <section key={name} aria-label={seriesTitle(detail, name)}>
+          {numeric ? <MiniHistory name={name} contractTypeId={detail.asked.typeId} schema={detail.fields[name]} since={since} until={until} now={until} stale={detail.stale} current={detail.envelope?.fields[name]} points={seriesPoints(recorded.changes, name)} /> : <>
+            <h3 className="ux-h3 mb-2">{seriesTitle(detail, name)}</h3>
+            <div className="ux-actions">
+              {parts.length > SHOWN && !all.includes(name) && <TextButton onClick={() => setAll([...all, name])}>{t('ux.history.older', { count: parts.length - SHOWN })}</TextButton>}
+              {(all.includes(name) ? parts : parts.slice(-SHOWN)).map(part => <button key={part.start} type="button" className="ux-pill" aria-pressed={part === selected && name === first?.name} onClick={() => setChosen({ name, start: part.start })}
+                aria-label={t('ux.history.series', { name: seriesTitle(detail, name), value: part.text, from: momentLabel(part.start, detail.now), to: momentLabel(part.end, detail.now) })}>{[part.text, briefText(part)].filter(Boolean).join(' · ')}</button>)}
+              {!parts.length && <p className="ux-small">{t('ux.history.none')}</p>}
+            </div></>}
+          <Shortened recorded={recorded} name={name} now={detail.now} />
+        </section>)}</HistoryStatus>
       {names.more.length > 0 && <div><TextButton aria-expanded={more} onClick={() => setMore(value => !value)}>{t(more ? 'ux.history.less' : 'ux.history.more')}</TextButton></div>}
     </Card>
     {selected && first && !first.numeric && <Section title={t('ux.history.chosen')}><Chosen part={selected} before={before} detail={detail} /></Section>}
@@ -58,33 +70,46 @@ export function HistoryView({ detail }: { detail: Detail }) {
 /** Inside a sentence "Offen" becomes "offen"; names, times and nouns keep their capitals. */
 const soft = (text: string, detail: Detail) => /^opening/.test(detail.asked.typeId) && !/\d/.test(text) ? text.charAt(0).toLocaleLowerCase('de') + text.slice(1) : text;
 
-function Chosen({ part, before, detail }: { part: Stretch; before?: Stretch; detail: Detail }) {
-  const causes = useCauses([part], detail); const cause = part.gap ? undefined : causeOf(part, causes, detail);
-  const time = momentLabel(part.start, detail.now); const sleeping = hasTranslation(`ux.sleep.${String(part.value)}`) && detail.asked.typeId.startsWith('sleep.');
-  const was = before && (/^opening/.test(detail.asked.typeId) ? soft(before.text, detail) : `: ${before.text}`);
-  return <Rows><Row title={sleeping && part.current && !part.gap ? t('ux.history.then', { time, value: t(`ux.sleep.${String(part.value)}`) }) : part.gap ? t('ux.history.range', { from: time, to: momentLabel(part.end, detail.now) }) : t(part.current ? 'ux.history.now' : 'ux.history.then', { time, value: part.current ? soft(part.text, detail) : part.text })}
-    sub={part.gap ? t('ux.history.gapSub') : before ? cause ? t('ux.history.beforeCause', { value: was!, cause: cause.name }).replace(' :', ':') : `${t('ux.history.before', { value: was! }).replace(' :', ':')} · ${t('ux.history.noCause')}` : t('ux.history.firstSub')} to={cause?.to} /></Rows>;
+/** The line below an entry: how long it lasted and what brought it about. */
+function origin(part: Stretch, detail: Detail) {
+  const cause = causeOf(part, detail);
+  // An answer that arrived a moment ago: its cause is on the way.
+  return { to: cause?.to, text: [briefText(part), cause?.text ?? (part.causes === undefined && part.current ? null : t('ux.history.noCause'))].filter(Boolean).join(' · ') };
 }
 
+function Chosen({ part, before, detail }: { part: Stretch; before?: Stretch; detail: Detail }) {
+  const time = momentLabel(part.start, detail.now); const sleeping = hasTranslation(`ux.sleep.${String(part.value)}`) && detail.asked.typeId.startsWith('sleep.');
+  if (part.gap) return <Rows><Row title={rangeText(part, detail.now)} sub={gapText(part)} /></Rows>;
+  const was = before && t('ux.history.before', { value: /^opening/.test(detail.asked.typeId) ? soft(before.text, detail) : `: ${before.text}` }).replace(' :', ':'); const from = origin(part, detail);
+  return <Rows><Row title={sleeping && part.current ? t('ux.history.then', { time, value: t(`ux.sleep.${String(part.value)}`) }) : t(part.current ? 'ux.history.now' : 'ux.history.then', { time, value: part.current ? soft(part.text, detail) : part.text })}
+    sub={before ? [was, from.text].filter(Boolean).join(' · ') : firstText(part)} to={before ? from.to : undefined} /></Rows>;
+}
+const firstText = (part: Stretch) => t(part.cut ? 'ux.history.already' : 'ux.history.firstSub');
+const rangeText = (part: Stretch, now: number) => { const time = momentLabel(part.start, now); return part.current ? t('ux.history.openGap', { from: time }) : t('ux.history.range', { from: time.replace(/ Uhr$/, ''), to: momentLabel(part.end, now) }); };
+
+const LISTED = 50;
 /** The same history as a list of changes, for reading and for screen readers. */
 export function ChangeList({ detail }: { detail: Detail }) {
-  const window = useHistoryWindow(); const recorded = useRecorded(detail.id, detail.envelope, window.since, window.until);
-  const until = Math.max(window.until, Date.parse(detail.envelope?.published_at ?? '') || 0); const since = until - window.hours * 3_600_000;
-  const series = seriesNames(detail).core.map(name => ({ name, parts: stretches(recorded.rows, recorded.gaps, detail, name, since, until) }));
-  const causes = useCauses(series.flatMap(row => row.parts).slice(-40), detail);
+  const window = useHistoryWindow(); const [shown, setShown] = useState<Record<string, number>>({});
+  const recorded = useRecorded(detail.id, detail.envelope, { hours: window.hours }); const { since, until } = windowBounds(recorded.changes?.until, window.hours, detail.now);
+  const series = seriesNames(detail).core.map(name => ({ name, list: entries(stretches(recorded.changes, detail, name, since, until)).reverse() }));
   return <Stack>
     <PeriodPills window={window} />
-    {recorded.pending ? <Card><Spinner /></Card> : recorded.failed ? <Card role="alert"><p>{t('ux.history.failed')}</p><div><Button onClick={recorded.retry}>{t('ux.history.retry')}</Button></div></Card>
-      : series.map(({ name, parts }) => {
-        const list = parts.map((part, index) => ({ part, before: parts[index - 1], known: parts.slice(0, index).filter(item => !item.gap).at(-1) })).reverse();
-        const body = parts.length ? <Rows>{list.map(({ part, before, known }) => {
-          const cause = causeOf(part, causes, detail); const time = momentLabel(part.start, detail.now);
-          if (part.gap) return <Row key={part.start} title={part.current ? t('ux.history.openGap', { from: time }) : t('ux.history.range', { from: time.replace(/ Uhr$/, ''), to: momentLabel(part.end, detail.now) })} sub={t('ux.history.gapSub')} />;
-          // The same answer before and after a gap is no change; the gap has its own line.
-          if (before?.gap && known?.text === part.text) return null;
-          return known ? <Row key={part.start} title={t('ux.history.change', { time, before: known.text, after: part.text })} sub={cause?.name ?? t('ux.history.noCause')} to={cause?.to} /> : <Row key={part.start} title={t('ux.history.first', { time, value: part.text })} sub={t('ux.history.firstSub')} />;
-        })}</Rows> : <Card>{t('ux.history.none')}</Card>;
-        return series.length > 1 ? <Section key={name} title={seriesTitle(detail, name)}>{body}</Section> : <div key={name}>{body}</div>;
+    {!recorded.changes ? <Card><HistoryStatus recorded={recorded}>{null}</HistoryStatus></Card>
+      : series.map(({ name, list }) => {
+        const count = shown[name] ?? LISTED;
+        const body = <>
+          {list.length ? <Rows>{list.slice(0, count).map(({ part, before, kind }) => {
+            const time = momentLabel(part.start, detail.now); const key = `${part.start}-${kind}`;
+            if (kind === 'gap') return <Row key={key} title={rangeText(part, detail.now)} sub={gapText(part)} />;
+            if (kind === 'first') return <Row key={key} title={t('ux.history.first', { time, value: part.text })} sub={firstText(part)} />;
+            const from = origin(part, detail);
+            return <Row key={key} title={kind === 'brief' ? t('ux.history.first', { time, value: part.text }) : t('ux.history.change', { time, before: before!.text, after: part.text })} sub={from.text || undefined} to={from.to} />;
+          })}</Rows> : <Card>{t('ux.history.none')}</Card>}
+          {list.length > count && <div><TextButton onClick={() => setShown({ ...shown, [name]: count + LISTED })}>{t('ux.history.older', { count: list.length - count })}</TextButton></div>}
+          <Shortened recorded={recorded} name={name} now={detail.now} />
+        </>;
+        return series.length > 1 ? <Section key={name} title={seriesTitle(detail, name)}>{body}</Section> : <div key={name} className="grid gap-3">{body}</div>;
       })}
   </Stack>;
 }

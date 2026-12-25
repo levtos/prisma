@@ -39,6 +39,7 @@ from .test_truth_shadow import (
     INSTALLATION,
     START,
     ProjectionPeer,
+    before_b2,
     comparable_node,
     ha_state,
     report,
@@ -285,6 +286,7 @@ def checkpoint(runtime, peer, label, history):
 
 @pytest.mark.postgres
 async def test_target_truth_trajectory(database, config, monkeypatch):
+    before_b2(monkeypatch)
     counts = count(10_000)
     episodes = count(100_000)
     monkeypatch.setattr("core_contracts.runtime.uuid4", lambda: UUID(int=next(counts)))

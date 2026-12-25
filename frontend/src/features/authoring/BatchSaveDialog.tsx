@@ -59,12 +59,15 @@ export function BatchSaveDialog({ edit, revision, title, extra = [], onClose, on
   const [phase, setPhase] = useState('waiting');
   const [confirmed, setConfirmed] = useState(false);
   const [started, setStarted] = useState<number>();
-  const [requestId] = useState(uuid);
+  const [requestId, setRequestId] = useState(uuid);
 
   const failed = (failure: unknown, saving: boolean) => {
     const special = stateOfError(failure, saving);
     if (special === 'conflict') void refreshRevisionViews(cache, 'both');
     setState(special ?? (saving ? 'ready' : 'blocked'));
+    // Only an unclear end keeps its number: that save may still have arrived. A
+    // refused one is over, and the next press from this window is a new save.
+    if (saving && special !== 'unclear') { setRequestId(uuid()); setStarted(undefined); }
     if (special) return;
     if (failure instanceof ApiError && failure.issues.length) setIssues(failure.issues);
     else setError(describeError(failure));

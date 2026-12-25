@@ -141,7 +141,7 @@ async function request(path: string, options: RequestOptions, reserved = false):
         headers: {
           'X-Authoring-Protocol': '2',
           ...(path.startsWith('management/extensions/v1/') ? { 'X-Prisma-Features': 'extensions.v1' } : {}),
-          Prefer: 'respond-async',
+          Prefer: lane === 'job' && path.endsWith('/result') ? 'respond-async, wait=5' : 'respond-async',
           ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
           ...(options.interactive ? { 'X-Wuschel-Interactive': '1' } : {}),
           ...(options.workIntent ? { 'X-Wuschel-Work-Intent': options.workIntent } : {}),
@@ -185,15 +185,24 @@ async function request(path: string, options: RequestOptions, reserved = false):
   return response;
 }
 
-async function awaitWork(response: Response, signal?: AbortSignal, onWork?: (phase: string) => void): Promise<Response> {
+/** How long a read keeps asking for its result while Prisma does not answer at all. */
+const READ_PATIENCE_MS = 60_000;
+
+async function awaitWork(response: Response, { method = 'GET', signal, onWork }: RequestOptions): Promise<Response> {
   if (response.status !== 202 || response.headers.get('Preference-Applied') !== 'respond-async') return response;
   const path = response.headers.get('Location') ?? '';
   if (!/^work\/jobs\/[a-f0-9-]{36}$/i.test(path)) throw new ApiError(202, 'invalid_response', [], '');
   workListeners.forEach((listener) => listener());
+  // Nobody waits for this answer any more: Prisma need not work it out. Changes always run to their end.
+  if (method === 'GET') signal?.addEventListener('abort', () => void request(path, { method: 'DELETE' }, true).catch(() => undefined), { once: true });
+  let silentSince = 0;
   for (;;) {
     signal?.throwIfAborted();
+    let held = false;
     try {
       const result = await request(`${path}/result`, { signal });
+      silentSince = 0;
+      held = /\bwait=[1-9]/.test(result.headers.get('Preference-Applied') ?? '');
       if (result.status !== 202) return result;
       if (onWork) {
         const job = await result.json() as { phase: string; save_phase?: string };
@@ -202,13 +211,16 @@ async function awaitWork(response: Response, signal?: AbortSignal, onWork?: (pha
     } catch (error) {
       if (error instanceof ApiError && error.code === 'work_cancelled') throw new ActionCancelled();
       if (!(error instanceof ApiError) || ![0, 503].includes(error.status) || error.code === 'ingress_session_expired') throw error;
+      silentSince ||= Date.now();
+      if (method === 'GET' && Date.now() - silentSince > READ_PATIENCE_MS) throw error;
     }
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    // The server already waited for the result; without that, ask once a second.
+    if (!held) await new Promise(resolve => setTimeout(resolve, 1000));
   }
 }
 
 export async function api<T = Json>(path: string, options: RequestOptions = {}): Promise<T> {
-  const response = await awaitWork(await request(path, options), options.signal, options.onWork);
+  const response = await awaitWork(await request(path, options), options);
   if (response.status === 204) return null as T;
   return (await response.json()) as T;
 }
@@ -225,7 +237,7 @@ export async function apiWithFreshServerTime<T = Json>(path: string, body: (serv
 
 /** Preserve portable format-1 numeric spelling and its historical digests. */
 export async function apiText(path: string, options: RequestOptions = {}): Promise<string> {
-  return (await awaitWork(await request(path, options), options.signal)).text();
+  return (await awaitWork(await request(path, options), options)).text();
 }
 
 const MESSAGES: Record<string, string> = {
@@ -282,6 +294,7 @@ export function describeError(error: unknown, fallback = uiText('alpha9.form.una
       const { id, expected, current } = error.objectVersion;
       return uiText('b38.objects.versionConflict', { id, expected: expected ?? '–', current: current ?? '–' });
     }
+    if (error.failureReason === 'database_address_refused') return uiText('codes.database_address_refused');
     return MESSAGES[error.code] ?? (hasTranslation(`codes.${error.code}`) ? uiText(`codes.${error.code}`) : fallback);
   }
   return fallback;

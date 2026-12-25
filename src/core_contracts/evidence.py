@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta
 from typing import Any, Literal, Self
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, PrivateAttr, field_validator, model_validator
 
 from .ha_context import Attribution, HAContext
 from .manual_source import ManualEvidence
@@ -79,6 +79,22 @@ class Observation(Model):
     registry_revision: int | None = None
     reference_version: Literal[1, 2] = 1
     availability: Literal["available", "unavailable", "unknown", "absent"] = "available"
+    # The other half of the same report, such as the artist that came with a title.
+    _partner: Observation | None = PrivateAttr(default=None)
+
+    @property
+    def partner(self) -> Observation | None:
+        return self._partner
+
+    def with_partner(self, partner: Observation | None) -> Self:
+        value = self.model_copy()
+        value._partner = partner
+        return value
+
+    @property
+    def readings(self) -> tuple[Observation, ...]:
+        """This reading and the one that arrived with it, each on its own."""
+        return (self,) if self._partner is None else (self.with_partner(None), self._partner)
 
     @model_validator(mode="after")
     def reference_complete(self) -> Self:

@@ -482,6 +482,66 @@ async def test_nothing_starts_without_the_owner(household, database):  # noqa: F
         await asyncio.gather(task, return_exceptions=True)
 
 
+async def test_logs_go_only_after_the_owner_gave_them_a_span(household):
+    runtime, store, helper, clock = household
+    care = store.care
+    care.now = lambda: NOW
+    old, new = NOW - timedelta(days=200), NOW - timedelta(days=20)
+    first = await helper.fetchval("SELECT min(seq) FROM publication")
+    await helper.execute(
+        "INSERT INTO publication SELECT $1-n,$2::timestamptz-n*interval '1 minute',"
+        " jsonb_build_object('epoch_id',CASE WHEN n>600 THEN 'crashed' ELSE 'other' END)"
+        " FROM generate_series(1,1200) AS n",
+        first,
+        old,
+    )
+    for table in ("command_log", "deadline", "diagnostic_event"):
+        for name, at in (("old", old), ("new", new), ("open", old)):
+            await helper.execute(
+                f"INSERT INTO {table}(key,payload) VALUES ($1,$2::jsonb)",
+                f"{table}-{name}",
+                canonical({"at": at.isoformat(), "contract_id": "c"}),
+            )
+    await helper.execute(
+        "INSERT INTO sm_instance VALUES ('waiting',$1::jsonb)",
+        canonical({"deadline": {"deadline_id": "deadline-open"}}),
+    )
+    await copy_of(helper, "publication", "command_log", "deadline", "diagnostic_event")
+
+    async def keys(table):
+        rows = await helper.fetch(f"SELECT key FROM {table} WHERE key LIKE '{table}-%'")
+        return {row["key"].removeprefix(table + "-") for row in rows}
+
+    async def publications():
+        return await helper.fetchval("SELECT count(*) FROM publication WHERE seq<$1", first)
+
+    # Without a choice nothing goes, however old it is.
+    await care._shorten(helper, nothing)
+    assert await publications() == 1200 and await keys("command_log") == {"old", "new", "open"}
+    care.active = True
+    for body in ({"table": "history_gap", "days": 90}, {"table": "deadline", "days": 29}):
+        with pytest.raises(ValueError, match="invalid_history_limit"):
+            await care.request("limits", "set", body)
+    with pytest.raises(ValueError, match="history_care_confirmation_required"):
+        await care.request("limits", "set", {"table": "publication", "days": 90})
+    told = await care.request("limits", "preview", {"table": "publication", "days": 90})
+    assert told["rows"] == 1198 and await publications() == 1200
+    for table in history_care.LIMITS:
+        choice = {"table": table, "days": 90, "backup_confirmed": True}
+        await care.request("limits", "set", choice)
+    await care._shorten(helper, nothing)
+    # The end of a crashed run and a deadline somebody waits for stay.
+    assert await publications() == 2
+    assert await keys("command_log") == await keys("diagnostic_event") == {"new"}
+    assert await keys("deadline") == {"new", "open"}
+    assert care.status()["limits"]["deadline"]["days"] == 90
+    # What the owner let go is no missing row of the older copies.
+    assert (await history_care.prove_copies(helper, nothing, ignore))["open"] == {}
+    await care.request("limits", "set", {"table": "publication", "days": None})
+    assert care.status()["limits"]["publication"]["days"] is None
+    await runtime.submit("tick")
+
+
 async def test_a_restart_in_between_cleans_up_and_asks_again(household):
     runtime, store, helper, clock = household
     rows = await everything(store, FULL)

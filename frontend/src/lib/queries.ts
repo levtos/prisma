@@ -6,6 +6,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
+import { allStates, type Adopted } from './states';
 import { api, ApiError } from './api';
 import type { Capabilities } from './capabilities';
 import type { Json, JsonObject } from './json';
@@ -108,11 +109,22 @@ export const useActiveExport = () =>
     },
   });
 
-export const useRevisions = () =>
-  useQuery({
+/** All states ever adopted, newest first. Only the oldest are stored whole; the others are rebuilt. */
+export const useRevisions = () => {
+  const client = useQueryClient();
+  return useQuery({
     queryKey: keys.revisions,
-    queryFn: () => api<RevisionRow[]>('registry/revisions'),
+    queryFn: async () => {
+      const [stored, adopted] = await Promise.all([api<RevisionRow[]>('registry/revisions'), api<Adopted>('registry/adopted')]);
+      const newest = adopted.versions[0]?.revision;
+      if (newest === undefined) return stored;
+      const known = client.getQueryData<RevisionRow | null>(keys.active);
+      const active = known?.revision === newest ? known : await api<RevisionRow | null>('registry/active');
+      // Somebody saved in between: the newer change is needed to go back from the newer state.
+      return allStates(stored, active, active && active.revision > newest ? await api<Adopted>('registry/adopted') : adopted);
+    },
   });
+};
 
 export const fetchDraft = (id: string, signal?: AbortSignal) =>
   api<Draft>(`registry/drafts/${encodeURIComponent(id)}`, { signal, concurrentDraftRead: true });

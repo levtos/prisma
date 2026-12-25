@@ -4,8 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { Workbench } from '@/Workbench';
 import { contractSourcePaths, contractSources, contractState, contractValue, fieldsForContract } from '@/features/contracts/presentation';
-import { historyPoints, MiniHistory, observationTime } from '@/features/contracts/ContractSummary';
+import { MiniHistory, observationTime } from '@/features/contracts/ContractSummary';
 import type { Envelope, HaEntity } from '@/lib/types';
+import { pointsOf } from '../../test/history';
 import { installFakeApi, reply, sampleConfig } from '../../test/fakeApi';
 import { idleLive } from '../../test/harness';
 
@@ -154,7 +155,7 @@ it('lets a new contract on row storage bind a required input before preview', as
 });
 
 it('keeps history scoped to the selected contract and retains unknown samples as gaps', () => {
-  const points = historyPoints([
+  const points = pointsOf([
     { id: '1', contract_id: 'other', published_at: at, fields: { value: field } },
     { id: '2', contract_id: 'zimmer', published_at: at, fields: { value: { ...field, status: 'unknown', value: null } } },
     { id: '3', contract_id: 'zimmer', published_at: 'bad', fields: { value: field } },
@@ -199,7 +200,7 @@ it('draws boolean history as full-width steps with Ja/Nein axis labels', () => {
 });
 
 it('orders equal-time publications by server sequence instead of reversing valid samples and gaps', () => {
-  const points = historyPoints([
+  const points = pointsOf([
     { id: 'later', contract_id: 'zimmer', published_at: at, publication_seq: 2, fields: { value: { ...field, value: true } } },
     { id: 'earlier', contract_id: 'zimmer', published_at: at, publication_seq: 1, fields: { value: { ...field, value: null, status: 'unknown' } } },
   ], 'zimmer', 'value');
@@ -215,7 +216,7 @@ it('continues a currently confirmed boolean through now without inventing stored
 
 it('does not draw a confirmed tail across a recorded gap or an unknown publication', () => {
   const yes = { ...field, value: true };
-  const points = historyPoints([{ id: 'p', contract_id: 'zimmer', published_at: at, fields: { value: yes } }], 'zimmer', 'value', undefined, [{ id: 'gap', at: '2026-10-16T10:01:00Z' }]);
+  const points = pointsOf([{ id: 'p', contract_id: 'zimmer', published_at: at, fields: { value: yes } }], 'zimmer', 'value', [{ id: 'gap', at: '2026-10-16T10:01:00Z' }]);
   const view = render(<MiniHistory name="value" current={yes} now={Date.parse('2026-10-16T10:02:00Z')} points={points} />);
   expect(screen.getByRole('img').querySelectorAll('circle')).toHaveLength(1);
   view.rerender(<MiniHistory name="value" current={yes} now={Date.parse('2026-10-16T10:02:00Z')} points={[{ at, field: yes }, { at: '2026-10-16T10:01:00Z', field: { ...yes, value: null, status: 'unknown' } }]} />);
