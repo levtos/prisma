@@ -1141,6 +1141,7 @@ class PostgresStore:
 
         if OBJECT_VERSION_MIGRATION in self.migration_files():
             await self._complete_versions(connect, sleep, busy)
+        self.care.waiting_for = "history"
         await complete_history(connect, sleep, busy, report)
         if self.care.now is not None and HISTORY_CARE_MIGRATION in self.migration_files():
             await self.care.run(connect, sleep, busy)

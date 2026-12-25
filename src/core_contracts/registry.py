@@ -816,10 +816,17 @@ def fingerprints(
 
 
 def observation_fingerprints(
-    config: RegistryConfig, *, source_id: str | None = None
+    config: RegistryConfig, *, source_id: str | None = None, held: bool = False
 ) -> dict[str, str]:
-    """No assessment or authoring provenance may invent a new observation."""
+    """No assessment or authoring provenance may invent a new observation.
+
+    With ``held``, only what decides whether an observation already made still counts: how often
+    a calendar is asked changes the next question, not the last answer.
+    """
     result = {}
+    ignored: dict[str, Any] = {"display_name": True}
+    if held:
+        ignored["adapter"] = {"refresh_s", "max_age_s"}
     for source in config.sources:
         if source_id is not None and source.source_id != source_id:
             continue
@@ -836,7 +843,7 @@ def observation_fingerprints(
         ):
             document.pop(field, None)
         bindings = [
-            b.model_dump(mode="json", exclude={"display_name"})
+            b.model_dump(mode="json", exclude=ignored)
             for b in config.bindings
             if b.source_id == source.source_id
         ]

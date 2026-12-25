@@ -25,10 +25,14 @@ export function AnswerBlock({ detail, children }: { detail: Detail; children?: R
   const { asked, now, stale, envelope, validUntil } = detail; const field = answerFieldOf(detail); const many = manyReports(detail);
   const measured = field?.measured_at; const held = field?.status === 'held'; const sure = asked.known && !stale && !held && envelope?.contract_health === 'healthy';
   const since = asked.since ? many ? t('ux.contract.sinceSpan', { since: sinceClock(asked.since, now), span: spanOf(now - Date.parse(asked.since)) }) : t('ux.contract.sinceOnly', { since: sinceClock(asked.since, now) }) : '';
+  // The answer can begin after the last report, for example when a time is reached. Then it was checked later than reported.
+  const moments = [measured, envelope?.computed_at].map(value => Date.parse(value ?? '')).filter(Number.isFinite);
+  const checked = measured ? Math.max(...moments, asked.since ? Date.parse(asked.since) || 0 : 0) : null;
+  const fits = !measured || !asked.since || Date.parse(measured) >= Date.parse(asked.since);
   const trust = stale ? 'old' : held ? 'held' : 'unsure';
   return <Card>
-    <Hero as="h2" sub={many || !measured ? since || undefined : [since, t('ux.contract.checked', { when: whenText(measured, now) })].filter(Boolean).join(' · ')}><span className={cn(asked.unsure && 'text-warn')}>{asked.answer}</span></Hero>
-    {many && measured && <p className="ux-small">{[t('ux.contract.lastReport', { when: whenText(measured, now) }), validUntil && validUntil > now && t('ux.contract.validUntil', { time: clockOf(validUntil) })].filter(Boolean).join(' · ')}</p>}
+    <Hero as="h2" sub={many || !checked ? since || undefined : [since, t('ux.contract.checked', { when: whenText(checked, now) })].filter(Boolean).join(' · ')}><span className={cn(asked.unsure && 'text-warn')}>{asked.answer}</span></Hero>
+    {many && measured && <p className="ux-small">{[fits ? t('ux.contract.lastReport', { when: whenText(measured, now) }) : t('ux.contract.checked', { when: whenText(checked!, now) }), validUntil && validUntil > now && t('ux.contract.validUntil', { time: clockOf(validUntil) })].filter(Boolean).join(' · ')}</p>}
     {sure ? many ? <span className="ux-badge self-start"><ShieldCheck size={18} strokeWidth={1.75} aria-hidden="true" />{t('ux.contract.trust')}</span> : <p className="text-ok">{t('ux.contract.valid')}</p>
       : (stale || held || asked.known || asked.unsure) && <span className="ux-badge ux-badge-warn self-start"><ShieldAlert size={18} strokeWidth={1.75} aria-hidden="true" />{t(`ux.contract.${trust}`)}</span>}
     {children}

@@ -7,6 +7,7 @@ import type { Envelope, FieldStatus } from '@/lib/types';
 import { installFakeApi, reply } from '../../../../test/fakeApi';
 import type { Cause, ChangePoint, HistoryChanges } from '../historyChanges';
 import { changeCount, entries, stretches } from './changes';
+import { AnswerBlock } from './blocks';
 import { ChangeList, HistoryView } from './HistoryView';
 import type { Detail } from './useDetail';
 
@@ -146,4 +147,13 @@ it('lists numbers in portions and says that they are a selection', async () => {
   expect(screen.getAllByText(/→/)).toHaveLength(50);
   await userEvent.setup().click(screen.getByRole('button', { name: 'Ältere zeigen: 70' }));
   expect(screen.getAllByText(/→/)).toHaveLength(100);
+});
+
+it('never says that an answer was checked before it began', () => {
+  const detail = detailOf(); const since = ago(60);
+  detail.asked = { ...detail.asked, answer: 'Nein', known: true, unsure: false, since };
+  detail.envelope = { ...detail.envelope!, computed_at: ago(5), fields: { value: { ...detail.envelope!.fields.value!, measured_at: ago(109) } } };
+  render(<MemoryRouter><AnswerBlock detail={detail} /></MemoryRouter>);
+  expect(document.body.textContent).toMatch(/13:00 Uhr.*13:55 Uhr/);
+  expect(document.body.textContent).not.toContain('12:11');
 });

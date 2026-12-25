@@ -110,7 +110,8 @@ def read_operation(method: str, path: str) -> str | None:
     if method == "GET":
         if path in HISTORY_WINDOWS or _HISTORY_QUERY.fullmatch(path):
             return path
-        if re.fullmatch(r"history/[^/]+", path):
+        # The clean-ups run beside the writer; only the main process knows how far they are.
+        if path != "history/storage" and re.fullmatch(r"history/[^/]+", path):
             return "history/{id}"
         if re.fullmatch(r"registry/revisions/[^/]+", path):
             return "registry/revisions/{id}"

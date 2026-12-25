@@ -292,8 +292,8 @@ def preserve(
         checked = context_effects(state, before, after, types, latches)
     apply_context_effects(state, checked, latches)
     old_observations, new_observations = (
-        observation_fingerprints(before),
-        observation_fingerprints(after),
+        observation_fingerprints(before, held=True),
+        observation_fingerprints(after, held=True),
     )
     old_context, new_context = (
         context_compatibility(before, types),

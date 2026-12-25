@@ -7797,5 +7797,8 @@
   "ux.log.what.token_rotated": "Zugangsschlüssel erneuert",
   "ux.log.what.other": "Etwas an Prisma geändert",
   "ux.log.about": "{what}: {name}",
-  "codes.extension": "Bauplan oder Werkzeug"
+  "codes.extension": "Bauplan oder Werkzeug",
+  "ux.storage.waiting.versions": "Prisma ordnet gerade die früheren Stände deiner Einstellungen. Danach kannst du hier aufräumen.",
+  "ux.storage.waiting.history": "Prisma ordnet gerade den Verlauf nach der Zeit. Danach kannst du hier aufräumen.",
+  "ux.storage.waiting.database": "Prisma erreicht den Speicher für diese Aufgabe gerade nicht und versucht es weiter. Aufräumen geht im Moment nicht."
 }

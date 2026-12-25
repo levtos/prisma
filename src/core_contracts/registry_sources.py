@@ -560,8 +560,8 @@ def _forget_observations(
     state: State, before: RevisionPlan, after: RevisionPlan, touched: set[str]
 ) -> None:
     """Drop current observations whose observation identity changed (as activation does)."""
-    old = observation_fingerprints(_mini(before, touched & before.sources.keys()))
-    new = observation_fingerprints(_mini(after, touched & after.sources.keys()))
+    old = observation_fingerprints(_mini(before, touched & before.sources.keys()), held=True)
+    new = observation_fingerprints(_mini(after, touched & after.sources.keys()), held=True)
     for key in touched:
         if old.get(key) == new.get(key):
             continue

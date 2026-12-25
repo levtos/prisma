@@ -86,6 +86,18 @@ def calendar_status(
     ]
 
 
+def calendar_evidence(binding: Binding, source: Source) -> set[str]:
+    """What fetched events belong to; the second form is the one stored before 2.0.0b2."""
+    from .calendar_coverage import reported
+
+    return {
+        checksum(reported(binding)),
+        checksum(
+            {"binding": binding.model_dump(mode="json"), "source": source.model_dump(mode="json")}
+        ),
+    }
+
+
 def calendar_key(binding: Binding, source: Source, now: datetime) -> tuple[str, datetime, datetime]:
     adapter = binding.adapter
     assert adapter.window
@@ -114,6 +126,8 @@ def plan_calendars(
     structure: Any = None,
     source_ids: set[str] | None = None,
 ) -> None:
+    from .calendar_coverage import reported
+
     if structure is None:
         from .revision_plan import build
 
@@ -144,20 +158,16 @@ def plan_calendars(
                 row.get("last_event_end") if row.get("binding_signature") == signature else None
             )
             # Only the window moved, as at midnight: what was fetched counts until its own end.
-            evidence = checksum(
-                {
-                    "binding": binding.model_dump(mode="json"),
-                    "source": structure.sources[binding.source_id].model_dump(mode="json"),
-                }
-            )
+            # So does everything saved around it, such as a name (#345).
+            source = structure.sources[binding.source_id]
             kept = (
                 {name: row[name] for name in FETCHED if name in row}
-                if row.get("evidence_key") == evidence
+                if row.get("evidence_key") in calendar_evidence(binding, source)
                 else {}
             )
             row = rows[identity] = {
                 **kept,
-                "evidence_key": evidence,
+                "evidence_key": checksum(reported(binding)),
                 "cache_key": key,
                 "binding_id": binding.binding_id,
                 "next_at": now.isoformat(),

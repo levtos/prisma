@@ -28,10 +28,26 @@ def add_months(value: datetime, months: int) -> datetime:
     )
 
 
-def identity(binding: Any, months: int, max_gap_months: int | None = None) -> str:
+def reported(binding: Any) -> dict[str, Any]:
+    """The part of a calendar connection that decides what the calendar answers.
+
+    Its name, how often it is asked and how long an answer counts only matter for the next one.
+    """
+    document: dict[str, Any] = binding.model_dump(mode="json", exclude={"display_name"})
+    for name in ("refresh_s", "max_age_s"):
+        document["adapter"].pop(name, None)
+    return document
+
+
+def identity(
+    binding: Any, months: int, max_gap_months: int | None = None, *, stored: bool = False
+) -> str:
+    """With ``stored``, the form written before 2.0.0b2."""
     return checksum(
         {
-            "binding": binding.model_dump(mode="json", exclude={"display_name"}),
+            "binding": binding.model_dump(mode="json", exclude={"display_name"})
+            if stored
+            else reported(binding),
             "months": months,
             "check_version": 2,
             **({"max_gap_months": max_gap_months} if max_gap_months is not None else {}),
@@ -69,6 +85,16 @@ def plan(
         )
         start, end = horizon(now, source.calendar_coverage_months)
         row = rows.get(key, {})
+        before = identity(
+            binding,
+            source.calendar_coverage_months,
+            source.calendar_max_gap_months,
+            stored=True,
+        )
+        if row.get("signature") == before:
+            row["signature"] = signature
+        if (row.get("proof") or {}).get("signature") == before:
+            row["proof"] = {**row["proof"], "signature": signature}
         if row.get("signature") != signature:
             row = rows[key] = {"signature": signature, "binding_id": binding.binding_id}
         # A changed day invalidates an unfinished sweep; successful evidence has

@@ -13,7 +13,7 @@ type Kind = 'duplicates' | 'copies';
 interface Preview { at: string; rows: number; remove?: number; gain_bytes: number; needed_bytes?: number; tables?: number; open?: Record<string, number> }
 interface Entry { state: 'none' | 'checking' | 'ready' | 'running' | 'done' | 'stopped' | 'failed'; preview?: Preview; result?: { removed: number; freed_bytes: number }; error?: string }
 interface Table { name: string; rows: number; table_bytes: number; index_bytes: number; row_bytes: number | null }
-interface Care { available: boolean; progress?: { kind: Kind; percent: number } | null; condense?: { enabled: boolean; until?: string }; duplicates?: Entry; copies?: Entry; full_since: string | null; older_rows: number }
+interface Care { available: boolean; waiting_for?: string; progress?: { kind: Kind; percent: number } | null; condense?: { enabled: boolean; until?: string }; duplicates?: Entry; copies?: Entry; full_since: string | null; older_rows: number }
 export interface Storage { database_bytes: number; tables: Table[]; care: Care }
 
 const GROUPS: [string, (name: string) => boolean][] = [
@@ -53,7 +53,7 @@ export default function StoragePage() {
       </Stack>
       <Section title={t('ux.storage.clean')}><Stack>
         {error && <Notice tone="bad">{error}</Notice>}
-        {!care?.available ? <Card><p>{t('ux.storage.notReady')}</p></Card> : <>
+        {!care?.available ? <Card><p>{t(`ux.storage.waiting.${['history', 'database'].includes(care?.waiting_for ?? '') ? care!.waiting_for : 'versions'}`)}</p></Card> : <>
           {(['copies', 'duplicates'] as const).map(kind => <Cleanup key={kind} kind={kind} entry={care[kind] ?? { state: 'none' }} percent={care.progress?.kind === kind ? care.progress.percent : 0} locked={busy || working} act={act} />)}
           <Condense care={care} locked={busy} act={act} />
         </>}

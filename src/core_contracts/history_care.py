@@ -553,6 +553,8 @@ class HistoryCare:
     entries: dict[str, Data] = field(default_factory=dict)
     progress: Data | None = None
     active: bool = False
+    # Why nothing can start yet: "versions" and "history" are prepared first, "database" is retried.
+    waiting_for: str = "versions"
     asked: asyncio.Event = field(default_factory=asyncio.Event)
     stopping: bool = False
     condensed_on: Any = None
@@ -574,6 +576,7 @@ class HistoryCare:
         idle: Data = {"state": "none"}
         return {
             "available": self.active,
+            **({} if self.active else {"waiting_for": self.waiting_for}),
             "progress": self.progress,
             "condense": {"enabled": False, **self.entries.get("condense", {})},
             **{kind: self.entries.get(kind, idle) for kind in KINDS},
@@ -700,7 +703,9 @@ class HistoryCare:
             try:
                 connection = await connect()
                 if set(INDEXES) - await ready_tables(connection):
-                    raise OSError  # the time column comes first
+                    self.waiting_for = "history"  # the time column comes first
+                    await sleep(RETRY_S)
+                    continue
                 rows = await connection.fetch("SELECT key,payload FROM cc_history_care")
                 self.entries = {row["key"]: json.loads(row["payload"]) for row in rows}
                 swapped = await leftovers(connection, _wait)
@@ -744,6 +749,7 @@ class HistoryCare:
                 LOGGER.warning("history_care_retry", extra=failure_details(error))
                 self.progress = None
                 self.active = False
+                self.waiting_for = "database"
                 await sleep(RETRY_S)
             finally:
                 self.active = False
