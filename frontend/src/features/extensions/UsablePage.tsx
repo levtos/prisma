@@ -4,6 +4,8 @@ import { BackLink, Card, Grid, PageHead, Row, Rows, SearchField, Section, Stack 
 import { Button } from '@/components/ui/button';
 import { Notice, Spinner } from '@/components/ui/layout';
 import { t } from '@/i18n';
+import { sentence } from '@/features/ask/words';
+import { stateWord } from '@/lib/valueText';
 import { spoken } from './structure';
 import { refusalText, shownValue } from './server';
 import { partName, useUsable, type Usable } from './usable';
@@ -11,11 +13,14 @@ import { partName, useUsable, type Usable } from './usable';
 const STEP = 40;
 const kindWord = (row: Usable) => row.type ? spoken(row.type) : t('ux.tools.usable.open');
 
+/** The everyday word for a code such as a part of the day; the code itself is what a rule compares with. */
+const wordOf = (row: Usable) => { const word = typeof row.value === 'string' && row.status !== 'unknown' ? stateWord(row.value) : null; return word && word !== row.value ? sentence(word) : null; };
+
 function UsableRows({ rows, now }: { rows: Usable[]; now: number }) {
   const [shown, setShown] = useState(STEP);
   return <>
-    <Rows>{rows.slice(0, shown).map(row => <Row key={row.ref} icon={row.kind === 'source' ? Cable : FileText} title={partName(row) || t('extensions.source')} sub={kindWord(row)}
-      value={row.enabled === false ? t('ux.tools.usable.off') : row.status === 'unknown' ? t('ux.tools.usable.unknown') : shownValue(row.value, now, row.unit)}
+    <Rows>{rows.slice(0, shown).map(row => <Row key={row.ref} icon={row.kind === 'source' ? Cable : FileText} title={partName(row) || t('extensions.source')} sub={wordOf(row) ? <>{kindWord(row)} · {t('ux.tools.usable.raw')} <code>{String(row.value)}</code></> : kindWord(row)}
+      value={row.enabled === false ? t('ux.tools.usable.off') : row.status === 'unknown' ? t('ux.tools.usable.unknown') : wordOf(row) ?? shownValue(row.value, now, row.unit)}
       to={row.kind === 'source' ? `/sources/devices?source_id=${encodeURIComponent(row.ref)}` : `/contracts/view/${encodeURIComponent(row.contract_id!)}`} />)}</Rows>
     {rows.length > shown && <Button onClick={() => setShown(shown + STEP)}>{t('ux.tools.usable.more', { count: rows.length - shown })}</Button>}
   </>;

@@ -6,6 +6,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Notice, Spinner } from '@/components/ui/layout';
 import { t } from '@/i18n';
 import { describeError } from '@/lib/api';
+import { clockOf as localClock, wholeMinute } from '@/lib/when';
 import { nextPhaseText, dayAfter } from './barModel';
 import { dayAndYear } from './dates';
 import { DayBar, DayLegend, DayLines, MiniDayBar, PhasePicker } from './DayBar';
@@ -13,7 +14,8 @@ import { clockOf, dateOf, type Plan } from './model';
 import { phaseName } from './names';
 import { useDayContract, useDayPlan, useToday, type Today } from './useDay';
 
-const clock = (iso: string) => new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+/** A phase begins at the full minute the day bar names, never a minute earlier. */
+const clock = (iso: string) => localClock(wholeMinute(iso));
 
 /** What is known about the running phase, in words. */
 function phaseWords({ plan, index, phase, start, end, now }: Today) {

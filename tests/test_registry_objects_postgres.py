@@ -1,15 +1,18 @@
 """Complete contract rows over preview and save (ADR 0035, #208)."""
 
+import json
 from collections import Counter
 from time import perf_counter
 from uuid import uuid4
 
+import asyncpg
 import pytest
 
 from core_contracts import registry, revision_plan
 from core_contracts import runtime as runtime_module
 from core_contracts.clock import FakeClock
 from core_contracts.freshness_templates import upgrade_document
+from core_contracts.object_storage import adoption_of
 from core_contracts.persistence import PostgresStore
 from core_contracts.registry import RegistryConfig
 from core_contracts.runtime import Runtime
@@ -406,6 +409,21 @@ async def test_every_adopted_save_is_told_with_time_content_and_author(
             return {row["contract_id"]: row for row in document["contracts"]}
 
         assert by_id(rebuilt) == by_id(first)
+
+        # A version that only changed tools has no rows of its own, but still an author (#346).
+        connection = await asyncpg.connect(database, ssl=False)
+        alone = {"revision": newest["revision"] + 1, "at": newest["at"], "operation": "activate"}
+        await connection.execute(
+            "INSERT INTO registry_activation(key,payload) VALUES($1,$2)",
+            str(alone["revision"]),
+            json.dumps({**alone, "actor": newest["actor"]}),
+        )
+        response = await client.get("/api/v1/registry/adopted", headers=admin)
+        silent = (await response.json())["versions"][0]
+        assert (silent["objects"], silent["actor"]) == ([], newest["actor"])
+        told = await adoption_of(connection, alone["revision"])
+        assert told == {"created_at": newest["at"], "actor": newest["actor"]}
+        await connection.close()
         head = await (await client.get("/api/v1/registry/active", headers=admin)).json()
     finally:
         await store.close()

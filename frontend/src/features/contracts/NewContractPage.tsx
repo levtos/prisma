@@ -8,7 +8,7 @@ import { Collapsible } from '@/components/ui/controls';
 import { Field, Input, Select } from '@/components/ui/form';
 import { Spinner } from '@/components/ui/layout';
 import { askContract, questionOfType } from '@/features/ask/ask';
-import { typeName } from '@/features/ask/shipped';
+import { readableName, typeName } from '@/features/ask/shipped';
 import { refOptions, typeCatalog, type TypeEntry } from '@/features/authoring/catalog';
 import { useEditorBase } from '@/features/authoring/DraftEditor';
 import { useEditorGuard } from '@/features/authoring/EditorGuard';
@@ -37,7 +37,7 @@ function answerKind(entry: TypeEntry): string {
   if (field?.type === 'number') return field.unit ? t('ux.new.kind.unit', { unit: str(field.unit) }) : t('ux.new.kind.number');
   return t(field?.type === 'timestamp' ? 'ux.new.kind.time' : 'ux.new.kind.other');
 }
-const nameOfTemplate = (entry: TypeEntry) => typeName(entry.type_id, entry.displayName ?? '') || entry.type_id;
+const nameOfTemplate = (entry: TypeEntry) => typeName(entry.type_id, entry.displayName ?? '') || readableName(entry.type_id);
 const titleOf = (entry: TypeEntry) => questionOfType(entry.type_id) ?? nameOfTemplate(entry);
 
 export default function NewContractPage() {

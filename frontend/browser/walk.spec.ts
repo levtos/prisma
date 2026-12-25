@@ -1,5 +1,5 @@
 import { appendFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 import { SIZES } from './acceptance';
 
 /**
@@ -13,7 +13,7 @@ const START = ['/', '/contracts/list/all', '/contracts/new', '/contracts/rooms',
 /** Pages for experts name things as the files do; there only broken values count. */
 const EXPERT = /^\/(settings\/(expert|log|operations|diagnostics|keys|system\/all|installation\/all|connections\/all)|templates|contracts\/relations|catalog-care|changes\/all|import-export|sources\/(technical|bindings|dependencies|freshness\/all|catalogs\/all))|\/all$|\/(technical|text)$/;
 const BROKEN = [/\bundefined\b/, /\bNaN\b/, /\[object \w+\]/, /\bInvalid Date\b/, /\b(?:ux|codes|alpha\d+|b\d+|features|extensions|field)\.[a-z]\w*(?:\.\w+)*/, /\{[a-z]\w*\}/];
-const INTERNAL = [/\b[a-z]+(?:_[a-z0-9]+)+\b/, /\b\d{4}-\d\d-\d\dT\d\d:\d\d/, /\b(?:room|presence|own|test|source|binding|synthetic)\.[a-z]\w*/, /\b(?:null|true|false|unknown|valid|healthy|degraded|unresolved)\b/];
+const INTERNAL = [/\b[a-z]+(?:_[a-z0-9]+)+\b/i, /\b\d{4}-\d\d-\d\dT\d\d:\d\d/, /\b(?:room|presence|own|test|source|binding|synthetic)\.[a-z]\w*/, /\b(?:null|true|false|unknown|valid|healthy|degraded|unresolved)\b/];
 const SAME_KIND = 2;
 
 /** One example per kind of page: ids shrink to what tells kinds apart. */
@@ -25,6 +25,20 @@ const words = (page: Page) => page.evaluate(() => {
   const walker = document.createTreeWalker(document.querySelector('main') ?? document.body, NodeFilter.SHOW_TEXT);
   const found: string[] = [];
   while (walker.nextNode()) { const parent = walker.currentNode.parentElement; if (parent && !parent.closest(skip) && parent.checkVisibility()) { const text = walker.currentNode.textContent!.trim(); if (text) found.push(text); } }
+  return found;
+});
+
+/** What two pages say about the same thing: the answer of a contract, how much needs a person, a silent source. */
+const statements = (page: Page) => page.evaluate(() => {
+  const text = (element: Element | null | undefined) => element?.textContent?.trim() ?? '';
+  const target = (row: Element, start: string) => { const to = row.getAttribute('href')?.split('#')[1] ?? ''; return to.startsWith(start) ? decodeURIComponent(to.slice(start.length)) : ''; };
+  const main = document.querySelector('main')!; const at = decodeURIComponent(location.hash.slice(1)); const found: [string, string][] = [];
+  if (at === '/contracts/list/all') for (const row of main.querySelectorAll('a.ux-row')) { const id = target(row, '/contracts/view/'); const value = text(row.querySelector('.ux-row-value')); if (id && value) found.push([`answer ${id}`, value]); }
+  const own = /^\/contracts\/view\/([^/?]+)$/.exec(at)?.[1];
+  if (own && main.querySelector('.ux-big')) found.push([`answer ${own}`, text(main.querySelector('.ux-big'))]);
+  if (at === '/') { const all = /Alle ansehen: (\d+)/.exec(text(main))?.[1]; if (all) found.push(['needs', all]); }
+  if (at === '/attention') { found.push(['needs', String(main.querySelectorAll('.ux-rows > .ux-row').length)]); }
+  if (at === '/attention' || at === '/sources/devices') for (const row of main.querySelectorAll('a.ux-row')) { const id = target(row, '/sources/devices?source_id='); const small = text(row.querySelector('.ux-small')); if (id && /^(Noch keine Meldung|Hier fehlt deine Angabe)/.test(small)) found.push([`silent ${id}`, small]); }
   return found;
 });
 
@@ -49,21 +63,36 @@ for (const size of SIZES.filter(item => item.width !== 768)) test.describe(`walk
     page.on('pageerror', error => faults.push(`${here}: crash: ${error.message}`));
     page.on('console', message => { if (message.type() === 'error' && !/Failed to load resource/.test(message.text())) faults.push(`${here}: console: ${message.text().slice(0, 200)}`); });
     page.on('response', response => { if (response.status() >= 400) faults.push(`${here}: ${response.status()} ${new URL(response.url()).pathname}`); });
+    let open = 0; let quietSince = 0;
+    const own = (url: string, type: string) => url.startsWith(HOUSE) && ['fetch', 'xhr', 'script'].includes(type) && !/\/(stream|events)\b/.test(url);
+    page.on('request', request => { if (own(request.url(), request.resourceType())) open++; });
+    const over = (request: Request) => { if (own(request.url(), request.resourceType())) { open--; quietSince = Date.now(); } };
+    page.on('requestfinished', over); page.on('requestfailed', over);
+    // A page that keeps rewriting its own address is caught before the browser stops it.
+    await page.addInitScript(() => { const counted = window as unknown as { moves: number }; counted.moves = 0; for (const name of ['pushState', 'replaceState'] as const) { const real = history[name].bind(history); history[name] = (data: unknown, unused: string, url?: string | URL | null) => { counted.moves++; real(data, unused, url); }; } });
+    const moves = () => page.evaluate(() => (window as unknown as { moves?: number }).moves ?? 0).catch(() => 0);
     const waiting = [...START]; const kinds = new Map<string, number>(); const seen = new Set<string>();
-    const answers = new Map<string, string>();
+    const said = new Map<string, [string, string]>();
     while (waiting.length) {
       const path = waiting.shift()!;
       const kind = kindOf(path);
       if (seen.has(path) || (kinds.get(kind) ?? 0) >= SAME_KIND) continue;
       seen.add(path); kinds.set(kind, (kinds.get(kind) ?? 0) + 1); here = path;
-      const began = Date.now();
+      const began = Date.now(); const before = await moves(); quietSince = began;
       await page.goto(`/#${path}`);
-      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 20_000 }).catch(() => faults.push(`${path}: no heading`));
-      await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => faults.push(`${path}: never quiet`));
+      await expect(page.locator('h1').first()).toBeVisible({ timeout: 20_000 }).catch(() => faults.push(`${path}: no heading`));
+      await expect.poll(() => open <= 0 && Date.now() - quietSince > 150, { timeout: 15_000, intervals: [50] }).toBe(true).catch(() => faults.push(`${path}: never quiet`));
       await expect(page.getByText(/^(Lädt …|Ich sehe gerade nach …)$/)).toHaveCount(0, { timeout: 15_000 }).catch(() => faults.push(`${path}: still loading`));
       const took = Date.now() - began;
       if (took > 8000) faults.push(`${path}: ${took} ms`);
+      const moved = await moves() - before;
+      if (moved > 10) faults.push(`${path}: rewrote its address ${moved} times`);
       const text = await words(page);
+      for (const [about, statement] of await statements(page)) {
+        const [first, where] = said.get(about) ?? [statement, path];
+        if (first !== statement) faults.push(`${about}: „${first}“ on ${where}, „${statement}“ on ${path}`);
+        said.set(about, [first, where]);
+      }
       if (process.env.WALK_TEXT) appendFileSync(`${process.env.WALK_TEXT}-${size.width}.txt`, `\n=== ${path}\n${text.join('\n')}\n`);
       if (text.some(line => line.includes('Dieser Bereich konnte nicht angezeigt werden'))) faults.push(`${path}: broken area`);
       for (const line of text) for (const rule of EXPERT.test(path) ? BROKEN : [...BROKEN, ...INTERNAL]) { const hit = rule.exec(line); if (hit) faults.push(`${path}: internal „${hit[0]}“ in „${line.slice(0, 100)}“`); }
@@ -74,6 +103,5 @@ for (const size of SIZES.filter(item => item.width !== 768)) test.describe(`walk
     console.log(`${size.width}px: ${seen.size} pages of ${kinds.size} kinds`);
     expect([...new Set(faults)]).toEqual([]);
     expect(kinds.size).toBeGreaterThan(80);
-    void answers;
   });
 });

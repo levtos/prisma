@@ -1849,6 +1849,7 @@ async def finish_activation(
     state.tables["registry_activation"][str(revision)] = {
         "revision": revision,
         "at": now.isoformat(),
+        "actor": revision_row["actor"],
         "operation": operation,
         **(
             {

@@ -58,8 +58,8 @@ PACKAGE = ("Balkontür", "Haustür", "Kellerfenster", "Garagentor", "Fenster unt
            "Alle Öffnungen", "Verbindung zum Haus")  # fmt: skip
 # The invented person is at home, everything reports, only nobody ever said if there is a visitor.
 PERSON = {
-    "example.phone.gps_icloud": "Zuhause",
-    "example.phone.gps_app": "Zuhause",
+    "example.phone.gps_icloud": "home",
+    "example.phone.gps_app": "home",
     "example.phone.parents_router": False,
     "example.phone.wifi_name": "SYNTHETIC_HOME_A",
     "example.phone.home_distance": 12.0,
@@ -71,6 +71,9 @@ PERSON = {
 SITE = (50.0, 10.0)
 SUN = tuple(f"{edge}_{day}" for edge in ("rising", "setting") for day in
             ("yesterday", "today", "tomorrow"))  # fmt: skip
+SUN_NAMES = {f"{edge}_{day}": f"{word} {when}"
+             for edge, word in (("rising", "Sonnenaufgang"), ("setting", "Sonnenuntergang"))
+             for day, when in (("yesterday", "gestern"), ("today", "heute"), ("tomorrow", "morgen"))}  # fmt: skip
 WEEK = timedelta(days=7)
 CHANGES = 400  # lived through one by one
 # Answers of one contract within the week, as measured in a real house (#338).
@@ -105,8 +108,12 @@ def source(name: str, kind: str, unit: str | None, label: str) -> tuple[Data, Da
         {
             "source_id": f"source.{name}",
             "display_name": label,
-            "source_type": {"number": "numeric", "bool": "boolean", "text": "text",
-                            "timestamp": "state"}[kind],  # fmt: skip
+            "source_type": {
+                "number": "numeric",
+                "bool": "boolean",
+                "text": "text",
+                "timestamp": "state",
+            }[kind],  # fmt: skip
             "source_origin": "local",
             "dependency_id": "dep.house",
             "physical_source_key": f"physical.{name}",
@@ -117,9 +124,7 @@ def source(name: str, kind: str, unit: str | None, label: str) -> tuple[Data, Da
             "binding_id": f"binding.{name}",
             "source_id": f"source.{name}",
             "adapter": {"kind": "ha_state", "ha_entity_id": f"sensor.example_{name}"},
-            **(
-                {} if kind == "timestamp" else {"transform": {"kind": "type_cast", "target": kind}}
-            ),
+            **({} if kind == "timestamp" else {"transform": {"kind": "type_cast", "target": kind}}),
         },
     )
 
@@ -134,7 +139,7 @@ def registry() -> Data:
         for slug, room in zip(SLUGS, ROOMS, strict=True)
         for key, (kind, unit, label) in SENSORS.items()
     ]
-    pairs += [source(f"sun_{name}", "timestamp", None, f"Sonne {name}") for name in SUN]
+    pairs += [source(f"sun_{name}", "timestamp", None, SUN_NAMES[name]) for name in SUN]
     package |= {"config_schema_version": 3, "fingerprint_version": 3}
     package["sources"] += [row for row, _ in pairs]
     package["bindings"] += [row for _, row in pairs]
@@ -150,6 +155,9 @@ def registry() -> Data:
     names = iter(PACKAGE)
     for row in package["contracts"]:
         row["display_name"] = row.get("display_name") or next(names)
+    for row in package["definitions"]:
+        if row["type_id"] == "synthetic.connectivity":
+            row["display_name"] = "Verbindung"
     package["definitions"] += json.loads(
         (ROOT / "examples/solar-templates-v2.json").read_text(encoding="utf-8")
     )

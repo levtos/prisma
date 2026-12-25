@@ -559,6 +559,7 @@ def _adopted(
             "revision": row["revision"],
             "at": row["at"],
             "operation": row["operation"],
+            **({"actor": row["actor"]} if "actor" in row else {}),
             **({"draft_id": row["draft_id"]} if "draft_id" in row else {}),
             "objects": [],
         }
@@ -595,12 +596,19 @@ async def adoption_of(connection: asyncpg.Connection[Any], version: int) -> dict
     )
     if row is not None:
         return {"created_at": row["changed_at"].isoformat(), "actor": json.loads(row["actor"])}
-    at = await connection.fetchval(
-        "SELECT COALESCE((SELECT payload->>'at' FROM registry_activation WHERE key=$1),"
-        "(SELECT payload->>'created_at' FROM registry_revision WHERE key=$1))",
+    # A version that only changed tools has no rows of its own; its activation knows both.
+    row = await connection.fetchrow(
+        "SELECT COALESCE(a.payload->>'at', r.payload->>'created_at') AS at,"
+        " a.payload->>'actor' AS actor FROM (SELECT $1::text AS key) AS wanted"
+        " LEFT JOIN registry_activation a USING (key) LEFT JOIN registry_revision r USING (key)",
         str(version),
     )
-    return {"created_at": at} if at else {}
+    if row is None or not row["at"]:
+        return {}
+    return {
+        "created_at": row["at"],
+        **({"actor": json.loads(row["actor"])} if row["actor"] else {}),
+    }
 
 
 async def require_object_versions(

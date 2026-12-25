@@ -8442,5 +8442,19 @@
   "ux.ai.own.by": "Von dir aktiviert",
   "ux.ai.own.row": "{time} · „{name}“ · Fassung {version}",
   "ux.ai.own.none": "In diesen Einträgen ist nichts von dir.",
-  "ux.ai.own.sub": "Ansehen und zurücknehmen"
+  "ux.ai.own.sub": "Ansehen und zurücknehmen",
+  "ux.changes.toolsOnly": "Deine Verträge bleiben gleich",
+  "ux.need.empty.title": "{name}: Deine Angabe fehlt",
+  "ux.need.empty.text": "Trag sie einmal ein, dann ist die Antwort sicher.",
+  "ux.need.empty.short": "Hier fehlt deine Angabe.",
+  "ux.need.never.title": "{name} hat noch nichts gemeldet",
+  "ux.need.never.text": "Bisher ist kein Wert angekommen.",
+  "ux.need.never.short": "Noch keine Meldung.",
+  "ux.contract.uses": "„{name}“ gehört zu dieser Antwort.",
+  "ux.history.second": "1 Sekunde",
+  "ux.contract.noReport.manual": "Hier fehlt deine Angabe",
+  "ux.contract.noReport.manualText": "Trag sie einmal ein, dann kann Prisma antworten.",
+  "ux.contract.noReport.manualAction": "Angabe eintragen",
+  "ux.connections.now": "{name} · gerade eben",
+  "ux.tools.usable.raw": "In Regeln:"
 }

@@ -36,6 +36,7 @@ export function valueText(typeId: string, name: string, field: FieldValue, schem
   return word ?? sentence(contractFieldValue(typeId, name, field, schema));
 }
 
+const secondsText = (count: number) => count === 1 ? t('ux.history.second') : t('ux.history.seconds', { count });
 const BRIEF = 60_000;
 /** An answer Prisma gave without a value, in words that fit how long it lasted. */
 function stateText(field: FieldValue, detail: Pick<Detail, 'fields' | 'asked'>, name: string, lasted: number): string {
@@ -62,7 +63,7 @@ export function stretches(history: HistoryChanges | null, detail: Pick<Detail, '
 }
 
 /** Short stretches carry their length, so an hour and a blink never look alike. */
-export const briefText = (part: Stretch): string | null => !part.current && part.end - part.start < BRIEF ? t('ux.history.seconds', { count: Math.max(1, Math.round((part.end - part.start) / 1000)) }) : null;
+export const briefText = (part: Stretch): string | null => !part.current && part.end - part.start < BRIEF ? secondsText(Math.max(1, Math.round((part.end - part.start) / 1000))) : null;
 
 export interface Entry { part: Stretch; /** The last real answer before it. */ before?: Stretch; kind: 'gap' | 'brief' | 'first' | 'change' }
 /**

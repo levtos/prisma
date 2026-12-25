@@ -47,6 +47,19 @@ describe('a device that is off is no fault (#345)', () => {
   });
 });
 
+describe('a source that never reported (#346)', () => {
+  const silent = { contracts: [{ ...contracts[0], inputs: [{ name: 'title', ref: 'player.volume' }] }], definitions: [], sources: [{ source_id: 'player.volume', display_name: 'Fühler' }], bindings: [{ binding_id: 'b', source_id: 'player.volume', adapter: adapters['player.volume'] }] } as unknown as Registry;
+  const ask = (config: Registry) => {
+    const live = { one: envelope('one', { value: field(null, { status: 'unknown', reasons: [{ code: 'input_unavailable', input: 'title', source_id: 'player.volume', since: new Date(now - 3_600_000).toISOString(), evidence: [] }] }) }, 'degraded') };
+    return needItems({ config, live, asked: [askContract(contracts[0]!, { config, live, now, reports: new Map() })], sources: sourceItems(config, [], [], [], now), now });
+  };
+  it('is described here in the words of the list of sources', () => {
+    expect(ask(silent)).toMatchObject([{ title: 'Fühler hat noch nichts gemeldet', text: 'Bisher ist kein Wert angekommen.', source: { reason: 'Noch keine Meldung.' } }]);
+    const manual = { ...silent, sources: [{ source_id: 'player.volume', display_name: 'Besuch', origin: 'manual' }] } as unknown as Registry;
+    expect(ask(manual)).toMatchObject([{ title: 'Besuch: Deine Angabe fehlt', source: { reason: 'Hier fehlt deine Angabe.' } }]);
+  });
+});
+
 describe('no internal value in a report (#345)', () => {
   const calendar = { contracts: [{ contract_id: 'reader', type_id: 'custom', type_version: 1, inputs: [] }, { contract_id: 'phase', type_id: 'day.phase', type_version: 1 }, { contract_id: 'window', type_id: 'opening.single_contact', type_version: 1 }], sources: [], bindings: [] } as unknown as Registry;
   const text = (inputName: string, value: unknown, ref = 'source.value', kind: 'source' | 'contract' = 'source') => inputText({ kind, id: ref, ref, inputName }, field(value), envelope('reader', {}), calendar);

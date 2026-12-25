@@ -341,7 +341,7 @@ def answered(ev: Any, program: Program, inputs: Data, answer: Data) -> dict[str,
     if answer["status"] != "valid":
         absent = [k for k in spec.inputs if k not in inputs]
         missing = next((k for k in absent if spec.inputs[k].required), None)
-        if missing is None and answer["reason"] == "input_unavailable":
+        if missing is None and answer["reason"] in ("input_unavailable", "member_missing"):
             missing = next(iter(absent), None)  # none of the optional ones was enough
         code = ReasonCode.INPUT_UNAVAILABLE if missing else ReasonCode.EVALUATION_ERROR
         return {k: unknown(code, missing or spec.id, ev.now) for k in spec.outputs}

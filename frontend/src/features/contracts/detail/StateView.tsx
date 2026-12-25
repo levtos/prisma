@@ -6,7 +6,8 @@ import { problemSources } from '@/features/overview/overviewModel';
 import { mediaDetail } from '@/features/ask/media';
 import { catalogHref, newTitle, waitsForTitle } from '@/features/attention/attention';
 import { useNeeds } from '@/features/attention/useNeeds';
-import { str } from '@/features/authoring/model';
+import { asArray, str } from '@/features/authoring/model';
+import { isObject } from '@/lib/json';
 import { sentence } from '@/features/ask/words';
 import { hasTranslation, t } from '@/i18n';
 import { api } from '@/lib/api';
@@ -21,7 +22,9 @@ export function StateView({ detail, onMore }: { detail: Detail; onMore: () => vo
   if (detail.draftOnly) return <Card><Hero as="h2" sub={t('ux.contract.draft.text')}>{t('ux.contract.draft.hero')}</Hero><Actions><ButtonLink primary to="/changes/drafts">{t('ux.contract.draft.action')}</ButtonLink></Actions></Card>;
   if (!detail.asked.enabled) return <SwitchedOff detail={detail} />;
   const silent = silentSource(detail);
-  if (silent) return <Stack><StateCard title={t('ux.contract.noReport.title')} text={t('ux.contract.noReport.text')} note={t('ux.contract.noReport.note')}><ButtonLink primary to={silent}>{t('ux.contract.noReport.action')}</ButtonLink></StateCard><MoreBlock detail={detail} onMore={onMore} /></Stack>;
+  if (silent) return <Stack>{silent.manual
+    ? <StateCard title={t('ux.contract.noReport.manual')} text={t('ux.contract.noReport.manualText')}><ButtonLink primary to={silent.to}>{t('ux.contract.noReport.manualAction')}</ButtonLink></StateCard>
+    : <StateCard title={t('ux.contract.noReport.title')} text={t('ux.contract.noReport.text')} note={t('ux.contract.noReport.note')}><ButtonLink primary to={silent.to}>{t('ux.contract.noReport.action')}</ButtonLink></StateCard>}<MoreBlock detail={detail} onMore={onMore} /></Stack>;
   if (!detail.envelope) return <Stack><StateCard kind="wait" title={t('ux.ask.unknown')} text={t('ux.contract.waiting')} live /><MoreBlock detail={detail} onMore={onMore} /></Stack>;
   const sleep = detail.asked.typeId === 'sleep.state_view'; const many = manyReports(detail);
   return <Grid>
@@ -41,11 +44,12 @@ export function StateView({ detail, onMore }: { detail: Detail; onMore: () => vo
 }
 
 /** The link to a source that is set up but has never reported anything. */
-function silentSource(detail: Detail): string | null {
+function silentSource(detail: Detail): { to: string; manual: boolean } | null {
   const reasons = Object.values(detail.envelope?.fields ?? {}).flatMap(field => field.reasons);
   if (detail.asked.known || !reasons.length || !reasons.every(reason => reason.code === 'input_absent')) return null;
   const [source] = problemSources(reasons, detail.config, detail.id);
-  return source ? `/sources/devices?source_id=${encodeURIComponent(source)}` : null;
+  const manual = asArray(detail.config?.sources).filter(isObject).find(row => row.source_id === source)?.origin === 'manual';
+  return source ? { to: `/sources/devices?source_id=${encodeURIComponent(source)}`, manual } : null;
 }
 
 function SwitchedOff({ detail }: { detail: Detail }) {
