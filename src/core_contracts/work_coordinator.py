@@ -15,9 +15,10 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
-import asyncpg
 from aiohttp import web
 
+from .database_address import connect as connect_database
+from .database_address import remember_address
 from .errors import diagnostic_code
 from .model import canonical, checksum
 from .operations import OperationsSettings
@@ -407,7 +408,8 @@ async def run(configuration: dict[str, Any], socket: Path) -> None:
     settings = OperationsSettings.model_validate(configuration["operations"])
     capacity = WorkCapacity.detect(settings.work_max_workers)
     database = Connection.model_validate(configuration["connection"])
-    connection = await asyncpg.connect(
+    remember_address(database.host, database.port, configuration.get("database_address"))
+    connection = await connect_database(
         database.dsn(),
         ssl=database.tls(),
         timeout=settings.database_connect_timeout_s,

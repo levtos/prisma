@@ -14,10 +14,10 @@ from urllib.parse import quote
 from uuid import UUID, uuid4
 
 import aiohttp
-import asyncpg
 from pydantic import Field, SecretStr, StrictBool, field_validator
 
 from .b38_backup import B37_TABLES, SNAPSHOT_PREFIX
+from .database_address import connect as connect_database
 from .history_care import CARE_TABLES, WORK_TABLES
 from .identity import load_id, reconcile, write_private
 from .model import Model, canonical
@@ -161,7 +161,7 @@ async def probe(
 ) -> dict[str, Any]:
     """Authenticated read-only probe, before the migration runner touches any schema."""
     settings = operations or OperationsSettings()
-    client = await asyncpg.connect(
+    client = await connect_database(
         connection.dsn(),
         ssl=connection.tls(),
         timeout=settings.database_connect_timeout_s,

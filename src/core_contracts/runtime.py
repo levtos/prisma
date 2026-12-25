@@ -20,7 +20,7 @@ from . import slots
 from .calendar_inputs import project
 from .clock import Alarm, Clock
 from .declarative import GuardEvaluationError, records_answers
-from .errors import AuthoringError, RegistryValidationError, diagnostic_code
+from .errors import AuthoringError, RegistryValidationError, diagnostic_code, failure_details
 from .evaluation_deadlines import DeadlineOwner, EvaluationDeadlines
 from .evidence import Observation, assess, is_new, is_older
 from .ha_context import MANUAL_CHANGE_TYPE, ContextIndex, EngineRegistration
@@ -1211,7 +1211,7 @@ class Runtime:
             LOGGER.log(
                 logging.DEBUG if expected_error else logging.ERROR,
                 "processor_request_failed",
-                extra={"operation": work.operation, "error_type": type(error).__name__},
+                extra={"operation": work.operation, **failure_details(error)},
             )
             if isinstance(error, DATABASE_LOST) and self.persistence:
                 self._unavailable()
@@ -1479,7 +1479,7 @@ class Runtime:
             try:
                 await self._commit(state)
             except Exception as error:
-                LOGGER.warning("gap_uncommitted", extra={"error_type": type(error).__name__})
+                LOGGER.warning("gap_uncommitted", extra=failure_details(error))
             return None
         if operation == "command":
             return await self._command(state, Command.model_validate(payload))
@@ -3193,7 +3193,7 @@ class Runtime:
                 await self._commit(state)
             except Exception as error:
                 # The epoch stays open, so the next start records the gap. Keep shutting down.
-                LOGGER.warning("epoch_end_not_stored", extra={"error_type": type(error).__name__})
+                LOGGER.warning("epoch_end_not_stored", extra=failure_details(error))
         if self.task:
             self.task.cancel()
             await asyncio.gather(self.task, return_exceptions=True)

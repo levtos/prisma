@@ -8,8 +8,8 @@ import hashlib
 import json
 import logging
 import ssl
-from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator, Mapping
+from contextlib import asynccontextmanager, contextmanager
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from itertools import batched, groupby
@@ -23,6 +23,8 @@ from pydantic import BaseModel, Field, PrivateAttr
 from .b38_backup import B38_OBJECT_MIGRATION
 from .catalog_care_pages import CarePageQuery, read_care_page
 from .catalog_object_pages import CatalogPageQuery, read_catalog_page
+from .database_address import connect as connect_database
+from .errors import failure_details
 from .history import CONTRACT_SQL, HISTORY_TABLES, TIME_SQL, HistoryQuery, page, timestamp
 from .history_care import CARE_FUNCTIONS, HISTORY_CARE_MIGRATION, HistoryCare, storage
 from .history_days import read_days
@@ -964,7 +966,7 @@ class PostgresStore:
     async def maintain_history(
         self, state: State, now: datetime, policy: RetentionPolicy, *, dry_run: bool = False
     ) -> dict[str, Any]:
-        async with self._mutex:
+        async with self._writing():
             await self.probe()
             return await maintain_postgres(
                 self._writer(), now, policy, pinned_references(state), dry_run=dry_run
@@ -973,7 +975,7 @@ class PostgresStore:
     async def apply_prepared_retention(
         self, state: State, key: str, batch: RetentionBatch
     ) -> dict[str, Any]:
-        async with self._mutex:
+        async with self._writing():
             await self.probe()
             connection = self._writer()
             async with connection.transaction():
@@ -1033,10 +1035,30 @@ class PostgresStore:
         self.history_progress: dict[str, Any] | None = None
         self.care = HistoryCare(lambda: self.pool)
 
+        # The writer's connection carries one statement at a time: every use of it waits here.
         self._mutex = asyncio.Lock()
+        self._mutex_holder: asyncio.Task[Any] | None = None
+
+    @asynccontextmanager
+    async def _writing(self) -> AsyncIterator[None]:
+        """The writer's connection for this task alone; a task that already has it keeps it."""
+        task = asyncio.current_task()
+        if task is not None and self._mutex_holder is task:
+            yield
+            return
+        async with self._mutex:
+            self._mutex_holder = task
+            try:
+                yield
+            finally:
+                self._mutex_holder = None
 
     async def open(self) -> None:
-        connection = await asyncpg.connect(
+        async with self._writing():
+            await self._open()
+
+    async def _open(self) -> None:
+        connection = await connect_database(
             self.dsn,
             ssl=self.tls,
             timeout=self.operations.database_connect_timeout_s,
@@ -1065,6 +1087,7 @@ class PostgresStore:
             await self.migrate()
             self.pool = await asyncpg.create_pool(
                 self.dsn,
+                connect=connect_database,
                 ssl=self.tls,
                 min_size=1,
                 max_size=self.operations.database_pool_size,
@@ -1093,9 +1116,8 @@ class PostgresStore:
         self.care.replay_days = replay_days or self.care.replay_days
 
         async def connect() -> asyncpg.Connection[Any]:
-            async with self._mutex:  # the writer's connection carries one statement at a time
-                await self.probe()
-            return await asyncpg.connect(
+            await self.probe()
+            return await connect_database(
                 self.dsn,
                 ssl=self.tls,
                 timeout=self.operations.database_connect_timeout_s,
@@ -1131,7 +1153,7 @@ class PostgresStore:
                 await collect_versions(connection, pause)
                 return
             except (TimeoutError, asyncpg.PostgresError, asyncpg.InterfaceError, OSError) as error:
-                LOGGER.warning("object_versions_retry", extra={"error_type": type(error).__name__})
+                LOGGER.warning("object_versions_retry", extra=failure_details(error))
                 await sleep(RETRY_S)
             finally:
                 if connection is not None:
@@ -1211,27 +1233,29 @@ class PostgresStore:
         return self.writer
 
     async def probe(self) -> None:
-        connection = self._writer()
-        held = await connection.fetchval(
-            "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype='advisory' "
-            "AND pid=pg_backend_pid() AND objid=$1 AND classid=0 AND objsubid=1 AND granted)",
-            LOCK_ID,
-        )
+        async with self._writing():
+            held = await self._writer().fetchval(
+                "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype='advisory' "
+                "AND pid=pg_backend_pid() AND objid=$1 AND classid=0 AND objsubid=1 AND granted)",
+                LOCK_ID,
+            )
         if not held:
             raise PersistenceUnavailable("writer_lock_unavailable")
 
     async def metadata(self, key: str) -> Any:
-        value = await self._writer().fetchval("SELECT value FROM cc_meta WHERE key=$1", key)
+        async with self._writing():
+            value = await self._writer().fetchval("SELECT value FROM cc_meta WHERE key=$1", key)
         return json.loads(value) if value is not None else None
 
     async def put_metadata(self, key: str, value: Any) -> None:
-        await self.probe()
-        await self._writer().execute(
-            "INSERT INTO cc_meta VALUES ($1,$2::jsonb) "
-            "ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value",
-            key,
-            canonical(value),
-        )
+        async with self._writing():
+            await self.probe()
+            await self._writer().execute(
+                "INSERT INTO cc_meta VALUES ($1,$2::jsonb) "
+                "ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value",
+                key,
+                canonical(value),
+            )
 
     @staticmethod
     async def load_read_state(
@@ -1285,10 +1309,11 @@ class PostgresStore:
         return state
 
     async def load(self) -> State:
-        await self.probe()
-        connection = self._writer()
-        async with connection.transaction(isolation="repeatable_read", readonly=True):
-            state = await self.load_read_state(connection, object_storage=self.object_storage)
+        async with self._writing():
+            await self.probe()
+            connection = self._writer()
+            async with connection.transaction(isolation="repeatable_read", readonly=True):
+                state = await self.load_read_state(connection, object_storage=self.object_storage)
         self._committed = state.clone()
         self._committed.clean()
         return state
@@ -1301,7 +1326,7 @@ class PostgresStore:
         object_write: ObjectWrite | None = None,
     ) -> None:
         started = perf_counter()
-        async with self._mutex:
+        async with self._writing():
             await self.probe()
             connection = self._writer()
             previous = self._committed
@@ -1964,7 +1989,12 @@ class PostgresStore:
             self.pool = None
         if self.writer and not self.writer.is_closed():
             # Session lock is released by PostgreSQL.
-            await self.writer.close(timeout=self.operations.database_close_timeout_s)
+            try:
+                async with asyncio.timeout(self.operations.database_close_timeout_s):
+                    async with self._writing():
+                        await self.writer.close(timeout=self.operations.database_close_timeout_s)
+            except TimeoutError:
+                self.writer.terminate()
         self.writer = None
 
 

@@ -21,6 +21,7 @@ import asyncpg
 
 from .b38_backup import B37_TABLES, SNAPSHOT_PREFIX
 from .clock import SystemClock
+from .errors import failure_details
 from .history_days import (
     condense_next_day,
     cutoff,
@@ -648,7 +649,7 @@ class HistoryCare:
         except asyncpg.PostgresConnectionError, asyncpg.InterfaceError, OSError:
             raise
         except asyncpg.PostgresError as error:
-            LOGGER.warning("history_care_failed", extra={"error_type": type(error).__name__})
+            LOGGER.warning("history_care_failed", extra=failure_details(error))
             entry = {"state": "failed", "error": "database_error"}
         if entry["state"] in {"stopped", "failed"} and kind == "duplicates":
             await leftovers(connection, _wait)
@@ -740,7 +741,7 @@ class HistoryCare:
                     if connection.is_closed():
                         raise OSError
             except (TimeoutError, asyncpg.PostgresError, asyncpg.InterfaceError, OSError) as error:
-                LOGGER.warning("history_care_retry", extra={"error_type": type(error).__name__})
+                LOGGER.warning("history_care_retry", extra=failure_details(error))
                 self.progress = None
                 self.active = False
                 await sleep(RETRY_S)

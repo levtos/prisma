@@ -17,6 +17,7 @@ from pydantic import ValidationError
 from . import __version__, slots
 from .authoring import AuthoringError
 from .capabilities import capabilities, configuration_schema, describe_types, reasons
+from .database_address import DatabaseAddressRefused
 from .extension_actions import KEYS, refusal
 from .history import HISTORY_TABLES, HistoryQuery
 from .history_days import DaysQuery
@@ -536,6 +537,8 @@ class API:
             return web.json_response(result)
         except aiohttp.ClientError:
             return web.json_response({"error": "ha_connection_failed"}, status=503)
+        except DatabaseAddressRefused:
+            return web.json_response({"error": "database_address_refused"}, status=503)
         except asyncpg.PostgresError, asyncpg.InterfaceError, OSError, TimeoutError:
             return web.json_response({"error": "database_connection_failed"}, status=503)
         except (ValueError, RuntimeError) as error:

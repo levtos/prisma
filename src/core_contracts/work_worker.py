@@ -21,6 +21,8 @@ from .api import API
 from .b38_backup import B38_OBJECT_MIGRATION
 from .clock import SystemClock
 from .contract_types import type_registry
+from .database_address import connect as connect_database
+from .database_address import remember_address
 from .errors import diagnostic_code
 from .mcp_tools import history_projection
 from .model import Model, canonical, checksum
@@ -222,6 +224,7 @@ async def run(
     ):
         raise ValueError("work_route_invalid")
     database = Connection.model_validate(configuration["connection"])
+    remember_address(database.host, database.port, configuration.get("database_address"))
     settings = OperationsSettings.model_validate(configuration["operations"])
     plan_kind = {
         "catalogs/cleanup/preview": "catalog_cleanup",
@@ -252,7 +255,7 @@ async def run(
         except ValueError as error:
             titles_error = error
 
-    connection = await asyncpg.connect(
+    connection = await connect_database(
         database.dsn(),
         ssl=database.tls(),
         timeout=settings.database_connect_timeout_s,
