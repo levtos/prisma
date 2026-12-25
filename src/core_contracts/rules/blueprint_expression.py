@@ -46,6 +46,10 @@ _FUNCTIONS = {
     "moment": 1,
     "known": 1,
     "either": 2,
+    # A moment some seconds later, and a piece of a text such as the month of a date.
+    "later": 2,
+    "part": 3,
+    "lower": 1,
 }
 
 # Only for ``binary64`` calculations: the processor's own numbers and mathematics.
@@ -235,6 +239,21 @@ def run(node: Tree, values: dict[str, Any]) -> Any:
         if not isinstance(a, str):
             raise ValueError("instant_required")
         return utc(datetime.fromisoformat(a))
+    if op == "later":
+        if not isinstance(a, datetime) or not isinstance(b, Fraction):
+            raise ValueError("instant_required")
+        return a + timedelta(microseconds=round(b * 1_000_000))
+    if op == "lower":
+        if not isinstance(a, str):
+            raise ValueError("text_required")
+        return a.casefold()
+    if op == "part":
+        # Counted from one like ``item``. Beyond the end there is nothing left.
+        if not isinstance(a, str) or any(
+            type(n) is not Fraction or n.denominator != 1 or n < 1 for n in args[1:]
+        ):
+            raise ValueError("position_required")
+        return a[int(b) - 1 : int(b) - 1 + int(args[2])]
     if op == "concat" and isinstance(a, str) and isinstance(b, str) and len(a) + len(b) <= 4096:
         return a + b
     if op in ("elapsed", "interpolate_time"):

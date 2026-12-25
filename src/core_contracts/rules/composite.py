@@ -31,7 +31,7 @@ from .toolbox import (
 DEPTH, TOOLS, WEIGHT = 8, 32, 512
 ROUNDS = 16
 
-type Calculate = Callable[[PythonTool, Data, Data], Awaitable[Data]]
+type Calculate = Callable[[PythonTool, Data, Data, datetime], Awaitable[Data]]
 # A source with the sources of everything it uses. Plain text, so it can be a cache key.
 type Parts = tuple[tuple[str, str, Any], ...]
 
@@ -54,6 +54,8 @@ class Composite(Tool, Steps, Desk):
             or self.names & spec.steps.keys()
         ):
             raise ValueError("duplicate_name")
+        if header.outputs.keys() & {"status", "reason", "next_due", "path"}:
+            raise ValueError("reserved_output")
         if not header.outputs.keys() <= spec.steps.keys():
             raise ValueError("output_mismatch")
         if (
@@ -251,8 +253,8 @@ async def settle(desk: Desk, examples: Callable[[], list[str]], calculate: Calcu
             tested = []
         if not desk.missing:
             return tested
-        for digest, (tool, values, settings) in list(desk.missing.items()):
-            desk.computed[digest] = await calculate(tool, values, settings)
+        for asked, request in list(desk.missing.items()):
+            desk.computed[asked] = await calculate(*request)
     raise ValueError("operation_budget")
 
 

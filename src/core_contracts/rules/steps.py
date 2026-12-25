@@ -25,7 +25,7 @@ class Desk:
 
     def __init__(self) -> None:
         self.computed: dict[str, Data] = {}
-        self.missing: dict[str, tuple[PythonTool, Data, Data]] = {}
+        self.missing: dict[str, tuple[PythonTool, Data, Data, datetime]] = {}
 
 
 @dataclass
@@ -182,7 +182,9 @@ class Steps:
             return {**idle, "status": "unknown", "reason": MISSING, "path": "python"}
         digest = checksum([tool.digest, values, step.settings])
         stored = memory.get("results", {}).get(place, {})
-        reply = run_.desk.computed.get(digest) or (
+        # Examples run at different times, and a tool may read the clock.
+        asked = f"{digest}@{wire(run_.now)}"
+        reply = run_.desk.computed.get(asked) or (
             stored.get("reply") if stored.get("digest") == digest else None
         )
         requests = memory.setdefault("requests", {})
@@ -195,7 +197,7 @@ class Steps:
                 "inputs": values,
                 "settings": step.settings,
             }
-            run_.desk.missing[digest] = tool, values, step.settings
+            run_.desk.missing[asked] = tool, values, step.settings, run_.now
             return {**idle, "status": "unknown", "reason": PENDING, "path": "pending"}
         requests.pop(place, None)
         return {

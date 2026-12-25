@@ -769,6 +769,9 @@ def validate_document(
                 else None
             )
             expected = port.field_schema if port and not port.event else None
+            if actual is None and declared and declared.blueprint and ref in sources:
+                # A blueprint checks every value it reads; a source may leave its type open.
+                expected = None
             if contract.type_id in {"opening.dual_contact", "opening.single_contact"}:
                 expected = FieldSchema(type="bool", required=True, physical_state=True)
                 if field is None and sources[ref].freshness.mode not in {

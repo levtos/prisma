@@ -1,0 +1,33 @@
+kind: tool
+category: composite
+id: weekday
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Wochentag"
+  description: "Macht aus einem Datum die Nummer des Wochentags."
+  help: "Verbinde ein Datum wie 2030-01-03."
+  diagnosis: "Der Wochentag hat die Nummer {number}."
+  unavailable: "Das Datum fehlt."
+inputs:
+  date: {type: text, label: "Datum", help: "Ein Datum wie 2030-01-03."}
+settings: {}
+outputs:
+  number: {type: integer, minimum: 1, maximum: 7, label: "Nummer", help: "1 ist Montag, 7 ist Sonntag."}
+requires: {tool: 1}
+cost: small
+spec:
+  steps:
+    # The first of January 2001 was a Monday. Whole weeks since then do not matter.
+    monday: {expr: 'moment("2001-01-01T00:00:00Z")'}
+    days: {expr: 'elapsed(monday, moment(concat(date, "T00:00:00Z"))) / 86400000000'}
+    number: {expr: 'days - 7 * floor(days / 7) + 1'}
+tests:
+  cases:
+    - {case: monday, input: {date: "2030-01-07"}, expect: {status: valid, number: 1}}
+    - {case: sunday, input: {date: "2030-01-06"}, expect: {status: valid, number: 7}}
+    - {case: leap_day, input: {date: "2028-02-29"}, expect: {status: valid, number: 2}}
+    - {case: long_ago, input: {date: "1999-12-31"}, expect: {status: valid, number: 5}}
+    - {case: no_date, input: {date: "heute"}, expect: {status: unknown, reason: evaluation_error}}
+    - {case: missing, input: {date: null}, expect: {status: unknown, reason: input_unavailable}}

@@ -1,0 +1,28 @@
+kind: tool
+category: calendar
+id: today
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Termine heute"
+  description: "Sagt, welcher Tag heute ist und was in einem Kalender steht."
+  help: "Verbinde einen Kalender aus Home Assistant."
+  diagnosis: "Heute ist {date}, Termine: {count}."
+  unavailable: "Der Kalender meldet sich nicht."
+inputs:
+  calendars: {type: list, label: "Kalender", help: "Der Kalender, der gelesen wird."}
+settings: {}
+outputs:
+  count: {type: integer, minimum: 0, label: "Anzahl", help: "Wie viele verschiedene Termine heute stehen."}
+  occasions: {type: text, label: "Titel", help: "Die Titel der Termine von heute."}
+  date: {type: text, label: "Tag", help: "Das heutige Datum."}
+requires: {tool: 1}
+cost: small
+spec: {calendars: [calendar]}
+tests:
+  cases:
+    - {case: two, now: "2030-01-03T08:00:00Z", input: {calendars: [{id: calendar, value: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: [{summary: "Beispielfest", start: "2030-01-02T23:00:00Z", end: "2030-01-03T23:00:00Z", all_day: true}, {summary: "Zahnarzt", start: "2030-01-03T09:00:00Z", end: "2030-01-03T10:00:00Z", all_day: false}, {summary: "Morgen", start: "2030-01-04T09:00:00Z", end: "2030-01-04T10:00:00Z", all_day: false}]}}]}, expect: {status: valid, count: 2, occasions: "Beispielfest, Zahnarzt", date: "2030-01-03", next_due: "2030-01-03T23:00:00Z"}}
+    - {case: empty, now: "2030-07-01T12:00:00Z", input: {calendars: [{id: calendar, value: {window_start: "2030-06-30T00:00:00Z", window_end: "2030-07-09T00:00:00Z", events: []}}]}, expect: {status: valid, count: 0, occasions: "", date: "2030-07-01"}}
+    - {case: too_short, now: "2030-01-03T08:00:00Z", input: {calendars: [{id: calendar, value: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-03T12:00:00Z", events: []}}]}, expect: {status: unknown, reason: calendar_not_covered}}
+    - {case: missing, input: {calendars: null}, expect: {status: unknown, reason: input_unavailable}}

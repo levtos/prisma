@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import Any
 
@@ -20,8 +20,8 @@ from .rules.blueprint import (
 )
 from .rules.composite import ROUNDS, Composite, bind, gather, prove, uses
 from .rules.python_tool import PythonTool, build_call, missing_input, run_examples
-from .rules.steps import MISSING
 from .rules.readers import Report
+from .rules.steps import MISSING
 from .rules.toolbox import AnyTool, Tool, category, load_tool, tool_key
 
 
@@ -82,20 +82,17 @@ async def calculate(tool: PythonTool, call: Data, now: datetime) -> Data:
     return result
 
 
-def _caller(now: datetime) -> Callable[[PythonTool, Data, Data], Awaitable[Data]]:
-    async def run(tool: PythonTool, values: Data, settings: Data) -> Data:
-        inputs = python_inputs(tool, values, now)
-        call = build_call(tool, inputs, settings, {}, now=now, run_id="plan")
-        return await calculate(tool, call, now)
-
-    return run
+async def _run(tool: PythonTool, values: Data, settings: Data, now: datetime) -> Data:
+    inputs = python_inputs(tool, values, now)
+    call = build_call(tool, inputs, settings, {}, now=now, run_id="plan")
+    return await calculate(tool, call, now)
 
 
-async def verify(program: Program, now: datetime) -> None:
+async def verify(program: Program) -> None:
     """Blueprints with Python steps run their examples through the separate process."""
     if program.external:
         try:
-            await program.verify(_caller(now))
+            await program.verify(_run)
         finally:
             program.computed.clear()
 
@@ -110,7 +107,6 @@ async def continued(
     program: Program, inputs: Data, settings: Data, now: datetime, memory: Data | None = None
 ) -> tuple[Data, Data]:
     """An answer together with what the tools remember for the next one."""
-    run = _caller(now)
     try:
         for _ in range(ROUNDS):
             program.missing.clear()
@@ -118,8 +114,8 @@ async def continued(
             result = program.evaluate(inputs, settings, now, state)
             if not program.missing:
                 return result, state
-            for key, (tool, values, chosen) in list(program.missing.items()):
-                program.computed[key] = await run(tool, values, chosen)
+            for asked, request in list(program.missing.items()):
+                program.computed[asked] = await _run(*request)
         raise ValueError("operation_budget")
     finally:
         # The program is shared with running contracts; nothing planned may leak into them.
@@ -141,15 +137,14 @@ async def used_tool(
         return {**answer, "state": answer.get("state") or slot}
     if not isinstance(tool, Composite) or not tool.external:
         return tool.evaluate(inputs, settings, memory or {}, now)
-    run = _caller(now)
     try:
         for _ in range(ROUNDS):
             tool.missing.clear()
             answer = tool.evaluate(inputs, settings, memory or {}, now)
             if not tool.missing:
                 return answer
-            for key, (part, values, chosen) in list(tool.missing.items()):
-                tool.computed[key] = await run(part, values, chosen)
+            for asked, request in list(tool.missing.items()):
+                tool.computed[asked] = await _run(*request)
         raise ValueError("operation_budget")
     finally:
         tool.computed.clear()
@@ -163,14 +158,12 @@ def together(state: State, source: str, offered: Mapping[str, str]) -> dict[str,
     return gather([ref], lambda name: source if name == ref else find(name))
 
 
-async def test_tool(
-    source: str, now: datetime, sources: Mapping[str, str] | None = None
-) -> tuple[Any, list[str]]:
+async def test_tool(source: str, sources: Mapping[str, str] | None = None) -> tuple[Any, list[str]]:
     """Load a tool file and run all its examples; a wrong expectation blocks it."""
     tool = load_tool(source)
     if isinstance(tool, Composite):
         joined = bind(sources or {tool_key(tool): source})
-        await prove(joined.values(), _caller(now))
+        await prove(joined.values(), _run)
         whole = joined[tool_key(tool)]
         assert isinstance(whole, Composite)
         return whole, whole.tested
@@ -386,7 +379,7 @@ async def above(state: State, tool_id: str, new: str, source: str, now: datetime
         issue = None
         try:
             joined = bind(gather([ref], known.get, swap), swap)
-            await prove(joined.values(), _caller(now))
+            await prove(joined.values(), _run)
         except ValueError as error:
             issue = str(error)[:80]
         found.append(

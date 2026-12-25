@@ -109,6 +109,8 @@ PORTS = {
     "text": ("text", "text"),
     "instant": ("timestamp", "state"),
     "event": ("text", "text"),
+    "object": ("object", "attribute"),
+    "list": ("list", "attribute"),
 }
 
 
@@ -179,6 +181,8 @@ def add_source(config, source, port_type, unit=None, sensor_kind=None):
         "source_id": source,
         "adapter": {"kind": "ha_state", "ha_entity_id": "sensor.synthetic_" + name},
     }
+    if source_type == "attribute":
+        binding["adapter"].update(kind="ha_attribute", ha_attribute="data")
     if schema_type in ("number", "bool"):
         binding["transform"] = {"kind": "type_cast", "target": schema_type}
     config["bindings"].append(binding)

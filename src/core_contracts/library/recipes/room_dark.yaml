@@ -1,0 +1,58 @@
+kind: contract_blueprint
+id: room_is_dark
+version: 1
+interface: 1
+origin: local
+text:
+  name: "Raum dunkel"
+  description: "Sagt, ob es im Raum dunkel ist, auch wenn ein Sensor ausfällt oder die Lampe brennt."
+  help: "Wähle mindestens einen Helligkeitssensor. Zuerst zählt der Sensor im Raum, dann der zweite, dann der draußen."
+  diagnosis: "Dunkel: {value}. Gerechnet mit {lux} lx."
+  unavailable: "Kein Helligkeitssensor meldet einen Wert."
+inputs:
+  primary: {type: number, unit: "lx", minimum: 0, maximum: 200000, required: false, quality: valid, label: "Helligkeit im Raum", help: "Der wichtigste Sensor."}
+  secondary: {type: number, unit: "lx", minimum: 0, maximum: 200000, required: false, quality: valid, label: "Zweiter Sensor", help: "Springt ein, wenn der erste ausfällt."}
+  outdoor: {type: number, unit: "lx", minimum: 0, maximum: 200000, required: false, quality: valid, label: "Helligkeit draußen", help: "Springt ein, wenn im Raum kein Sensor meldet."}
+  lamp: {type: boolean, required: false, quality: valid, label: "Lampe an", help: "Eine Lampe, deren Licht der Sensor im Raum mitmisst."}
+settings:
+  dark_below: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 40, label: "Im Raum dunkel unter", help: "Grenze in Lux."}
+  bright_above: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 90, label: "Im Raum hell über", help: "Grenze in Lux."}
+  winter_dark: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 250, label: "Draußen im Winter dunkel unter", help: "Grenze in Lux."}
+  winter_bright: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 400, label: "Draußen im Winter hell über", help: "Grenze in Lux."}
+  between_dark: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 350, label: "Draußen im Übergang dunkel unter", help: "Grenze in Lux."}
+  between_bright: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 500, label: "Draußen im Übergang hell über", help: "Grenze in Lux."}
+  summer_dark: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 400, label: "Draußen im Sommer dunkel unter", help: "Grenze in Lux."}
+  summer_bright: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 550, label: "Draußen im Sommer hell über", help: "Grenze in Lux."}
+  wait: {type: number, unit: "s", minimum: 0, maximum: 86400, default: 300, label: "Wartezeit bis hell", help: "So lange muss es hell bleiben, bevor die Antwort wechselt."}
+  lamp_lux: {type: number, unit: "lx", minimum: 0, maximum: 100000, default: 0, label: "Licht der Lampe", help: "So viel misst der Sensor im Raum von der Lampe allein."}
+outputs:
+  value: {type: boolean, label: "Dunkel", help: "Ja, solange es im Raum dunkel ist."}
+  lux: {type: number, unit: "lx", minimum: 0, maximum: 200000, label: "Gerechnet mit", help: "Die Helligkeit ohne das Licht der Lampe."}
+  source: {type: text, label: "Sensor", help: "primary, secondary oder outdoor."}
+requires: {formula: 1, tool: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    source: {expr: 'select(known(primary), "primary", select(known(secondary), "secondary", "outdoor"))'}
+    measured: {expr: 'either(primary, either(secondary, outdoor))'}
+    glow: {expr: 'select(source != "outdoor" and either(lamp, false), lamp_lux, 0)'}
+    lux: {expr: 'select(measured > glow, measured - glow, 0)'}
+    dark_outside: {use: season_limits@1, take: value, with: {winter: winter_dark, between: between_dark, summer: summer_dark}}
+    bright_outside: {use: season_limits@1, take: value, with: {winter: winter_bright, between: between_bright, summer: summer_bright}}
+    lower_limit: {expr: 'select(source == "outdoor", dark_outside, dark_below)'}
+    upper_limit: {expr: 'select(source == "outdoor", bright_outside, bright_above)'}
+    value: {use: calm_darkness@1, take: dark, with: {lux: lux, dark_below: lower_limit, bright_above: upper_limit, wait: wait}}
+  return: [value, lux, source]
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+tests:
+  defaults: {primary: 20, secondary: 25, outdoor: 5000, lamp: false}
+  cases:
+    - {case: night, now: "2030-01-01T06:00:00Z", expect: {status: valid, value: true, lux: 20, source: primary}}
+    - {case: day, after: night, now: "2030-01-01T09:00:00Z", input: {primary: 300}, expect: {status: valid, value: true, lux: 300, source: primary}}
+    - {case: stays_bright, after: day, now: "2030-01-01T09:05:00Z", input: {primary: 300}, expect: {status: valid, value: false, lux: 300, source: primary}}
+    - {case: second_sensor, now: "2030-01-01T06:00:00Z", input: {primary: null}, expect: {status: valid, value: true, lux: 25, source: secondary}}
+    - {case: only_outside, now: "2030-07-01T18:00:00Z", input: {primary: null, secondary: null, outdoor: 399}, expect: {status: valid, value: true, lux: 399, source: outdoor}}
+    - {case: missing, now: "2030-01-01T06:00:00Z", input: {primary: null, secondary: null, outdoor: null}, expect: {status: unknown, reason: input_unavailable}}

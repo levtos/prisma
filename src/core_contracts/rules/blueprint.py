@@ -98,6 +98,7 @@ class Case(Strict):
     case: Name
     now: str
     input: Data = Field(default_factory=dict)
+    settings: Data = Field(default_factory=dict, exclude_if=lambda value: not value)
     restore: Data = Field(default_factory=dict)
     expect: Data = Field(min_length=1)
     # Continues with the tool states an earlier case left behind, as tool tests do.
@@ -123,7 +124,8 @@ class Blueprint(Strict):
     interface: Literal[1]
     origin: Literal["local", "imported"]
     text: Text
-    inputs: dict[Name, Source] = Field(min_length=1, max_length=32)
+    # A rule may live on the clock and its settings alone.
+    inputs: dict[Name, Source] = Field(max_length=32)
     settings: dict[Name, Setting] = Field(max_length=32)
     outputs: dict[Name, Output] = Field(min_length=1, max_length=32)
     requires: dict[Name, int]
@@ -490,7 +492,9 @@ class Program(Steps, Desk):
                 if instant(c.now) < left[c.after][1]:
                     raise ValueError("unordered_sequence")
                 memory = json.loads(left[c.after][0])
-            result = self.evaluate({**tests.defaults, **c.input}, {}, instant(c.now), memory)
+            result = self.evaluate(
+                {**tests.defaults, **c.input}, c.settings, instant(c.now), memory
+            )
             left[c.case] = canonical(memory), instant(c.now)
             if result["status"] == "valid":
                 valid += 1
@@ -530,7 +534,7 @@ class Program(Steps, Desk):
                     if deadline in seen:
                         raise ValueError("duplicate_due")
                     seen.add(deadline)
-                result = self.evaluate({**tests.defaults, **item.input}, {}, now, memory)
+                result = self.evaluate({**tests.defaults, **item.input}, item.settings, now, memory)
                 deadline = instant(result["next_due"]) if result["next_due"] else None
                 previous = now
         return list(cases)

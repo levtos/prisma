@@ -1,0 +1,38 @@
+kind: tool
+category: composite
+id: day_kind
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Art des Tages"
+  description: "Entscheidet zwischen Arbeitstag, Wochenende und freiem Tag."
+  help: "Verbinde den Kalender mit Feiertagen und deinen eigenen."
+  diagnosis: "Heute ist {kind}."
+  unavailable: "Einer der beiden Kalender meldet sich nicht."
+inputs:
+  holidays: {type: object, label: "Feiertage", help: "Jeder Termin in diesem Kalender macht den Tag frei."}
+  appointments: {type: object, label: "Termine", help: "Hier zählen nur Termine mit deinem Urlaubswort."}
+  word: {type: text, label: "Urlaubswort", help: "Steht dieses Wort im Titel, hast du frei."}
+settings: {}
+outputs:
+  kind: {type: text, label: "Art", help: "workday, weekend oder day_off."}
+  why: {type: text, label: "Grund", help: "Name des Feiertags oder dein Urlaubswort."}
+requires: {tool: 1}
+cost: small
+spec:
+  steps:
+    feast: {use: titles_today@1, take: titles, with: {calendar: holidays}}
+    date: {use: titles_today@1, take: date, with: {calendar: holidays}}
+    own: {use: titles_today@1, take: titles, with: {calendar: appointments}}
+    number: {use: weekday@1, take: number, with: {date: date}}
+    vacation: {expr: 'word != "" and contains(lower(own), lower(word))'}
+    kind: {expr: 'select(feast != "" or vacation, "day_off", select(number > 5, "weekend", "workday"))'}
+    why: {expr: 'select(feast != "", feast, select(vacation, word, ""))'}
+tests:
+  cases:
+    - {case: plain, now: "2030-01-03T08:00:00Z", input: {holidays: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: []}, word: "Urlaub", appointments: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: [{summary: "Steuer abgeben", start: "2030-01-02T23:00:00Z", end: "2030-01-03T23:00:00Z", all_day: true}]}}, expect: {status: valid, kind: workday, why: ""}}
+    - {case: holiday, now: "2030-01-03T08:00:00Z", input: {holidays: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: [{summary: "Beispielfest", start: "2030-01-02T23:00:00Z", end: "2030-01-03T23:00:00Z", all_day: true}]}, word: "Urlaub", appointments: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: []}}, expect: {status: valid, kind: day_off, why: "Beispielfest"}}
+    - {case: vacation, now: "2030-01-03T08:00:00Z", input: {holidays: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: []}, word: "Urlaub", appointments: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: [{summary: "Urlaub am Meer", start: "2030-01-02T23:00:00Z", end: "2030-01-05T23:00:00Z", all_day: true}]}}, expect: {status: valid, kind: day_off, why: "Urlaub"}}
+    - {case: weekend, now: "2030-01-06T08:00:00Z", input: {holidays: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: []}, word: "Urlaub", appointments: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: []}}, expect: {status: valid, kind: weekend, why: ""}}
+    - {case: missing, now: "2030-01-03T08:00:00Z", input: {holidays: null, word: "Urlaub", appointments: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: []}}, expect: {status: unknown, reason: input_unavailable}}

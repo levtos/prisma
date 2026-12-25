@@ -53,6 +53,9 @@
       "input": {
        "$ref": "#/$defs/core_contracts__rules__document__Data__1"
       },
+      "settings": {
+       "$ref": "#/$defs/core_contracts__rules__document__Data__1"
+      },
       "restore": {
        "$ref": "#/$defs/core_contracts__rules__document__Data__1"
       },
@@ -836,7 +839,6 @@
       "$ref": "#/$defs/Source"
      },
      "maxProperties": 32,
-     "minProperties": 1,
      "propertyNames": {
       "$ref": "#/$defs/Name"
      },
@@ -4932,6 +4934,700 @@
   },
   {
    "$defs": {
+    "Entry": {
+     "additionalProperties": false,
+     "properties": {
+      "entry": {
+       "$ref": "#/$defs/Name"
+      }
+     },
+     "required": [
+      "entry"
+     ],
+     "title": "Entry",
+     "type": "object"
+    },
+    "Input": {
+     "additionalProperties": false,
+     "properties": {
+      "type": {
+       "$ref": "#/$defs/Shape"
+      },
+      "label": {
+       "minLength": 1,
+       "title": "Label",
+       "type": "string"
+      },
+      "help": {
+       "minLength": 1,
+       "title": "Help",
+       "type": "string"
+      },
+      "minimum": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Minimum"
+      },
+      "maximum": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Maximum"
+      },
+      "unit": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Unit"
+      },
+      "range": {
+       "anyOf": [
+        {
+         "const": "(now,end]",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Range"
+      },
+      "required": {
+       "title": "Required",
+       "type": "boolean"
+      },
+      "quality": {
+       "const": "valid",
+       "title": "Quality",
+       "type": "string"
+      }
+     },
+     "required": [
+      "type",
+      "label",
+      "help",
+      "required",
+      "quality"
+     ],
+     "title": "Input",
+     "type": "object"
+    },
+    "Kept": {
+     "additionalProperties": false,
+     "description": "What a tool remembers for itself, over a restart too. Its own data, never a truth.",
+     "properties": {
+      "type": {
+       "enum": [
+        "integer",
+        "number",
+        "instant",
+        "text",
+        "boolean",
+        "list",
+        "object"
+       ],
+       "title": "Type",
+       "type": "string"
+      },
+      "label": {
+       "default": "",
+       "maxLength": 128,
+       "title": "Label",
+       "type": "string"
+      },
+      "initial": {
+       "default": null,
+       "title": "Initial"
+      }
+     },
+     "required": [
+      "type"
+     ],
+     "title": "Kept",
+     "type": "object"
+    },
+    "Memory": {
+     "additionalProperties": false,
+     "properties": {
+      "type": {
+       "const": "integer",
+       "title": "Type",
+       "type": "string"
+      },
+      "minimum": {
+       "title": "Minimum",
+       "type": "integer"
+      },
+      "maximum": {
+       "title": "Maximum",
+       "type": "integer"
+      },
+      "initial": {
+       "title": "Initial",
+       "type": "null"
+      },
+      "write_on_valid": {
+       "$ref": "#/$defs/Name"
+      },
+      "use": {
+       "const": "diagnosis",
+       "title": "Use",
+       "type": "string"
+      },
+      "restore": {
+       "const": "compatible_only",
+       "title": "Restore",
+       "type": "string"
+      },
+      "reset": {
+       "const": "interval_changed",
+       "title": "Reset",
+       "type": "string"
+      }
+     },
+     "required": [
+      "type",
+      "minimum",
+      "maximum",
+      "initial",
+      "write_on_valid",
+      "use",
+      "restore",
+      "reset"
+     ],
+     "title": "Memory",
+     "type": "object"
+    },
+    "Name": {
+     "pattern": "^[a-z][a-z0-9_]{0,63}$",
+     "type": "string"
+    },
+    "Port": {
+     "additionalProperties": false,
+     "properties": {
+      "type": {
+       "$ref": "#/$defs/Shape"
+      },
+      "label": {
+       "minLength": 1,
+       "title": "Label",
+       "type": "string"
+      },
+      "help": {
+       "minLength": 1,
+       "title": "Help",
+       "type": "string"
+      },
+      "minimum": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Minimum"
+      },
+      "maximum": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Maximum"
+      },
+      "unit": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Unit"
+      },
+      "range": {
+       "anyOf": [
+        {
+         "const": "(now,end]",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Range"
+      }
+     },
+     "required": [
+      "type",
+      "label",
+      "help"
+     ],
+     "title": "Port",
+     "type": "object"
+    },
+    "Schedule": {
+     "additionalProperties": false,
+     "properties": {
+      "on": {
+       "items": {
+        "enum": [
+         "input_change",
+         "settings_change",
+         "start_up"
+        ],
+        "type": "string"
+       },
+       "title": "On",
+       "type": "array"
+      },
+      "next": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/Name"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null
+      },
+      "before_interval": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/Name"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null
+      },
+      "on_missing_or_expired": {
+       "anyOf": [
+        {
+         "const": "wait_for_input",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "On Missing Or Expired"
+      },
+      "on_invalid": {
+       "anyOf": [
+        {
+         "const": "wait_for_input",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "On Invalid"
+      },
+      "min_interval_s": {
+       "anyOf": [
+        {
+         "maximum": 3600,
+         "minimum": 1,
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Min Interval S"
+      },
+      "max_wait_s": {
+       "anyOf": [
+        {
+         "maximum": 86400,
+         "minimum": 1,
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Max Wait S"
+      }
+     },
+     "title": "Schedule",
+     "type": "object"
+    },
+    "Setting": {
+     "additionalProperties": false,
+     "properties": {
+      "type": {
+       "$ref": "#/$defs/Shape"
+      },
+      "label": {
+       "minLength": 1,
+       "title": "Label",
+       "type": "string"
+      },
+      "help": {
+       "minLength": 1,
+       "title": "Help",
+       "type": "string"
+      },
+      "minimum": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Minimum"
+      },
+      "maximum": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Maximum"
+      },
+      "unit": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Unit"
+      },
+      "range": {
+       "anyOf": [
+        {
+         "const": "(now,end]",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Range"
+      },
+      "default": {
+       "title": "Default"
+      }
+     },
+     "required": [
+      "type",
+      "label",
+      "help",
+      "default"
+     ],
+     "title": "Setting",
+     "type": "object"
+    },
+    "Shape": {
+     "enum": [
+      "integer",
+      "number",
+      "instant",
+      "text",
+      "boolean",
+      "list",
+      "object",
+      "event"
+     ],
+     "type": "string"
+    },
+    "Text": {
+     "additionalProperties": false,
+     "properties": {
+      "name": {
+       "minLength": 1,
+       "title": "Name",
+       "type": "string"
+      },
+      "description": {
+       "minLength": 1,
+       "title": "Description",
+       "type": "string"
+      },
+      "help": {
+       "minLength": 1,
+       "title": "Help",
+       "type": "string"
+      },
+      "diagnosis": {
+       "minLength": 1,
+       "title": "Diagnosis",
+       "type": "string"
+      },
+      "unavailable": {
+       "minLength": 1,
+       "title": "Unavailable",
+       "type": "string"
+      }
+     },
+     "required": [
+      "name",
+      "description",
+      "help",
+      "diagnosis",
+      "unavailable"
+     ],
+     "title": "Text",
+     "type": "object"
+    },
+    "ToolCase": {
+     "additionalProperties": false,
+     "properties": {
+      "case": {
+       "$ref": "#/$defs/Name"
+      },
+      "now": {
+       "default": "1970-01-01T00:00:00Z",
+       "title": "Now",
+       "type": "string"
+      },
+      "input": {
+       "$ref": "#/$defs/core_contracts__rules__document__Data__1"
+      },
+      "settings": {
+       "$ref": "#/$defs/core_contracts__rules__document__Data__1"
+      },
+      "after": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/Name"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null
+      },
+      "expect": {
+       "$ref": "#/$defs/core_contracts__rules__document__Data__2"
+      }
+     },
+     "required": [
+      "case",
+      "expect"
+     ],
+     "title": "ToolCase",
+     "type": "object"
+    },
+    "ToolTests": {
+     "additionalProperties": false,
+     "properties": {
+      "cases": {
+       "items": {
+        "$ref": "#/$defs/ToolCase"
+       },
+       "maxItems": 64,
+       "minItems": 3,
+       "title": "Cases",
+       "type": "array"
+      }
+     },
+     "required": [
+      "cases"
+     ],
+     "title": "ToolTests",
+     "type": "object"
+    },
+    "core_contracts__rules__document__Data__1": {
+     "additionalProperties": true,
+     "type": "object"
+    },
+    "core_contracts__rules__document__Data__2": {
+     "additionalProperties": true,
+     "minProperties": 1,
+     "type": "object"
+    }
+   },
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "tool",
+     "title": "Kind",
+     "type": "string"
+    },
+    "category": {
+     "$ref": "#/$defs/Name"
+    },
+    "id": {
+     "$ref": "#/$defs/Name"
+    },
+    "interface": {
+     "const": 1,
+     "title": "Interface",
+     "type": "integer"
+    },
+    "version": {
+     "maximum": 2147483647,
+     "minimum": 1,
+     "title": "Version",
+     "type": "integer"
+    },
+    "origin": {
+     "enum": [
+      "local",
+      "imported"
+     ],
+     "title": "Origin",
+     "type": "string"
+    },
+    "text": {
+     "$ref": "#/$defs/Text"
+    },
+    "inputs": {
+     "additionalProperties": {
+      "$ref": "#/$defs/Input"
+     },
+     "maxProperties": 32,
+     "minProperties": 1,
+     "propertyNames": {
+      "$ref": "#/$defs/Name"
+     },
+     "title": "Inputs",
+     "type": "object"
+    },
+    "settings": {
+     "additionalProperties": {
+      "$ref": "#/$defs/Setting"
+     },
+     "maxProperties": 32,
+     "propertyNames": {
+      "$ref": "#/$defs/Name"
+     },
+     "title": "Settings",
+     "type": "object"
+    },
+    "outputs": {
+     "additionalProperties": {
+      "$ref": "#/$defs/Port"
+     },
+     "maxProperties": 32,
+     "minProperties": 1,
+     "propertyNames": {
+      "$ref": "#/$defs/Name"
+     },
+     "title": "Outputs",
+     "type": "object"
+    },
+    "requires": {
+     "additionalProperties": {
+      "type": "integer"
+     },
+     "propertyNames": {
+      "$ref": "#/$defs/Name"
+     },
+     "title": "Requires",
+     "type": "object"
+    },
+    "cost": {
+     "enum": [
+      "small",
+      "large"
+     ],
+     "title": "Cost",
+     "type": "string"
+    },
+    "compute": {
+     "$ref": "#/$defs/Entry"
+    },
+    "state": {
+     "additionalProperties": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/Memory"
+       },
+       {
+        "$ref": "#/$defs/Kept"
+       }
+      ]
+     },
+     "maxProperties": 16,
+     "propertyNames": {
+      "$ref": "#/$defs/Name"
+     },
+     "title": "State",
+     "type": "object"
+    },
+    "schedule": {
+     "$ref": "#/$defs/Schedule"
+    },
+    "tests": {
+     "$ref": "#/$defs/ToolTests"
+    }
+   },
+   "required": [
+    "kind",
+    "category",
+    "id",
+    "interface",
+    "version",
+    "origin",
+    "text",
+    "inputs",
+    "settings",
+    "outputs",
+    "requires",
+    "cost",
+    "compute",
+    "state",
+    "schedule",
+    "tests"
+   ],
+   "title": "ToolHeader",
+   "type": "object"
+  },
+  {
+   "$defs": {
     "Example": {
      "additionalProperties": false,
      "properties": {
@@ -6002,700 +6698,6 @@
     "requires",
     "cost",
     "spec",
-    "tests"
-   ],
-   "title": "ToolHeader",
-   "type": "object"
-  },
-  {
-   "$defs": {
-    "Entry": {
-     "additionalProperties": false,
-     "properties": {
-      "entry": {
-       "$ref": "#/$defs/Name"
-      }
-     },
-     "required": [
-      "entry"
-     ],
-     "title": "Entry",
-     "type": "object"
-    },
-    "Input": {
-     "additionalProperties": false,
-     "properties": {
-      "type": {
-       "$ref": "#/$defs/Shape"
-      },
-      "label": {
-       "minLength": 1,
-       "title": "Label",
-       "type": "string"
-      },
-      "help": {
-       "minLength": 1,
-       "title": "Help",
-       "type": "string"
-      },
-      "minimum": {
-       "anyOf": [
-        {
-         "type": "number"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Minimum"
-      },
-      "maximum": {
-       "anyOf": [
-        {
-         "type": "number"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Maximum"
-      },
-      "unit": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Unit"
-      },
-      "range": {
-       "anyOf": [
-        {
-         "const": "(now,end]",
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Range"
-      },
-      "required": {
-       "title": "Required",
-       "type": "boolean"
-      },
-      "quality": {
-       "const": "valid",
-       "title": "Quality",
-       "type": "string"
-      }
-     },
-     "required": [
-      "type",
-      "label",
-      "help",
-      "required",
-      "quality"
-     ],
-     "title": "Input",
-     "type": "object"
-    },
-    "Kept": {
-     "additionalProperties": false,
-     "description": "What a tool remembers for itself, over a restart too. Its own data, never a truth.",
-     "properties": {
-      "type": {
-       "enum": [
-        "integer",
-        "number",
-        "instant",
-        "text",
-        "boolean",
-        "list",
-        "object"
-       ],
-       "title": "Type",
-       "type": "string"
-      },
-      "label": {
-       "default": "",
-       "maxLength": 128,
-       "title": "Label",
-       "type": "string"
-      },
-      "initial": {
-       "default": null,
-       "title": "Initial"
-      }
-     },
-     "required": [
-      "type"
-     ],
-     "title": "Kept",
-     "type": "object"
-    },
-    "Memory": {
-     "additionalProperties": false,
-     "properties": {
-      "type": {
-       "const": "integer",
-       "title": "Type",
-       "type": "string"
-      },
-      "minimum": {
-       "title": "Minimum",
-       "type": "integer"
-      },
-      "maximum": {
-       "title": "Maximum",
-       "type": "integer"
-      },
-      "initial": {
-       "title": "Initial",
-       "type": "null"
-      },
-      "write_on_valid": {
-       "$ref": "#/$defs/Name"
-      },
-      "use": {
-       "const": "diagnosis",
-       "title": "Use",
-       "type": "string"
-      },
-      "restore": {
-       "const": "compatible_only",
-       "title": "Restore",
-       "type": "string"
-      },
-      "reset": {
-       "const": "interval_changed",
-       "title": "Reset",
-       "type": "string"
-      }
-     },
-     "required": [
-      "type",
-      "minimum",
-      "maximum",
-      "initial",
-      "write_on_valid",
-      "use",
-      "restore",
-      "reset"
-     ],
-     "title": "Memory",
-     "type": "object"
-    },
-    "Name": {
-     "pattern": "^[a-z][a-z0-9_]{0,63}$",
-     "type": "string"
-    },
-    "Port": {
-     "additionalProperties": false,
-     "properties": {
-      "type": {
-       "$ref": "#/$defs/Shape"
-      },
-      "label": {
-       "minLength": 1,
-       "title": "Label",
-       "type": "string"
-      },
-      "help": {
-       "minLength": 1,
-       "title": "Help",
-       "type": "string"
-      },
-      "minimum": {
-       "anyOf": [
-        {
-         "type": "number"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Minimum"
-      },
-      "maximum": {
-       "anyOf": [
-        {
-         "type": "number"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Maximum"
-      },
-      "unit": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Unit"
-      },
-      "range": {
-       "anyOf": [
-        {
-         "const": "(now,end]",
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Range"
-      }
-     },
-     "required": [
-      "type",
-      "label",
-      "help"
-     ],
-     "title": "Port",
-     "type": "object"
-    },
-    "Schedule": {
-     "additionalProperties": false,
-     "properties": {
-      "on": {
-       "items": {
-        "enum": [
-         "input_change",
-         "settings_change",
-         "start_up"
-        ],
-        "type": "string"
-       },
-       "title": "On",
-       "type": "array"
-      },
-      "next": {
-       "anyOf": [
-        {
-         "$ref": "#/$defs/Name"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null
-      },
-      "before_interval": {
-       "anyOf": [
-        {
-         "$ref": "#/$defs/Name"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null
-      },
-      "on_missing_or_expired": {
-       "anyOf": [
-        {
-         "const": "wait_for_input",
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "On Missing Or Expired"
-      },
-      "on_invalid": {
-       "anyOf": [
-        {
-         "const": "wait_for_input",
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "On Invalid"
-      },
-      "min_interval_s": {
-       "anyOf": [
-        {
-         "maximum": 3600,
-         "minimum": 1,
-         "type": "number"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Min Interval S"
-      },
-      "max_wait_s": {
-       "anyOf": [
-        {
-         "maximum": 86400,
-         "minimum": 1,
-         "type": "number"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Max Wait S"
-      }
-     },
-     "title": "Schedule",
-     "type": "object"
-    },
-    "Setting": {
-     "additionalProperties": false,
-     "properties": {
-      "type": {
-       "$ref": "#/$defs/Shape"
-      },
-      "label": {
-       "minLength": 1,
-       "title": "Label",
-       "type": "string"
-      },
-      "help": {
-       "minLength": 1,
-       "title": "Help",
-       "type": "string"
-      },
-      "minimum": {
-       "anyOf": [
-        {
-         "type": "number"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Minimum"
-      },
-      "maximum": {
-       "anyOf": [
-        {
-         "type": "number"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Maximum"
-      },
-      "unit": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Unit"
-      },
-      "range": {
-       "anyOf": [
-        {
-         "const": "(now,end]",
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Range"
-      },
-      "default": {
-       "title": "Default"
-      }
-     },
-     "required": [
-      "type",
-      "label",
-      "help",
-      "default"
-     ],
-     "title": "Setting",
-     "type": "object"
-    },
-    "Shape": {
-     "enum": [
-      "integer",
-      "number",
-      "instant",
-      "text",
-      "boolean",
-      "list",
-      "object",
-      "event"
-     ],
-     "type": "string"
-    },
-    "Text": {
-     "additionalProperties": false,
-     "properties": {
-      "name": {
-       "minLength": 1,
-       "title": "Name",
-       "type": "string"
-      },
-      "description": {
-       "minLength": 1,
-       "title": "Description",
-       "type": "string"
-      },
-      "help": {
-       "minLength": 1,
-       "title": "Help",
-       "type": "string"
-      },
-      "diagnosis": {
-       "minLength": 1,
-       "title": "Diagnosis",
-       "type": "string"
-      },
-      "unavailable": {
-       "minLength": 1,
-       "title": "Unavailable",
-       "type": "string"
-      }
-     },
-     "required": [
-      "name",
-      "description",
-      "help",
-      "diagnosis",
-      "unavailable"
-     ],
-     "title": "Text",
-     "type": "object"
-    },
-    "ToolCase": {
-     "additionalProperties": false,
-     "properties": {
-      "case": {
-       "$ref": "#/$defs/Name"
-      },
-      "now": {
-       "default": "1970-01-01T00:00:00Z",
-       "title": "Now",
-       "type": "string"
-      },
-      "input": {
-       "$ref": "#/$defs/core_contracts__rules__document__Data__1"
-      },
-      "settings": {
-       "$ref": "#/$defs/core_contracts__rules__document__Data__1"
-      },
-      "after": {
-       "anyOf": [
-        {
-         "$ref": "#/$defs/Name"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null
-      },
-      "expect": {
-       "$ref": "#/$defs/core_contracts__rules__document__Data__2"
-      }
-     },
-     "required": [
-      "case",
-      "expect"
-     ],
-     "title": "ToolCase",
-     "type": "object"
-    },
-    "ToolTests": {
-     "additionalProperties": false,
-     "properties": {
-      "cases": {
-       "items": {
-        "$ref": "#/$defs/ToolCase"
-       },
-       "maxItems": 64,
-       "minItems": 3,
-       "title": "Cases",
-       "type": "array"
-      }
-     },
-     "required": [
-      "cases"
-     ],
-     "title": "ToolTests",
-     "type": "object"
-    },
-    "core_contracts__rules__document__Data__1": {
-     "additionalProperties": true,
-     "type": "object"
-    },
-    "core_contracts__rules__document__Data__2": {
-     "additionalProperties": true,
-     "minProperties": 1,
-     "type": "object"
-    }
-   },
-   "additionalProperties": false,
-   "properties": {
-    "kind": {
-     "const": "tool",
-     "title": "Kind",
-     "type": "string"
-    },
-    "category": {
-     "$ref": "#/$defs/Name"
-    },
-    "id": {
-     "$ref": "#/$defs/Name"
-    },
-    "interface": {
-     "const": 1,
-     "title": "Interface",
-     "type": "integer"
-    },
-    "version": {
-     "maximum": 2147483647,
-     "minimum": 1,
-     "title": "Version",
-     "type": "integer"
-    },
-    "origin": {
-     "enum": [
-      "local",
-      "imported"
-     ],
-     "title": "Origin",
-     "type": "string"
-    },
-    "text": {
-     "$ref": "#/$defs/Text"
-    },
-    "inputs": {
-     "additionalProperties": {
-      "$ref": "#/$defs/Input"
-     },
-     "maxProperties": 32,
-     "minProperties": 1,
-     "propertyNames": {
-      "$ref": "#/$defs/Name"
-     },
-     "title": "Inputs",
-     "type": "object"
-    },
-    "settings": {
-     "additionalProperties": {
-      "$ref": "#/$defs/Setting"
-     },
-     "maxProperties": 32,
-     "propertyNames": {
-      "$ref": "#/$defs/Name"
-     },
-     "title": "Settings",
-     "type": "object"
-    },
-    "outputs": {
-     "additionalProperties": {
-      "$ref": "#/$defs/Port"
-     },
-     "maxProperties": 32,
-     "minProperties": 1,
-     "propertyNames": {
-      "$ref": "#/$defs/Name"
-     },
-     "title": "Outputs",
-     "type": "object"
-    },
-    "requires": {
-     "additionalProperties": {
-      "type": "integer"
-     },
-     "propertyNames": {
-      "$ref": "#/$defs/Name"
-     },
-     "title": "Requires",
-     "type": "object"
-    },
-    "cost": {
-     "enum": [
-      "small",
-      "large"
-     ],
-     "title": "Cost",
-     "type": "string"
-    },
-    "compute": {
-     "$ref": "#/$defs/Entry"
-    },
-    "state": {
-     "additionalProperties": {
-      "anyOf": [
-       {
-        "$ref": "#/$defs/Memory"
-       },
-       {
-        "$ref": "#/$defs/Kept"
-       }
-      ]
-     },
-     "maxProperties": 16,
-     "propertyNames": {
-      "$ref": "#/$defs/Name"
-     },
-     "title": "State",
-     "type": "object"
-    },
-    "schedule": {
-     "$ref": "#/$defs/Schedule"
-    },
-    "tests": {
-     "$ref": "#/$defs/ToolTests"
-    }
-   },
-   "required": [
-    "kind",
-    "category",
-    "id",
-    "interface",
-    "version",
-    "origin",
-    "text",
-    "inputs",
-    "settings",
-    "outputs",
-    "requires",
-    "cost",
-    "compute",
-    "state",
-    "schedule",
     "tests"
    ],
    "title": "ToolHeader",
@@ -15055,6 +15057,990 @@
    "schema": 0,
    "python": false
   },
+  "day_kind_of_today@1": {
+   "document": {
+    "kind": "contract_blueprint",
+    "id": "day_kind_of_today",
+    "version": 1,
+    "interface": 1,
+    "origin": "local",
+    "text": {
+     "name": "Kalendertag",
+     "description": "Sagt, ob heute Arbeitstag, Wochenende oder ein freier Tag ist.",
+     "help": "Wähle den Kalender mit Feiertagen und deinen eigenen Kalender.",
+     "diagnosis": "Heute ist {value}.",
+     "unavailable": "Prüfe die beiden Kalender."
+    },
+    "inputs": {
+     "holidays": {
+      "type": "object",
+      "required": true,
+      "quality": "valid",
+      "label": "Feiertage",
+      "help": "Kalender, in dem nur freie Tage stehen."
+     },
+     "appointments": {
+      "type": "object",
+      "required": true,
+      "quality": "valid",
+      "label": "Deine Termine",
+      "help": "Kalender, in dem auch dein Urlaub steht."
+     }
+    },
+    "settings": {
+     "word": {
+      "type": "text",
+      "default": "Urlaub",
+      "label": "Urlaubswort",
+      "help": "Steht dieses Wort im Titel eines Termins, hast du frei."
+     }
+    },
+    "outputs": {
+     "value": {
+      "type": "text",
+      "label": "Art des Tages",
+      "help": "workday, weekend oder day_off."
+     },
+     "is_workday": {
+      "type": "boolean",
+      "label": "Arbeitstag",
+      "help": "Ja, wenn heute ein Arbeitstag ist."
+     },
+     "why": {
+      "type": "text",
+      "label": "Grund",
+      "help": "Warum heute frei ist. Leer an anderen Tagen."
+     }
+    },
+    "requires": {
+     "formula": 1,
+     "tool": 1
+    },
+    "cost": "small",
+    "compute": {
+     "missing": {
+      "status": "unknown",
+      "reason": "input_unavailable"
+     },
+     "guards": [],
+     "steps": {
+      "value": {
+       "use": "day_kind@1",
+       "take": "kind",
+       "with": {
+        "holidays": "holidays",
+        "appointments": "appointments",
+        "word": "word"
+       }
+      },
+      "why": {
+       "use": "day_kind@1",
+       "take": "why",
+       "with": {
+        "holidays": "holidays",
+        "appointments": "appointments",
+        "word": "word"
+       }
+      },
+      "is_workday": {
+       "expr": "value == \"workday\""
+      }
+     },
+     "return": [
+      "value",
+      "is_workday",
+      "why"
+     ]
+    },
+    "state": {},
+    "schedule": {
+     "on": [
+      "input_change",
+      "settings_change",
+      "start_up"
+     ]
+    },
+    "tests": {
+     "defaults": {},
+     "cases": [
+      {
+       "case": "plain",
+       "now": "2030-01-03T08:00:00Z",
+       "input": {
+        "holidays": {
+         "window_start": "2030-01-01T00:00:00Z",
+         "window_end": "2030-01-09T00:00:00Z",
+         "events": []
+        },
+        "appointments": {
+         "window_start": "2030-01-01T00:00:00Z",
+         "window_end": "2030-01-09T00:00:00Z",
+         "events": [
+          {
+           "summary": "Steuer abgeben",
+           "start": "2030-01-02T23:00:00Z",
+           "end": "2030-01-03T23:00:00Z",
+           "all_day": true
+          }
+         ]
+        }
+       },
+       "expect": {
+        "status": "valid",
+        "value": "workday",
+        "is_workday": true,
+        "why": ""
+       }
+      },
+      {
+       "case": "holiday",
+       "now": "2030-01-03T08:00:00Z",
+       "input": {
+        "holidays": {
+         "window_start": "2030-01-01T00:00:00Z",
+         "window_end": "2030-01-09T00:00:00Z",
+         "events": [
+          {
+           "summary": "Beispielfest",
+           "start": "2030-01-02T23:00:00Z",
+           "end": "2030-01-03T23:00:00Z",
+           "all_day": true
+          }
+         ]
+        },
+        "appointments": {
+         "window_start": "2030-01-01T00:00:00Z",
+         "window_end": "2030-01-09T00:00:00Z",
+         "events": []
+        }
+       },
+       "expect": {
+        "status": "valid",
+        "value": "day_off",
+        "is_workday": false,
+        "why": "Beispielfest"
+       }
+      },
+      {
+       "case": "vacation",
+       "now": "2030-01-03T08:00:00Z",
+       "input": {
+        "holidays": {
+         "window_start": "2030-01-01T00:00:00Z",
+         "window_end": "2030-01-09T00:00:00Z",
+         "events": []
+        },
+        "appointments": {
+         "window_start": "2030-01-01T00:00:00Z",
+         "window_end": "2030-01-09T00:00:00Z",
+         "events": [
+          {
+           "summary": "Urlaub am Meer",
+           "start": "2030-01-02T23:00:00Z",
+           "end": "2030-01-05T23:00:00Z",
+           "all_day": true
+          }
+         ]
+        }
+       },
+       "expect": {
+        "status": "valid",
+        "value": "day_off",
+        "is_workday": false,
+        "why": "Urlaub"
+       }
+      },
+      {
+       "case": "weekend",
+       "now": "2030-01-06T08:00:00Z",
+       "input": {
+        "holidays": {
+         "window_start": "2030-01-01T00:00:00Z",
+         "window_end": "2030-01-09T00:00:00Z",
+         "events": []
+        },
+        "appointments": {
+         "window_start": "2030-01-01T00:00:00Z",
+         "window_end": "2030-01-09T00:00:00Z",
+         "events": []
+        }
+       },
+       "expect": {
+        "status": "valid",
+        "value": "weekend",
+        "is_workday": false,
+        "why": ""
+       }
+      },
+      {
+       "case": "missing",
+       "now": "2030-01-03T08:00:00Z",
+       "input": {
+        "holidays": null,
+        "appointments": {
+         "window_start": "2030-01-01T00:00:00Z",
+         "window_end": "2030-01-09T00:00:00Z",
+         "events": []
+        }
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "input_unavailable"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 0,
+   "python": false
+  },
+  "day_phase@1": {
+   "document": {
+    "kind": "contract_blueprint",
+    "id": "day_phase",
+    "version": 1,
+    "interface": 1,
+    "origin": "local",
+    "text": {
+     "name": "Tagesphase",
+     "description": "Teilt den Tag in zwölf Phasen. Jede beginnt automatisch, zur Sonne oder zur festen Uhrzeit.",
+     "help": "Trag Breite und Länge deines Ortes ein. Die Beispielwerte zeigen auf einen erfundenen Ort. Eigene Zeiten sind freiwillig.",
+     "diagnosis": "Gerade gilt {value}, bis {end}.",
+     "unavailable": "Prüfe deinen Ort und die Angaben der Phasen."
+    },
+    "inputs": {},
+    "settings": {
+     "latitude": {
+      "type": "number",
+      "unit": "°",
+      "minimum": -65,
+      "maximum": 65,
+      "default": 50,
+      "label": "Breite",
+      "help": "Breitengrad deines Ortes. Eine Stelle nach dem Komma genügt."
+     },
+     "longitude": {
+      "type": "number",
+      "unit": "°",
+      "minimum": -180,
+      "maximum": 180,
+      "default": 10,
+      "label": "Länge",
+      "help": "Längengrad deines Ortes. Eine Stelle nach dem Komma genügt."
+     },
+     "early_morning": {
+      "type": "text",
+      "default": "auto",
+      "label": "Früher Morgen",
+      "help": "auto, eine Uhrzeit wie 06:30, Aufgang+30 oder Untergang-15."
+     },
+     "morning": {
+      "type": "text",
+      "default": "auto",
+      "label": "Morgen",
+      "help": "auto, eine Uhrzeit wie 06:30, Aufgang+30 oder Untergang-15."
+     },
+     "late_morning": {
+      "type": "text",
+      "default": "auto",
+      "label": "Später Morgen",
+      "help": "auto, eine Uhrzeit wie 06:30, Aufgang+30 oder Untergang-15."
+     },
+     "forenoon": {
+      "type": "text",
+      "default": "auto",
+      "label": "Vormittag",
+      "help": "auto, eine Uhrzeit wie 06:30, Aufgang+30 oder Untergang-15."
+     },
+     "midday": {
+      "type": "text",
+      "default": "auto",
+      "label": "Mittag",
+      "help": "auto, eine Uhrzeit wie 06:30, Aufgang+30 oder Untergang-15."
+     },
+     "afternoon": {
+      "type": "text",
+      "default": "auto",
+      "label": "Nachmittag",
+      "help": "auto, eine Uhrzeit wie 06:30, Aufgang+30 oder Untergang-15."
+     },
+     "late_afternoon": {
+      "type": "text",
+      "default": "auto",
+      "label": "Später Nachmittag",
+      "help": "auto, eine Uhrzeit wie 06:30, Aufgang+30 oder Untergang-15."
+     },
+     "early_evening": {
+      "type": "text",
+      "default": "auto",
+      "label": "Früher Abend",
+      "help": "auto, eine Uhrzeit wie 06:30, Aufgang+30 oder Untergang-15."
+     },
+     "evening": {
+      "type": "text",
+      "default": "auto",
+      "label": "Abend",
+      "help": "auto, eine Uhrzeit wie 06:30, Aufgang+30 oder Untergang-15."
+     },
+     "late_evening": {
+      "type": "text",
+      "default": "auto",
+      "label": "Später Abend",
+      "help": "auto, eine Uhrzeit wie 06:30, Aufgang+30 oder Untergang-15."
+     },
+     "early_night": {
+      "type": "text",
+      "default": "auto",
+      "label": "Frühe Nacht",
+      "help": "auto, eine Uhrzeit wie 06:30, Aufgang+30 oder Untergang-15."
+     },
+     "night": {
+      "type": "text",
+      "default": "auto",
+      "label": "Nacht",
+      "help": "auto, eine Uhrzeit wie 06:30, Aufgang+30 oder Untergang-15."
+     }
+    },
+    "outputs": {
+     "value": {
+      "type": "text",
+      "label": "Phase",
+      "help": "Die Phase, die jetzt gilt."
+     },
+     "main": {
+      "type": "text",
+      "label": "Tageszeit",
+      "help": "Morgen, Tag, Abend oder Nacht."
+     },
+     "start": {
+      "type": "instant",
+      "label": "Seit",
+      "help": "Wann diese Phase begonnen hat."
+     },
+     "end": {
+      "type": "instant",
+      "label": "Bis",
+      "help": "Wann die nächste Phase beginnt."
+     },
+     "phases": {
+      "type": "list",
+      "label": "Alle Phasen",
+      "help": "Alle Phasen von gestern bis morgen."
+     }
+    },
+    "requires": {
+     "formula": 1,
+     "tool": 1
+    },
+    "cost": "small",
+    "compute": {
+     "missing": {
+      "status": "unknown",
+      "reason": "input_unavailable"
+     },
+     "guards": [],
+     "steps": {
+      "sun": {
+       "use": "sun_times@1",
+       "take": "days",
+       "with": {
+        "latitude": "latitude",
+        "longitude": "longitude"
+       }
+      },
+      "phases": {
+       "use": "phase_times@1",
+       "take": "phases",
+       "with": {
+        "sun": "sun",
+        "begins": {
+         "early_morning": "early_morning",
+         "morning": "morning",
+         "late_morning": "late_morning",
+         "forenoon": "forenoon",
+         "midday": "midday",
+         "afternoon": "afternoon",
+         "late_afternoon": "late_afternoon",
+         "early_evening": "early_evening",
+         "evening": "evening",
+         "late_evening": "late_evening",
+         "early_night": "early_night",
+         "night": "night"
+        }
+       }
+      },
+      "now_part": {
+       "use": "current_part@1",
+       "take": "part",
+       "with": {
+        "parts": "phases"
+       }
+      },
+      "value": {
+       "expr": "field(now_part, \"name\")"
+      },
+      "main": {
+       "expr": "field(now_part, \"main\")"
+      },
+      "start": {
+       "expr": "moment(field(now_part, \"start\"))"
+      },
+      "end": {
+       "expr": "moment(field(now_part, \"end\"))"
+      }
+     },
+     "return": [
+      "value",
+      "main",
+      "start",
+      "end",
+      "phases"
+     ]
+    },
+    "state": {},
+    "schedule": {
+     "on": [
+      "settings_change",
+      "start_up"
+     ]
+    },
+    "tests": {
+     "defaults": {},
+     "cases": [
+      {
+       "case": "spring_noon",
+       "now": "2030-03-20T11:00:00Z",
+       "expect": {
+        "status": "valid",
+        "value": "midday",
+        "main": "day",
+        "start": "2030-03-20T10:35:46Z",
+        "end": "2030-03-20T12:40:53Z",
+        "phases": [
+         {
+          "name": "early_morning",
+          "main": "morning",
+          "date": "2030-03-19",
+          "start": "2030-03-19T03:02:20Z",
+          "end": "2030-03-19T05:23:46Z"
+         },
+         {
+          "name": "morning",
+          "main": "morning",
+          "date": "2030-03-19",
+          "start": "2030-03-19T05:23:46Z",
+          "end": "2030-03-19T07:06:21Z"
+         },
+         {
+          "name": "late_morning",
+          "main": "morning",
+          "date": "2030-03-19",
+          "start": "2030-03-19T07:06:21Z",
+          "end": "2030-03-19T08:48:57Z"
+         },
+         {
+          "name": "forenoon",
+          "main": "day",
+          "date": "2030-03-19",
+          "start": "2030-03-19T08:48:57Z",
+          "end": "2030-03-19T10:35:58Z"
+         },
+         {
+          "name": "midday",
+          "main": "day",
+          "date": "2030-03-19",
+          "start": "2030-03-19T10:35:58Z",
+          "end": "2030-03-19T12:41:36Z"
+         },
+         {
+          "name": "afternoon",
+          "main": "day",
+          "date": "2030-03-19",
+          "start": "2030-03-19T12:41:36Z",
+          "end": "2030-03-19T15:08:28Z"
+         },
+         {
+          "name": "late_afternoon",
+          "main": "day",
+          "date": "2030-03-19",
+          "start": "2030-03-19T15:08:28Z",
+          "end": "2030-03-19T16:20:25Z"
+         },
+         {
+          "name": "early_evening",
+          "main": "evening",
+          "date": "2030-03-19",
+          "start": "2030-03-19T16:20:25Z",
+          "end": "2030-03-19T17:32:23Z"
+         },
+         {
+          "name": "evening",
+          "main": "evening",
+          "date": "2030-03-19",
+          "start": "2030-03-19T17:32:23Z",
+          "end": "2030-03-19T19:13:44Z"
+         },
+         {
+          "name": "late_evening",
+          "main": "evening",
+          "date": "2030-03-19",
+          "start": "2030-03-19T19:13:44Z",
+          "end": "2030-03-19T20:55:04Z"
+         },
+         {
+          "name": "early_night",
+          "main": "evening",
+          "date": "2030-03-19",
+          "start": "2030-03-19T20:55:04Z",
+          "end": "2030-03-19T22:36:25Z"
+         },
+         {
+          "name": "night",
+          "main": "night",
+          "date": "2030-03-19",
+          "start": "2030-03-19T22:36:25Z",
+          "end": "2030-03-20T03:00:47Z"
+         },
+         {
+          "name": "early_morning",
+          "main": "morning",
+          "date": "2030-03-20",
+          "start": "2030-03-20T03:00:47Z",
+          "end": "2030-03-20T05:23:07Z"
+         },
+         {
+          "name": "morning",
+          "main": "morning",
+          "date": "2030-03-20",
+          "start": "2030-03-20T05:23:07Z",
+          "end": "2030-03-20T07:07:14Z"
+         },
+         {
+          "name": "late_morning",
+          "main": "morning",
+          "date": "2030-03-20",
+          "start": "2030-03-20T07:07:14Z",
+          "end": "2030-03-20T08:51:21Z"
+         },
+         {
+          "name": "forenoon",
+          "main": "day",
+          "date": "2030-03-20",
+          "start": "2030-03-20T08:51:21Z",
+          "end": "2030-03-20T10:35:46Z"
+         },
+         {
+          "name": "midday",
+          "main": "day",
+          "date": "2030-03-20",
+          "start": "2030-03-20T10:35:46Z",
+          "end": "2030-03-20T12:40:53Z"
+         },
+         {
+          "name": "afternoon",
+          "main": "day",
+          "date": "2030-03-20",
+          "start": "2030-03-20T12:40:53Z",
+          "end": "2030-03-20T15:06:52Z"
+         },
+         {
+          "name": "late_afternoon",
+          "main": "day",
+          "date": "2030-03-20",
+          "start": "2030-03-20T15:06:52Z",
+          "end": "2030-03-20T16:19:45Z"
+         },
+         {
+          "name": "early_evening",
+          "main": "evening",
+          "date": "2030-03-20",
+          "start": "2030-03-20T16:19:45Z",
+          "end": "2030-03-20T17:32:39Z"
+         },
+         {
+          "name": "evening",
+          "main": "evening",
+          "date": "2030-03-20",
+          "start": "2030-03-20T17:32:39Z",
+          "end": "2030-03-20T19:13:50Z"
+         },
+         {
+          "name": "late_evening",
+          "main": "evening",
+          "date": "2030-03-20",
+          "start": "2030-03-20T19:13:50Z",
+          "end": "2030-03-20T20:55:01Z"
+         },
+         {
+          "name": "early_night",
+          "main": "evening",
+          "date": "2030-03-20",
+          "start": "2030-03-20T20:55:01Z",
+          "end": "2030-03-20T22:36:12Z"
+         },
+         {
+          "name": "night",
+          "main": "night",
+          "date": "2030-03-20",
+          "start": "2030-03-20T22:36:12Z",
+          "end": "2030-03-21T03:01:34Z"
+         },
+         {
+          "name": "early_morning",
+          "main": "morning",
+          "date": "2030-03-21",
+          "start": "2030-03-21T03:01:34Z",
+          "end": "2030-03-21T05:22:19Z"
+         },
+         {
+          "name": "morning",
+          "main": "morning",
+          "date": "2030-03-21",
+          "start": "2030-03-21T05:22:19Z",
+          "end": "2030-03-21T07:06:41Z"
+         },
+         {
+          "name": "late_morning",
+          "main": "morning",
+          "date": "2030-03-21",
+          "start": "2030-03-21T07:06:41Z",
+          "end": "2030-03-21T08:51:03Z"
+         },
+         {
+          "name": "forenoon",
+          "main": "day",
+          "date": "2030-03-21",
+          "start": "2030-03-21T08:51:03Z",
+          "end": "2030-03-21T10:35:25Z"
+         },
+         {
+          "name": "midday",
+          "main": "day",
+          "date": "2030-03-21",
+          "start": "2030-03-21T10:35:25Z",
+          "end": "2030-03-21T12:40:34Z"
+         },
+         {
+          "name": "afternoon",
+          "main": "day",
+          "date": "2030-03-21",
+          "start": "2030-03-21T12:40:34Z",
+          "end": "2030-03-21T15:06:31Z"
+         },
+         {
+          "name": "late_afternoon",
+          "main": "day",
+          "date": "2030-03-21",
+          "start": "2030-03-21T15:06:31Z",
+          "end": "2030-03-21T16:19:31Z"
+         },
+         {
+          "name": "early_evening",
+          "main": "evening",
+          "date": "2030-03-21",
+          "start": "2030-03-21T16:19:31Z",
+          "end": "2030-03-21T17:32:30Z"
+         },
+         {
+          "name": "evening",
+          "main": "evening",
+          "date": "2030-03-21",
+          "start": "2030-03-21T17:32:30Z",
+          "end": "2030-03-21T19:13:14Z"
+         },
+         {
+          "name": "late_evening",
+          "main": "evening",
+          "date": "2030-03-21",
+          "start": "2030-03-21T19:13:14Z",
+          "end": "2030-03-21T20:54:32Z"
+         },
+         {
+          "name": "early_night",
+          "main": "evening",
+          "date": "2030-03-21",
+          "start": "2030-03-21T20:54:32Z",
+          "end": "2030-03-21T22:35:51Z"
+         },
+         {
+          "name": "night",
+          "main": "night",
+          "date": "2030-03-21",
+          "start": "2030-03-21T22:35:51Z",
+          "end": "2030-03-22T03:02:30Z"
+         }
+        ],
+        "next_due": "2030-03-20T12:40:53Z"
+       }
+      },
+      {
+       "case": "own_times",
+       "now": "2030-06-21T04:31:00Z",
+       "settings": {
+        "early_morning": "Aufgang-30",
+        "morning": "06:30",
+        "evening": "Untergang+15",
+        "night": "00:30"
+       },
+       "expect": {
+        "status": "valid",
+        "value": "morning",
+        "main": "morning",
+        "start": "2030-06-21T04:30:00Z",
+        "end": "2030-06-21T06:49:02Z",
+        "phases": [
+         {
+          "name": "early_morning",
+          "main": "morning",
+          "date": "2030-06-20",
+          "start": "2030-06-20T02:40:51Z",
+          "end": "2030-06-20T04:30:00Z"
+         },
+         {
+          "name": "morning",
+          "main": "morning",
+          "date": "2030-06-20",
+          "start": "2030-06-20T04:30:00Z",
+          "end": "2030-06-20T06:48:50Z"
+         },
+         {
+          "name": "late_morning",
+          "main": "morning",
+          "date": "2030-06-20",
+          "start": "2030-06-20T06:48:50Z",
+          "end": "2030-06-20T08:37:21Z"
+         },
+         {
+          "name": "forenoon",
+          "main": "day",
+          "date": "2030-06-20",
+          "start": "2030-06-20T08:37:21Z",
+          "end": "2030-06-20T10:26:51Z"
+         },
+         {
+          "name": "midday",
+          "main": "day",
+          "date": "2030-06-20",
+          "start": "2030-06-20T10:26:51Z",
+          "end": "2030-06-20T12:31:10Z"
+         },
+         {
+          "name": "afternoon",
+          "main": "day",
+          "date": "2030-06-20",
+          "start": "2030-06-20T12:31:10Z",
+          "end": "2030-06-20T14:51:15Z"
+         },
+         {
+          "name": "late_afternoon",
+          "main": "day",
+          "date": "2030-06-20",
+          "start": "2030-06-20T14:51:15Z",
+          "end": "2030-06-20T16:02:17Z"
+         },
+         {
+          "name": "early_evening",
+          "main": "evening",
+          "date": "2030-06-20",
+          "start": "2030-06-20T16:02:17Z",
+          "end": "2030-06-20T19:47:23Z"
+         },
+         {
+          "name": "late_evening",
+          "main": "evening",
+          "date": "2030-06-20",
+          "start": "2030-06-20T19:47:23Z",
+          "end": "2030-06-20T21:04:07Z"
+         },
+         {
+          "name": "early_night",
+          "main": "evening",
+          "date": "2030-06-20",
+          "start": "2030-06-20T21:04:07Z",
+          "end": "2030-06-20T22:30:00Z"
+         },
+         {
+          "name": "night",
+          "main": "night",
+          "date": "2030-06-20",
+          "start": "2030-06-20T22:30:00Z",
+          "end": "2030-06-21T02:41:02Z"
+         },
+         {
+          "name": "early_morning",
+          "main": "morning",
+          "date": "2030-06-21",
+          "start": "2030-06-21T02:41:02Z",
+          "end": "2030-06-21T04:30:00Z"
+         },
+         {
+          "name": "morning",
+          "main": "morning",
+          "date": "2030-06-21",
+          "start": "2030-06-21T04:30:00Z",
+          "end": "2030-06-21T06:49:02Z"
+         },
+         {
+          "name": "late_morning",
+          "main": "morning",
+          "date": "2030-06-21",
+          "start": "2030-06-21T06:49:02Z",
+          "end": "2030-06-21T08:37:33Z"
+         },
+         {
+          "name": "forenoon",
+          "main": "day",
+          "date": "2030-06-21",
+          "start": "2030-06-21T08:37:33Z",
+          "end": "2030-06-21T10:27:04Z"
+         },
+         {
+          "name": "midday",
+          "main": "day",
+          "date": "2030-06-21",
+          "start": "2030-06-21T10:27:04Z",
+          "end": "2030-06-21T12:31:22Z"
+         },
+         {
+          "name": "afternoon",
+          "main": "day",
+          "date": "2030-06-21",
+          "start": "2030-06-21T12:31:22Z",
+          "end": "2030-06-21T14:51:28Z"
+         },
+         {
+          "name": "late_afternoon",
+          "main": "day",
+          "date": "2030-06-21",
+          "start": "2030-06-21T14:51:28Z",
+          "end": "2030-06-21T16:02:30Z"
+         },
+         {
+          "name": "early_evening",
+          "main": "evening",
+          "date": "2030-06-21",
+          "start": "2030-06-21T16:02:30Z",
+          "end": "2030-06-21T19:47:37Z"
+         },
+         {
+          "name": "late_evening",
+          "main": "evening",
+          "date": "2030-06-21",
+          "start": "2030-06-21T19:47:37Z",
+          "end": "2030-06-21T21:04:21Z"
+         },
+         {
+          "name": "early_night",
+          "main": "evening",
+          "date": "2030-06-21",
+          "start": "2030-06-21T21:04:21Z",
+          "end": "2030-06-21T22:30:00Z"
+         },
+         {
+          "name": "night",
+          "main": "night",
+          "date": "2030-06-21",
+          "start": "2030-06-21T22:30:00Z",
+          "end": "2030-06-22T02:41:16Z"
+         },
+         {
+          "name": "early_morning",
+          "main": "morning",
+          "date": "2030-06-22",
+          "start": "2030-06-22T02:41:16Z",
+          "end": "2030-06-22T04:30:00Z"
+         },
+         {
+          "name": "morning",
+          "main": "morning",
+          "date": "2030-06-22",
+          "start": "2030-06-22T04:30:00Z",
+          "end": "2030-06-22T06:49:14Z"
+         },
+         {
+          "name": "late_morning",
+          "main": "morning",
+          "date": "2030-06-22",
+          "start": "2030-06-22T06:49:14Z",
+          "end": "2030-06-22T08:37:45Z"
+         },
+         {
+          "name": "forenoon",
+          "main": "day",
+          "date": "2030-06-22",
+          "start": "2030-06-22T08:37:45Z",
+          "end": "2030-06-22T10:27:16Z"
+         },
+         {
+          "name": "midday",
+          "main": "day",
+          "date": "2030-06-22",
+          "start": "2030-06-22T10:27:16Z",
+          "end": "2030-06-22T12:31:34Z"
+         },
+         {
+          "name": "afternoon",
+          "main": "day",
+          "date": "2030-06-22",
+          "start": "2030-06-22T12:31:34Z",
+          "end": "2030-06-22T14:51:40Z"
+         },
+         {
+          "name": "late_afternoon",
+          "main": "day",
+          "date": "2030-06-22",
+          "start": "2030-06-22T14:51:40Z",
+          "end": "2030-06-22T16:02:42Z"
+         },
+         {
+          "name": "early_evening",
+          "main": "evening",
+          "date": "2030-06-22",
+          "start": "2030-06-22T16:02:42Z",
+          "end": "2030-06-22T19:47:47Z"
+         },
+         {
+          "name": "late_evening",
+          "main": "evening",
+          "date": "2030-06-22",
+          "start": "2030-06-22T19:47:47Z",
+          "end": "2030-06-22T21:04:33Z"
+         },
+         {
+          "name": "early_night",
+          "main": "evening",
+          "date": "2030-06-22",
+          "start": "2030-06-22T21:04:33Z",
+          "end": "2030-06-22T22:30:00Z"
+         },
+         {
+          "name": "night",
+          "main": "night",
+          "date": "2030-06-22",
+          "start": "2030-06-22T22:30:00Z",
+          "end": "2030-06-23T02:41:33Z"
+         }
+        ],
+        "next_due": "2030-06-21T06:49:02Z"
+       }
+      },
+      {
+       "case": "not_understood",
+       "now": "2030-03-20T11:00:00Z",
+       "settings": {
+        "morning": "halb sieben"
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "invalid_value"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 0,
+   "python": false
+  },
   "double_tap@1": {
    "document": {
     "kind": "contract_blueprint",
@@ -15467,6 +16453,337 @@
        "now": "2030-01-01T12:00:00Z",
        "input": {
         "humidity": null
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "input_unavailable"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 0,
+   "python": false
+  },
+  "room_is_dark@1": {
+   "document": {
+    "kind": "contract_blueprint",
+    "id": "room_is_dark",
+    "version": 1,
+    "interface": 1,
+    "origin": "local",
+    "text": {
+     "name": "Raum dunkel",
+     "description": "Sagt, ob es im Raum dunkel ist, auch wenn ein Sensor ausfällt oder die Lampe brennt.",
+     "help": "Wähle mindestens einen Helligkeitssensor. Zuerst zählt der Sensor im Raum, dann der zweite, dann der draußen.",
+     "diagnosis": "Dunkel: {value}. Gerechnet mit {lux} lx.",
+     "unavailable": "Kein Helligkeitssensor meldet einen Wert."
+    },
+    "inputs": {
+     "primary": {
+      "type": "number",
+      "unit": "lx",
+      "minimum": 0,
+      "maximum": 200000,
+      "required": false,
+      "quality": "valid",
+      "label": "Helligkeit im Raum",
+      "help": "Der wichtigste Sensor."
+     },
+     "secondary": {
+      "type": "number",
+      "unit": "lx",
+      "minimum": 0,
+      "maximum": 200000,
+      "required": false,
+      "quality": "valid",
+      "label": "Zweiter Sensor",
+      "help": "Springt ein, wenn der erste ausfällt."
+     },
+     "outdoor": {
+      "type": "number",
+      "unit": "lx",
+      "minimum": 0,
+      "maximum": 200000,
+      "required": false,
+      "quality": "valid",
+      "label": "Helligkeit draußen",
+      "help": "Springt ein, wenn im Raum kein Sensor meldet."
+     },
+     "lamp": {
+      "type": "boolean",
+      "required": false,
+      "quality": "valid",
+      "label": "Lampe an",
+      "help": "Eine Lampe, deren Licht der Sensor im Raum mitmisst."
+     }
+    },
+    "settings": {
+     "dark_below": {
+      "type": "number",
+      "unit": "lx",
+      "minimum": 0,
+      "maximum": 100000,
+      "default": 40,
+      "label": "Im Raum dunkel unter",
+      "help": "Grenze in Lux."
+     },
+     "bright_above": {
+      "type": "number",
+      "unit": "lx",
+      "minimum": 0,
+      "maximum": 100000,
+      "default": 90,
+      "label": "Im Raum hell über",
+      "help": "Grenze in Lux."
+     },
+     "winter_dark": {
+      "type": "number",
+      "unit": "lx",
+      "minimum": 0,
+      "maximum": 100000,
+      "default": 250,
+      "label": "Draußen im Winter dunkel unter",
+      "help": "Grenze in Lux."
+     },
+     "winter_bright": {
+      "type": "number",
+      "unit": "lx",
+      "minimum": 0,
+      "maximum": 100000,
+      "default": 400,
+      "label": "Draußen im Winter hell über",
+      "help": "Grenze in Lux."
+     },
+     "between_dark": {
+      "type": "number",
+      "unit": "lx",
+      "minimum": 0,
+      "maximum": 100000,
+      "default": 350,
+      "label": "Draußen im Übergang dunkel unter",
+      "help": "Grenze in Lux."
+     },
+     "between_bright": {
+      "type": "number",
+      "unit": "lx",
+      "minimum": 0,
+      "maximum": 100000,
+      "default": 500,
+      "label": "Draußen im Übergang hell über",
+      "help": "Grenze in Lux."
+     },
+     "summer_dark": {
+      "type": "number",
+      "unit": "lx",
+      "minimum": 0,
+      "maximum": 100000,
+      "default": 400,
+      "label": "Draußen im Sommer dunkel unter",
+      "help": "Grenze in Lux."
+     },
+     "summer_bright": {
+      "type": "number",
+      "unit": "lx",
+      "minimum": 0,
+      "maximum": 100000,
+      "default": 550,
+      "label": "Draußen im Sommer hell über",
+      "help": "Grenze in Lux."
+     },
+     "wait": {
+      "type": "number",
+      "unit": "s",
+      "minimum": 0,
+      "maximum": 86400,
+      "default": 300,
+      "label": "Wartezeit bis hell",
+      "help": "So lange muss es hell bleiben, bevor die Antwort wechselt."
+     },
+     "lamp_lux": {
+      "type": "number",
+      "unit": "lx",
+      "minimum": 0,
+      "maximum": 100000,
+      "default": 0,
+      "label": "Licht der Lampe",
+      "help": "So viel misst der Sensor im Raum von der Lampe allein."
+     }
+    },
+    "outputs": {
+     "value": {
+      "type": "boolean",
+      "label": "Dunkel",
+      "help": "Ja, solange es im Raum dunkel ist."
+     },
+     "lux": {
+      "type": "number",
+      "unit": "lx",
+      "minimum": 0,
+      "maximum": 200000,
+      "label": "Gerechnet mit",
+      "help": "Die Helligkeit ohne das Licht der Lampe."
+     },
+     "source": {
+      "type": "text",
+      "label": "Sensor",
+      "help": "primary, secondary oder outdoor."
+     }
+    },
+    "requires": {
+     "formula": 1,
+     "tool": 1
+    },
+    "cost": "small",
+    "compute": {
+     "missing": {
+      "status": "unknown",
+      "reason": "input_unavailable"
+     },
+     "guards": [],
+     "steps": {
+      "source": {
+       "expr": "select(known(primary), \"primary\", select(known(secondary), \"secondary\", \"outdoor\"))"
+      },
+      "measured": {
+       "expr": "either(primary, either(secondary, outdoor))"
+      },
+      "glow": {
+       "expr": "select(source != \"outdoor\" and either(lamp, false), lamp_lux, 0)"
+      },
+      "lux": {
+       "expr": "select(measured > glow, measured - glow, 0)"
+      },
+      "dark_outside": {
+       "use": "season_limits@1",
+       "take": "value",
+       "with": {
+        "winter": "winter_dark",
+        "between": "between_dark",
+        "summer": "summer_dark"
+       }
+      },
+      "bright_outside": {
+       "use": "season_limits@1",
+       "take": "value",
+       "with": {
+        "winter": "winter_bright",
+        "between": "between_bright",
+        "summer": "summer_bright"
+       }
+      },
+      "lower_limit": {
+       "expr": "select(source == \"outdoor\", dark_outside, dark_below)"
+      },
+      "upper_limit": {
+       "expr": "select(source == \"outdoor\", bright_outside, bright_above)"
+      },
+      "value": {
+       "use": "calm_darkness@1",
+       "take": "dark",
+       "with": {
+        "lux": "lux",
+        "dark_below": "lower_limit",
+        "bright_above": "upper_limit",
+        "wait": "wait"
+       }
+      }
+     },
+     "return": [
+      "value",
+      "lux",
+      "source"
+     ]
+    },
+    "state": {},
+    "schedule": {
+     "on": [
+      "input_change",
+      "settings_change",
+      "start_up"
+     ]
+    },
+    "tests": {
+     "defaults": {
+      "primary": 20,
+      "secondary": 25,
+      "outdoor": 5000,
+      "lamp": false
+     },
+     "cases": [
+      {
+       "case": "night",
+       "now": "2030-01-01T06:00:00Z",
+       "expect": {
+        "status": "valid",
+        "value": true,
+        "lux": 20,
+        "source": "primary"
+       }
+      },
+      {
+       "case": "day",
+       "after": "night",
+       "now": "2030-01-01T09:00:00Z",
+       "input": {
+        "primary": 300
+       },
+       "expect": {
+        "status": "valid",
+        "value": true,
+        "lux": 300,
+        "source": "primary"
+       }
+      },
+      {
+       "case": "stays_bright",
+       "after": "day",
+       "now": "2030-01-01T09:05:00Z",
+       "input": {
+        "primary": 300
+       },
+       "expect": {
+        "status": "valid",
+        "value": false,
+        "lux": 300,
+        "source": "primary"
+       }
+      },
+      {
+       "case": "second_sensor",
+       "now": "2030-01-01T06:00:00Z",
+       "input": {
+        "primary": null
+       },
+       "expect": {
+        "status": "valid",
+        "value": true,
+        "lux": 25,
+        "source": "secondary"
+       }
+      },
+      {
+       "case": "only_outside",
+       "now": "2030-07-01T18:00:00Z",
+       "input": {
+        "primary": null,
+        "secondary": null,
+        "outdoor": 399
+       },
+       "expect": {
+        "status": "valid",
+        "value": true,
+        "lux": 399,
+        "source": "outdoor"
+       }
+      },
+      {
+       "case": "missing",
+       "now": "2030-01-01T06:00:00Z",
+       "input": {
+        "primary": null,
+        "secondary": null,
+        "outdoor": null
        },
        "expect": {
         "status": "unknown",
@@ -16227,6 +17544,228 @@
    "schema": 5,
    "python": false
   },
+  "tool:calm_darkness@1": {
+   "document": {
+    "kind": "tool",
+    "category": "composite",
+    "id": "calm_darkness",
+    "interface": 1,
+    "version": 1,
+    "origin": "local",
+    "text": {
+     "name": "Dunkel ohne Flackern",
+     "description": "Meldet dunkel sofort und hell erst, wenn es eine Weile hell bleibt.",
+     "help": "Verbinde die Helligkeit und zwei Grenzen.",
+     "diagnosis": "Dunkel: {dark}.",
+     "unavailable": "Ohne Helligkeit gibt es keine Antwort."
+    },
+    "inputs": {
+     "lux": {
+      "type": "number",
+      "unit": "lx",
+      "label": "Helligkeit",
+      "help": "Die gemessene Helligkeit."
+     },
+     "dark_below": {
+      "type": "number",
+      "unit": "lx",
+      "label": "Dunkel unter",
+      "help": "Darunter ist es sofort dunkel."
+     },
+     "bright_above": {
+      "type": "number",
+      "unit": "lx",
+      "label": "Hell über",
+      "help": "Darüber wird es nach der Wartezeit hell."
+     },
+     "wait": {
+      "type": "number",
+      "unit": "s",
+      "label": "Wartezeit",
+      "help": "So lange muss es hell bleiben."
+     }
+    },
+    "settings": {},
+    "outputs": {
+     "dark": {
+      "type": "boolean",
+      "label": "Dunkel",
+      "help": "Ja, solange es dunkel ist."
+     }
+    },
+    "requires": {
+     "tool": 1
+    },
+    "cost": "small",
+    "spec": {
+     "keep": {
+      "was_dark": {
+       "type": "boolean",
+       "initial": true,
+       "label": "Zuletzt dunkel"
+      },
+      "was_bright": {
+       "type": "boolean",
+       "initial": false,
+       "label": "Zuletzt über der Grenze"
+      },
+      "since": {
+       "type": "instant",
+       "label": "Über der Grenze seit"
+      }
+     },
+     "guards": [
+      {
+       "require": "dark_below <= bright_above",
+       "otherwise": "limits_reversed"
+      }
+     ],
+     "steps": {
+      "bright": {
+       "expr": "lux > bright_above"
+      },
+      "begin": {
+       "expr": "select(was_bright, either(since, now), now)"
+      },
+      "calm_at": {
+       "expr": "later(begin, wait)"
+      },
+      "calm": {
+       "expr": "bright and now >= calm_at"
+      },
+      "dark": {
+       "expr": "lux < dark_below or was_dark and not calm"
+      },
+      "wake": {
+       "expr": "select(bright, calm_at, now)"
+      }
+     },
+     "remember": {
+      "was_dark": "dark",
+      "was_bright": "bright",
+      "since": "begin"
+     },
+     "wake": "wake"
+    },
+    "tests": {
+     "defaults": {
+      "lux": 60,
+      "dark_below": 40,
+      "bright_above": 90,
+      "wait": 300
+     },
+     "cases": [
+      {
+       "case": "first_between",
+       "now": "2030-01-01T08:00:00Z",
+       "expect": {
+        "status": "valid",
+        "dark": true,
+        "next_due": null
+       }
+      },
+      {
+       "case": "brighter",
+       "after": "first_between",
+       "now": "2030-01-01T08:01:00Z",
+       "input": {
+        "lux": 120
+       },
+       "expect": {
+        "status": "valid",
+        "dark": true,
+        "next_due": "2030-01-01T08:06:00Z"
+       }
+      },
+      {
+       "case": "cloud",
+       "after": "brighter",
+       "now": "2030-01-01T08:05:00Z",
+       "input": {
+        "lux": 80
+       },
+       "expect": {
+        "status": "valid",
+        "dark": true,
+        "next_due": null
+       }
+      },
+      {
+       "case": "sun_again",
+       "after": "cloud",
+       "now": "2030-01-01T08:06:00Z",
+       "input": {
+        "lux": 120
+       },
+       "expect": {
+        "status": "valid",
+        "dark": true,
+        "next_due": "2030-01-01T08:11:00Z"
+       }
+      },
+      {
+       "case": "calm",
+       "after": "sun_again",
+       "now": "2030-01-01T08:11:00Z",
+       "input": {
+        "lux": 120
+       },
+       "expect": {
+        "status": "valid",
+        "dark": false,
+        "next_due": null
+       }
+      },
+      {
+       "case": "dimmer",
+       "after": "calm",
+       "now": "2030-01-01T16:00:00Z",
+       "input": {
+        "lux": 60
+       },
+       "expect": {
+        "status": "valid",
+        "dark": false
+       }
+      },
+      {
+       "case": "dusk",
+       "after": "dimmer",
+       "now": "2030-01-01T16:30:00Z",
+       "input": {
+        "lux": 30
+       },
+       "expect": {
+        "status": "valid",
+        "dark": true
+       }
+      },
+      {
+       "case": "reversed",
+       "input": {
+        "dark_below": 100
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "limits_reversed"
+       }
+      },
+      {
+       "case": "missing",
+       "input": {
+        "lux": null
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "input_unavailable"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 7,
+   "python": false
+  },
   "tool:climate_sensor_set@1": {
    "document": {
     "kind": "tool",
@@ -16382,7 +17921,7 @@
      ]
     }
    },
-   "schema": 9,
+   "schema": 10,
    "python": false
   },
   "tool:code_names@1": {
@@ -16474,7 +18013,7 @@
      ]
     }
    },
-   "schema": 8,
+   "schema": 9,
    "python": false
   },
   "tool:comfort_check@1": {
@@ -16795,6 +18334,137 @@
    "schema": 21,
    "python": false
   },
+  "tool:current_part@1": {
+   "document": {
+    "kind": "tool",
+    "category": "calculation",
+    "id": "current_part",
+    "interface": 1,
+    "version": 1,
+    "origin": "local",
+    "text": {
+     "name": "Was gilt gerade?",
+     "description": "Findet in einer Liste mit Beginn und Ende den Eintrag, der jetzt gilt.",
+     "help": "Verbinde eine Liste. Jeder Eintrag braucht start und end.",
+     "diagnosis": "Der Eintrag gilt bis {end}.",
+     "unavailable": "Zu dieser Zeit steht nichts in der Liste."
+    },
+    "inputs": {
+     "parts": {
+      "type": "list",
+      "required": true,
+      "quality": "valid",
+      "label": "Liste",
+      "help": "Einträge mit Beginn und Ende."
+     }
+    },
+    "settings": {},
+    "outputs": {
+     "part": {
+      "type": "object",
+      "label": "Eintrag",
+      "help": "Der Eintrag, der jetzt gilt."
+     },
+     "end": {
+      "type": "instant",
+      "label": "Bis",
+      "help": "Wann er endet."
+     }
+    },
+    "requires": {
+     "python": 1
+    },
+    "cost": "small",
+    "compute": {
+     "entry": "evaluate"
+    },
+    "state": {},
+    "schedule": {
+     "next": "end"
+    },
+    "tests": {
+     "cases": [
+      {
+       "case": "second",
+       "now": "2030-01-01T10:00:00Z",
+       "input": {
+        "parts": [
+         {
+          "name": "a",
+          "start": "2030-01-01T08:00:00Z",
+          "end": "2030-01-01T10:00:00Z"
+         },
+         {
+          "name": "b",
+          "start": "2030-01-01T10:00:00Z",
+          "end": "2030-01-01T12:00:00Z"
+         }
+        ]
+       },
+       "expect": {
+        "status": "valid",
+        "part": {
+         "name": "b",
+         "start": "2030-01-01T10:00:00Z",
+         "end": "2030-01-01T12:00:00Z"
+        },
+        "end": "2030-01-01T12:00:00Z",
+        "next_due": "2030-01-01T12:00:00Z"
+       }
+      },
+      {
+       "case": "later",
+       "now": "2030-01-01T13:00:00Z",
+       "input": {
+        "parts": [
+         {
+          "name": "a",
+          "start": "2030-01-01T08:00:00Z",
+          "end": "2030-01-01T10:00:00Z"
+         }
+        ]
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "outside_interval"
+       }
+      },
+      {
+       "case": "first",
+       "now": "2030-01-01T08:00:00Z",
+       "input": {
+        "parts": [
+         {
+          "name": "a",
+          "start": "2030-01-01T08:00:00Z",
+          "end": "2030-01-01T10:00:00Z"
+         }
+        ]
+       },
+       "expect": {
+        "status": "valid",
+        "part": {
+         "name": "a",
+         "start": "2030-01-01T08:00:00Z",
+         "end": "2030-01-01T10:00:00Z"
+        },
+        "end": "2030-01-01T10:00:00Z",
+        "next_due": "2030-01-01T10:00:00Z"
+       }
+      },
+      {
+       "case": "missing",
+       "expect": {
+        "status": "unknown",
+        "reason": "input_unavailable"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 8,
+   "python": true
+  },
   "tool:daily_counter@1": {
    "document": {
     "kind": "tool",
@@ -16995,6 +18665,230 @@
     }
    },
    "schema": 2,
+   "python": false
+  },
+  "tool:day_kind@1": {
+   "document": {
+    "kind": "tool",
+    "category": "composite",
+    "id": "day_kind",
+    "interface": 1,
+    "version": 1,
+    "origin": "local",
+    "text": {
+     "name": "Art des Tages",
+     "description": "Entscheidet zwischen Arbeitstag, Wochenende und freiem Tag.",
+     "help": "Verbinde den Kalender mit Feiertagen und deinen eigenen.",
+     "diagnosis": "Heute ist {kind}.",
+     "unavailable": "Einer der beiden Kalender meldet sich nicht."
+    },
+    "inputs": {
+     "holidays": {
+      "type": "object",
+      "label": "Feiertage",
+      "help": "Jeder Termin in diesem Kalender macht den Tag frei."
+     },
+     "appointments": {
+      "type": "object",
+      "label": "Termine",
+      "help": "Hier zählen nur Termine mit deinem Urlaubswort."
+     },
+     "word": {
+      "type": "text",
+      "label": "Urlaubswort",
+      "help": "Steht dieses Wort im Titel, hast du frei."
+     }
+    },
+    "settings": {},
+    "outputs": {
+     "kind": {
+      "type": "text",
+      "label": "Art",
+      "help": "workday, weekend oder day_off."
+     },
+     "why": {
+      "type": "text",
+      "label": "Grund",
+      "help": "Name des Feiertags oder dein Urlaubswort."
+     }
+    },
+    "requires": {
+     "tool": 1
+    },
+    "cost": "small",
+    "spec": {
+     "steps": {
+      "feast": {
+       "use": "titles_today@1",
+       "take": "titles",
+       "with": {
+        "calendar": "holidays"
+       }
+      },
+      "date": {
+       "use": "titles_today@1",
+       "take": "date",
+       "with": {
+        "calendar": "holidays"
+       }
+      },
+      "own": {
+       "use": "titles_today@1",
+       "take": "titles",
+       "with": {
+        "calendar": "appointments"
+       }
+      },
+      "number": {
+       "use": "weekday@1",
+       "take": "number",
+       "with": {
+        "date": "date"
+       }
+      },
+      "vacation": {
+       "expr": "word != \"\" and contains(lower(own), lower(word))"
+      },
+      "kind": {
+       "expr": "select(feast != \"\" or vacation, \"day_off\", select(number > 5, \"weekend\", \"workday\"))"
+      },
+      "why": {
+       "expr": "select(feast != \"\", feast, select(vacation, word, \"\"))"
+      }
+     }
+    },
+    "tests": {
+     "cases": [
+      {
+       "case": "plain",
+       "now": "2030-01-03T08:00:00Z",
+       "input": {
+        "holidays": {
+         "window_start": "2030-01-01T00:00:00Z",
+         "window_end": "2030-01-09T00:00:00Z",
+         "events": []
+        },
+        "word": "Urlaub",
+        "appointments": {
+         "window_start": "2030-01-01T00:00:00Z",
+         "window_end": "2030-01-09T00:00:00Z",
+         "events": [
+          {
+           "summary": "Steuer abgeben",
+           "start": "2030-01-02T23:00:00Z",
+           "end": "2030-01-03T23:00:00Z",
+           "all_day": true
+          }
+         ]
+        }
+       },
+       "expect": {
+        "status": "valid",
+        "kind": "workday",
+        "why": ""
+       }
+      },
+      {
+       "case": "holiday",
+       "now": "2030-01-03T08:00:00Z",
+       "input": {
+        "holidays": {
+         "window_start": "2030-01-01T00:00:00Z",
+         "window_end": "2030-01-09T00:00:00Z",
+         "events": [
+          {
+           "summary": "Beispielfest",
+           "start": "2030-01-02T23:00:00Z",
+           "end": "2030-01-03T23:00:00Z",
+           "all_day": true
+          }
+         ]
+        },
+        "word": "Urlaub",
+        "appointments": {
+         "window_start": "2030-01-01T00:00:00Z",
+         "window_end": "2030-01-09T00:00:00Z",
+         "events": []
+        }
+       },
+       "expect": {
+        "status": "valid",
+        "kind": "day_off",
+        "why": "Beispielfest"
+       }
+      },
+      {
+       "case": "vacation",
+       "now": "2030-01-03T08:00:00Z",
+       "input": {
+        "holidays": {
+         "window_start": "2030-01-01T00:00:00Z",
+         "window_end": "2030-01-09T00:00:00Z",
+         "events": []
+        },
+        "word": "Urlaub",
+        "appointments": {
+         "window_start": "2030-01-01T00:00:00Z",
+         "window_end": "2030-01-09T00:00:00Z",
+         "events": [
+          {
+           "summary": "Urlaub am Meer",
+           "start": "2030-01-02T23:00:00Z",
+           "end": "2030-01-05T23:00:00Z",
+           "all_day": true
+          }
+         ]
+        }
+       },
+       "expect": {
+        "status": "valid",
+        "kind": "day_off",
+        "why": "Urlaub"
+       }
+      },
+      {
+       "case": "weekend",
+       "now": "2030-01-06T08:00:00Z",
+       "input": {
+        "holidays": {
+         "window_start": "2030-01-01T00:00:00Z",
+         "window_end": "2030-01-09T00:00:00Z",
+         "events": []
+        },
+        "word": "Urlaub",
+        "appointments": {
+         "window_start": "2030-01-01T00:00:00Z",
+         "window_end": "2030-01-09T00:00:00Z",
+         "events": []
+        }
+       },
+       "expect": {
+        "status": "valid",
+        "kind": "weekend",
+        "why": ""
+       }
+      },
+      {
+       "case": "missing",
+       "now": "2030-01-03T08:00:00Z",
+       "input": {
+        "holidays": null,
+        "word": "Urlaub",
+        "appointments": {
+         "window_start": "2030-01-01T00:00:00Z",
+         "window_end": "2030-01-09T00:00:00Z",
+         "events": []
+        }
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "input_unavailable"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 7,
    "python": false
   },
   "tool:dew_point@1": {
@@ -17208,7 +19102,7 @@
      ]
     }
    },
-   "schema": 10,
+   "schema": 8,
    "python": true
   },
   "tool:dew_point_float@1": {
@@ -19098,6 +20992,425 @@
    "schema": 14,
    "python": false
   },
+  "tool:phase_times@1": {
+   "document": {
+    "kind": "tool",
+    "category": "calculation",
+    "id": "phase_times",
+    "interface": 1,
+    "version": 1,
+    "origin": "local",
+    "text": {
+     "name": "Zeiten der Tagesphasen",
+     "description": "Teilt den Tag in zwölf Phasen. Jede beginnt automatisch, zur Sonne oder zur festen Uhrzeit.",
+     "help": "Verbinde die Sonnenzeiten und sag für jede Phase, wann sie beginnt.",
+     "diagnosis": "Die Zeiten der Phasen sind berechnet.",
+     "unavailable": "Prüfe die Sonnenzeiten und die Angaben der Phasen. Erlaubt sind auto, 06:30, Aufgang+30 und Untergang-15."
+    },
+    "inputs": {
+     "sun": {
+      "type": "list",
+      "required": true,
+      "quality": "valid",
+      "label": "Sonnenzeiten",
+      "help": "Fünf Tage mit Aufgang, Untergang und Jahreszeit."
+     },
+     "begins": {
+      "type": "object",
+      "required": true,
+      "quality": "valid",
+      "label": "Beginn je Phase",
+      "help": "Zu jeder Phase auto, eine Uhrzeit, Aufgang+30 oder Untergang-15."
+     }
+    },
+    "settings": {},
+    "outputs": {
+     "phases": {
+      "type": "list",
+      "label": "Phasen",
+      "help": "Alle Phasen von gestern bis morgen mit Name, Beginn und Ende."
+     }
+    },
+    "requires": {
+     "python": 1,
+     "tzdata": 2026
+    },
+    "cost": "small",
+    "compute": {
+     "entry": "evaluate"
+    },
+    "state": {},
+    "schedule": {},
+    "tests": {
+     "cases": [
+      {
+       "case": "automatic",
+       "now": "2030-03-20T12:00:00Z",
+       "input": {
+        "sun": [
+         {
+          "date": "2030-03-19",
+          "sunrise": "2030-03-19T05:00:00Z",
+          "sunset": "2030-03-19T17:00:00Z",
+          "season": 0
+         },
+         {
+          "date": "2030-03-20",
+          "sunrise": "2030-03-20T05:00:00Z",
+          "sunset": "2030-03-20T17:00:00Z",
+          "season": 0
+         },
+         {
+          "date": "2030-03-21",
+          "sunrise": "2030-03-21T05:00:00Z",
+          "sunset": "2030-03-21T17:00:00Z",
+          "season": 0
+         }
+        ],
+        "begins": {}
+       },
+       "expect": {
+        "status": "valid",
+        "phases": [
+         {
+          "name": "early_morning",
+          "main": "morning",
+          "date": "2030-03-20",
+          "start": "2030-03-20T02:36:00Z",
+          "end": "2030-03-20T05:00:00Z"
+         },
+         {
+          "name": "morning",
+          "main": "morning",
+          "date": "2030-03-20",
+          "start": "2030-03-20T05:00:00Z",
+          "end": "2030-03-20T06:42:51Z"
+         },
+         {
+          "name": "late_morning",
+          "main": "morning",
+          "date": "2030-03-20",
+          "start": "2030-03-20T06:42:51Z",
+          "end": "2030-03-20T08:25:42Z"
+         },
+         {
+          "name": "forenoon",
+          "main": "day",
+          "date": "2030-03-20",
+          "start": "2030-03-20T08:25:42Z",
+          "end": "2030-03-20T10:08:34Z"
+         },
+         {
+          "name": "midday",
+          "main": "day",
+          "date": "2030-03-20",
+          "start": "2030-03-20T10:08:34Z",
+          "end": "2030-03-20T12:12:00Z"
+         },
+         {
+          "name": "afternoon",
+          "main": "day",
+          "date": "2030-03-20",
+          "start": "2030-03-20T12:12:00Z",
+          "end": "2030-03-20T14:36:00Z"
+         },
+         {
+          "name": "late_afternoon",
+          "main": "day",
+          "date": "2030-03-20",
+          "start": "2030-03-20T14:36:00Z",
+          "end": "2030-03-20T15:48:00Z"
+         },
+         {
+          "name": "early_evening",
+          "main": "evening",
+          "date": "2030-03-20",
+          "start": "2030-03-20T15:48:00Z",
+          "end": "2030-03-20T17:00:00Z"
+         },
+         {
+          "name": "evening",
+          "main": "evening",
+          "date": "2030-03-20",
+          "start": "2030-03-20T17:00:00Z",
+          "end": "2030-03-20T18:42:51Z"
+         },
+         {
+          "name": "late_evening",
+          "main": "evening",
+          "date": "2030-03-20",
+          "start": "2030-03-20T18:42:51Z",
+          "end": "2030-03-20T20:25:42Z"
+         },
+         {
+          "name": "early_night",
+          "main": "evening",
+          "date": "2030-03-20",
+          "start": "2030-03-20T20:25:42Z",
+          "end": "2030-03-20T22:08:34Z"
+         },
+         {
+          "name": "night",
+          "main": "night",
+          "date": "2030-03-20",
+          "start": "2030-03-20T22:08:34Z",
+          "end": "2030-03-21T02:36:00Z"
+         }
+        ]
+       }
+      },
+      {
+       "case": "own_times",
+       "now": "2030-03-20T12:00:00Z",
+       "input": {
+        "sun": [
+         {
+          "date": "2030-03-19",
+          "sunrise": "2030-03-19T05:00:00Z",
+          "sunset": "2030-03-19T17:00:00Z",
+          "season": 0
+         },
+         {
+          "date": "2030-03-20",
+          "sunrise": "2030-03-20T05:00:00Z",
+          "sunset": "2030-03-20T17:00:00Z",
+          "season": 0
+         },
+         {
+          "date": "2030-03-21",
+          "sunrise": "2030-03-21T05:00:00Z",
+          "sunset": "2030-03-21T17:00:00Z",
+          "season": 0
+         }
+        ],
+        "begins": {
+         "early_morning": "Aufgang-30",
+         "morning": "06:30",
+         "late_morning": "06:00",
+         "evening": "Untergang + 15",
+         "night": "00:30"
+        }
+       },
+       "expect": {
+        "status": "valid",
+        "phases": [
+         {
+          "name": "early_morning",
+          "main": "morning",
+          "date": "2030-03-20",
+          "start": "2030-03-20T04:30:00Z",
+          "end": "2030-03-20T05:30:00Z"
+         },
+         {
+          "name": "late_morning",
+          "main": "morning",
+          "date": "2030-03-20",
+          "start": "2030-03-20T05:30:00Z",
+          "end": "2030-03-20T08:25:42Z"
+         },
+         {
+          "name": "forenoon",
+          "main": "day",
+          "date": "2030-03-20",
+          "start": "2030-03-20T08:25:42Z",
+          "end": "2030-03-20T10:08:34Z"
+         },
+         {
+          "name": "midday",
+          "main": "day",
+          "date": "2030-03-20",
+          "start": "2030-03-20T10:08:34Z",
+          "end": "2030-03-20T12:12:00Z"
+         },
+         {
+          "name": "afternoon",
+          "main": "day",
+          "date": "2030-03-20",
+          "start": "2030-03-20T12:12:00Z",
+          "end": "2030-03-20T14:36:00Z"
+         },
+         {
+          "name": "late_afternoon",
+          "main": "day",
+          "date": "2030-03-20",
+          "start": "2030-03-20T14:36:00Z",
+          "end": "2030-03-20T15:48:00Z"
+         },
+         {
+          "name": "early_evening",
+          "main": "evening",
+          "date": "2030-03-20",
+          "start": "2030-03-20T15:48:00Z",
+          "end": "2030-03-20T17:15:00Z"
+         },
+         {
+          "name": "evening",
+          "main": "evening",
+          "date": "2030-03-20",
+          "start": "2030-03-20T17:15:00Z",
+          "end": "2030-03-20T18:42:51Z"
+         },
+         {
+          "name": "late_evening",
+          "main": "evening",
+          "date": "2030-03-20",
+          "start": "2030-03-20T18:42:51Z",
+          "end": "2030-03-20T20:25:42Z"
+         },
+         {
+          "name": "early_night",
+          "main": "evening",
+          "date": "2030-03-20",
+          "start": "2030-03-20T20:25:42Z",
+          "end": "2030-03-20T23:30:00Z"
+         },
+         {
+          "name": "night",
+          "main": "night",
+          "date": "2030-03-20",
+          "start": "2030-03-20T23:30:00Z",
+          "end": "2030-03-21T04:30:00Z"
+         }
+        ]
+       }
+      },
+      {
+       "case": "not_understood",
+       "now": "2030-03-20T12:00:00Z",
+       "input": {
+        "sun": [
+         {
+          "date": "2030-03-19",
+          "sunrise": "2030-03-19T05:00:00Z",
+          "sunset": "2030-03-19T17:00:00Z",
+          "season": 0
+         },
+         {
+          "date": "2030-03-20",
+          "sunrise": "2030-03-20T05:00:00Z",
+          "sunset": "2030-03-20T17:00:00Z",
+          "season": 0
+         },
+         {
+          "date": "2030-03-21",
+          "sunrise": "2030-03-21T05:00:00Z",
+          "sunset": "2030-03-21T17:00:00Z",
+          "season": 0
+         }
+        ],
+        "begins": {
+         "morning": "halb sieben"
+        }
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "invalid_value"
+       }
+      },
+      {
+       "case": "missing",
+       "input": {
+        "begins": {}
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "input_unavailable"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 8,
+   "python": true
+  },
+  "tool:plain_day@1": {
+   "document": {
+    "kind": "tool",
+    "category": "calendar",
+    "id": "plain_day",
+    "interface": 1,
+    "version": 1,
+    "origin": "local",
+    "text": {
+     "name": "Datum",
+     "description": "Nennt das heutige Datum in deutscher Zeit.",
+     "help": "Hier gibt es nichts einzustellen.",
+     "diagnosis": "Heute ist {date}.",
+     "unavailable": "Das Datum fehlt."
+    },
+    "inputs": {
+     "calendars": {
+      "type": "list",
+      "label": "Kalender",
+      "help": "Bleibt leer."
+     }
+    },
+    "settings": {},
+    "outputs": {
+     "occasions": {
+      "type": "text",
+      "label": "Anlässe",
+      "help": "Bleibt leer."
+     },
+     "count": {
+      "type": "integer",
+      "minimum": 0,
+      "label": "Anzahl",
+      "help": "Bleibt null."
+     },
+     "date": {
+      "type": "text",
+      "label": "Tag",
+      "help": "Das heutige Datum, zum Beispiel 2030-01-03."
+     }
+    },
+    "requires": {
+     "tool": 1
+    },
+    "cost": "small",
+    "spec": {},
+    "tests": {
+     "defaults": {
+      "calendars": []
+     },
+     "cases": [
+      {
+       "case": "noon",
+       "now": "2030-01-03T12:00:00Z",
+       "expect": {
+        "status": "valid",
+        "occasions": "",
+        "count": 0,
+        "date": "2030-01-03",
+        "next_due": "2030-01-03T23:00:00Z"
+       }
+      },
+      {
+       "case": "after_midnight",
+       "now": "2030-01-03T23:00:00Z",
+       "expect": {
+        "status": "valid",
+        "occasions": "",
+        "count": 0,
+        "date": "2030-01-04"
+       }
+      },
+      {
+       "case": "missing",
+       "input": {
+        "calendars": null
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "input_unavailable"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 6,
+   "python": false
+  },
   "tool:press_switch@1": {
    "document": {
     "kind": "tool",
@@ -19374,6 +21687,703 @@
     }
    },
    "schema": 13,
+   "python": false
+  },
+  "tool:season_limits@1": {
+   "document": {
+    "kind": "tool",
+    "category": "composite",
+    "id": "season_limits",
+    "interface": 1,
+    "version": 1,
+    "origin": "local",
+    "text": {
+     "name": "Grenzen nach Jahreszeit",
+     "description": "Wählt nach dem Monat eine von drei Zahlen.",
+     "help": "Gib je eine Zahl für Winter, Übergang und Sommer an.",
+     "diagnosis": "Jetzt gilt {value}.",
+     "unavailable": "Eine der Zahlen fehlt."
+    },
+    "inputs": {
+     "winter": {
+      "type": "number",
+      "label": "Winter",
+      "help": "Gilt von Dezember bis Februar."
+     },
+     "between": {
+      "type": "number",
+      "label": "Übergang",
+      "help": "Gilt im Frühling und im Herbst."
+     },
+     "summer": {
+      "type": "number",
+      "label": "Sommer",
+      "help": "Gilt von Juni bis August."
+     }
+    },
+    "settings": {},
+    "outputs": {
+     "value": {
+      "type": "number",
+      "label": "Zahl",
+      "help": "Die Zahl für den heutigen Monat."
+     }
+    },
+    "requires": {
+     "tool": 1
+    },
+    "cost": "small",
+    "spec": {
+     "steps": {
+      "date": {
+       "use": "plain_day@1",
+       "take": "date",
+       "with": {
+        "calendars": []
+       }
+      },
+      "month": {
+       "expr": "part(date, 6, 2)"
+      },
+      "value": {
+       "expr": "select(contains(\"12 01 02\", month), winter, select(contains(\"06 07 08\", month), summer, between))"
+      }
+     }
+    },
+    "tests": {
+     "defaults": {
+      "winter": 1,
+      "between": 2,
+      "summer": 3
+     },
+     "cases": [
+      {
+       "case": "winter",
+       "now": "2030-01-15T12:00:00Z",
+       "expect": {
+        "status": "valid",
+        "value": 1
+       }
+      },
+      {
+       "case": "spring",
+       "now": "2030-04-15T12:00:00Z",
+       "expect": {
+        "status": "valid",
+        "value": 2
+       }
+      },
+      {
+       "case": "summer",
+       "now": "2030-07-15T12:00:00Z",
+       "expect": {
+        "status": "valid",
+        "value": 3
+       }
+      },
+      {
+       "case": "last_minute",
+       "now": "2030-08-31T21:59:00Z",
+       "expect": {
+        "status": "valid",
+        "value": 3,
+        "next_due": "2030-08-31T22:00:00Z"
+       }
+      },
+      {
+       "case": "local_september",
+       "now": "2030-08-31T22:00:00Z",
+       "expect": {
+        "status": "valid",
+        "value": 2
+       }
+      },
+      {
+       "case": "missing",
+       "input": {
+        "winter": null
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "input_unavailable"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 7,
+   "python": false
+  },
+  "tool:sun_times@1": {
+   "document": {
+    "kind": "tool",
+    "category": "calculation",
+    "id": "sun_times",
+    "interface": 1,
+    "version": 1,
+    "origin": "local",
+    "text": {
+     "name": "Sonnenzeiten",
+     "description": "Berechnet Aufgang und Untergang der Sonne für deinen Ort.",
+     "help": "Gib Breite und Länge deines Ortes an. Eine Stelle nach dem Komma genügt.",
+     "diagnosis": "Die Sonnenzeiten sind berechnet.",
+     "unavailable": "Prüfe Breite und Länge."
+    },
+    "inputs": {
+     "latitude": {
+      "type": "number",
+      "unit": "°",
+      "minimum": -65,
+      "maximum": 65,
+      "required": true,
+      "quality": "valid",
+      "label": "Breite",
+      "help": "Breitengrad deines Ortes, nach Norden positiv."
+     },
+     "longitude": {
+      "type": "number",
+      "unit": "°",
+      "minimum": -180,
+      "maximum": 180,
+      "required": true,
+      "quality": "valid",
+      "label": "Länge",
+      "help": "Längengrad deines Ortes, nach Osten positiv."
+     }
+    },
+    "settings": {},
+    "outputs": {
+     "days": {
+      "type": "list",
+      "label": "Tage",
+      "help": "Fünf Tage mit Aufgang, Untergang und Jahreszeit. Heute steht in der Mitte."
+     },
+     "sunrise": {
+      "type": "instant",
+      "label": "Aufgang heute",
+      "help": "Wann die Sonne heute aufgeht."
+     },
+     "sunset": {
+      "type": "instant",
+      "label": "Untergang heute",
+      "help": "Wann die Sonne heute untergeht."
+     },
+     "until": {
+      "type": "instant",
+      "label": "Gilt bis",
+      "help": "Um Mitternacht wird neu gerechnet."
+     }
+    },
+    "requires": {
+     "python": 1,
+     "astral": 3,
+     "tzdata": 2026
+    },
+    "cost": "small",
+    "compute": {
+     "entry": "evaluate"
+    },
+    "state": {},
+    "schedule": {
+     "next": "until"
+    },
+    "tests": {
+     "cases": [
+      {
+       "case": "summer",
+       "now": "2030-06-21T12:00:00Z",
+       "input": {
+        "latitude": 50,
+        "longitude": 10
+       },
+       "expect": {
+        "status": "valid",
+        "days": [
+         {
+          "date": "2030-06-19",
+          "sunrise": "2030-06-19T03:10:43Z",
+          "sunset": "2030-06-19T19:32:08Z",
+          "season": 0.9993
+         },
+         {
+          "date": "2030-06-20",
+          "sunrise": "2030-06-20T03:10:51Z",
+          "sunset": "2030-06-20T19:32:23Z",
+          "season": 0.9997
+         },
+         {
+          "date": "2030-06-21",
+          "sunrise": "2030-06-21T03:11:02Z",
+          "sunset": "2030-06-21T19:32:37Z",
+          "season": 0.9998
+         },
+         {
+          "date": "2030-06-22",
+          "sunrise": "2030-06-22T03:11:16Z",
+          "sunset": "2030-06-22T19:32:47Z",
+          "season": 0.9996
+         },
+         {
+          "date": "2030-06-23",
+          "sunrise": "2030-06-23T03:11:33Z",
+          "sunset": "2030-06-23T19:32:54Z",
+          "season": 0.9991
+         }
+        ],
+        "sunrise": "2030-06-21T03:11:02Z",
+        "sunset": "2030-06-21T19:32:37Z",
+        "until": "2030-06-21T22:00:00Z",
+        "next_due": "2030-06-21T22:00:00Z"
+       }
+      },
+      {
+       "case": "winter_after_midnight",
+       "now": "2030-12-20T23:30:00Z",
+       "input": {
+        "latitude": 50,
+        "longitude": 10
+       },
+       "expect": {
+        "status": "valid",
+        "days": [
+         {
+          "date": "2030-12-19",
+          "sunrise": "2030-12-19T07:15:02Z",
+          "sunset": "2030-12-19T15:19:04Z",
+          "season": -0.9988
+         },
+         {
+          "date": "2030-12-20",
+          "sunrise": "2030-12-20T07:15:38Z",
+          "sunset": "2030-12-20T15:19:29Z",
+          "season": -0.9995
+         },
+         {
+          "date": "2030-12-21",
+          "sunrise": "2030-12-21T07:16:11Z",
+          "sunset": "2030-12-21T15:19:56Z",
+          "season": -0.9997
+         },
+         {
+          "date": "2030-12-22",
+          "sunrise": "2030-12-22T07:16:40Z",
+          "sunset": "2030-12-22T15:20:27Z",
+          "season": -0.9997
+         },
+         {
+          "date": "2030-12-23",
+          "sunrise": "2030-12-23T07:17:07Z",
+          "sunset": "2030-12-23T15:21:01Z",
+          "season": -0.9993
+         }
+        ],
+        "sunrise": "2030-12-21T07:16:11Z",
+        "sunset": "2030-12-21T15:19:56Z",
+        "until": "2030-12-21T23:00:00Z",
+        "next_due": "2030-12-21T23:00:00Z"
+       }
+      },
+      {
+       "case": "missing",
+       "input": {
+        "latitude": 50
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "input_unavailable"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 8,
+   "python": true
+  },
+  "tool:titles_today@1": {
+   "document": {
+    "kind": "tool",
+    "category": "composite",
+    "id": "titles_today",
+    "interface": 1,
+    "version": 1,
+    "origin": "local",
+    "text": {
+     "name": "Titel von heute",
+     "description": "Liest die Titel aller Termine von heute aus einem Kalender.",
+     "help": "Verbinde einen Kalender aus Home Assistant.",
+     "diagnosis": "Heute steht im Kalender: {titles}.",
+     "unavailable": "Der Kalender meldet sich nicht."
+    },
+    "inputs": {
+     "calendar": {
+      "type": "object",
+      "label": "Kalender",
+      "help": "Ein Kalender mit seinen Terminen."
+     }
+    },
+    "settings": {},
+    "outputs": {
+     "titles": {
+      "type": "text",
+      "label": "Titel",
+      "help": "Alle Titel, mit Komma getrennt. Leer an Tagen ohne Termin."
+     },
+     "date": {
+      "type": "text",
+      "label": "Tag",
+      "help": "Das heutige Datum."
+     }
+    },
+    "requires": {
+     "tool": 1
+    },
+    "cost": "small",
+    "spec": {
+     "steps": {
+      "titles": {
+       "use": "today@1",
+       "take": "occasions",
+       "with": {
+        "calendars": [
+         "calendar"
+        ]
+       }
+      },
+      "date": {
+       "use": "today@1",
+       "take": "date",
+       "with": {
+        "calendars": [
+         "calendar"
+        ]
+       }
+      }
+     }
+    },
+    "tests": {
+     "cases": [
+      {
+       "case": "one",
+       "now": "2030-01-03T08:00:00Z",
+       "input": {
+        "calendar": {
+         "window_start": "2030-01-01T00:00:00Z",
+         "window_end": "2030-01-09T00:00:00Z",
+         "events": [
+          {
+           "summary": "Zahnarzt",
+           "start": "2030-01-03T09:00:00Z",
+           "end": "2030-01-03T10:00:00Z",
+           "all_day": false
+          }
+         ]
+        }
+       },
+       "expect": {
+        "status": "valid",
+        "titles": "Zahnarzt",
+        "date": "2030-01-03"
+       }
+      },
+      {
+       "case": "none",
+       "now": "2030-01-04T08:00:00Z",
+       "input": {
+        "calendar": {
+         "window_start": "2030-01-01T00:00:00Z",
+         "window_end": "2030-01-09T00:00:00Z",
+         "events": []
+        }
+       },
+       "expect": {
+        "status": "valid",
+        "titles": "",
+        "date": "2030-01-04"
+       }
+      },
+      {
+       "case": "missing",
+       "input": {
+        "calendar": null
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "input_unavailable"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 7,
+   "python": false
+  },
+  "tool:today@1": {
+   "document": {
+    "kind": "tool",
+    "category": "calendar",
+    "id": "today",
+    "interface": 1,
+    "version": 1,
+    "origin": "local",
+    "text": {
+     "name": "Termine heute",
+     "description": "Sagt, welcher Tag heute ist und was in einem Kalender steht.",
+     "help": "Verbinde einen Kalender aus Home Assistant.",
+     "diagnosis": "Heute ist {date}, Termine: {count}.",
+     "unavailable": "Der Kalender meldet sich nicht."
+    },
+    "inputs": {
+     "calendars": {
+      "type": "list",
+      "label": "Kalender",
+      "help": "Der Kalender, der gelesen wird."
+     }
+    },
+    "settings": {},
+    "outputs": {
+     "count": {
+      "type": "integer",
+      "minimum": 0,
+      "label": "Anzahl",
+      "help": "Wie viele verschiedene Termine heute stehen."
+     },
+     "occasions": {
+      "type": "text",
+      "label": "Titel",
+      "help": "Die Titel der Termine von heute."
+     },
+     "date": {
+      "type": "text",
+      "label": "Tag",
+      "help": "Das heutige Datum."
+     }
+    },
+    "requires": {
+     "tool": 1
+    },
+    "cost": "small",
+    "spec": {
+     "calendars": [
+      "calendar"
+     ]
+    },
+    "tests": {
+     "cases": [
+      {
+       "case": "two",
+       "now": "2030-01-03T08:00:00Z",
+       "input": {
+        "calendars": [
+         {
+          "id": "calendar",
+          "value": {
+           "window_start": "2030-01-01T00:00:00Z",
+           "window_end": "2030-01-09T00:00:00Z",
+           "events": [
+            {
+             "summary": "Beispielfest",
+             "start": "2030-01-02T23:00:00Z",
+             "end": "2030-01-03T23:00:00Z",
+             "all_day": true
+            },
+            {
+             "summary": "Zahnarzt",
+             "start": "2030-01-03T09:00:00Z",
+             "end": "2030-01-03T10:00:00Z",
+             "all_day": false
+            },
+            {
+             "summary": "Morgen",
+             "start": "2030-01-04T09:00:00Z",
+             "end": "2030-01-04T10:00:00Z",
+             "all_day": false
+            }
+           ]
+          }
+         }
+        ]
+       },
+       "expect": {
+        "status": "valid",
+        "count": 2,
+        "occasions": "Beispielfest, Zahnarzt",
+        "date": "2030-01-03",
+        "next_due": "2030-01-03T23:00:00Z"
+       }
+      },
+      {
+       "case": "empty",
+       "now": "2030-07-01T12:00:00Z",
+       "input": {
+        "calendars": [
+         {
+          "id": "calendar",
+          "value": {
+           "window_start": "2030-06-30T00:00:00Z",
+           "window_end": "2030-07-09T00:00:00Z",
+           "events": []
+          }
+         }
+        ]
+       },
+       "expect": {
+        "status": "valid",
+        "count": 0,
+        "occasions": "",
+        "date": "2030-07-01"
+       }
+      },
+      {
+       "case": "too_short",
+       "now": "2030-01-03T08:00:00Z",
+       "input": {
+        "calendars": [
+         {
+          "id": "calendar",
+          "value": {
+           "window_start": "2030-01-01T00:00:00Z",
+           "window_end": "2030-01-03T12:00:00Z",
+           "events": []
+          }
+         }
+        ]
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "calendar_not_covered"
+       }
+      },
+      {
+       "case": "missing",
+       "input": {
+        "calendars": null
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "input_unavailable"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 6,
+   "python": false
+  },
+  "tool:weekday@1": {
+   "document": {
+    "kind": "tool",
+    "category": "composite",
+    "id": "weekday",
+    "interface": 1,
+    "version": 1,
+    "origin": "local",
+    "text": {
+     "name": "Wochentag",
+     "description": "Macht aus einem Datum die Nummer des Wochentags.",
+     "help": "Verbinde ein Datum wie 2030-01-03.",
+     "diagnosis": "Der Wochentag hat die Nummer {number}.",
+     "unavailable": "Das Datum fehlt."
+    },
+    "inputs": {
+     "date": {
+      "type": "text",
+      "label": "Datum",
+      "help": "Ein Datum wie 2030-01-03."
+     }
+    },
+    "settings": {},
+    "outputs": {
+     "number": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 7,
+      "label": "Nummer",
+      "help": "1 ist Montag, 7 ist Sonntag."
+     }
+    },
+    "requires": {
+     "tool": 1
+    },
+    "cost": "small",
+    "spec": {
+     "steps": {
+      "monday": {
+       "expr": "moment(\"2001-01-01T00:00:00Z\")"
+      },
+      "days": {
+       "expr": "elapsed(monday, moment(concat(date, \"T00:00:00Z\"))) / 86400000000"
+      },
+      "number": {
+       "expr": "days - 7 * floor(days / 7) + 1"
+      }
+     }
+    },
+    "tests": {
+     "cases": [
+      {
+       "case": "monday",
+       "input": {
+        "date": "2030-01-07"
+       },
+       "expect": {
+        "status": "valid",
+        "number": 1
+       }
+      },
+      {
+       "case": "sunday",
+       "input": {
+        "date": "2030-01-06"
+       },
+       "expect": {
+        "status": "valid",
+        "number": 7
+       }
+      },
+      {
+       "case": "leap_day",
+       "input": {
+        "date": "2028-02-29"
+       },
+       "expect": {
+        "status": "valid",
+        "number": 2
+       }
+      },
+      {
+       "case": "long_ago",
+       "input": {
+        "date": "1999-12-31"
+       },
+       "expect": {
+        "status": "valid",
+        "number": 5
+       }
+      },
+      {
+       "case": "no_date",
+       "input": {
+        "date": "heute"
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "evaluation_error"
+       }
+      },
+      {
+       "case": "missing",
+       "input": {
+        "date": null
+       },
+       "expect": {
+        "status": "unknown",
+        "reason": "input_unavailable"
+       }
+      }
+     ]
+    }
+   },
+   "schema": 7,
    "python": false
   },
   "tool:window_radiation_float@1": {

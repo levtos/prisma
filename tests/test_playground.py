@@ -14,7 +14,6 @@ from tests.test_runtime import obs
 from tests.test_tool_runs import ROOT, executor, explain, install  # noqa: F401
 from tests.test_toolbox_matrix import (
     SEQUENCE,
-    add_source,
     answer,
     commit,
     contract,
@@ -415,16 +414,9 @@ async def test_a_real_calendar_reaches_a_rule(runtime, config):
         ],
         {"waste": CALENDAR},
     )
-    add_source(config, "source.waste", "text")
-    config["sources"][-1]["value_schema"]["type"] = "object"
-    config["sources"][-1]["source_type"] = "attribute"
-    config["bindings"][-1]["adapter"] = {
-        "kind": "ha_attribute",
-        "ha_entity_id": "sensor.synthetic_waste",
-        "ha_attribute": "calendar",
-    }
+    roles = wire_sources(config, source)
     await activate(runtime, config)
-    binding = {"contract_id": "demo.first", "inputs": {"waste": "source.waste"}, "settings": {}}
+    binding = {"contract_id": "demo.first", "inputs": roles, "settings": {}}
     await switch(runtime, {"source": source, "tools": {"bins@1": bins()}, "bindings": [binding]})
     now = runtime.clock.now_utc()
     shifted = {
@@ -438,7 +430,7 @@ async def test_a_real_calendar_reaches_a_rule(runtime, config):
             }
         ],
     }
-    await observe(runtime, {"waste": "source.waste"}, {"waste": shifted})
+    await observe(runtime, roles, {"waste": shifted})
     (event,) = answer(runtime)
     assert event["name"] == "Papiertonne" and event["calendar"] == "waste"
 
@@ -500,3 +492,33 @@ async def test_everything_usable_is_listed_with_its_value(runtime, config):
     assert rows["source.press"]["value"] == "single" and rows["source.press"]["type"] == "text"
     assert rows["demo.first.result"]["value"] is True
     assert rows["demo.first.result"]["type"] == "bool"
+
+
+async def test_a_source_without_a_declared_type_can_be_used_too(runtime, config):
+    source = blueprint(
+        "louder",
+        {"level": port("integer", minimum=0, maximum=10)},
+        {"result": {"expr": "level + 1"}},
+        port("integer", minimum=0, maximum=100),
+        [
+            {"case": "one", "expect": {"status": "valid", "result": 2}},
+            {"case": "two", "input": {"level": 2}, "expect": {"status": "valid", "result": 3}},
+            {
+                "case": "missing",
+                "input": {"level": None},
+                "expect": {"status": "unknown", "reason": "input_unavailable"},
+            },
+        ],
+        {"level": 1},
+    )
+    roles = wire_sources(config, source)
+    config["sources"][-1].update(value_schema=None, source_type="state")
+    await activate(runtime, config)
+    binding = {"contract_id": "demo.first", "inputs": roles, "settings": {}}
+    await switch(runtime, {"source": source, "bindings": [binding]})
+    await observe(runtime, roles, {"level": 4})
+    assert answer(runtime) == 5
+    # What does not fit the port is an honest "unknown", never a guess.
+    runtime.clock.advance(1)
+    await observe(runtime, roles, {"level": "laut"})
+    assert answer(runtime) is None

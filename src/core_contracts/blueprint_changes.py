@@ -545,7 +545,7 @@ async def preview(runtime: Runtime, body: Data, actor: str) -> tuple[Data, Regis
     now = runtime.clock.now_utc()
     tools = resolve(state, source, offered(state, body, actor, config))
     program = await asyncio.to_thread(compiled, source, tools)
-    await verify(program, now)
+    await verify(program)
     b = program.spec
     key = f"{b.id}@{b.version}"
     old = state.peek("extension_version", key)
@@ -623,7 +623,7 @@ async def preview_tool(
     """Adding a tool version changes nothing; moving its users is shown per contract."""
     now = runtime.clock.now_utc()
     parts = await asyncio.to_thread(together, state, source, offered(state, body, actor, config))
-    tool, cases = await test_tool(source, now, parts)
+    tool, cases = await test_tool(source, parts)
     ref = tool_key(tool)
     known = stored_tool(state, ref)
     require(known is None or known == source, "version_conflict")
@@ -658,7 +658,7 @@ async def preview_tool(
             row = state.peek("extension_version", name) or {}
             text = rewritten(program, old, ref, parts, row.get("tools", program.spec.lock))
             program = await asyncio.to_thread(compile_blueprint, text)
-        await verify(program, now)
+        await verify(program)
         programs[key] = program
         if key not in several:
             before[key] = old

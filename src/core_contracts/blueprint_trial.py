@@ -80,16 +80,16 @@ def _shown(subject: Subject, answer: Data) -> Data:
 
 
 async def subject_of(runtime: Runtime, source: str, offered: Data, body: Data) -> Subject:
-    now, state = runtime.clock.now_utc(), runtime.state
+    state = runtime.state
     rule: Program | AnyTool
     if is_tool(source):
         parts = await asyncio.to_thread(together, state, source, offered)
-        tool, _ = await test_tool(source, now, parts)
+        tool, _ = await test_tool(source, parts)
         rule, known = tool, tool.header.settings
     else:
         tools = await asyncio.to_thread(resolve, state, source, offered)
         program = await asyncio.to_thread(compiled, source, tools)
-        await verify(program, now)
+        await verify(program)
         rule, known = program, program.spec.settings
     given_settings = body.get("settings", {})
     if set(given_settings) - set(known):
