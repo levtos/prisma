@@ -137,7 +137,7 @@ class OperationsSettings(Model):
         1,
         60,
         "s",
-        "Lastschutz: Wartezeit für Deine Aktionen",
+        "Lastschutz: Wartezeit für deine Aktionen",
         "So lange warten Prüfen, Vorschau, Speichern und Übernehmen auf das Ende des Schutzes.",
     )
     projection_protected_interval_s: float = setting(
