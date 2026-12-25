@@ -1,5 +1,8 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
+import type { HistoryItem } from '../src/lib/types';
+import type { Cause } from '../src/features/contracts/historyChanges';
+import { changesFrom } from '../test/historyServer';
 
 /**
  * An invented household for the browser checks (UX part 1, #322). Every name,
@@ -178,6 +181,10 @@ export async function openHousehold(page: Page, scenario: Scenario = {}) {
         : name.startsWith('registry/objects/') ? { row_version: 1, payload: [...config.contracts, ...config.sources].find(row => row.contract_id === id || row.source_id === id) ?? null }
         : name === 'editorial' ? { items: config.contracts.map(row => { const room = ROOMS[row.contract_id as string]; return { object: { kind: 'contract', id: row.contract_id }, editorial_version: 1, category: CATEGORY(row.contract_id as string), room: room ? { mode: 'ha', area_id: room[0], name: room[1], icon: 'mdi:home', missing: false } : { mode: 'none', area_id: null, name: '', icon: 'mdi:home', missing: false } }; }), draft_items: [] }
         : name === 'ha/entities' ? { items: config.bindings.map(row => { const entity_id = (row.adapter as Json).ha_entity_id as string; const place = /Küche|Schlafzimmer|Bad/.exec(row.display_name as string)?.[0]; return { entity_id, display_name: row.display_name, area_id: place ?? null, area_name: place ?? null, current_value: 'unknown' }; }), areas: [], next_cursor: null }
+        : name === 'history/changes' ? changesFrom((scenario.history ?? history()) as HistoryItem[], GAPS as HistoryItem[], url.searchParams.get('contract_id')!, Date.parse(url.searchParams.get('since')!), Date.parse(url.searchParams.get('until')!), reference => reference === 'report-kitchen' ? CAUSE : null)
+        : name === 'history/events' ? await eventsOf(scenario, url)
+        : name === 'history/storage' ? { database_bytes: 1.23e10, tables: [], care: { available: true, limits: LIMITS } }
+        : name === 'registry/adopted' ? { collections: {}, catalogs: {}, versions: [] }
         : name === 'history/query/contracts' ? { items: filtered(scenario.history ?? history(), url), next_cursor: null }
         : name.startsWith('history/query/gaps') ? { items: filtered(GAPS, url), next_cursor: null }
         : name.startsWith('history/query/') ? { items: [], next_cursor: null }
@@ -235,6 +242,19 @@ export function history(): Json[] {
     row('presence.household', 'presence.household_occupied', 1, '2027-12-20T07:40:00+01:00', { value: field(false) }), row('presence.household', 'presence.household_occupied', 1, '2027-12-20T17:18:00+01:00', { value: field(true) }), row('presence.household', 'presence.household_occupied', 1, '2027-12-21T06:48:00+01:00', { value: field(true) }),
     ...PHASES.length ? [row('day.phase', 'day.phase', 2, '2027-12-21T07:31:00+01:00', { value: field('late_morning', { since: '2027-12-21T07:31:00+01:00' }), main: field('morning') })] : [],
   ];
+}
+const CAUSE: Cause = { kind: 'source', source_id: 'sensor.window.kitchen' } ;
+export const LIMITS = { publication: { days: null, suggested: 365 }, command_log: { days: null, suggested: 365 }, deadline: { days: null, suggested: 90 }, diagnostic_event: { days: 90, suggested: 90 } };
+/** What the server says about a time: every change in it, and the last answer before it. */
+async function eventsOf(scenario: Scenario, url: URL) {
+  const since = Date.parse(url.searchParams.get('since')!); const until = Date.parse(url.searchParams.get('until')!);
+  const stored = await scenario.api?.('history/query/observations', null, url) as { items?: Json[] } | undefined;
+  const split = (rows: Json[], owner: string, time: string) => {
+    const at = (row: Json) => Date.parse(String(row[time])); const sorted = [...rows].sort((a, b) => at(b) - at(a)); const early = sorted.filter(row => at(row) < since);
+    return { inside: sorted.filter(row => at(row) >= since && at(row) <= until), edge: early.filter((row, index) => early.findIndex(other => other[owner] === row[owner]) === index) };
+  };
+  const contracts = split(scenario.history ?? history(), 'contract_id', 'published_at'); const sources = split(stored?.items ?? [], 'source_id', 'received_at');
+  return { since: new Date(since).toISOString(), until: new Date(until).toISOString(), contracts: contracts.inside, sources: sources.inside, edge: { contracts: contracts.edge, sources: sources.edge }, earlier: contracts.edge.length > 0 };
 }
 function filtered(rows: Json[], url: URL) {
   const id = url.searchParams.get('contract_id'); const since = Date.parse(url.searchParams.get('since') ?? ''); const until = Date.parse(url.searchParams.get('until') ?? ''); const limit = Number(url.searchParams.get('limit') ?? 50);

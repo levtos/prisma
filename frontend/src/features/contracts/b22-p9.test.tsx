@@ -204,3 +204,12 @@ it('reloads only on explicit request and does not share expansion between differ
   expect(screen.getByRole('button', { name: 'Verlauf: Wert' })).toHaveAttribute('aria-expanded', 'false');
   expect(screen.queryByRole('img')).not.toBeInTheDocument();
 });
+
+it('holds a number until the next answer instead of drawing a slope, and up to the end of the window', () => {
+  const at = (hour: number) => new Date(Date.UTC(2026, 9, 16, hour)).toISOString();
+  const field = (value: number) => ({ status: 'valid' as const, value, quality: 'healthy' as const, evidence: [], reasons: [] });
+  const { container } = render(<MiniHistory name="value" schema={{ type: 'number', required: true, physical_state: false }} since={Date.parse(at(0))} until={Date.parse(at(10))} points={[{ at: at(0), field: field(10) }, { at: at(8), field: field(20) }]} />);
+  const [first, corner, second, end] = container.querySelector('polyline')!.getAttribute('points')!.split(' ').map(pair => pair.split(',').map(Number));
+  expect(corner).toEqual([second![0], first![1]]);
+  expect(end).toEqual([980, second![1]]);
+});
