@@ -360,7 +360,9 @@ def work_client(runtime: Runtime) -> WorkClient:
     )
 
 
-def beside(runtime: Runtime, clock: LivedClock, work: WorkClient | None) -> list[Any]:
+def beside(
+    runtime: Runtime, clock: LivedClock, work: WorkClient | None, installation: str
+) -> list[Any]:
     """What the app does beside its answers (see app.py): care for the history, and jobs."""
     store = on_disk(runtime)
     if store is None:
@@ -383,7 +385,7 @@ def beside(runtime: Runtime, clock: LivedClock, work: WorkClient | None) -> list
         "connection": connection.private(),
         "database_address": None,
         "operations": runtime.operations.model_dump(mode="json"),
-        "installation_id": runtime.installation_id,
+        "installation_id": installation,  # without one a helper refuses every question
         "title_classifier": {"database": "", "user": "", "password": ""},
     }
     return [care, work.supervise(options)]

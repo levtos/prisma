@@ -1,5 +1,5 @@
 import { appendFileSync } from 'node:fs';
-import { expect, test, type Page, type Request } from '@playwright/test';
+import { expect, test, type Page, type Request, type Response } from '@playwright/test';
 import { SIZES } from './acceptance';
 
 /**
@@ -63,7 +63,9 @@ for (const size of SIZES.filter(item => item.width !== 768)) test.describe(`walk
     page.on('pageerror', error => faults.push(`${here}: crash: ${error.message}`));
     page.on('console', message => { if (message.type() === 'error' && !/Failed to load resource/.test(message.text())) faults.push(`${here}: console: ${message.text().slice(0, 200)}`); });
     // The walk asks faster than any person; the app then waits as the server tells it (429) and goes on.
-    page.on('response', response => { if (response.status() >= 400 && response.status() !== 429) faults.push(`${here}: ${response.status()} ${new URL(response.url()).pathname}`); });
+    // Leaving a page calls off its question; one that is answered in that moment has nothing left to call off (409).
+    const late = (response: Response) => response.status() === 409 && response.request().method() === 'DELETE' && response.url().includes('/work/jobs/');
+    page.on('response', response => { if (response.status() >= 400 && response.status() !== 429 && !late(response)) faults.push(`${here}: ${response.status()} ${new URL(response.url()).pathname}`); });
     let open = 0; let quietSince = 0;
     const own = (url: string, type: string) => url.startsWith(HOUSE) && ['fetch', 'xhr', 'script'].includes(type) && !/\/(stream|events)\b/.test(url);
     page.on('request', request => { if (own(request.url(), request.resourceType())) open++; });
@@ -105,7 +107,7 @@ for (const size of SIZES.filter(item => item.width !== 768)) test.describe(`walk
     await page.goto('/#/contracts/view/room.office.climate_dew_point?view=history');
     const week = page.getByRole('button', { name: '7 Tage' }); await week.click(); const asked = Date.now();
     await expect(week).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('img', { name: 'Verlauf: Wert' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('img', { name: 'Verlauf: Wert' })).toBeVisible({ timeout: 30_000 }).catch(() => faults.push('the week shows no chart')); // told together with what the walk found
     console.log(`${size.width}px: a week with 11,000 answers in ${Date.now() - asked} ms`);
     console.log(`${size.width}px: ${seen.size} pages of ${kinds.size} kinds`);
     expect([...new Set(faults)]).toEqual([]);

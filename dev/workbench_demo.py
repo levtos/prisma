@@ -178,7 +178,7 @@ async def main() -> None:
     if isinstance(clock, LivedClock):
         await seed_household(runtime, clock)
         tasks.append(asyncio.create_task(live_household(runtime, clock)))
-        for job in beside(runtime, clock, work):
+        for job in beside(runtime, clock, work, api.installation_id or ""):
             tasks.append(task := asyncio.create_task(job))
             task.add_done_callback(lambda done: done.cancelled() or done.result())
     if args.seed:
