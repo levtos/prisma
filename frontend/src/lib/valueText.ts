@@ -8,7 +8,7 @@ export function hasValueLabel(value: string, schema?: FieldSchema): boolean { re
 /** The word for a state Home Assistant or an older template reports as a code; null for everything else. */
 export function stateWord(value: string): string | null {
   if (PLATFORM_VALUES[value]) return PLATFORM_VALUES[value];
-  const key = ['ux.state.', 'codes.wake.', 'codes.sleep.'].map(prefix => prefix + value).find(hasTranslation);
+  const key = ['ux.state.', 'codes.wake.', 'codes.sleep.', 'dayphase.phase.'].map(prefix => prefix + value).find(hasTranslation);
   return key ? uiText(key) : null;
 }
 

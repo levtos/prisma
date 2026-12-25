@@ -1,0 +1,28 @@
+kind: tool
+category: calendar
+id: plain_day
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Datum"
+  description: "Nennt das heutige Datum in deutscher Zeit."
+  help: "Hier gibt es nichts einzustellen."
+  diagnosis: "Heute ist {date}."
+  unavailable: "Das Datum fehlt."
+inputs:
+  calendars: {type: list, label: "Kalender", help: "Bleibt leer."}
+settings: {}
+outputs:
+  occasions: {type: text, label: "Anlässe", help: "Bleibt leer."}
+  count: {type: integer, minimum: 0, label: "Anzahl", help: "Bleibt null."}
+  date: {type: text, label: "Tag", help: "Das heutige Datum, zum Beispiel 2030-01-03."}
+requires: {tool: 1}
+cost: small
+spec: {}
+tests:
+  defaults: {calendars: []}
+  cases:
+    - {case: noon, now: "2030-01-03T12:00:00Z", expect: {status: valid, occasions: "", count: 0, date: "2030-01-03", next_due: "2030-01-03T23:00:00Z"}}
+    - {case: after_midnight, now: "2030-01-03T23:00:00Z", expect: {status: valid, occasions: "", count: 0, date: "2030-01-04"}}
+    - {case: missing, input: {calendars: null}, expect: {status: unknown, reason: input_unavailable}}

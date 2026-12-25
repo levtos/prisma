@@ -16,6 +16,7 @@ from ..model import utc
 from .document import (
     Data,
     Input,
+    Kept,
     Memory,
     Name,
     Port,
@@ -25,6 +26,7 @@ from .document import (
     Text,
     checked,
     instant,
+    kept_state,
     parse_blueprint,
     wire,
 )
@@ -46,6 +48,8 @@ class ToolCase(Strict):
     now: str = EPOCH
     input: Data = Field(default_factory=dict)
     settings: Data = Field(default_factory=dict)
+    # Continues with what an earlier case left in the tool's own memory.
+    after: Name | None = None
     expect: Data = Field(min_length=1)
 
 
@@ -67,7 +71,7 @@ class ToolHeader(Strict):
     requires: dict[Name, int]
     cost: Literal["small", "large"]
     compute: Entry
-    state: dict[Name, Memory] = Field(max_length=16)
+    state: dict[Name, Memory | Kept] = Field(max_length=16)
     schedule: Schedule
     tests: ToolTests
 
@@ -101,7 +105,7 @@ def parse_tool(source: str) -> PythonTool:
         header.append(line[2:])
     else:
         raise ValueError("unfinished_header")
-    tool = ToolHeader.model_validate(parse_blueprint("\n".join(header)))
+    tool = ToolHeader.model_validate(parse_blueprint("\n" + "\n".join(header)))
     if tool.requires.get("python") != 1 or any(major < 0 for major in tool.requires.values()):
         raise ValueError("unsupported_interface")
     if tool.schedule.min_interval_s or tool.schedule.max_wait_s:
@@ -116,6 +120,12 @@ def parse_tool(source: str) -> PythonTool:
         raise ValueError("missing_test_case")
     if len({case.case for case in tool.tests.cases}) != len(tool.tests.cases):
         raise ValueError("duplicate_case")
+    seen: set[str] = set()
+    for case in tool.tests.cases:
+        if case.after is not None and case.after not in seen:
+            raise ValueError("unknown_case")
+        seen.add(case.case)
+    kept_state(tool.state, {k: v.initial for k, v in tool.state.items()})
     # The whole file is the version: text, help and examples belong to it.
     return PythonTool(tool, source, hashlib.sha256(source.encode()).hexdigest())
 
@@ -125,8 +135,9 @@ def missing_input(tool: PythonTool, inputs: Mapping[str, Any]) -> str | None:
     return next(
         (
             name
-            for name in tool.header.inputs
-            if inputs.get(name, {}).get("status") != "valid" or "value" not in inputs[name]
+            for name, port in tool.header.inputs.items()
+            if port.required
+            and (inputs.get(name, {}).get("status") != "valid" or "value" not in inputs[name])
         ),
         None,
     )
@@ -148,7 +159,8 @@ def build_call(
     if set(inputs) != set(header.inputs) or set(settings) - set(header.settings):
         raise ValueError("binding_mismatch")
     for name, port in header.inputs.items():
-        checked(port, inputs[name].get("value"))
+        if port.required or "value" in inputs[name]:
+            checked(port, inputs[name].get("value"))
     chosen = {name: settings.get(name, port.default) for name, port in header.settings.items()}
     return {
         "interface": header.interface,
@@ -161,7 +173,10 @@ def build_call(
         "settings": {
             name: wire(checked(header.settings[name], value)) for name, value in chosen.items()
         },
-        "state": dict(state),
+        "state": {
+            **{k: v.initial for k, v in header.state.items() if v.initial is not None},
+            **state,
+        },
         "versions": [{"id": header.id, "version": header.version, "digest": tool.digest}],
         "budget": {"steps": 0, "output_bytes": 262144},
     }
@@ -204,8 +219,14 @@ def check_reply(tool: PythonTool, reply: Any, now: datetime) -> Data:
         raise ValueError("unknown_state")
     for name, value in state.items():
         rule = header.state[name]
-        if type(value) is not int or not rule.minimum <= value <= rule.maximum:
+        if isinstance(rule, Memory) and (
+            type(value) is not int or not rule.minimum <= value <= rule.maximum
+        ):
             raise ValueError("invalid_state")
+    try:
+        kept_state(header.state, state)
+    except ValueError:
+        raise ValueError("invalid_state") from None
     details = reply.get("details", {})
     if (
         not isinstance(details, dict)
@@ -243,7 +264,9 @@ type Calculate = Callable[[PythonTool, Data, datetime], Awaitable[Data]]
 async def run_examples(tool: PythonTool, calculate: Calculate) -> list[Data]:
     """Every example twice in fresh processes. Any difference blocks the version."""
     report: list[Data] = []
+    left: dict[str, Data] = {}
     for case in tool.header.tests.cases:
+        state = left.get(case.after or "", {})
         now = instant(case.now)
         inputs = {
             name: {
@@ -261,11 +284,12 @@ async def run_examples(tool: PythonTool, calculate: Calculate) -> list[Data]:
         if missing_input(tool, inputs) is not None:
             answer: Data = {"status": "unknown", "reason": "input_unavailable"}
         else:
-            call = build_call(tool, inputs, case.settings, {}, now=now, run_id=case.case)
+            call = build_call(tool, inputs, case.settings, state, now=now, run_id=case.case)
             answer = await calculate(tool, call, now)
             if answer != await calculate(tool, call, now):
                 report.append({"case": case.case, "passed": False, "reason": "not_repeatable"})
                 continue
+        left[case.case] = answer.get("state") or state
         flat = {**answer.get("outputs", {}), **answer.get("state", {})}
         flat |= {name: answer.get(name) for name in ("status", "reason", "next_due")}
         passed = all(name in flat and flat[name] == want for name, want in case.expect.items())

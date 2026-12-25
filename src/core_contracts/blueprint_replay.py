@@ -4,7 +4,7 @@ import asyncio
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from .blueprint_runtime import advance_slots
+from .blueprint_runtime import advance_slots, happening
 from .evidence import Observation
 from .history import HistoryQuery
 from .registry import Contract
@@ -20,11 +20,23 @@ class Branch:
     # What stateful tools remember, carried from one recorded event to the next.
     memory: Data = field(default_factory=dict)
 
-    def step(self, context: Data, values: Data, at: datetime) -> Data:
+    def seen(self, values: Data, marks: Data) -> Data:
+        """Values under the names of the rule, events with the identity they had."""
+        found: Data = {}
+        for item in self.contract.inputs:
+            if item.ref not in values:
+                continue
+            value = values[item.ref]
+            if self.program.spec.inputs[item.name].type == "event":
+                value = happening(self.memory, item.name, item.ref, value, *marks[item.ref])
+            found[item.name] = value
+        return found
+
+    def step(self, context: Data, values: Data, at: datetime, marks: Data) -> Data:
         ports = context["inputs"]
         settings = {k: v.default for k, v in self.program.spec.settings.items()}
         settings.update(self.contract.parameters)
-        args = {i.name: values[i.ref] for i in self.contract.inputs if i.ref in values}
+        args = self.seen(values, marks)
         answer = self.program.evaluate(args, settings, at, self.memory)
         stamps = [instant(v["measured_at"]) for v in ports.values() if v["measured_at"]]
         ends = [instant(v["valid_until"]) for v in ports.values() if v["valid_until"]]
@@ -95,7 +107,7 @@ class Comparison:
         for branch in (self.before, self.after):
             if any(i.ref not in values for i in branch.contract.inputs):
                 return
-            args = {i.name: values[i.ref] for i in branch.contract.inputs}
+            args = branch.seen(values, {ref: (None, None, False) for ref in values})
             answers.append(branch.program.evaluate(args, branch.contract.parameters, at))
         old, new = answers
         if any(f["value"] != old.get(k) for k, f in row["fields"].items()):
@@ -138,6 +150,7 @@ class Comparison:
                 self.gap("binding_missing", at, at)
                 continue
             values: Data = {}
+            marks: Data = {}
             for port in ports.values():
                 if port["status"] != "valid":
                     continue
@@ -152,12 +165,19 @@ class Comparison:
                     ):
                         break
                     values[port["ref"]] = parent["value"]
+                    marks[port["ref"]] = (
+                        parent.get("since_at") or parent.get("measured_at"), None, True,
+                    )  # fmt: skip
                     continue
                 if len(evidence) != 1 or evidence[0] not in raw:
                     break
                 obs = Observation.model_validate(raw[evidence[0]])
                 if obs.reference != evidence[0] or obs.source_id != port["ref"]:
                     break
+                marks[port["ref"]] = (
+                    wire(obs.mark), wire(obs.measurement),
+                    obs.observation_kind in ("report", "live_change"),
+                )  # fmt: skip
                 if obs.forecast:
                     selected = [p for p in obs.forecast if p.value_origin.includes(at)]
                     if not selected:
@@ -166,8 +186,8 @@ class Comparison:
                 else:
                     values[port["ref"]] = obs.value
             else:
-                old = self.before.step(context, values, at)
-                new = self.after.step(context, values, at)
+                old = self.before.step(context, values, at, marks)
+                new = self.after.step(context, values, at, marks)
                 if self.before.contract.type_version == row["type"]["version"] and any(
                     f["status"] != old["status"] or f["value"] != old.get(k)
                     for k, f in row["fields"].items()

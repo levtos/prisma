@@ -1,0 +1,31 @@
+# Ein eigenes Kalender-Werkzeug: Aus „Papiertonne“ oder „Biotonne“ im Titel wird „Papier“ oder „Bio“.
+kind: tool
+category: calendar
+id: my_bins
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Welche Tonne?"
+  description: "Liest aus einem Kalender, welche Tonnen heute dran sind."
+  help: "Verbinde den Kalender mit den Abholterminen."
+  diagnosis: "Heute: {occasions}."
+  unavailable: "Der Kalender meldet sich nicht."
+inputs:
+  calendars: {type: list, label: "Kalender", help: "Der Kalender mit den Abholterminen."}
+settings: {}
+outputs:
+  count: {type: integer, minimum: 0, label: "Anzahl", help: "Wie viele Tonnen heute dran sind."}
+  occasions: {type: text, label: "Tonnen", help: "Die Tonnen von heute."}
+requires: {tool: 1}
+cost: small
+spec:
+  calendars: [bins]
+  words:
+    - {contains: "papier", name: "Papier"}
+    - {contains: "bio", name: "Bio"}
+tests:
+  cases:
+    - {case: paper, now: "2030-01-03T08:00:00Z", input: {calendars: [{id: bins, value: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: [{summary: "Papiertonne", start: "2030-01-02T23:00:00Z", end: "2030-01-03T23:00:00Z", all_day: true}]}}]}, expect: {status: valid, count: 1, occasions: "Papier"}}
+    - {case: nothing, now: "2030-01-04T08:00:00Z", input: {calendars: [{id: bins, value: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: []}}]}, expect: {status: valid, count: 0, occasions: ""}}
+    - {case: missing, input: {calendars: null}, expect: {status: unknown, reason: input_unavailable}}

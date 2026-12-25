@@ -146,7 +146,7 @@ export default function JobsPage() {
   const work = query.data?.work;
   const jobs = work?.jobs ?? [];
   const unclear = work?.available ? pendingSaveJobs().filter(id => !jobs.some(job => job.id === id)) : [];
-  const unavailable = query.isError || work?.available === false;
+  const unavailable = query.isError || !!query.data && !work?.available;
   const refetch = () => void query.refetch();
 
   if (jobId) {

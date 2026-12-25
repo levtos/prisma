@@ -78,6 +78,9 @@ async def test_rights_follow_the_mode_and_never_reach_your_actions(runtime, conf
                 with pytest.raises(ValueError, match="access_denied"):
                     await execute(runtime, action, {}, actor)
         assert (await execute(runtime, "list", {}, actor))["revision"] == 1
+        rows = (await execute(runtime, "usable", {}, actor))["rows"]
+        assert rows and not any({"value", "at"} & row.keys() for row in rows)
+    assert all("value" in r for r in (await execute(runtime, "usable", {}, HUMAN))["rows"])
     # A trial of a switch only needs the right to prepare.
     _, actor = await grant(runtime, mode="prepare")
     dry = await execute(runtime, "activate", {"source": SOURCE, "dry_run": True}, actor)

@@ -18,7 +18,7 @@ const STORED_BY_BUILD = new Set(['Tagesphase M9.2', 'Schlafablauf (intern)']);
 /** Some shipped templates carry their ID as name. A name you gave yourself always stays. */
 export const isRawName = (typeId: string, name: string) => !name || name === typeId || STORED_BY_BUILD.has(name);
 
-export const typeName = (typeId: string, name: string): string => isRawName(typeId, name) ? shippedText(typeId, 'name') ?? readableName(name) : readableName(name);
+export const typeName = (typeId: string, name: string): string => isRawName(typeId, name) ? shippedText(typeId, 'name') ?? (hasTranslation(`fields.${typeId}`) ? t(`fields.${typeId}`) : readableName(name)) : readableName(name);
 
 const TECHNICAL = /^([a-z0-9]+(?:[_.][a-z0-9]+)+)(?:\s*:\s*(\S.*))?$/;
 /**

@@ -400,6 +400,10 @@ jobs:
         if: matrix.arch == 'amd64'
         run: |
           uv run python dev/container_smoke.py core-contracts:smoke
+      - name: Five playground cases on the finished image, with files only
+        if: matrix.arch == 'amd64'
+        run: |
+          uv run python dev/playground_smoke.py core-contracts:smoke
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: image-${{ matrix.arch }}

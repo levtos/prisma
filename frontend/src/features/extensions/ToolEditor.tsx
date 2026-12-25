@@ -131,10 +131,12 @@ export function ToolEditor({ file }: { file: ToolFile }) {
         <Section title={t('ux.tools.edit.looks')}>
           <Card>
             <Hero sub={(document.text as { description?: string }).description}>{example ?? form.text.name}</Hero>
-            <ButtonLink icon={Play} to={`${file.route}/try`}>{t('ux.tools.edit.try')}</ButtonLink>
+            <Actions><ButtonLink icon={Play} to={`${file.route}/try`}>{t('ux.tools.edit.try')}</ButtonLink><ButtonLink to={`${file.route}/real`}>{t('ux.tools.real.short')}</ButtonLink></Actions>
           </Card>
         </Section>
         <Rows>
+          <Row title={t('ux.tools.text.title')} sub={t('ux.tools.text.row')} to={`${file.route}/text`} />
+          {file.kind === 'file' && <Row title={t('ux.tools.edit.copy')} sub={t('ux.tools.edit.copy.sub')} to={`/tools/new?from=${encodeURIComponent(file.key)}`} />}
           <FileImport>{(choose, busy) => <Row title={t('ux.tools.edit.import')} onClick={busy ? undefined : choose} />}</FileImport>
           {entry && entry.versions.length > 1 && <Row title={t('ux.tools.edit.versions')} onClick={() => setHistory(true)} />}
           <Row title={t('ux.tools.edit.others')} to={`${file.route}/chain`} />

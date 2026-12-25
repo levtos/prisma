@@ -66,6 +66,9 @@ export const NAVIGATION: NavModule[] = [
   ] },
   { id: 'tools', label: t('ux.tools.title'), to: '/tools', sections: [
     { id: 'files', to: '/tools', label: t('ux.tools.title') },
+    { id: 'usable', to: '/tools/usable', label: t('ux.tools.usable.title') },
+    { id: 'own-changes', to: '/tools/changes', label: t('ux.ai.own.title') },
+    { id: 'limits', to: '/tools/limits', label: t('ux.tools.limits.title') },
   ] },
   { id: 'changes', label: t('nav.changes'), to: '/changes/drafts', sections: [
     { id: 'drafts', to: '/changes/drafts', label: t('alpha7.nav.drafts'), also: ['/changes/drafts', '/changes/all/drafts', '/changes/waiting', '/changes/ai'] },

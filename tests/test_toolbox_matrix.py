@@ -1,4 +1,4 @@
-"""Design §7: 22 tool categories and contract blueprints, each with the proofs N1 to N7.
+"""Design §7: 23 tool categories and contract blueprints, each with the proofs N1 to N7.
 
 N1 used in a blueprint and in a contract built from a template. N2 explains version, inputs,
 path, result and refusal. N3 every mask field comes with label and help. N4 find, read, create,
@@ -46,6 +46,7 @@ STEPS = {
     "aggregate": ({"left": True, "right": False}, False),
     "calculation": ({"temperature": 20, "humidity": 60}, 12),
     "calendar": ({"day": "2026-04-05"}, 2),
+    "composite": ({"press": "single"}, True),
     "data_list": ({"word": "paper"}, "blau"),
     "formula": ({"outside": 5}, 10),
     "lookup": ({"outside": 15}, 28),
@@ -81,6 +82,7 @@ PROBES = {
     "aggregate": ("all_closed@1", "decisive_no"),
     "calculation": ("dew_point@1", "mild"),
     "calendar": ("occasions@1", "together"),
+    "composite": ("press_switch@1", "second"),
     "data_list": ("code_names@1", "unlisted"),
     "device_profile": ("climate_sensor_set@1", "ambiguous"),
     "formula": ("heating_demand@1", "cold"),
@@ -106,6 +108,9 @@ PORTS = {
     "boolean": ("bool", "boolean"),
     "text": ("text", "text"),
     "instant": ("timestamp", "state"),
+    "event": ("text", "text"),
+    "object": ("object", "attribute"),
+    "list": ("list", "attribute"),
 }
 
 
@@ -176,6 +181,8 @@ def add_source(config, source, port_type, unit=None, sensor_kind=None):
         "source_id": source,
         "adapter": {"kind": "ha_state", "ha_entity_id": "sensor.synthetic_" + name},
     }
+    if source_type == "attribute":
+        binding["adapter"].update(kind="ha_attribute", ha_attribute="data")
     if schema_type in ("number", "bool"):
         binding["transform"] = {"kind": "type_cast", "target": schema_type}
     config["bindings"].append(binding)
@@ -346,7 +353,15 @@ async def keeps_presses(runtime, roles):
     assert answer(runtime) is True
 
 
+async def counts_every_press(runtime, roles):
+    for expected in (False, True):
+        runtime.clock.advance(1)
+        await observe(runtime, roles, {"press": "single"})
+        assert answer(runtime) is expected
+
+
 STATEFUL = {
+    "composite": counts_every_press,
     "accumulator": keeps_count,
     "timer": keeps_duration,
     "window": keeps_samples,
@@ -656,5 +671,5 @@ def test_matrix_is_complete():
     expected = {
         (kind, f"n{n}") for kind in [*CATEGORIES, "contract_blueprint"] for n in range(1, 8)
     }
-    assert len(expected) == 161 and cells == expected
+    assert len(expected) == 168 and cells == expected
     assert set(PROBES) == set(CATEGORIES) == {*STEPS, *ATTACHED}

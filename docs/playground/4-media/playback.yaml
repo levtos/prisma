@@ -1,0 +1,42 @@
+# Ein Werkzeug mit eigenem Gedächtnis: Es merkt sich den letzten Titel und
+# gibt jeder neuen Wiedergabe eine Nummer. Beides bleibt über einen Neustart.
+kind: tool
+category: composite
+id: playback
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Wiedergabe erkennen"
+  description: "Zählt mit, wenn ein neuer Titel anfängt."
+  help: "Verbinde den Stand und den Titel eines Abspielgeräts."
+  diagnosis: "Wiedergabe Nummer {number}: {title}."
+  unavailable: "Das Abspielgerät meldet sich nicht."
+inputs:
+  state: {type: text, label: "Stand", help: "Zum Beispiel playing oder paused."}
+  heading: {type: text, required: false, label: "Titel", help: "Was gerade läuft. Darf fehlen."}
+settings: {}
+outputs:
+  playing: {type: boolean, label: "Spielt", help: "Ja, solange etwas läuft."}
+  title: {type: text, label: "Titel", help: "Der letzte bekannte Titel. Bleibt in einer Pause stehen."}
+  number: {type: integer, minimum: 0, maximum: 1000000, label: "Nummer", help: "Zählt mit jedem neuen Titel weiter."}
+requires: {tool: 1}
+cost: small
+spec:
+  keep:
+    last: {type: text, initial: "", label: "Letzter Titel"}
+    played: {type: integer, initial: 0, label: "Anzahl"}
+  steps:
+    playing: {expr: 'state == "playing"'}
+    heard: {expr: 'either(heading, "")'}
+    fresh: {expr: 'playing and heard != "" and heard != last'}
+    title: {expr: 'select(fresh, heard, last)'}
+    number: {expr: 'select(fresh, played + 1, played)'}
+  remember: {last: title, played: number}
+tests:
+  cases:
+    - {case: silent, input: {state: idle}, expect: {status: valid, playing: false, title: "", number: 0}}
+    - {case: first, after: silent, input: {state: playing, heading: "Beispielfilm"}, expect: {status: valid, playing: true, title: "Beispielfilm", number: 1}}
+    - {case: pause, after: first, input: {state: paused, heading: "Beispielfilm"}, expect: {status: valid, playing: false, title: "Beispielfilm", number: 1}}
+    - {case: second, after: pause, input: {state: playing, heading: "Beispielserie"}, expect: {status: valid, playing: true, title: "Beispielserie", number: 2}}
+    - {case: missing, input: {state: null}, expect: {status: unknown, reason: input_unavailable}}

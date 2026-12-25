@@ -11,7 +11,7 @@ import { asArray, asObject, str } from '@/features/authoring/model';
 import { definitionHref, ObjectReadLink } from '@/features/authoring/ObjectReadLinks';
 import { codeLabel, fieldLabel, parameterLabel } from '@/i18n/codes';
 import { hasTranslation, t } from '@/i18n';
-import { typeName } from '@/features/ask/shipped';
+import { readableName, typeName } from '@/features/ask/shipped';
 import { deref } from '@/lib/capabilities';
 import { durationText } from '@/lib/duration';
 import { formatNumber } from '@/lib/format';
@@ -162,7 +162,7 @@ export function ContractParameters({ entry, value, pointer, onChange, plain = fa
   const root = entry?.parameterSchema ?? {}; const rowsMode = useObjectStorage();
   const items = parameters(root);
   if (!items.length) return <div className="space-y-2 text-sm">
-    <p>{entry ? t('a2.parameters.noSettings', { name: typeName(entry.type_id, entry.displayName ?? '') || entry.type_id }) : t('editors.RegistryObjects.keine_parameter_bekannt_272f5e')}</p>
+    <p>{entry ? t('a2.parameters.noSettings', { name: typeName(entry.type_id, entry.displayName ?? '') || readableName(entry.type_id) }) : t('editors.RegistryObjects.keine_parameter_bekannt_272f5e')}</p>
     {entry && <ObjectReadLink to={definitionHref(entry.type_id, entry.type_version) + '?tab=outputs'}>{t('a2.parameters.openRule')}</ObjectReadLink>}
   </div>;
 

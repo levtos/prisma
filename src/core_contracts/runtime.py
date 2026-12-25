@@ -2229,6 +2229,8 @@ class Runtime:
                         kept = {"slots": prior["slot_candidates"]}
                         if "memory_candidates" in prior:
                             kept["memory"] = prior["memory_candidates"]
+                        if "answer_candidate" in prior:
+                            kept["last"] = prior["answer_candidate"]
                         node["rules"] = {"blueprint": kept}
                     lineage = {}
                     for port in contract.inputs:

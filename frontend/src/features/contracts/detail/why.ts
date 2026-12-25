@@ -23,7 +23,9 @@ const moment = (at: string | null | undefined, now: number) => at ? sentence(whe
 export function reportOf(input: ContractSource, detail: Detail): Step {
   const field = detail.inputs[input.inputName]; const sub = moment(field?.since_at ?? field?.measured_at, detail.now);
   if (input.kind === 'source' && detail.refused.has(input.id)) return { icon: Radio, title: sentence(t('ux.assumed.only', { name: theThing(input.name) })), sub: t('ux.assumed.decide'), to: assumedHref(input.id) };
-  if (!field || !['valid', 'held'].includes(field.status) || field.value === null) return { icon: Radio, title: sentence(t('ux.contract.silent', { name: input.kind === 'source' ? theThing(input.name) : `„${input.name}“` })), to: input.href, sub };
+  // Not asked yet, or no answer about it: that says nothing about the source itself.
+  if (!field) return { icon: Radio, title: t('ux.contract.uses', { name: input.name }), to: input.href };
+  if (!['valid', 'held'].includes(field.status) || field.value === null) return { icon: Radio, title: sentence(t('ux.contract.silent', { name: input.kind === 'source' ? theThing(input.name) : `„${input.name}“` })), to: input.href, sub };
   const value = inputText(input, field, detail.envelope, detail.config);
   return { icon: Radio, to: input.href, sub, title: input.kind === 'source' ? sentence(t('ux.why.reports', { name: theThing(input.name), value })) : t('ux.contract.says', { name: input.name, value }) };
 }

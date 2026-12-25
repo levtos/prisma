@@ -9,6 +9,8 @@ from datetime import datetime, timedelta
 from fractions import Fraction
 from typing import Any
 
+from ..model import utc
+
 _TOKEN = re.compile(
     r'[a-z][a-z0-9_]{0,63}\b|(?:0|[1-9]\d*)(?:\.\d+)?|<=|>=|==|!=|[-+*/(),<>]|"(?:[^"\\]|\\.)*"'
 )
@@ -36,6 +38,18 @@ _FUNCTIONS = {
     "concat": 2,
     "select": 3,
     "lookup": 2,
+    # Records, lists and values that may be missing.
+    "field": 2,
+    "item": 2,
+    "count": 1,
+    "has": 2,
+    "moment": 1,
+    "known": 1,
+    "either": 2,
+    # A moment some seconds later, and a piece of a text such as the month of a date.
+    "later": 2,
+    "part": 3,
+    "lower": 1,
 }
 
 # Only for ``binary64`` calculations: the processor's own numbers and mathematics.
@@ -153,14 +167,32 @@ def refs(node: Tree) -> set[str]:
     return {ref for child in node[1:] for ref in refs(child)}
 
 
+def lacking(node: Tree, values: dict[str, Any]) -> bool:
+    """No result without a missing value. ``known`` and ``either`` cope with a gap."""
+    if node[0] == "ref":
+        return values[node[1]] is None
+    if node[0] in ("known", "literal"):
+        return False
+    if node[0] == "either":  # the substitute counts only when the first value is missing
+        return lacking(node[1], values) and lacking(node[2], values)
+    return any(lacking(child, values) for child in node[1:])
+
+
+def inner(value: Any) -> Any:
+    """A value taken out of a record counts like every other value of an expression."""
+    return Fraction(str(value)) if type(value) in (int, float) else value
+
+
 def run(node: Tree, values: dict[str, Any]) -> Any:
     op = node[0]
     if op == "ref":
         return values[node[1]]
     if op == "literal":
         return node[1]
-    args = [run(n, values) for n in node[1:]]
-    a = args[0]
+    # Asking whether something is there must not fail because it is missing.
+    spare = op in ("known", "either")
+    args: list[Any] = [None if spare and lacking(n, values) else run(n, values) for n in node[1:]]
+    a: Any = args[0]
     b: Any = args[1] if len(args) > 1 else None
     if op in ("and", "or", "not", "select"):
         if type(a) is not bool or (op in ("and", "or") and type(b) is not bool):
@@ -188,6 +220,42 @@ def run(node: Tree, values: dict[str, Any]) -> Any:
         return b in a
     if op == "lookup":
         return a[b]
+    if op == "known":
+        return a is not None
+    if op == "either":
+        return b if a is None else a
+    if op in ("field", "has"):
+        if not isinstance(a, dict) or not isinstance(b, str):
+            raise ValueError("record_required")
+        return inner(a.get(b)) if op == "field" else a.get(b) is not None
+    if op in ("item", "count"):
+        if not isinstance(a, list):
+            raise ValueError("list_required")
+        if op == "count":
+            return Fraction(len(a))
+        # Counted from one, as people do. Beyond the end there is nothing.
+        if type(b) is not Fraction or b.denominator != 1 or b < 1:
+            raise ValueError("position_required")
+        return inner(a[int(b) - 1]) if b <= len(a) else None
+    if op == "moment":
+        if not isinstance(a, str):
+            raise ValueError("instant_required")
+        return utc(datetime.fromisoformat(a))
+    if op == "later":
+        if not isinstance(a, datetime) or not isinstance(b, Fraction):
+            raise ValueError("instant_required")
+        return a + timedelta(microseconds=round(b * 1_000_000))
+    if op == "lower":
+        if not isinstance(a, str):
+            raise ValueError("text_required")
+        return a.casefold()
+    if op == "part":
+        # Counted from one like ``item``. Beyond the end there is nothing left.
+        if not isinstance(a, str) or any(
+            type(n) is not Fraction or n.denominator != 1 or n < 1 for n in args[1:]
+        ):
+            raise ValueError("position_required")
+        return a[int(b) - 1 : int(b) - 1 + int(args[2])]
     if op == "concat" and isinstance(a, str) and isinstance(b, str) and len(a) + len(b) <= 4096:
         return a + b
     if op in ("elapsed", "interpolate_time"):

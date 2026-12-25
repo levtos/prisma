@@ -29,7 +29,12 @@ const useActivity = () => useInfiniteQuery({
   getNextPageParam: page => page.next_offset ?? undefined,
 });
 
-const names = (row: Activation) => row.contracts.map(contract => contract.name ?? t('ux.decide.newContract')).join(', ') || row.name;
+const NAMED = 3;
+/** Up to three names; of a larger change the first one and how many more. */
+const names = (row: Activation) => {
+  const all = row.contracts.map(contract => contract.name ?? t('ux.decide.newContract'));
+  return all.length > NAMED ? t('ux.ai.namesMore', { name: all[0]!, count: all.length - 1 }) : all.join(', ') || row.name;
+};
 const step = (contract: Switched) => contract.before === null ? t('ux.ai.step.added', { after: contract.after ?? 0 })
   : contract.after === null ? t('ux.ai.step.removed') : t('ux.ai.step.changed', { before: contract.before, after: contract.after });
 const titled = (contract: Switched) => contract.name ?? t('ux.decide.newContract');
@@ -38,20 +43,20 @@ const plain = (difference: Difference | null | undefined) => !!difference?.value
 const change = (value: Value) => t('ux.ai.value', { before: valueText(value.before), after: valueText(value.after, value.unit) });
 
 /** Big answer per contract: "10 → 15 Minuten", else the two versions and the way to compare them. */
-function Heroes({ row }: { row: Activation }) {
+function Heroes({ row, base }: { row: Activation; base: string }) {
   return <>
     {row.contracts.map(contract => plain(contract.difference)
       ? contract.difference!.values!.map(value => <Hero key={`${contract.id}:${value.label}`} as="h2" sub={t('ux.ai.valueOf', { name: titled(contract), label: value.label })}>{change(value)}</Hero>)
       : <Hero key={contract.id} as="h2" sub={titled(contract)}>{step(contract)}</Hero>)}
     {row.contracts.some(contract => contract.difference?.missing) && <p className="text-warn">{t('ux.ai.missing')}</p>}
     {row.contracts.some(contract => contract.difference && !contract.difference.missing && !plain(contract.difference))
-      && <div><TextLink to={`/changes/ai/${row.request_id}/compare`}>{t('ux.ai.compare')}</TextLink></div>}
+      && <div><TextLink to={`${base}/${row.request_id}/compare`}>{t('ux.ai.compare')}</TextLink></div>}
   </>;
 }
 
-function Compare({ row }: { row: Activation }) {
+function Compare({ row, base }: { row: Activation; base: string }) {
   return <>
-    <BackLink to={`/changes/ai/${row.request_id}`}>{t('ux.ai.by', { access: accessName(row.by) })}</BackLink>
+    <BackLink to={`${base}/${row.request_id}`}>{by(row)}</BackLink>
     <PageHead title={t('ux.ai.compare')} sub={t('ux.ai.blueprint', { name: row.name, version: row.version })} />
     <div className="ux-stack max-w-[640px]">
       {row.contracts.map(contract => <Section key={contract.id} title={titled(contract)}>
@@ -98,7 +103,12 @@ function Undo({ row }: { row: Activation }) {
   </>;
 }
 
-export default function AiPage() {
+const by = (row: Activation) => row.ai ? t('ux.ai.by', { access: accessName(row.by) }) : t('ux.ai.own.by');
+
+/** Finished switches with their way back: those of the AI, or with `own` those you made yourself. */
+export default function AiPage({ own = false }: { own?: boolean }) {
+  const base = own ? '/tools/changes' : '/changes/ai';
+  const title = t(own ? 'ux.ai.own.title' : 'ux.ai.title');
   const { requestId, part } = useParams();
   const activity = useActivity();
   const rows = activity.data?.pages.flatMap(page => page.items) ?? [];
@@ -111,17 +121,17 @@ export default function AiPage() {
 
   if (requestId) {
     if (!found) return <>
-      <BackLink to="/changes/ai">{t('ux.ai.title')}</BackLink>
+      <BackLink to={base}>{title}</BackLink>
       {activity.hasNextPage ? <Spinner /> : <Card><p>{t('ux.ai.gone')}</p></Card>}
     </>;
-    if (part === 'compare') return <Compare row={found} />;
+    if (part === 'compare') return <Compare row={found} base={base} />;
     return <>
-      <BackLink to="/changes/ai">{t('ux.ai.title')}</BackLink>
-      <PageHead title={t('ux.ai.by', { access: accessName(found.by) })} sub={t('ux.ai.taken', { when: whenText(found.at, Date.now()) })} />
+      <BackLink to={base}>{title}</BackLink>
+      <PageHead title={by(found)} sub={t('ux.ai.taken', { when: whenText(found.at, Date.now()) })} />
       <Grid>
         <Stack>
           <Card>
-            <Heroes row={found} />
+            <Heroes row={found} base={base} />
             <p>{t('ux.ai.blueprint', { name: found.name, version: found.version })}</p>
             {found.reason && <p className="ux-small">{t('ux.decide.reason', { reason: found.reason })}</p>}
             <Undo key={found.request_id} row={found} />
@@ -130,26 +140,26 @@ export default function AiPage() {
         <Stack>
           <Rows>
             {found.contracts.filter(contract => contract.after !== null).map(contract => <Row key={contract.id} title={titled(contract)} to={`/contracts/view/${encodeURIComponent(contract.id)}`} />)}
-            <Row title={t('ux.ai.brake')} to={`/settings/keys/${found.by}`} />
+            {found.ai && <Row title={t('ux.ai.brake')} to={`/settings/keys/${found.by}`} />}
           </Rows>
         </Stack>
       </Grid>
     </>;
   }
 
-  const own = rows.filter(row => row.ai);
+  const shown = rows.filter(row => row.ai !== own);
   return <>
-    <BackLink to="/changes/drafts">{t('ux.decide.backChanges')}</BackLink>
-    <PageHead title={t('ux.ai.title')} sub={t('ux.ai.intro')} />
+    {own ? <BackLink to="/tools">{t('ux.tools.title')}</BackLink> : <BackLink to="/changes/drafts">{t('ux.decide.backChanges')}</BackLink>}
+    <PageHead title={title} sub={t(own ? 'ux.ai.own.intro' : 'ux.ai.intro')} />
     <Grid>
       <Stack>
-        {own.length ? <Rows>{own.map(row => <Row key={row.request_id} icon={History} title={t('ux.ai.row', { time: whenLabel(row.at, Date.now()), access: accessName(row.by) })}
-          sub={row.reason ? t('ux.ai.rowSub', { names: names(row), reason: row.reason }) : names(row)} to={`/changes/ai/${row.request_id}`} />)}</Rows>
-          : <Card><p>{t(activity.hasNextPage ? 'ux.ai.noneYet' : 'ux.ai.none')}</p></Card>}
+        {shown.length ? <Rows>{shown.map(row => <Row key={row.request_id} icon={History} title={own ? names(row) : t('ux.ai.row', { time: whenLabel(row.at, Date.now()), access: accessName(row.by) })}
+          sub={own ? t('ux.ai.own.row', { time: whenLabel(row.at, Date.now()), name: row.name, version: row.version }) : row.reason ? t('ux.ai.rowSub', { names: names(row), reason: row.reason }) : names(row)} to={`${base}/${row.request_id}`} />)}</Rows>
+          : <Card><p>{t(own ? 'ux.ai.own.none' : activity.hasNextPage ? 'ux.ai.noneYet' : 'ux.ai.none')}</p></Card>}
         {activity.hasNextPage && <div><Button disabled={activity.isFetching} onClick={() => void activity.fetchNextPage()}>{t('ux.ai.older')}</Button></div>}
       </Stack>
       <Stack>
-        {budget && <Card>
+        {budget && !own && <Card>
           <Hero as="h2" sub={t('ux.ai.limit', { limit: budget.limit })}>{t(budget.used === 1 ? 'ux.ai.usedOne' : 'ux.ai.used', { count: budget.used })}</Hero>
           <div><TextLink to="/settings/keys">{t('ux.ai.access')}</TextLink></div>
         </Card>}

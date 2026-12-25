@@ -1,6 +1,6 @@
 import { hasTranslation, t } from '@/i18n';
 import { isCalendarCache } from '@/components/CalendarReading';
-import { phaseName } from '@/features/dayphase/names';
+import { answerWord } from '@/features/ask/shipped';
 import { asArray, asObject, str, type FieldSchema } from '@/features/authoring/model';
 import { isObject, type JsonObject } from '@/lib/json';
 import type { Envelope, FieldValue, Registry } from '@/lib/types';
@@ -14,12 +14,12 @@ export function contractDefinition(envelope: Envelope, config: Registry | null):
 }
 export function inputSchema(name: string, envelope: Envelope, config: Registry | null): FieldSchema | undefined {
   const declared = asArray(contractDefinition(envelope, config).inputs).filter(isObject).find(input => input.name === name)?.schema;
-  if (isObject(declared)) return declared as FieldSchema;
   const contract = asArray(config?.contracts).filter(isObject).find(item => item.contract_id === envelope.contract_id);
   const ref = str(asArray(contract?.inputs).filter(isObject).find(input => input.name === name)?.ref);
   const target = resolveRef(ref, config);
-  if (target?.kind === 'source') return asArray(config?.sources).filter(isObject).find(item => item.source_id === target.id)?.value_schema as FieldSchema | undefined;
-  return undefined;
+  const reported = target?.kind === 'source' ? asArray(config?.sources).filter(isObject).find(item => item.source_id === target.id)?.value_schema as FieldSchema | undefined : undefined;
+  // A template need not name a unit; then the number is shown in the one its source reports.
+  return isObject(declared) ? { ...declared as FieldSchema, unit: str(declared.unit) || reported?.unit || null } : reported;
 }
 /** What an input reported, in the words of the contract or source it comes from. No key, no code, no whole calendar. */
 export function inputText(input: Pick<ContractSource, 'kind' | 'id' | 'ref' | 'inputName'>, field: FieldValue, envelope: Envelope | null, config: Registry | null): string {
@@ -36,9 +36,8 @@ export function inputText(input: Pick<ContractSource, 'kind' | 'id' | 'ref' | 'i
   const target = input.kind === 'contract' ? resolveRef(input.ref, config) : null;
   if (target) {
     const type = str(asArray(config?.contracts).filter(isObject).find(item => item.contract_id === target.id)?.type_id); const name = target.field ?? 'value';
-    if (type === 'day.phase' && name === 'value') return phaseName(str(value));
     if (type.startsWith('opening.') && name === 'value' && hasTranslation(`ux.ask.opening.state.${String(value)}`)) return t(`ux.ask.opening.state.${String(value)}`).toLocaleLowerCase('de');
-    return contractFieldValue(type, name, field, schema);
+    return (name === 'value' && answerWord(type, value)) || contractFieldValue(type, name, field, schema);
   }
   return contractFieldValue(undefined, input.inputName, field, schema);
 }

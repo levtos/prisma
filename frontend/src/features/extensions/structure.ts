@@ -18,7 +18,7 @@ export interface ToolHead { inputs: Record<string, Port>; outputs: Record<string
 export interface Context { tools: FieldChoice[]; blueprints: FieldChoice[]; heads: Record<string, ToolHead> }
 
 export interface Leaf { path: Path; model: FieldModel; value: FieldValue; write: (raw: FieldValue) => unknown }
-export interface Add { label: string; path: Path; named?: boolean; choices?: FieldChoice[]; make: (key?: string) => unknown }
+export interface Add { label: string; path: Path; named?: boolean; choices?: FieldChoice[]; /** A named step may be done by one of these tools. */ tools?: FieldChoice[]; make: (key?: string, tool?: string) => unknown }
 export interface Group { path: Path; title: string; help?: string; leaves: Leaf[]; groups: Group[]; add?: Add; drop?: { label: string; path: Path }[]; remove?: Path }
 
 /** Fields that belong to the file format, not to a decision of yours. */
@@ -35,6 +35,11 @@ export function spoken(token: string): string {
   if (hasTranslation(wordKey(token))) return t(wordKey(token));
   const text = token.replaceAll('_', ' ');
   return text.charAt(0).toLocaleUpperCase('de') + text.slice(1);
+}
+/** Why there is no answer: the words of the contract pages, else the reason your own file gives. */
+export function reasonText(code: unknown): string {
+  const word = String(code ?? 'unknown');
+  return hasTranslation(`codes.${word}`) ? t(`codes.${word}`) : spoken(word);
 }
 export function slug(text: string): string {
   return text.trim().toLocaleLowerCase('de').replaceAll('ä', 'ae').replaceAll('ö', 'oe').replaceAll('ü', 'ue').replaceAll('ß', 'ss').replace(/[^a-z0-9]+/g, '_').replace(/^[^a-z]+|_+$/g, '').slice(0, 64);
@@ -55,6 +60,8 @@ export function scope(document: Data): Map<string, string> {
   for (const part of ['inputs', 'settings', 'outputs']) for (const [name, port] of Object.entries((document[part] ?? {}) as Record<string, Port>)) add(name, port.label || spoken(name));
   const steps = isData(document.compute) ? document.compute.steps : isData(document.spec) ? document.spec.steps : undefined;
   for (const name of Object.keys(isData(steps) ? steps : {})) add(name, spoken(name));
+  const kept = isData(document.spec) ? document.spec.keep : undefined;
+  for (const [name, rule] of Object.entries(isData(kept) ? kept as Record<string, { label?: string }> : {})) add(name, rule.label || spoken(name));
   return found;
 }
 const QUOTED = /("[^"]*"|'[^']*')/;
@@ -131,13 +138,15 @@ function scalarLeaf(path: Path, value: unknown, text: Labels, required: boolean,
   if (typeof value === 'boolean') return emptied(leaf(path, value, { ...text, kind: 'yesno', required }), empty);
   if (typeof value === 'number') return emptied(leaf(path, value, { ...text, kind: 'number', required }), empty);
   if (isInstant(value)) return emptied(leaf(path, value, { ...text, kind: 'instant', required }), empty);
+  // An empty text that the file names stays an empty text; it is not "no value".
+  if (value === '' && empty === null) return emptied(leaf(path, value, { ...text, kind: 'text', required }), '');
   if (typeof value === 'string' && value) return emptied(leaf(path, value, { ...text, kind: 'text', required }), empty);
   return emptied(leaf(path, value, { ...text, kind: 'text', required }, undefined, raw => {
     const yesNo = { [t('field.yes').toLowerCase()]: true, [t('field.no').toLowerCase()]: false }[raw.trim().toLowerCase()];
     return yesNo ?? parseNumber(raw) ?? raw.trim();
   }), empty);
 }
-const emptied = (item: Leaf, empty?: null): Leaf => empty === undefined ? item : { ...item, write: raw => item.write(raw) ?? null };
+const emptied = (item: Leaf, empty?: null | ''): Leaf => empty === undefined ? item : { ...item, write: raw => item.write(raw) ?? empty };
 
 const choices = (values: Iterable<string>, label = spoken): FieldChoice[] => [...values].map(value => ({ value, label: label(value) }));
 
@@ -154,9 +163,11 @@ function dependent(key: string, path: Path, env: Env): FieldChoice[] | undefined
   if (key === 'take' && isData(parent)) return Object.entries(context.heads[String(parent.use)]?.outputs ?? {}).map(([value, port]) => ({ value, label: port.label }));
   if (path[0] === 'attach' && (key === 'output' || key === 'input')) return Object.entries((document[key + 's'] ?? {}) as Record<string, Port>).map(([value, port]) => ({ value, label: port.label }));
   if (key === 'after') return choices(((document.tests as Data).cases as Data[]).slice(0, Number(path[2])).map(item => String(item.case)));
+  if (path[0] === 'spec' && key === 'wake') return namesOf(env);
   if (path[0] === 'spec' && ['initial', 'from', 'to'].includes(key)) { const states = (document.spec as Data).states; if (Array.isArray(states)) return choices(states as string[]); }
   return undefined;
 }
+const namesOf = (env: Env): FieldChoice[] => [...env.names].filter(([name]) => name !== 'now').map(([value, label]) => ({ value, label }));
 /** A stored choice stays visible even when its list is not loaded yet. */
 const withCurrent = (list: FieldChoice[], value: unknown) => typeof value === 'string' && value && !list.some(item => item.value === value) ? [...list, { value, label: spoken(value.split('@')[0]!) }] : list;
 
@@ -179,10 +190,12 @@ function walk(key: string, raw: Schema, value: unknown, path: Path, required: bo
   const text = () => labels(key);
   const optional = !required || nullable;
   if (key === 'with') { into.groups.push(feeds(value, path, env)); return; }
-  if (path[0] === 'tests' && ['defaults', 'input', 'expect'].includes(key)) { into.groups.push(sampleValues(key, value, path, env)); return; }
-  if (key === 'now' || (key === 'default' && !schema.type && !schema.anyOf)) {
+  if (path[0] === 'tests' && ['defaults', 'input', 'settings', 'expect'].includes(key)) { into.groups.push(sampleValues(key, value, path, env)); return; }
+  if (key === 'now' || (['default', 'initial'].includes(key) && !schema.type && !schema.anyOf)) {
     const type = String((at(env.document, path.slice(0, -1)) as Data | undefined)?.type ?? 'text');
-    into.leaves.push(key === 'now' ? leaf(path, value, { ...text(), kind: 'instant', required }) : portLeaf(path, value, { ...text(), type, required: true }));
+    // What a tool remembers may start empty, and a remembered list has no field of its own.
+    if (key === 'initial') { if (type in PORT_KIND) into.leaves.push(portLeaf(path, value, { ...text(), type, required: false }, true)); return; }
+    into.leaves.push(key === 'now' ? leaf(path, value, { ...text(), kind: 'instant', required }) : portLeaf(path, value, { ...text(), type, required: true }, value === ''));
     return;
   }
   if (EXPRESSIONS.has(key)) { into.leaves.push(formulaLeaf(path, value, text(), env)); return; }
@@ -270,11 +283,12 @@ function mapping(key: string, raw: Schema, value: unknown, path: Path, env: Env)
       group.groups.push({ ...object(env.names.get(name) && key !== 'roles' ? env.names.get(name)! : titleOf(item, spoken(name)), undefined, chosen, item, position, env), remove: position });
     } else if (key === 'steps') group.leaves.push(formulaLeaf(position, item, { label: env.names.get(name) ?? spoken(name), help: t('extensions.spec.expr.help') }, env));
     else if (head?.settings[name]) group.leaves.push(portLeaf(position, item, head.settings[name]));
+    else if (key === 'remember') group.leaves.push(leaf(position, item, { label: env.names.get(name) ?? spoken(name), help: text.help, kind: 'choice', required: true, choices: withCurrent(namesOf(env), item) }));
     else group.leaves.push(schema.type === 'boolean' ? leaf(position, item, { ...entry(name), kind: 'yesno', required: true }) : schema.type === 'number' ? leaf(position, item, { ...entry(name), kind: 'number', required: true }) : scalarLeaf(position, item, entry(name), true));
   }
   if (!complex) group.drop = Object.keys(content).map(name => ({ label: env.names.get(name) ?? spoken(name), path: [...path, name] }));
   if (head) { const open = Object.entries(head.settings).filter(([name]) => !(name in content)); if (open.length) group.add = { label: t('extensions.row.value'), path, choices: open.map(([name, port]) => ({ value: name, label: port.label })), make: name => head.settings[name!]?.default }; }
-  else group.add = { label: t('extensions.row.add', { name: text.label }), path, named: true, make: name => complex ? newEntry(key, schema, name ?? '', env) : schema.type === 'boolean' ? true : '' };
+  else group.add = { label: t('extensions.row.add', { name: text.label }), path, named: true, ...(complex && key === 'steps' ? { tools: env.context.tools } : {}), make: (name, tool) => tool ? { use: tool, take: '', with: {} } : complex ? newEntry(key, schema, name ?? '', env) : schema.type === 'boolean' ? true : '' };
   return group;
 }
 function newEntry(key: string, schema: Schema, name: string, env: Env): unknown {
@@ -294,7 +308,8 @@ function newCase(document: Data): Data {
 function feeds(value: unknown, path: Path, env: Env): Group {
   const text = labels('with');
   const step = at(env.document, path.slice(0, -1)) as Data;
-  const ports = env.context.heads[String(step.use)]?.inputs ?? {};
+  const head = env.context.heads[String(step.use)];
+  const ports: Record<string, Port> = { ...head?.settings, ...head?.inputs };
   const own = [...env.names].filter(([name]) => name !== path.at(-2)).map(([item, label]) => ({ value: item, label }));
   const pick = (position: Path, current: unknown, label: Labels): Leaf => leaf(position, current, { ...label, kind: 'choice', choices: withCurrent(own, current), required: true });
   const group: Group = { path, title: text.label, help: text.help, leaves: [], groups: [] };
@@ -306,7 +321,8 @@ function feeds(value: unknown, path: Path, env: Env): Group {
     else if (isData(feed)) group.groups.push({ path: position, title: label.label, help: label.help, groups: [], leaves: Object.entries(feed).map(([part, item]) => pick([...position, part], item, { label: spoken(part), help: label.help })) });
     else group.leaves.push(pick(position, feed, label));
   }
-  const open = Object.entries(ports).filter(([name]) => !(name in content));
+  const fixed = isData(step.settings) ? step.settings : {};
+  const open = Object.entries(ports).filter(([name]) => !(name in content) && !(name in fixed));
   if (open.length) group.add = { label: t('extensions.row.value'), path, choices: open.map(([name, port]) => ({ value: name, label: port.label })), make: name => emptyFeed(env.context.heads[String(step.use)]!, name!) };
   return group;
 }
@@ -323,9 +339,10 @@ function emptyFeed(head: ToolHead, name: string): unknown {
 export function swapTool(step: Data, use: string, head: ToolHead): Data {
   const before = isData(step.with) ? step.with : {};
   const outputs = Object.keys(head.outputs);
+  const fed = Object.keys(head.settings).filter(name => typeof before[name] === 'string');
   return {
     use, take: outputs.includes(String(step.take)) ? step.take : outputs[0],
-    with: Object.fromEntries(Object.entries(head.inputs).filter(([name, port]) => name in before || port.required !== false).map(([name]) => [name, before[name] ?? emptyFeed(head, name)])),
+    with: Object.fromEntries(Object.entries(head.inputs).filter(([name, port]) => name in before || port.required !== false).map(([name]) => [name, before[name] ?? emptyFeed(head, name)] as const).concat(fed.map(name => [name, before[name]] as const))),
     ...(Object.keys(head.settings).length ? { settings: Object.fromEntries(Object.entries(isData(step.settings) ? step.settings : {}).filter(([name]) => name in head.settings)) } : {}),
   };
 }
@@ -338,7 +355,7 @@ const EXPECTED: Record<string, () => Port> = {
 const STATUSES = ['valid', 'held', 'unknown', 'unresolved', 'not_applicable'];
 
 function sampleValues(key: string, value: unknown, path: Path, env: Env): Group {
-  const ports = (key === 'expect' ? env.document.outputs : env.document.inputs) as Record<string, Port>;
+  const ports = (key === 'expect' ? env.document.outputs : key === 'settings' ? env.document.settings : env.document.inputs) as Record<string, Port>;
   const group = values(labels(key), value, path, ports ?? {}, env);
   const content = isData(value) ? value : {};
   const possible = [...Object.entries(ports ?? {}), ...(key === 'expect' ? Object.entries(EXPECTED).map(([name, port]) => [name, port()] as const) : [])];

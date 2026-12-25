@@ -252,7 +252,15 @@ class Coordinator:
             if self.pressure == "geschützt":
                 await self.journal.requeue(job_id)
                 return
-            available = next((item for item in self.workers if item.job is None), None)
+            # A job called off since the check above has ended its process with it.
+            available = next(
+                (
+                    item
+                    for item in self.workers
+                    if item.job is None and item.child.process.returncode is None
+                ),
+                None,
+            )
             worker = available if available is not None else await self.start_worker()
             if self.pressure == "geschützt":
                 await self.journal.requeue(job_id)

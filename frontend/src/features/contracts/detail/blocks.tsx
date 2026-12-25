@@ -25,7 +25,7 @@ export const manyReports = (detail: Detail) => detail.asked.typeId === 'opening_
 export function AnswerBlock({ detail, children }: { detail: Detail; children?: ReactNode }) {
   const { asked, now, stale, envelope, validUntil } = detail; const field = answerFieldOf(detail); const many = manyReports(detail);
   const measured = field?.measured_at; const held = field?.status === 'held'; const sure = asked.known && !stale && !held && envelope?.contract_health === 'healthy';
-  const since = asked.since ? many ? t('ux.contract.sinceSpan', { since: sinceClock(asked.since, now), span: spanOf(now - Date.parse(asked.since)) }) : t('ux.contract.sinceOnly', { since: sinceClock(asked.since, now) }) : '';
+  const since = asked.since ? many && now - Date.parse(asked.since) >= 60_000 ? t('ux.contract.sinceSpan', { since: sinceClock(asked.since, now), span: spanOf(now - Date.parse(asked.since)) }) : t('ux.contract.sinceOnly', { since: sinceClock(asked.since, now) }) : '';
   // The answer can begin after the last report, for example when a time is reached. Then it was checked later than reported.
   const moments = [measured, envelope?.computed_at].map(value => Date.parse(value ?? '')).filter(Number.isFinite);
   const checked = measured ? Math.max(...moments, asked.since ? Date.parse(asked.since) || 0 : 0) : null;

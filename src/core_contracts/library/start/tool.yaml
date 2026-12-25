@@ -1,0 +1,42 @@
+# Dieses Werkzeug benutzt andere Werkzeuge und Rechnungen. Baupläne und weitere
+# Werkzeuge können es danach selbst benutzen. Zeilen mit # sind nur Erklärung.
+kind: tool
+category: composite
+id: my_tool
+interface: 1
+version: 1
+origin: local
+
+text:
+  name: "Neues Werkzeug"
+  description: "Sagt, ob heute Wochenende ist, und nennt das Datum."
+  help: "Verbinde einen Kalender. Mehr braucht es nicht."
+  diagnosis: "Am {date} ist Wochenende: {weekend}."
+  unavailable: "Der Kalender meldet sich nicht."
+
+# Was hineingeht.
+inputs:
+  calendar: {type: object, label: "Kalender", help: "Ein Kalender mit seinen Terminen."}
+settings: {}
+
+# Was herauskommt. Zu jeder Ausgabe gehört ein Schritt mit gleichem Namen.
+outputs:
+  weekend: {type: boolean, label: "Wochenende", help: "Ja am Samstag und am Sonntag."}
+  date: {type: text, label: "Tag", help: "Das heutige Datum."}
+
+requires: {tool: 1}
+cost: small
+
+# use nennt das Werkzeug mit seiner Fassung, take die Ausgabe, with die Zuordnung.
+spec:
+  steps:
+    date: {use: today@1, take: date, with: {calendars: [calendar]}}
+    day: {use: weekday@1, take: number, with: {date: date}}
+    weekend: {expr: "day >= 6"}
+
+tests:
+  defaults: {calendar: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: []}}
+  cases:
+    - {case: saturday, now: "2030-01-05T10:00:00Z", expect: {status: valid, weekend: true, date: "2030-01-05"}}
+    - {case: monday, now: "2030-01-07T10:00:00Z", expect: {status: valid, weekend: false, date: "2030-01-07"}}
+    - {case: missing, input: {calendar: null}, expect: {status: unknown, reason: input_unavailable}}

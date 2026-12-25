@@ -268,7 +268,7 @@ describe.skipIf(!base)('Workbench ↔ real engine (isolated instance)', () => {
     const imported = (await raw<{ draft_id: string; display_name: string }[]>('registry/drafts')).body.find(draft => draft.display_name === 'UX12 Geräteführung')!;
     await f.go('#/sources/technical');
     for (const binding of ux12.bindings) {
-      await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
+      await clickReadyButton(user, await screen.findByRole('button', { name: 'Quelle hinzufügen' }), 'Quelle hinzufügen');
       const wizard = await screen.findByRole('dialog', { name: 'Gerät aus Home Assistant hinzufügen' });
       const source = ux12.sources.find(source => source.source_id === binding.source_id)!;
       await user.click(await within(wizard).findByRole('radio', { name: source.display_name }, { timeout: 65_000 }));

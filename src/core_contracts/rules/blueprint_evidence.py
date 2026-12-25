@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..quality import FieldValue, ReasonCode, derive, unknown
 from .blueprint_expression import Tree, run
-from .document import Data, Port, wire
+from .document import STRUCTURED, Data, Port, wire
 from .toolbox import category
 
 if TYPE_CHECKING:
@@ -35,7 +35,7 @@ def check(program: Program) -> None:
         or b.schedule.next
         or b.schedule.before_interval
         or program.attached("problem")
-        or any(port.type == "instant" for port in ports)
+        or any(port.type == "instant" or port.type in STRUCTURED for port in ports)
     ):
         raise ValueError("evidence_unsupported")
     for step in b.compute.steps.values():

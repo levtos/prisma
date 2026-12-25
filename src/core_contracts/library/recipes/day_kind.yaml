@@ -1,0 +1,40 @@
+kind: contract_blueprint
+id: day_kind_of_today
+version: 1
+interface: 1
+origin: local
+text:
+  name: "Kalendertag"
+  description: "Sagt, ob heute Arbeitstag, Wochenende oder ein freier Tag ist."
+  help: "Wähle den Kalender mit Feiertagen und deinen eigenen Kalender."
+  diagnosis: "Heute ist {value}."
+  unavailable: "Prüfe die beiden Kalender."
+inputs:
+  holidays: {type: object, required: true, quality: valid, label: "Feiertage", help: "Kalender, in dem nur freie Tage stehen."}
+  appointments: {type: object, required: true, quality: valid, label: "Deine Termine", help: "Kalender, in dem auch dein Urlaub steht."}
+settings:
+  word: {type: text, default: "Urlaub", label: "Urlaubswort", help: "Steht dieses Wort im Titel eines Termins, hast du frei."}
+outputs:
+  value: {type: text, label: "Art des Tages", help: "workday, weekend oder day_off."}
+  is_workday: {type: boolean, label: "Arbeitstag", help: "Ja, wenn heute ein Arbeitstag ist."}
+  why: {type: text, label: "Grund", help: "Warum heute frei ist. Leer an anderen Tagen."}
+requires: {formula: 1, tool: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    value: {use: day_kind@1, take: kind, with: {holidays: holidays, appointments: appointments, word: word}}
+    why: {use: day_kind@1, take: why, with: {holidays: holidays, appointments: appointments, word: word}}
+    is_workday: {expr: 'value == "workday"'}
+  return: [value, is_workday, why]
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+tests:
+  defaults: {}
+  cases:
+    - {case: plain, now: "2030-01-03T08:00:00Z", input: {holidays: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: []}, appointments: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: [{summary: "Steuer abgeben", start: "2030-01-02T23:00:00Z", end: "2030-01-03T23:00:00Z", all_day: true}]}}, expect: {status: valid, value: workday, is_workday: true, why: ""}}
+    - {case: holiday, now: "2030-01-03T08:00:00Z", input: {holidays: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: [{summary: "Beispielfest", start: "2030-01-02T23:00:00Z", end: "2030-01-03T23:00:00Z", all_day: true}]}, appointments: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: []}}, expect: {status: valid, value: day_off, is_workday: false, why: "Beispielfest"}}
+    - {case: vacation, now: "2030-01-03T08:00:00Z", input: {holidays: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: []}, appointments: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: [{summary: "Urlaub am Meer", start: "2030-01-02T23:00:00Z", end: "2030-01-05T23:00:00Z", all_day: true}]}}, expect: {status: valid, value: day_off, is_workday: false, why: "Urlaub"}}
+    - {case: weekend, now: "2030-01-06T08:00:00Z", input: {holidays: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: []}, appointments: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: []}}, expect: {status: valid, value: weekend, is_workday: false, why: ""}}
+    - {case: missing, now: "2030-01-03T08:00:00Z", input: {holidays: null, appointments: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: []}}, expect: {status: unknown, reason: input_unavailable}}

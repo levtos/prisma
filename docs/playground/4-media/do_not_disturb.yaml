@@ -1,0 +1,35 @@
+# Eine Regel, die den neuen Mediensensor benutzt.
+kind: contract_blueprint
+id: do_not_disturb
+version: 1
+interface: 1
+origin: local
+text:
+  name: "Bitte nicht stören"
+  description: "Sagt Ja, solange etwas läuft. Titel mit deinem Wort zählen nicht."
+  help: "Wähle die Antworten deines Vertrags „Was läuft gerade?“."
+  diagnosis: "Bitte nicht stören: {value}."
+  unavailable: "Der Mediensensor hat keine Antwort."
+inputs:
+  playing: {type: boolean, required: true, quality: valid, label: "Es läuft etwas", help: "Antwort deines Mediensensors."}
+  title: {type: text, required: true, quality: valid, label: "Titel", help: "Antwort deines Mediensensors."}
+settings:
+  except: {type: text, default: "Nachrichten", label: "Ausnahme", help: "Steht dieses Wort im Titel, darf gestört werden."}
+outputs:
+  value: {type: boolean, label: "Nicht stören", help: "Ja, solange niemand gestört werden soll."}
+requires: {formula: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    value: {expr: 'playing and (except == "" or not contains(title, except))'}
+  return: [value]
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+tests:
+  defaults: {playing: true, title: "Beispielfilm"}
+  cases:
+    - {case: film, now: "2030-01-01T20:00:00Z", expect: {status: valid, value: true}}
+    - {case: news, now: "2030-01-01T20:00:00Z", input: {title: "Nachrichten am Abend"}, expect: {status: valid, value: false}}
+    - {case: missing, now: "2030-01-01T20:00:00Z", input: {playing: null}, expect: {status: unknown, reason: input_unavailable}}

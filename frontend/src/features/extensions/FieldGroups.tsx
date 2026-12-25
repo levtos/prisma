@@ -9,9 +9,10 @@ import { addition, type Fields } from './useFields';
 
 function AddRow({ add, fields }: { add: Add; fields: Fields }) {
   const [key, setKey] = useState('');
+  const [tool, setTool] = useState('');
   const push = () => {
-    const { path, value } = addition(add, key || undefined, words => freeKey(fields.value!, add.path, words));
-    setKey('');
+    const { path, value } = addition(add, key || undefined, words => freeKey(fields.value!, add.path, words), tool || undefined);
+    setKey(''); setTool('');
     fields.change(path, value);
   };
   return <div className="flex flex-wrap gap-2">
@@ -19,6 +20,10 @@ function AddRow({ add, fields }: { add: Add; fields: Fields }) {
     {add.choices && <Select className="min-h-11 min-w-40 flex-1" aria-label={add.label} value={key} onChange={event => setKey(event.target.value)}>
       <option value="">{t('field.choice.empty')}</option>
       {add.choices.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
+    </Select>}
+    {add.tools && <Select className="min-h-11 min-w-40 flex-1" aria-label={t('ux.tools.step.with')} value={tool} onChange={event => setTool(event.target.value)}>
+      <option value="">{t('ux.tools.step.formula')}</option>
+      {add.tools.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
     </Select>}
     <Button disabled={(add.named || !!add.choices) && !key.trim()} aria-label={add.label} onClick={push}>{t('extensions.row.addShort')}</Button>
   </div>;

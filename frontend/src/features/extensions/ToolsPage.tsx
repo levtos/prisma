@@ -1,6 +1,6 @@
-import { Calculator, Clock, FileUp, PencilLine, Play } from 'lucide-react';
+import { Cable, Calculator, Clock, FileUp, History, PencilLine, Play, Plus, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
-import { Card, Grid, PageHead, Row, Rows, SearchField, Section, Stack } from '@/components/ui/blocks';
+import { ButtonLink, Card, Grid, PageHead, Row, Rows, SearchField, Section, Stack } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { Notice, Spinner } from '@/components/ui/layout';
 import { t } from '@/i18n';
@@ -22,7 +22,7 @@ export default function ToolsPage() {
     <Row key={entry.id} icon={icon} title={entry.name} sub={sub} value={value} to={filePath(entry.target)} />;
 
   return <>
-    <PageHead title={t('ux.tools.title')} sub={t('ux.tools.intro')} />
+    <PageHead title={t('ux.tools.title')} sub={t('ux.tools.intro')} action={<ButtonLink primary icon={Plus} to="/tools/new">{t('ux.tools.new.title')}</ButtonLink>} />
     <FileImport>{(choose, busy) => <div className="mb-4 flex gap-2">
       <SearchField className="min-w-0 flex-1" label={t('ux.tools.search')} value={words} onChange={event => setWords(event.target.value)} />
       <Button disabled={busy} onClick={choose}><FileUp size={18} strokeWidth={1.75} aria-hidden="true" />{t('ux.tools.file.choose')}</Button>
@@ -38,6 +38,11 @@ export default function ToolsPage() {
         </Section>}
       </Stack>
       <Stack>
+        <Rows>
+          <Row icon={Cable} title={t('ux.tools.usable.title')} sub={t('ux.tools.usable.row')} to="/tools/usable" />
+          <Row icon={History} title={t('ux.ai.own.title')} sub={t('ux.ai.own.sub')} to="/tools/changes" />
+          <Row icon={ShieldCheck} title={t('ux.tools.limits.title')} sub={t('ux.tools.limits.row')} to="/tools/limits" />
+        </Rows>
         {found.tools.length > 0 && <Section title={t('ux.tools.helpers')}>
           <Rows>{found.tools.map(entry => row(entry, Calculator, entry.uses ? t('ux.tools.usedBy', { text: entry.description, contracts: contractCount(entry.uses) }) : entry.description))}</Rows>
         </Section>}

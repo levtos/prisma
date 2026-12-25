@@ -23,6 +23,7 @@ ACTIONS: dict[str, tuple[str | None, str]] = {
     "view": ("read", "Öffnet die gespeicherten Sichten eines Vertrags."),
     "query": ("read", "Öffnet die gespeicherten Sichten eines Vertrags."),
     "suggest": ("read", "Schlägt passende Quellen für die Rollen vor."),
+    "usable": ("read", "Zeigt Name und Art von allem, was eine Regel lesen kann."),
     "receipt": ("read", "Zeigt die Quittung zu einer Auftragsnummer."),
     "activity": ("read", "Zeigt erfolgte Wechsel und das freie Kontingent."),
     "equivalence": ("read", "Vergleicht feste Zweige mit ihren Bauplänen, nur in Zahlen."),
@@ -39,6 +40,8 @@ ACTIONS: dict[str, tuple[str | None, str]] = {
     "withdraw": ("prepare", "Zieht eine eigene Vorlage zurück."),
     "activate": ("switch", "Übernimmt genau den gezeigten Plan."),
     "rollback": ("switch", "Nimmt einen Wechsel zurück oder kehrt zu einer Fassung zurück."),
+    # Real reports of the whole house: for the person only, never for an AI access.
+    "trial": (None, "Rechnet mit echten Werten von jetzt und bis zu sieben Tagen."),
     "accept": (None, "Übernimmt eine wartende Vorlage."),
     "reject": (None, "Lehnt eine wartende Vorlage ab."),
     "recheck": (None, "Prüft eine wartende Vorlage neu."),
@@ -73,6 +76,10 @@ FIELDS: dict[str, dict[str, Any]] = {
     "bundle": {"type": "object"},
     "choices": {"type": "object"},
     "offset": _COUNT,
+    "days": {"type": "integer", "minimum": 0, "maximum": 7},
+    "start": {**_TEXT, "description": "Leerer Anfang: blueprint, tool oder python"},
+    "copy": {**_TEXT, "maxLength": 80, "description": "Name für einen eigenen neuen Entwurf"},
+    "renumber": {"type": "boolean", "description": "Eine belegte Nummer wird die nächste freie"},
     "outline": {"type": "boolean", "description": "Auch die Felder und ihr Schema liefern"},
 }
 _CONTENT = ("target", "source", "tools", "document", "draft_id", "edit_no")
@@ -81,12 +88,14 @@ _SWITCH = ("request_id", "plan_id", "plan_digest", "dry_run", *_PLAN)
 USED: dict[str, tuple[str, ...]] = {
     "list": (),
     "equivalence": (),
+    "usable": (),
+    "trial": (*_CONTENT, "inputs", "settings", "days"),
     "show": ("target", "draft_id", "outline"),
     "receipt": ("request_id",),
     "activity": ("offset",),
     "suggest": ("target", "choices"),
-    "create": _CONTENT,
-    "edit": _CONTENT,
+    "create": (*_CONTENT, "start", "copy", "renumber"),
+    "edit": (*_CONTENT, "renumber"),
     "import": ("bundle",),
     "withdraw": ("pending_id", "display_revision"),
     "activate": _SWITCH,
@@ -176,9 +185,29 @@ MESSAGES = {
     "duplicate_case": "Zwei Beispiele heißen gleich – benenne eines um.",
     "unordered_sequence": "Ein fortgesetztes Beispiel liegt vor seinem Anfang – prüfe die Zeiten.",
     "unknown_tool": "Ein benutztes Werkzeug fehlt – lies zuerst seine Datei ein.",
+    "tool_cycle": "Werkzeuge benutzen sich im Kreis – nimm eines davon heraus.",
+    "tool_depth": "Mehr als acht Werkzeuge liegen ineinander – fasse einige zusammen.",
+    "tool_count": "Mehr als 32 Werkzeuge sind beteiligt – fasse einige zusammen.",
+    "tool_size": "Das Werkzeug ist zu groß – teile es auf.",
+    "tool_mismatch": "Eine Werkzeugdatei passt nicht zu ihrem Namen – lies sie neu ein.",
+    "unused_tool": "Eine beigelegte Werkzeugdatei wird nicht benutzt – nimm sie heraus.",
+    "port_mismatch": "Eingänge und Ausgaben passen nicht zum Werkzeug – prüfe die Zuordnung.",
+    "output_mismatch": "Zu einer Ausgabe fehlt der Schritt – gib ihm denselben Namen.",
+    "not_a_step": "Dieses Werkzeug ist kein Rechenschritt – wähle ein anderes.",
+    "cycle_or_unknown_name": "Ein Schritt nennt etwas Unbekanntes oder sich selbst – prüfe die "
+    "Namen.",
+    "duplicate_name": "Ein Name steht für zwei Dinge – benenne eines um.",
+    "setting_type": "Eine Einstellung kann keine Liste sein – nimm Zahl, Text oder Ja/Nein.",
+    "state_size": "Das Werkzeug merkt sich zu viel – erlaubt sind 16 KB.",
+    "value_size": "Ein Wert ist zu groß – nimm weniger Einträge.",
+    "operation_budget": "Die Rechnung braucht zu viele Schritte – teile sie auf.",
+    "evidence_unsupported": "Diese Vorlage kann keine Listen, Ereignisse oder Zeiten benutzen – "
+    "nimm den Zusatz für Belege heraus.",
     "unknown_category": "Diese Werkzeugart kennt Prisma nicht – prüfe die Datei.",
     "unsupported_interface": "Diese Datei braucht eine andere Prisma-Fassung – prüfe die Datei.",
+    "incomplete_requires": "Unter requires fehlt eine Angabe – jeder Bauplan braucht formula: 1, mit Werkzeugen auch tool: 1.",
     "unknown_state": "Eine Regel nennt einen unbekannten Zustand – wähle einen aus der Liste.",
+    "name_required": "Es fehlt ein Name – nimm ein bis achtzig Zeichen.",
     "unknown_name": "Eine Rechnung nennt etwas Unbekanntes – nutze die Namen aus der Hilfe.",
     "unknown_option": "Diese Auswahl gibt es hier nicht – wähle eine aus der Liste.",
     "unknown_zone": "Diese Zeitzone kennt Prisma nicht – nimm zum Beispiel Europe/Berlin.",
@@ -203,10 +232,55 @@ MESSAGES = {
     "plan_limit": "Das ist zu viel auf einmal – wähle weniger Verträge.",
     "key_required": "Dieser Zugang hat keinen Schlüssel – erstelle zuerst einen neuen.",
     "registry_required": "Es gibt noch keine Konfiguration – richte zuerst Prisma ein.",
+    "invalid_yaml": "Der Text lässt sich nicht lesen – prüfe Klammern, Anführungszeichen und "
+    "Einrückung.",
+    "single_document": "Der Text beschreibt keine Datei – beginne mit einer Zeile wie kind: tool.",
+    "ambiguous_scalar": "Ein Wert ist mehrdeutig – setze ihn in Anführungszeichen.",
+    "empty_scalar": "Hinter einem Namen fehlt der Wert – trage ihn ein oder nimm die Zeile heraus.",
+    "invalid_key": "Ein Name steht doppelt oder ist keiner – prüfe die markierte Stelle.",
+    "unsafe_yaml": "Verweise und besondere Arten sind im Text nicht erlaubt – schreibe den "
+    "Wert aus.",
+    "structure_limit": "Der Text ist zu groß oder zu tief verschachtelt – teile ihn auf.",
+    "list_limit": "Eine Liste hat mehr als 1024 Einträge – kürze sie.",
+    "missing_header": "Der Datei fehlt der Kopf – beginne mit einer Zeile # --- prisma.",
+    "invalid_header_line": "Im Kopf fehlt am Zeilenanfang ein # – ergänze es.",
+    "unfinished_header": "Der Kopf hat kein Ende – ergänze die Zeile # --- end.",
+    "reserved_output": "Eine Ausgabe trägt einen Namen, den Prisma selbst braucht – benenne "
+    "sie um.",
+    "name_collision": "Ein Name steht für zwei Dinge – benenne eines um.",
+    "state_collision": "Ein gemerkter Wert heißt wie etwas anderes – benenne ihn um.",
+    "missing_test_case": "Es fehlen Beispiele – nimm mindestens eines auf.",
+    "sequence_incomplete": "Eine Folge von Beispielen ist unvollständig – prüfe ihre Namen.",
+    "argument_count": "Eine Funktion hat zu viele oder zu wenige Angaben – sieh in der Hilfe nach.",
+    "operation_unknown": "Diese Funktion gibt es nicht – sieh in der Hilfe nach.",
+    "expression_size": "Eine Rechnung ist zu lang – teile sie in zwei Schritte.",
+    "expression_depth": "Eine Rechnung ist zu tief verschachtelt – teile sie in zwei Schritte.",
+    "expression_token": "Eine Rechnung enthält ein unbekanntes Zeichen – prüfe sie.",
+    "expression_end": "Eine Rechnung hört mittendrin auf – ergänze sie.",
+    "expression_group": "In einer Rechnung fehlt eine Klammer – ergänze sie.",
+    "expression_atom": "In einer Rechnung fehlt ein Wert – ergänze ihn.",
+    "expression_trailing": "In einer Rechnung fehlt ein Rechenzeichen – ergänze es.",
+    "literal_size": "Ein Text in einer Rechnung ist zu lang – kürze ihn.",
+    "comparison_chain": "Vergleiche nur zwei Werte auf einmal – verbinde sie mit and.",
+    "blueprint_required": "Das ist kein Bauplan – beginne mit kind: contract_blueprint.",
+    "not_attachable": "Dieses Werkzeug lässt sich nicht anhängen – nimm es als Schritt.",
+    "unknown_role": "Eine Zuordnung nennt einen Eingang, den es nicht gibt – prüfe die Namen.",
+    "unknown_input": "Es ist ein Eingang genannt, den es nicht gibt – prüfe die Namen.",
+    "unknown_output": "Es ist eine Ausgabe genannt, die es nicht gibt – prüfe die Namen.",
+    "unknown_field": "Es ist eine Angabe genannt, die es nicht gibt – prüfe die Namen.",
+    "incomplete_outputs": "Nicht jede Ausgabe wird berechnet – ergänze die fehlende.",
+    "binding_mismatch": "Eine Quelle gehört zu keinem Eingang – ordne sie neu zu.",
+    "invalid_next_due": "Der nächste Zeitpunkt liegt nicht in der Zukunft – prüfe die Rechnung.",
+    "invalid_placeholder": "Ein Satz nennt in Klammern etwas Unbekanntes – nimm den Namen "
+    "einer Ausgabe.",
+    "invalid_dry_run": "Hier gibt es keine reine Prüfung – lass die Angabe weg.",
+    "missing_entry": "An der genannten Stelle fehlt eine Angabe – ergänze sie.",
+    "unknown_entry": "Die genannte Stelle kennt Prisma nicht – prüfe die Schreibweise.",
     "invalid_definition": "Die Angaben sind unvollständig oder ungültig – prüfe deine Eingaben.",
 }
 _CODE = re.compile(r"[a-z_]{1,60}")
 _DETAIL = re.compile(r"[a-z0-9_@.,]{1,80}")
+_SHAPE = {"missing": "missing_entry", "extra_forbidden": "unknown_entry"}
 
 
 def refusal(error: Exception) -> dict[str, str]:
@@ -214,6 +288,16 @@ def refusal(error: Exception) -> dict[str, str]:
     code, _, detail = str(error).partition(":") if type(error) is ValueError else ("", "", "")
     if not _CODE.fullmatch(code):
         code, detail = "invalid_definition", ""
+    # A file with a wrong shape: the first place in it that is missing, unknown or invalid.
+    places = getattr(error, "errors", None)
+    if callable(places) and (found := places()):
+        shape = found[0]
+        detail = ".".join(str(part) for part in shape["loc"])
+        return {
+            "code": code,
+            "path": detail if _DETAIL.fullmatch(detail) else "",
+            "message": MESSAGES[_SHAPE.get(shape["type"], "invalid_definition")],
+        }
     message = MESSAGES.get(code) or (
         "Das eigene Rechenverfahren ist gescheitert – prüfe die Datei."
         if code.startswith("python_")

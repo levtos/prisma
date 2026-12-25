@@ -1,0 +1,29 @@
+kind: tool
+category: composite
+id: titles_today
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Titel von heute"
+  description: "Liest die Titel aller Termine von heute aus einem Kalender."
+  help: "Verbinde einen Kalender aus Home Assistant."
+  diagnosis: "Heute steht im Kalender: {titles}."
+  unavailable: "Der Kalender meldet sich nicht."
+inputs:
+  calendar: {type: object, label: "Kalender", help: "Ein Kalender mit seinen Terminen."}
+settings: {}
+outputs:
+  titles: {type: text, label: "Titel", help: "Alle Titel, mit Komma getrennt. Leer an Tagen ohne Termin."}
+  date: {type: text, label: "Tag", help: "Das heutige Datum."}
+requires: {tool: 1}
+cost: small
+spec:
+  steps:
+    titles: {use: today@1, take: occasions, with: {calendars: [calendar]}}
+    date: {use: today@1, take: date, with: {calendars: [calendar]}}
+tests:
+  cases:
+    - {case: one, now: "2030-01-03T08:00:00Z", input: {calendar: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: [{summary: "Zahnarzt", start: "2030-01-03T09:00:00Z", end: "2030-01-03T10:00:00Z", all_day: false}]}}, expect: {status: valid, titles: "Zahnarzt", date: "2030-01-03"}}
+    - {case: none, now: "2030-01-04T08:00:00Z", input: {calendar: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: []}}, expect: {status: valid, titles: "", date: "2030-01-04"}}
+    - {case: missing, input: {calendar: null}, expect: {status: unknown, reason: input_unavailable}}

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,6 +35,7 @@ function server(answers: Record<string, unknown>) {
 const open = (path: string) => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[path]}><Routes>
   <Route path="/changes/waiting/:pendingId?/:part?" element={<WaitingPage />} />
   <Route path="/changes/ai/:requestId?/:part?" element={<AiPage />} />
+  <Route path="/tools/changes/:requestId?/:part?" element={<AiPage own />} />
 </Routes></MemoryRouter></QueryClientProvider>);
 
 // Braces matter: a function returned from beforeEach would be called as cleanup.
@@ -159,5 +160,26 @@ describe('AI activations', () => {
     expect(await screen.findByText('Zurückgenommen.')).toBeInTheDocument();
     expect(calls.find(call => call.action === 'preview')!.body).toEqual({ receipt: 'a' });
     expect(calls.find(call => call.action === 'rollback')!.body).toMatchObject({ plan_id: 'plan', plan_digest: 'digest' });
+  });
+
+  it('names up to three contracts, of more the first one and their number', async () => {
+    const many = (count: number) => Array.from({ length: count }, (_, index) => ({ ...contract(null), id: `c${index}`, name: `Raum ${index + 1}` }));
+    server({ activity: page([row('a', many(3), { ai: false, by: 'human' }), row('b', many(13), { ai: false, by: 'human' })]) });
+    open('/tools/changes');
+    expect(await screen.findByText('Raum 1, Raum 2, Raum 3')).toBeVisible();
+    expect(screen.getByText('Raum 1 und 12 weitere Verträge')).toBeVisible();
+  });
+
+  it('shows what you activated yourself apart from the AI, with the same way back', async () => {
+    const own = row('b', [contract({ values: [value], parts: [] })], { ai: false, by: 'human', prepared_by: 'human', name: 'Tonne rausstellen' });
+    server({ activity: page([row('a', [contract({ values: [value], parts: [] })]), own]) });
+    open('/tools/changes');
+    expect(await screen.findByText(/„Tonne rausstellen“ · Fassung 3/)).toBeVisible();
+    expect(screen.getAllByRole('link').filter(link => link.getAttribute('href')?.startsWith('/tools/changes/')).map(link => link.getAttribute('href'))).toEqual(['/tools/changes/b']);
+    cleanup();
+    open('/tools/changes/b');
+    expect(await screen.findByRole('heading', { name: 'Von dir aktiviert' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Zurücknehmen' })).toBeEnabled();
+    expect(screen.queryByText('Notbremse')).toBeNull();
   });
 });

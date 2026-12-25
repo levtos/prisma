@@ -1,5 +1,6 @@
-import { t } from '@/i18n';
+import { hasTranslation, t } from '@/i18n';
 import { clockOf, type Plan, type PlanPhase } from './model';
+import { phaseName } from './names';
 
 /** Geometry and wording of the day bar. Pure functions, no React. */
 const DAY = 86_400_000;
@@ -23,9 +24,9 @@ export interface Tick { key: string; label: string; at: number; extra: boolean }
 /** Whole hours between the first and the last phase: noon always, 18:00 and midnight where there is room. */
 export function hourTicks(plan: Plan): Tick[] {
   const rows = [
-    { key: 'noon', time: `${plan.date}T12:00:00${offsetOf(plan.sunrise)}`, hour: 12, extra: false },
-    { key: 'evening', time: `${plan.date}T18:00:00${offsetOf(plan.sunset)}`, hour: 18, extra: true },
-    { key: 'midnight', time: `${dayAfter(plan.date)}T00:00:00${offsetOf(plan.sunset)}`, hour: 0, extra: true },
+    { key: 'noon', time: `${plan.date}T12:00:00${offsetOf(plan.sunrise || plan.phases[0]!.start)}`, hour: 12, extra: false },
+    { key: 'evening', time: `${plan.date}T18:00:00${offsetOf(plan.sunset || plan.phases.at(-1)!.end)}`, hour: 18, extra: true },
+    { key: 'midnight', time: `${dayAfter(plan.date)}T00:00:00${offsetOf(plan.sunset || plan.phases.at(-1)!.end)}`, hour: 0, extra: true },
   ];
   return rows.flatMap(row => { const at = placeOn(plan, Date.parse(row.time)); return at === null || at < 0.08 || at > 0.92 ? [] : [{ key: row.key, label: t('ux.time.hour', { value: row.hour }), at, extra: row.extra }]; });
 }
@@ -72,6 +73,6 @@ export function spanText(milliseconds: number): string {
 
 /** "In 10 Minuten beginnt der Vormittag." */
 export function nextPhaseText(next: string, milliseconds: number): string {
-  const begins = t(`ux.phase.begins.${next}`);
+  const begins = hasTranslation(`ux.phase.begins.${next}`) ? t(`ux.phase.begins.${next}`) : t('ux.phase.beginsOwn', { phase: phaseName(next) });
   return milliseconds < 60_000 ? t('ux.phase.nextSoon', { begins }) : t('ux.phase.nextIn', { span: spanText(milliseconds), begins });
 }

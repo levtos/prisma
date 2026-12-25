@@ -696,7 +696,12 @@ class Evaluation:
         self.inputs = dict(inputs)
         for declaration in definition.inputs:
             value = self.inputs.get(declaration.name)
-            if value and value.usable(now) and not declaration.field_schema.accepts(value.value):
+            if (
+                value
+                and not declaration.event
+                and value.usable(now)
+                and not declaration.field_schema.accepts(value.value)
+            ):
                 self.inputs[declaration.name] = unknown(
                     ReasonCode.INVALID_VALUE, declaration.name, now
                 )

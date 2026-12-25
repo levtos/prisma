@@ -130,6 +130,11 @@ class Observation(Model):
             return self.device_time
         return self.ha_measurement
 
+    @property
+    def mark(self) -> datetime | None:
+        """When this value began. It moves with every happening and with nothing else."""
+        return self.device_time or self.ha_last_changed or self.measurement
+
     def storage_document(self) -> dict[str, Any]:
         """Omit the additive default for documents still using Alpha-3 identities."""
         return self.model_dump(

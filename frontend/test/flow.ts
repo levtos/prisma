@@ -60,7 +60,7 @@ export function flow(user: UserEvent) {
     // Every source setting lives on the full view; /sources/devices is the everyday overview (#323).
     await go('#/sources/technical');
     for (const [id, key] of [['source.a', 'physical.a'], ['source.b', 'physical.b']] as const) {
-      await user.click(await screen.findByRole('button', { name: "Quelle hinzufügen" }));
+      await clickReadyButton(user, await screen.findByRole('button', { name: 'Quelle hinzufügen' }), 'Quelle hinzufügen');
       await user.click(await screen.findByRole('button', { name: "Ohne Gerät anlegen" }));
       const editor = await screen.findByRole('dialog', { name: 'Quelle bearbeiten' });
       const form = within(editor);

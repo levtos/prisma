@@ -28,6 +28,7 @@ class FakeHA:
         self.projection = projection
         self.projection_ack = True
         self.projection_cache = None
+        self.calendars = {"calendar.example": []}
 
     def application(self):
         app = web.Application()
@@ -92,7 +93,7 @@ class FakeHA:
                     result = {
                         "request_id": data["request_id"],
                         "outcome": "completed",
-                        "data": {"calendar.example": {"events": []}},
+                        "data": {key: {"events": rows} for key, rows in self.calendars.items()},
                     }
                 if kind == "get_states":
                     result = [

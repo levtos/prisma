@@ -1,0 +1,51 @@
+kind: tool
+category: composite
+id: calm_darkness
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Dunkel ohne Flackern"
+  description: "Meldet dunkel sofort und hell erst, wenn es eine Weile hell bleibt."
+  help: "Verbinde die Helligkeit und zwei Grenzen."
+  diagnosis: "Dunkel: {dark}."
+  unavailable: "Ohne Helligkeit gibt es keine Antwort."
+inputs:
+  lux: {type: number, unit: "lx", label: "Helligkeit", help: "Die gemessene Helligkeit."}
+  dark_below: {type: number, unit: "lx", label: "Dunkel unter", help: "Darunter ist es sofort dunkel."}
+  bright_above: {type: number, unit: "lx", label: "Hell über", help: "Darüber wird es nach der Wartezeit hell."}
+  wait: {type: number, unit: "s", label: "Wartezeit", help: "So lange muss es hell bleiben."}
+settings: {}
+outputs:
+  dark: {type: boolean, label: "Dunkel", help: "Ja, solange es dunkel ist."}
+requires: {tool: 1}
+cost: small
+spec:
+  keep:
+    # The very first answer between both limits is "dark".
+    was_dark: {type: boolean, initial: true, label: "Zuletzt dunkel"}
+    was_bright: {type: boolean, initial: false, label: "Zuletzt über der Grenze"}
+    since: {type: instant, label: "Über der Grenze seit"}
+  guards:
+    - {require: 'dark_below <= bright_above', otherwise: limits_reversed}
+  steps:
+    bright: {expr: 'lux > bright_above'}
+    begin: {expr: 'select(was_bright, either(since, now), now)'}
+    calm_at: {expr: 'later(begin, wait)'}
+    calm: {expr: 'bright and now >= calm_at'}
+    dark: {expr: 'lux < dark_below or was_dark and not calm'}
+    wake: {expr: 'select(bright, calm_at, now)'}
+  remember: {was_dark: dark, was_bright: bright, since: begin}
+  wake: wake
+tests:
+  defaults: {lux: 60, dark_below: 40, bright_above: 90, wait: 300}
+  cases:
+    - {case: first_between, now: "2030-01-01T08:00:00Z", expect: {status: valid, dark: true, next_due: null}}
+    - {case: brighter, after: first_between, now: "2030-01-01T08:01:00Z", input: {lux: 120}, expect: {status: valid, dark: true, next_due: "2030-01-01T08:06:00Z"}}
+    - {case: cloud, after: brighter, now: "2030-01-01T08:05:00Z", input: {lux: 80}, expect: {status: valid, dark: true, next_due: null}}
+    - {case: sun_again, after: cloud, now: "2030-01-01T08:06:00Z", input: {lux: 120}, expect: {status: valid, dark: true, next_due: "2030-01-01T08:11:00Z"}}
+    - {case: calm, after: sun_again, now: "2030-01-01T08:11:00Z", input: {lux: 120}, expect: {status: valid, dark: false, next_due: null}}
+    - {case: dimmer, after: calm, now: "2030-01-01T16:00:00Z", input: {lux: 60}, expect: {status: valid, dark: false}}
+    - {case: dusk, after: dimmer, now: "2030-01-01T16:30:00Z", input: {lux: 30}, expect: {status: valid, dark: true}}
+    - {case: reversed, input: {dark_below: 100}, expect: {status: unknown, reason: limits_reversed}}
+    - {case: missing, input: {lux: null}, expect: {status: unknown, reason: input_unavailable}}

@@ -1,0 +1,35 @@
+kind: tool
+category: composite
+id: season_limits
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Grenzen nach Jahreszeit"
+  description: "Wählt nach dem Monat eine von drei Zahlen."
+  help: "Gib je eine Zahl für Winter, Übergang und Sommer an."
+  diagnosis: "Jetzt gilt {value}."
+  unavailable: "Eine der Zahlen fehlt."
+inputs:
+  winter: {type: number, label: "Winter", help: "Gilt von Dezember bis Februar."}
+  between: {type: number, label: "Übergang", help: "Gilt im Frühling und im Herbst."}
+  summer: {type: number, label: "Sommer", help: "Gilt von Juni bis August."}
+settings: {}
+outputs:
+  value: {type: number, label: "Zahl", help: "Die Zahl für den heutigen Monat."}
+requires: {tool: 1}
+cost: small
+spec:
+  steps:
+    date: {use: plain_day@1, take: date, with: {calendars: []}}
+    month: {expr: 'part(date, 6, 2)'}
+    value: {expr: 'select(contains("12 01 02", month), winter, select(contains("06 07 08", month), summer, between))'}
+tests:
+  defaults: {winter: 1, between: 2, summer: 3}
+  cases:
+    - {case: winter, now: "2030-01-15T12:00:00Z", expect: {status: valid, value: 1}}
+    - {case: spring, now: "2030-04-15T12:00:00Z", expect: {status: valid, value: 2}}
+    - {case: summer, now: "2030-07-15T12:00:00Z", expect: {status: valid, value: 3}}
+    - {case: last_minute, now: "2030-08-31T21:59:00Z", expect: {status: valid, value: 3, next_due: "2030-08-31T22:00:00Z"}}
+    - {case: local_september, now: "2030-08-31T22:00:00Z", expect: {status: valid, value: 2}}
+    - {case: missing, input: {winter: null}, expect: {status: unknown, reason: input_unavailable}}

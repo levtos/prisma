@@ -2,20 +2,25 @@
 
 import json
 import re
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Mapping
 from datetime import datetime
-from fractions import Fraction
 from functools import lru_cache
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import Field
 
-from ..model import canonical, checksum, utc
+from ..model import canonical, utc
 from ..value_origin import OriginDeclaration
 from . import blueprint_evidence
-from .blueprint_expression import Tree, ordered, parse, refs, run, unit_of
+from .blueprint_expression import Tree, lacking, parse, refs, run, unit_of
+from .composite import Calculate, Composite, bind, gather, prove, settle
 from .document import (
+    OUTPUT_BYTES,
+    REF,
+    STRUCTURED,
     Data,
+    Expression,
+    Guard,
     Input,
     Memory,
     Name,
@@ -24,13 +29,15 @@ from .document import (
     Setting,
     Strict,
     Text,
+    ToolStep,
     checked,
     instant,
     parse_blueprint,
     wire,
 )
-from .python_tool import PythonTool, missing_input
-from .toolbox import AnyTool, Scalar, Tool, after_gap, category, load_tool, tool_key
+from .python_tool import PythonTool
+from .steps import MISSING, PENDING, Desk, Run, Steps, python_inputs
+from .toolbox import AnyTool, Tool, after_gap, category
 
 __all__ = [
     "Data",
@@ -53,9 +60,6 @@ __all__ = [
     "wire",
 ]
 
-REF = r"^[a-z][a-z0-9_]{0,63}@[1-9]\d{0,9}$"
-# A list collects named values as members, a mapping builds one record.
-type Feed = str | list[Name] | dict[Name, Name]
 ATTACHABLE = frozenset(
     {"output_profile", "problem", "view", "migration", "setup_check", "device_profile"}
 )
@@ -73,22 +77,6 @@ class Output(Port):
 
     required: bool = Field(default=True, exclude_if=lambda value: value is True)
     origin: OriginDeclaration | None = Field(default=None, exclude_if=lambda value: value is None)
-
-
-class Guard(Strict):
-    require: str
-    otherwise: Name
-
-
-class Expression(Strict):
-    expr: str
-
-
-class ToolStep(Strict):
-    use: str = Field(pattern=REF)
-    take: Name
-    with_: dict[Name, Feed] = Field(alias="with", max_length=32)
-    settings: dict[Name, Scalar] = Field(default_factory=dict, max_length=32)
 
 
 class Attach(Strict):
@@ -110,6 +98,7 @@ class Case(Strict):
     case: Name
     now: str
     input: Data = Field(default_factory=dict)
+    settings: Data = Field(default_factory=dict, exclude_if=lambda value: not value)
     restore: Data = Field(default_factory=dict)
     expect: Data = Field(min_length=1)
     # Continues with the tool states an earlier case left behind, as tool tests do.
@@ -135,7 +124,8 @@ class Blueprint(Strict):
     interface: Literal[1]
     origin: Literal["local", "imported"]
     text: Text
-    inputs: dict[Name, Source] = Field(min_length=1, max_length=32)
+    # A rule may live on the clock and its settings alone.
+    inputs: dict[Name, Source] = Field(max_length=32)
     settings: dict[Name, Setting] = Field(max_length=32)
     outputs: dict[Name, Output] = Field(min_length=1, max_length=32)
     requires: dict[Name, int]
@@ -153,6 +143,10 @@ class Blueprint(Strict):
     attach: list[Attach] = Field(default_factory=list, max_length=16)
     # Sources of the exact tool versions. Prisma fills it, so a definition is complete.
     lock: dict[str, str] = Field(default_factory=dict, max_length=32)
+    # Versions Prisma put inside a composite tool instead of the ones its file names.
+    swap: dict[str, str] = Field(
+        default_factory=dict, max_length=32, exclude_if=lambda value: not value
+    )
     # Set by Prisma when contracts move to other tool versions than the file names.
     variant: str | None = Field(default=None, pattern=r"^[0-9a-f]{8}$")
 
@@ -162,26 +156,26 @@ def used(spec: Blueprint) -> list[str]:
     return sorted({*steps, *(item.use for item in spec.attach)})
 
 
-class Program:
+class Program(Steps, Desk):
     def __init__(self, b: Blueprint, library: Mapping[str, str]) -> None:
-        self.tools: dict[str, AnyTool] = {}
-        sources: dict[str, str] = {}
-        for ref in used(b):
-            source = b.lock.get(ref) or library.get(ref)
-            if source is None:
-                raise ValueError("unknown_tool:" + ref)
-            tool = load_tool(source)
-            if tool_key(tool) != ref:
-                raise ValueError("tool_mismatch:" + ref)
-            self.tools[ref], sources[ref] = tool, source
-        if b.lock.keys() - sources.keys():
+        Desk.__init__(self)
+        direct = used(b)
+        sources = gather(direct, lambda ref: b.lock.get(ref) or library.get(ref), b.swap)
+        if b.lock.keys() - sources.keys() or set(b.swap.values()) - sources.keys():
             raise ValueError("unused_tool")
+        if any(a.split("@")[0] != c.split("@")[0] or a == c for a, c in b.swap.items()):
+            raise ValueError("tool_mismatch")
+        self.tools: dict[str, AnyTool] = bind(sources, b.swap)
         if sources:
             b = b.model_copy(update={"lock": sources})
         self.spec = b
         c = b.compute
         needed = {"formula": 1, **({"tool": 1} if sources else {})}
-        if b.requires != needed or c.missing != {
+        # A file may name the toolbox before its first tool step exists.
+        offered = {"formula": 1, "tool": 1}
+        if b.requires.items() <= offered.items() and not needed.keys() <= b.requires.keys():
+            raise ValueError("incomplete_requires")
+        if not b.requires.items() <= offered.items() or c.missing != {
             "status": "unknown",
             "reason": "input_unavailable",
         }:
@@ -198,16 +192,18 @@ class Program:
         if set(b.outputs) & {"status", "reason", "next_due"}:
             raise ValueError("reserved_output")
         for p in b.settings.values():
+            if p.type in STRUCTURED:
+                raise ValueError("setting_type")
             checked(p, p.default)
-        ports = [*b.inputs.values(), *b.outputs.values()]
+        ports = [*b.inputs.items(), *b.outputs.items()]
         if b.evidence:
             # The contract types built into 1.3.0 set their readings no limits either.
-            ports = [p for p in ports if (p.minimum, p.maximum) != (None, None)]
-        for port in [*ports, *b.settings.values()]:
+            ports = [(k, p) for k, p in ports if (p.minimum, p.maximum) != (None, None)]
+        for name, port in [*ports, *b.settings.items()]:
             if port.type in ("integer", "number") and (
                 port.minimum is None or port.maximum is None or port.minimum > port.maximum
             ):
-                raise ValueError("bounds_required")
+                raise ValueError(f"bounds_required:{name}")
         if b.schedule.next and (
             b.schedule.next not in b.outputs or b.outputs[b.schedule.next].type != "instant"
         ):
@@ -222,40 +218,21 @@ class Program:
                 raise ValueError("pace_interval")
         elif (b.schedule.max_wait_s or b.schedule.min_interval_s) < b.schedule.min_interval_s:
             raise ValueError("pace_interval")
-        elif self.remembers() or any(
-            isinstance(tool, PythonTool) and tool.header.state for tool in self.tools.values()
-        ):
-            # Counters, sums, events and ordered steps would lose what is skipped.
-            raise ValueError("pace_remembers")
         self.guards = [(parse(g.require), g.otherwise) for g in c.guards]
         if any(refs(t) - names for t, _ in self.guards):
             raise ValueError("unknown_name")
         units = {k: v.unit for k, v in {**b.inputs, **b.settings, **b.outputs}.items()}
-        trees: dict[str, Tree] = {}
-        self.feeds: dict[str, dict[str, Tree]] = {}
-        for key, step in c.steps.items():
-            trees[key] = (
-                parse(step.expr) if isinstance(step, Expression) else self._wire(key, step, units)
-            )
-        self.steps: dict[str, Tree] = {
-            key: trees[key] for key in ordered({k: refs(t) for k, t in trees.items()}, set(names))
-        }
+        self.arrange(c.steps, names, units)
         names |= self.steps.keys()
         for guard, _ in self.guards:
             unit_of(guard, units)
-        for key, tree in self.steps.items():
-            if key in self.feeds:
-                tool = self.tools[c.steps[key].use]  # type: ignore[union-attr]
-                for slot, feed in self.feeds[key].items():
-                    want = tool.header.inputs[slot].unit
-                    if unit_of(feed, units) not in (None, want) and want is not None:
-                        raise ValueError("unit_mismatch")
-                continue
-            inferred = unit_of(tree, units)
-            if inferred is not None:
-                if key in units and units[key] != inferred:
-                    raise ValueError("unit_mismatch")
-                units[key] = inferred
+        self.slots = self.places()
+        if b.schedule.min_interval_s is not None and (
+            self.remembers()
+            or any(isinstance(t, PythonTool) and t.header.state for t in self.slots.values())
+        ):
+            # Counters, sums, events and ordered steps would lose what is skipped.
+            raise ValueError("pace_remembers")
         self._attached()
         if b.evidence:
             blueprint_evidence.check(self)
@@ -269,7 +246,7 @@ class Program:
         self.cost = (
             sum(size(t) for t, _ in self.guards)
             + sum(size(t) for t in self.steps.values())
-            + 50 * len(self.feeds)
+            + 50 * sum(getattr(tool, "weight", 1) for tool in self.slots.values())
         )
         if (
             self.cost
@@ -278,35 +255,8 @@ class Program:
         ):
             raise ValueError("operation_budget")
         # Python results come from the separate process: see ``verify``.
-        self.computed: dict[str, Data] = {}
-        self.missing: dict[str, tuple[PythonTool, Data, Data]] = {}
-        self.external = any(isinstance(tool, PythonTool) for tool in self.tools.values())
+        self.external = any(isinstance(tool, PythonTool) for tool in self.slots.values())
         self.tested: list[str] = [] if self.external else self.examples()
-
-    def _wire(self, key: str, step: ToolStep, units: dict[str, str | None]) -> Tree:
-        """Check one tool step. The result only names what the step depends on."""
-        tool = self.tools[step.use]
-        if isinstance(tool, Tool) and not tool.kind.step:
-            raise ValueError("not_a_step")
-        ports = tool.header.inputs
-        required = {name for name, port in ports.items() if getattr(port, "required", True)}
-        if not required <= step.with_.keys() <= ports.keys():
-            raise ValueError("port_mismatch")
-        if (
-            step.take not in tool.header.outputs
-            or step.settings.keys() - tool.header.settings.keys()
-        ):
-            raise ValueError("port_mismatch")
-        needed: set[str] = set()
-        self.feeds[key] = {}
-        for port, feed in step.with_.items():
-            if isinstance(feed, str):
-                self.feeds[key][port] = parse(feed)
-                needed |= refs(self.feeds[key][port])
-            else:
-                needed |= set(feed if isinstance(feed, list) else feed.values())
-        units[key] = tool.header.outputs[step.take].unit
-        return ("tool", *(("ref", name) for name in sorted(needed)))
 
     def _attached(self) -> None:
         b, profiled = self.spec, set()
@@ -342,9 +292,17 @@ class Program:
         ]
 
     def evaluate(
-        self, inputs: Data, settings: Data, now: datetime, memory: Data | None = None
+        self,
+        inputs: Data,
+        settings: Data,
+        now: datetime,
+        memory: Data | None = None,
+        show: Data | None = None,
     ) -> Data:
-        """``memory`` carries tool states, findings and results; it is updated in place."""
+        """``memory`` carries tool states, findings and results; it is updated in place.
+
+        ``show`` receives what every step came to, as far as the calculation went.
+        """
         b = self.spec
         now = utc(now)
         if settings.keys() - b.settings.keys():
@@ -357,23 +315,28 @@ class Program:
         memory = {} if memory is None else memory
         env: Data = {"now": now}
         failure: Data = {"status": "unknown", "next_due": None}
-        due: list[datetime] = []
+        run_ = Run(now, memory, self)
         extra: Data = {}
-        ran: set[str] = set()
 
         def close(result: Data) -> Data:
-            if result["status"] != "valid" and result.get("reason") != "calculation_pending":
+            if show is not None:
+                show.update({k: env[k] for k in b.compute.steps if k in env})
+            if run_.trace:
+                extra["trace"] = run_.trace
+            if result["status"] != "valid" and result.get("reason") != PENDING:
                 # Tools that did not run this time must not count the gap as time.
+                # What a tool keeps for itself in its own words is no time and stays.
                 states = memory.get("tools", {})
-                for key in states.keys() - ran:
-                    states[key] = after_gap(states[key])
-            if moments := [m for m in due if m > now]:
+                for key in states.keys() - run_.ran:
+                    if not isinstance(self.slots.get(key), (PythonTool, Composite)):
+                        states[key] = after_gap(states[key])
+            if moments := [m for m in run_.due if m > now]:
                 if result["next_due"]:
                     moments.append(instant(result["next_due"]))
                 result["next_due"] = wire(min(moments))
             return {**result, **extra}
 
-        if findings := self._watch(inputs, now, memory, due):
+        if findings := self._watch(inputs, now, memory, run_.due):
             extra["findings"] = findings
         if any(inputs.get(k) is None for k, port in b.inputs.items() if port.required):
             return close({**failure, **b.compute.missing})
@@ -383,36 +346,22 @@ class Program:
             env[k] = checked(p, settings.get(k, p.default))
         try:
             for tree, reason in self.guards:
-                if any(env[name] is None for name in refs(tree)):
+                if lacking(tree, env):
                     return close({**failure, **b.compute.missing})
                 if run(tree, env) is not True:
                     before = b.schedule.before_interval
                     if before and env[before] > now:
                         failure["next_due"] = wire(env[before])
                     return close({**failure, "reason": reason})
-            for k, tree in self.steps.items():
-                step = b.compute.steps[k]
-                if isinstance(step, Expression):
-                    if any(env[name] is None for name in refs(tree)):
-                        return close({**failure, **b.compute.missing})
-                    env[k] = run(tree, env)
-                    continue
-                outcome = self._use(k, step, env, memory, now)
-                ran.add(f"{k}:{category(self.tools[step.use])}")
-                extra.setdefault("trace", {})[k] = {
-                    "tool": step.use,
-                    "status": outcome["status"],
-                    "reason": outcome["reason"],
-                    "path": outcome["path"],
-                }
-                if outcome["next_due"]:
-                    due.append(instant(outcome["next_due"]))
-                if outcome["status"] != "valid":
-                    return close({**failure, "reason": outcome["reason"]})
-                env[k] = self._value(step, outcome)
+            if (stopped := self.perform(env, run_)) is not None:
+                return close({**failure, "reason": stopped})
             result: Data = {"status": "valid", "next_due": None}
             for k, out in b.outputs.items():
+                if env[k] is None:
+                    return close({**failure, "reason": MISSING})
                 value = checked(out, env[k])
+                if out.type in STRUCTURED and len(canonical(value).encode()) > OUTPUT_BYTES:
+                    raise ValueError("value_size")
                 if out.range and not now < value <= env["end"]:
                     raise ValueError("deadline_range")
                 result[k] = wire(value)
@@ -450,98 +399,10 @@ class Program:
             )
         return findings
 
-    def _use(self, key: str, step: ToolStep, env: Data, memory: Data, now: datetime) -> Data:
-        tool = self.tools[step.use]
-        values: Data = {}
-        for port, feed in step.with_.items():
-            if isinstance(feed, str):
-                values[port] = wire(run(self.feeds[key][port], env))
-            elif isinstance(feed, dict):
-                record = {part: wire(env[name]) for part, name in feed.items()}
-                values[port] = None if None in record.values() else record
-            else:
-                values[port] = [
-                    {
-                        "id": name,
-                        "value": wire(env[name]),
-                        "quality": "unusable" if env[name] is None else "healthy",
-                        "at": wire(now),
-                    }
-                    for name in feed
-                ]
-        values = {port: value for port, value in values.items() if value is not None}
-        if isinstance(tool, PythonTool):
-            return self._external(key, step, tool, values, memory, now)
-        # A state belongs to its step and kind: another kind of tool starts afresh.
-        slot = f"{key}:{category(tool)}"
-        states = memory.setdefault("tools", {})
-        outcome = tool.evaluate(values, step.settings, states.get(slot, {}), now)
-        states[slot] = outcome.pop("state")
-        return outcome
-
-    def _external(
-        self,
-        key: str,
-        step: ToolStep,
-        tool: PythonTool,
-        values: Data,
-        memory: Data,
-        now: datetime,
-    ) -> Data:
-        """Never calculates here: take the answer for exactly these inputs or ask for it."""
-        idle: Data = {"next_due": None, "outputs": {}}
-        if missing_input(tool, python_inputs(tool, values, now)) is not None:
-            return {**idle, "status": "unknown", "reason": "input_unavailable", "path": "python"}
-        digest = checksum([tool.digest, values, step.settings])
-        stored = memory.get("results", {}).get(key, {})
-        reply = self.computed.get(digest) or (
-            stored.get("reply") if stored.get("digest") == digest else None
-        )
-        requests = memory.setdefault("requests", {})
-        if reply and reply.get("next_due") and instant(reply["next_due"]) <= now:
-            reply = None
-        if reply is None:
-            requests[key] = {
-                "tool": step.use,
-                "digest": digest,
-                "inputs": values,
-                "settings": step.settings,
-            }
-            self.missing[digest] = tool, values, step.settings
-            return {**idle, "status": "unknown", "reason": "calculation_pending", "path": "pending"}
-        requests.pop(key, None)
-        return {
-            "status": reply["status"],
-            "reason": reply.get("reason"),
-            "next_due": reply.get("next_due"),
-            "outputs": reply.get("outputs", {}),
-            "path": "python",
-        }
-
-    def _value(self, step: ToolStep, outcome: Data) -> Any:
-        """A tool result re-enters the expression domain with its declared type."""
-        value = outcome["outputs"].get(step.take)
-        kind = self.tools[step.use].header.outputs[step.take].type
-        if value is None:
-            raise ValueError("evaluation_error")
-        if kind in ("integer", "number"):
-            return Fraction(str(value))
-        return instant(value) if kind == "instant" else value
-
-    async def verify(self, calculate: Callable[[PythonTool, Data, Data], Awaitable[Data]]) -> None:
+    async def verify(self, calculate: Calculate) -> None:
         """Run the examples of a blueprint with Python steps through the executor."""
-        for _ in range(16):
-            self.missing.clear()
-            try:
-                self.tested = self.examples()
-            except ValueError:
-                if not self.missing:
-                    raise
-            if not self.missing:
-                return
-            for digest, (tool, values, settings) in list(self.missing.items()):
-                self.computed[digest] = await calculate(tool, values, settings)
-        raise ValueError("operation_budget")
+        await prove(self.tools.values(), calculate)
+        self.tested = await settle(self, self.examples, calculate)
 
     def meaning(self, name: str, settings: Data) -> Data:
         """Only the transitive computation of this slot can invalidate it."""
@@ -571,12 +432,11 @@ class Program:
 
     def remembers(self) -> bool:
         """True when an output can depend on what a step tool saw earlier."""
-        tools = [
-            self.tools[step.use]
-            for step in self.spec.compute.steps.values()
-            if isinstance(step, ToolStep)
-        ]
-        return any(isinstance(tool, Tool) and tool.kind.stateful for tool in tools)
+        return any(
+            tool.kind.stateful or isinstance(tool, Composite) and bool(tool.spec.keep)
+            for tool in self.slots.values()
+            if isinstance(tool, Tool)
+        )
 
     def tool_meanings(self, settings: Data) -> dict[str, Data]:
         """What each remembered tool state was computed from. Texts and versions do not count."""
@@ -603,9 +463,9 @@ class Program:
             for earlier in reversed(self.steps):
                 if earlier in needed:
                     needed |= reads(earlier)
-            found[f"{key}:{category(tool)}"] = {
+            meaning: Data = {
                 "rules": tool.digest
-                if isinstance(tool, PythonTool)
+                if isinstance(tool, (PythonTool, Composite))
                 else tool.spec.model_dump(mode="json"),
                 "feeds": step.model_dump(mode="json", by_alias=True),
                 "depends": {
@@ -619,7 +479,11 @@ class Program:
                     if k in needed
                 },
             }
-            del found[f"{key}:{category(tool)}"]["feeds"]["use"]
+            del meaning["feeds"]["use"]
+            found[f"{key}:{category(tool)}"] = meaning
+            if isinstance(tool, Composite):
+                # Whatever sits inside was computed by the same combination.
+                found |= dict.fromkeys(tool.places(key), meaning)
         return found
 
     def examples(self) -> list[str]:
@@ -642,7 +506,9 @@ class Program:
                 if instant(c.now) < left[c.after][1]:
                     raise ValueError("unordered_sequence")
                 memory = json.loads(left[c.after][0])
-            result = self.evaluate({**tests.defaults, **c.input}, {}, instant(c.now), memory)
+            result = self.evaluate(
+                {**tests.defaults, **c.input}, c.settings, instant(c.now), memory
+            )
             left[c.case] = canonical(memory), instant(c.now)
             if result["status"] == "valid":
                 valid += 1
@@ -682,31 +548,20 @@ class Program:
                     if deadline in seen:
                         raise ValueError("duplicate_due")
                     seen.add(deadline)
-                result = self.evaluate({**tests.defaults, **item.input}, {}, now, memory)
+                result = self.evaluate({**tests.defaults, **item.input}, item.settings, now, memory)
                 deadline = instant(result["next_due"]) if result["next_due"] else None
                 previous = now
         return list(cases)
 
 
-def python_inputs(tool: PythonTool, values: Data, now: datetime) -> Data:
-    return {
-        name: {
-            "status": "unknown" if values.get(name) is None else "valid",
-            "quality": "healthy",
-            "reason": None,
-            **({} if values.get(name) is None else {"value": values[name]}),
-            "observed_at": wire(now),
-            "received_at": wire(now),
-            "evidence_ids": ["blueprint"],
-            "sequence": 1,
-        }
-        for name in tool.header.inputs
-    }
-
-
 def tool_refs(source: str) -> list[str]:
-    """Tool versions a blueprint file names, before anything is compiled."""
+    """Tool versions a blueprint names itself."""
     return used(Blueprint.model_validate(parse_blueprint(source)))
+
+
+def swaps(source: str) -> dict[str, str]:
+    """Versions that stand in for others inside the tools of a blueprint."""
+    return Blueprint.model_validate(parse_blueprint(source)).swap
 
 
 @lru_cache(maxsize=32)

@@ -1,0 +1,36 @@
+# Aus dem Werkzeug my_sun.py wird hier eine eigene Antwort: „Sonne heute“.
+kind: contract_blueprint
+id: sun_today
+version: 1
+interface: 1
+origin: local
+text:
+  name: "Sonne heute"
+  description: "Sagt, wann die Sonne an deinem Ort auf- und untergeht."
+  help: "Wähle zwei Quellen mit Breite und Länge."
+  diagnosis: "Aufgang {sunrise}, Untergang {sunset}."
+  unavailable: "Der Ort fehlt."
+inputs:
+  latitude: {type: number, unit: "°", minimum: -60, maximum: 60, required: true, quality: valid, label: "Breite", help: "Breitengrad deines Ortes."}
+  longitude: {type: number, unit: "°", minimum: -180, maximum: 180, required: true, quality: valid, label: "Länge", help: "Längengrad deines Ortes."}
+settings: {}
+outputs:
+  sunrise: {type: instant, label: "Aufgang", help: "Wann die Sonne heute aufgeht."}
+  sunset: {type: instant, label: "Untergang", help: "Wann die Sonne heute untergeht."}
+requires: {formula: 1, tool: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    sunrise: {use: my_sun@1, take: sunrise, with: {latitude: latitude, longitude: longitude}}
+    sunset: {use: my_sun@1, take: sunset, with: {latitude: latitude, longitude: longitude}}
+  return: [sunrise, sunset]
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+tests:
+  defaults: {latitude: 50, longitude: 10}
+  cases:
+    - {case: summer, now: "2030-06-21T12:00:00Z", expect: {status: valid, sunrise: "2030-06-21T03:10:10Z", sunset: "2030-06-21T19:32:28Z", next_due: "2030-06-21T22:00:00Z"}}
+    - {case: winter, now: "2030-12-21T12:00:00Z", expect: {status: valid, sunrise: "2030-12-21T07:15:47Z", sunset: "2030-12-21T15:19:52Z", next_due: "2030-12-21T23:00:00Z"}}
+    - {case: missing, now: "2030-12-21T12:00:00Z", input: {latitude: null}, expect: {status: unknown, reason: input_unavailable}}

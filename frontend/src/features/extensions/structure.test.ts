@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { validateField } from '@/components/field/model';
 import outlines from './shipped-outlines.fixture.json';
-import { firstTrial, leavesOf, sections, trial, type Context, type Data, type Group, type Schema, type ToolHead } from './structure';
+import { firstTrial, leavesOf, sections, swapTool, trial, type Context, type Data, type Group, type Schema, type ToolHead } from './structure';
 
 const files = Object.entries(outlines.files as unknown as Record<string, { document: Data; schema: number }>);
 const schemas = outlines.schemas as unknown as Schema[];
@@ -66,4 +66,22 @@ describe('the pace of a blueprint', () => {
   });
 
   it('has no place in a tool', () => expect(pace(tool)).toEqual([]));
+});
+
+describe('a tool fed by the file above it', () => {
+  const port = (label: string, more: object = {}) => ({ type: 'number', label, help: label, ...more });
+  const head = { inputs: { one: port('Eins') }, settings: { limit: port('Grenze', { default: 3 }) }, outputs: { sum: port('Summe') } } as unknown as ToolHead;
+  const [, recipe] = files.find(([name]) => name.startsWith('climate_dew_point@'))!;
+  const document = { ...recipe.document, compute: { ...(recipe.document.compute as Data), steps: { own: { use: 'fed@1', take: 'sum', with: { one: '' } } } } };
+  const found = every(sections(document, schemas[recipe.schema]!, { ...context, heads: { ...context.heads, 'fed@1': head } }));
+
+  it('offers the settings of the tool beside its inputs', () => {
+    const feeds = found.find(group => group.path.join('.') === 'compute.steps.own.with')!;
+    expect(feeds.add!.choices!.map(choice => choice.label)).toEqual(['Grenze']);
+  });
+
+  it('keeps a fed setting when the tool is replaced, and invents none', () => {
+    expect(swapTool({ take: 'sum', with: { one: 'a', limit: 'own' } }, 'fed@2', head).with).toEqual({ one: 'a', limit: 'own' });
+    expect(swapTool({ take: 'sum', with: { one: 'a' } }, 'fed@2', head).with).toEqual({ one: 'a' });
+  });
 });

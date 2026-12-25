@@ -31,7 +31,7 @@ export default function ConnectionsPage() {
       {system.service?.mqtt_mode === 'disabled' && system.service.mqtt_external_settings_present === true && <Notice tone="warn">{t('alpha10.mqtt.disabledHint')}</Notice>}
       <Rows>
         <Row icon={House} title={t('ux.connections.ha')} sub={ha} to="/settings/connections/all" />
-        <Row icon={Radio} title={t('ux.connections.input')} sub={input ? t('ux.connections.ago', { name: readableName(str(source?.display_name)) || t('ux.need.aSource'), span: spanOf(now - input.at) }) : t(`ux.connections.input.${String(last)}`)} to={source ? sourceHref(input!.sourceId) : '/sources/devices'} />
+        <Row icon={Radio} title={t('ux.connections.input')} sub={input ? t(now - input.at < 60_000 ? 'ux.connections.now' : 'ux.connections.ago', { name: readableName(str(source?.display_name)) || t('ux.need.aSource'), span: spanOf(now - input.at) }) : t(`ux.connections.input.${String(last)}`)} to={source ? sourceHref(input!.sourceId) : '/sources/devices'} />
         <Row icon={Check} title={t('ux.connections.output')} sub={system.paused ? t('ux.status.paused') : lastSentText(sent, 'ux.connections.sent', now)} to="/settings/system/output" />
         {hasCalendar && <Row icon={failed.length ? CalendarX : CalendarDays} title={t('ux.connections.calendar')} sub={failed.length ? t('ux.connections.calendarStale') : read ? t('ux.connections.calendarRead', { when: whenText(read, now) }) : t('ux.connections.calendarOpen')} to="/mailbox/calendar/status" />}
       </Rows>

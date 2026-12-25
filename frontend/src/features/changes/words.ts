@@ -115,6 +115,7 @@ export function changeSummary(lines: ChangeLine[]): string {
 export function stateSummary(row: RevisionRow, before: RevisionRow | undefined, types: TypeEntry[]): string {
   const lines = before ? changeLines(before.config, row.config, types) : [];
   if (row.entries && lines.every(line => line.key === 'rest')) return t(row.entries === 1 ? 'ux.changes.entriesOne' : 'ux.changes.entries', { count: row.entries });
+  if (before && !lines.length && isObject(row.actor) && row.actor.kind === 'extension') return t('ux.changes.toolsOnly');
   return before ? changeSummary(lines) : t('ux.changes.versions.firstState');
 }
 

@@ -1133,7 +1133,11 @@ class PostgresStore:
         self.care.replay_days = replay_days or self.care.replay_days
 
         async def connect() -> asyncpg.Connection[Any]:
-            await self.probe()
+            try:
+                await self.probe()
+            except PersistenceUnavailable as error:
+                # The writer is away for a moment: an outage to wait out, not the end of this task.
+                raise ConnectionError(str(error)) from error
             return await connect_database(
                 self.dsn,
                 ssl=self.tls,

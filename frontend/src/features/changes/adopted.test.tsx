@@ -11,6 +11,7 @@ import { installFakeApi, reply, sampleConfig } from '../../../test/fakeApi';
 import { idleLive } from '../../../test/harness';
 import DraftsHome from './DraftsHome';
 import VersionsHome from './VersionsHome';
+import { stateSummary } from './words';
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.parse('2026-05-04T12:00:00Z')); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -66,4 +67,10 @@ it('writes every change into the log, each once and never as "unbekannt"', async
   expect(main.match(/12:00 Uhr · Ablauf von Hand neu gestartet: Fenster im Bad|11:30 Uhr · Etwas an Prisma geändert|11:00 Uhr · Verlauf aufgeräumt|10:05 Uhr · Fenster geändert/g)).toHaveLength(4);
   expect(main.match(/Erster Stand/g)).toHaveLength(1);
   expect(main).not.toMatch(/unbekannt|something_new|operator/);
+});
+
+it('says that the contracts stay the same when only a tool or blueprint became usable', () => {
+  const state = (revision: number, kind: string) => ({ revision, checksum: String(revision), created_at: '2026-05-04T08:05:00Z', actor: { kind, role: 'admin' }, config: sampleConfig() });
+  expect(stateSummary(state(2, 'extension'), state(1, 'ingress'), [])).toBe('Deine Verträge bleiben gleich');
+  expect(stateSummary(state(2, 'ingress'), state(1, 'ingress'), [])).toBe('Nichts geändert');
 });

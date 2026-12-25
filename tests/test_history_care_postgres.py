@@ -21,6 +21,7 @@ from core_contracts.history_days import (
     local_day,
 )
 from core_contracts.history_rows import confirms
+from core_contracts.history_upgrade import RETRY_S
 from core_contracts.model import canonical
 
 from .load.household import MIGRATIONS, START, build, closed, opened, report_minutes
@@ -581,6 +582,24 @@ async def test_background_work_never_meets_a_running_commit(household):
         task = asyncio.create_task(store.complete_history(sleep, lambda: False))
         await store.writer.execute("SELECT pg_sleep(0.2)")
     await asyncio.wait_for(task, 30)
+
+
+async def test_background_work_waits_out_a_lost_writer_and_then_finishes(household):
+    """The writer is away at the first look (#345): the page must not say "preparing" for ever."""
+    _, store, _, _ = household
+    writer, store.writer = store.writer, None
+    waits = []
+
+    async def sleep(seconds):
+        waits.append(seconds)
+        store.writer = writer  # the health check brought the connection back
+
+    try:
+        await asyncio.wait_for(store.complete_history(sleep, lambda: False), 30)
+    finally:
+        store.writer = writer
+    assert waits[0] == RETRY_S
+    assert store.care.waiting_for == "history"
 
 
 async def test_the_meaning_in_sql_is_the_meaning_in_python(household):

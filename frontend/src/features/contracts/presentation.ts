@@ -1,3 +1,4 @@
+import { phaseName } from '@/features/dayphase/names';
 import { hasTranslation, t } from '@/i18n';
 import { fieldLabel } from '@/i18n/codes';
 import { asArray, asObject, str, type FieldSchema } from '@/features/authoring/model';
@@ -65,6 +66,7 @@ export function contractFieldLabel(typeId: string | undefined, name: string): st
 export function contractFieldValue(typeId: string | undefined, name: string, field: FieldValue, schema?: FieldSchema): string {
   if (field.status === 'not_applicable') return t('b22.na.noProof');
   if (technicalValue(name, field)) return t('b22.output.technical');
+  if (typeId === 'day.phase' && name === 'value' && typeof field.value === 'string' && ['valid', 'held'].includes(field.status)) return phaseName(field.value);
   if (typeId === 'ha.manual_change' && field.status === 'valid') {
     if (name === 'value' && typeof field.value === 'boolean') return t(field.value ? 'b32.manual' : 'b32.automatic');
     const key = `b32.origin.${String(field.value)}`;

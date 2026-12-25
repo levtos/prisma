@@ -20,6 +20,8 @@ works on its own, for registries built in the UI. The Workbench end-to-end test
 import argparse
 import asyncio
 import json
+import logging
+import sys
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -29,10 +31,15 @@ from uuid import uuid4
 from aiohttp import ClientSession, web
 from workbench_devices import attach as attach_devices
 from workbench_devices import feed as feed_devices
+from workbench_household import LivedClock, beside, on_disk, work_client
+from workbench_household import live as live_household
+from workbench_household import opened as open_household
+from workbench_household import seed as seed_household
 
 from core_contracts import wiring  # noqa: F401
 from core_contracts.adapters.ha import BridgeAdapter
 from core_contracts.api import API
+from core_contracts.app import JsonFormatter
 from core_contracts.clock import FakeClock, SystemClock
 from core_contracts.evidence import Observation
 from core_contracts.persistence import MemoryStore
@@ -87,6 +94,10 @@ def observation(runtime: Runtime, name: str, value: bool, seq: int) -> Observati
 
 
 async def main() -> None:
+    # As the app logs: a failed job names its reason, never its content.
+    handler = logging.StreamHandler()
+    handler.setFormatter(JsonFormatter())
+    logging.basicConfig(level=logging.WARNING, handlers=[handler])
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
     )
@@ -99,6 +110,7 @@ async def main() -> None:
     parser.add_argument(
         "--post1", action="store_true", help="deterministic synthetic correction screenshots"
     )
+    parser.add_argument("--household", action="store_true", help="a hundred contracts, one week")
     parser.add_argument("--interval", type=float, default=8.0, help="feed period in seconds")
     parser.add_argument("--frontend", type=Path, default=ROOT / "frontend" / "dist")
     args = parser.parse_args()
@@ -106,19 +118,30 @@ async def main() -> None:
     clock = (
         FakeClock(datetime(2026, 10, 17, 10, tzinfo=UTC))
         if args.post1 or args.alpha8 or args.alpha9 or args.alpha10
+        else LivedClock()
+        if args.household
         else SystemClock()
     )
     from core_contracts.extensions.openings import register as register_openings
 
     types = type_registry()
     register_openings(types)
-    runtime = Runtime(MemoryStore(), clock, types)
-    await runtime.start()
+    if isinstance(clock, LivedClock):
+        runtime = await open_household(clock, types)
+    else:
+        runtime = Runtime(MemoryStore(), clock, types)
+        await runtime.start()
     session = ClientSession()
     # This adapter only normalizes synthetic local records; its network methods are never called.
     adapter = BridgeAdapter(runtime, session, "ws://127.0.0.1:1/unused", "synthetic-only")
     entities = attach_devices(adapter, ROOT)
+    if args.household:  # names as a person gives them, without the state they are meant to test
+        for entity in entities:
+            entity["display_name"] = entity["display_name"].partition(" (un")[0]
     data = Path(tempfile.mkdtemp(prefix="terra-demo-"))
+    # The helper processes of the app talk over Unix sockets, so they run on Linux only.
+    helped = on_disk(runtime) is not None and sys.platform == "linux"
+    work = work_client(runtime) if helped else None
     api = API(
         runtime,
         Tokens(data / "secrets"),
@@ -127,6 +150,7 @@ async def main() -> None:
         ingress_address="127.0.0.1",
         frontend=args.frontend,
         setup=FinishedSetup(data, None),
+        work=work,
     )
     # The production limiter allows 120 requests/minute for the whole Ingress; scripted end-to-end
     # runs are far faster than a person, so the review harness lifts it (it is not under test here).
@@ -157,6 +181,12 @@ async def main() -> None:
         from workbench_alpha10 import seed as seed_alpha10
 
         await seed_alpha10(runtime)
+    if isinstance(clock, LivedClock):
+        await seed_household(runtime, clock)
+        tasks.append(asyncio.create_task(live_household(runtime, clock)))
+        for job in beside(runtime, clock, work, api.installation_id or ""):
+            tasks.append(task := asyncio.create_task(job))
+            task.add_done_callback(lambda done: done.cancelled() or done.result())
     if args.seed:
         document = json.loads(
             (ROOT / "docs" / "alpha4" / "example-registry.json").read_text(encoding="utf-8")

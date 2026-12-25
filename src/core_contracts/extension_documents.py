@@ -1,9 +1,12 @@
 """Tool and blueprint files as editable fields, and back without losing program text."""
 
 import json
+import math
 import re
 from functools import lru_cache
 from typing import Any
+
+import yaml
 
 from . import library
 from .persistence import State
@@ -27,7 +30,8 @@ def is_python(source: str) -> bool:
 
 
 def head_of(source: str) -> Data:
-    return parse_blueprint(_split(source)[0] if is_python(source) else source)
+    # The opening line counts, so a place in an error is the line you see.
+    return parse_blueprint("\n" + _split(source)[0] if is_python(source) else source)
 
 
 def outline(source: str) -> Data:
@@ -35,6 +39,7 @@ def outline(source: str) -> Data:
     head = head_of(source)
     head.pop("lock", None)
     head.pop("variant", None)
+    head.pop("swap", None)
     if is_python(source):
         schema = python_tool.ToolHeader.model_json_schema()
     elif is_tool(source):
@@ -50,10 +55,71 @@ def outline(source: str) -> Data:
 def render(document: Data, base: str) -> str:
     """A changed document as a file. A Python file keeps its program text unchanged."""
     text = json.dumps(document, ensure_ascii=False, indent=2, allow_nan=False)
+    readable = yaml.dump(
+        document,
+        Dumper=_Readable,
+        allow_unicode=True,
+        default_flow_style=None,
+        sort_keys=False,
+        width=math.inf,
+    ).rstrip("\n")
+    if parse_blueprint(readable) == document:
+        text = readable
     if not is_python(base):
         return text + "\n"
     header = "\n".join("# " + line for line in text.split("\n"))
     return f"{OPENING}\n{header}\n{_split(base)[1]}"
+
+
+class _Readable(yaml.SafeDumper):
+    """The way a person writes these files: words plain, sentences in quotes, no references."""
+
+    def ignore_aliases(self, data: Any) -> bool:
+        return True
+
+
+_PLAIN = re.compile(r"(?!(?:true|false|null|yes|no|on|off|y|n)$)[a-z][a-z0-9_]*(?:@\d+)?", re.I)
+_Readable.add_representer(
+    str,
+    lambda dumper, value: dumper.represent_scalar(
+        "tag:yaml.org,2002:str", value, None if _PLAIN.fullmatch(value) else '"'
+    ),
+)
+
+
+def revised(source: str, *, version: int, tool_id: str = "", name: str = "") -> str:
+    """The same file under another number, id or name. Comments and layout stay as they are."""
+    head = head_of(source)
+    wanted = {**head, "version": version}
+    if tool_id:
+        wanted["id"] = tool_id
+    if name:
+        wanted["text"] = {**head["text"], "name": name}
+    text, rest = (_split(source)[0], _split(source)[1]) if is_python(source) else (source, "")
+    changed = re.sub(r"(?m)^version:.*$", f"version: {version}", text, count=1)
+    if tool_id:
+        changed = re.sub(r"(?m)^id:.*$", f"id: {tool_id}", changed, count=1)
+    if name:
+        quoted = json.dumps(name, ensure_ascii=False)
+        changed = re.sub(
+            r"(?m)^(text:\s*(?:\{\s*)?name: *)(?:\"(?:[^\"\\\n]|\\.)*\"|'[^'\n]*'|[^,}\n]*)",
+            lambda found: found[1] + quoted,
+            changed,
+            count=1,
+        )
+    if parse_blueprint(changed) != wanted:
+        return render(wanted, source)
+    if not is_python(source):
+        return changed
+    header = "\n".join("# " + line for line in changed.split("\n"))
+    return f"{OPENING}\n{header}\n{rest}"
+
+
+def slug(words: str) -> str:
+    """The technical name behind a German one."""
+    for letter, plain in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        words = words.casefold().replace(letter, plain)
+    return re.sub(r"^[^a-z]+|_+$", "", re.sub(r"[^a-z0-9]+", "_", words))[:56].rstrip("_")
 
 
 def shipped_sources(tool: bool) -> list[str]:

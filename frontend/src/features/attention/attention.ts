@@ -88,9 +88,10 @@ export function needItems({ config, live, asked, calendars = [], haGoneSince, he
     const source = sources.find(item => item.source_id === id); const binding = bindings.find(item => item.source_id === id); const status = calendars.find(item => item.source_id === id);
     const calendar = asObject(binding?.adapter).kind === 'ha_calendar' || !!status || reasons.some(reason => CALENDAR.has(reason.code));
     const name = readableName(str(source?.display_name)) || t(calendar ? 'ux.need.aCalendar' : 'ux.need.aSource'); const codes = new Set(reasons.map(reason => reason.code));
-    const kind = calendar ? status?.error_code || codes.has('input_unavailable') || codes.has('input_stale') ? 'calendar' : 'calendarGap' : codes.has('input_stale') ? 'stale' : codes.has('input_unavailable') || codes.has('dependency_unavailable') ? 'gone' : codes.has('invalid_value') ? 'invalid' : 'other';
+    const row = overview.find(item => item.id === id); const unheard = !calendar && !!row?.problem && row.at === null;
+    const kind = unheard ? row.manual ? 'empty' : 'never' : calendar ? status?.error_code || codes.has('input_unavailable') || codes.has('input_stale') ? 'calendar' : 'calendarGap' : codes.has('input_stale') ? 'stale' : codes.has('input_unavailable') || codes.has('dependency_unavailable') ? 'gone' : codes.has('invalid_value') ? 'invalid' : 'other';
     const since = reasons.map(reason => reason.since).filter(value => Number.isFinite(Date.parse(value))).sort()[0];
-    const when = since ? sinceText(since, now) : '';
+    const when = since && !unheard ? sinceText(since, now) : '';
     const day = calendar && contracts.some(contract => contract.typeId.startsWith('day.'));
     const base = when ? t(`ux.need.${kind}.since`, { when, name }) : t(`ux.need.${kind}.text`, { name });
     const wake = contracts.find(contract => contract.typeId === 'wake.plan_view');
@@ -113,7 +114,8 @@ export function needItems({ config, live, asked, calendars = [], haGoneSince, he
   for (const row of overview) {
     const affects = row.contracts.flatMap(contract => names.get(contract.id)?.enabled ? [contract.name] : []);
     if (!row.problem || !affects.length || refused.has(row.id) || items.some(item => item.source?.id === row.id)) continue;
-    items.push({ id: `source:${row.id}`, icon: row.icon, title: t('ux.need.source.title', { name: row.name }), text: row.problem, affects, action: { to: sourceHref(row.id), label: t(row.calendar ? 'ux.need.checkCalendar' : 'ux.day.unknown.check') }, source: { id: row.id, name: row.name, reason: row.problem, calendar: row.calendar } });
+    const kind = row.calendar || row.at !== null ? null : row.manual ? 'empty' : 'never';
+    items.push({ id: `source:${row.id}`, icon: row.icon, title: t(kind ? `ux.need.${kind}.title` : 'ux.need.source.title', { name: row.name }), text: kind ? t(`ux.need.${kind}.text`) : row.problem, affects, action: { to: sourceHref(row.id), label: t(row.calendar ? 'ux.need.checkCalendar' : 'ux.day.unknown.check') }, source: { id: row.id, name: row.name, reason: row.problem, calendar: row.calendar } });
   }
   // One new title can leave several contracts unfinished; it is one question, asked where the title is sorted in.
   const titles = new Set<string>();

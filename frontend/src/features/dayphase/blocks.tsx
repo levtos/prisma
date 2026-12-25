@@ -1,11 +1,12 @@
 import { Calendar, CircleHelp, Clock, ListFilter, Sun, Sunrise, Sunset } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Actions, ButtonLink, Card, Hero, Row, Rows, Section, TextButton, TextLink } from '@/components/ui/blocks';
+import { Actions, ButtonLink, Card, Hero, Pill, Row, Rows, Section, TextButton, TextLink } from '@/components/ui/blocks';
 import { Dialog } from '@/components/ui/dialog';
 import { Notice, Spinner } from '@/components/ui/layout';
 import { t } from '@/i18n';
 import { describeError } from '@/lib/api';
+import { clockOf as localClock, wholeMinute } from '@/lib/when';
 import { nextPhaseText, dayAfter } from './barModel';
 import { dayAndYear } from './dates';
 import { DayBar, DayLegend, DayLines, MiniDayBar, PhasePicker } from './DayBar';
@@ -13,14 +14,15 @@ import { clockOf, dateOf, type Plan } from './model';
 import { phaseName } from './names';
 import { useDayContract, useDayPlan, useToday, type Today } from './useDay';
 
-const clock = (iso: string) => new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+/** A phase begins at the full minute the day bar names, never a minute earlier. */
+const clock = (iso: string) => localClock(wholeMinute(iso));
 
 /** What is known about the running phase, in words. */
 function phaseWords({ plan, index, phase, start, end, now }: Today) {
   if (!phase) return null;
   const row = index === undefined ? undefined : plan?.phases[index];
   const until = end ?? row?.end; const since = start ?? row?.start;
-  const next = index === undefined ? undefined : plan?.phases[(index + 1) % 12];
+  const next = index === undefined ? undefined : plan?.phases[(index + 1) % plan.phases.length];
   return { name: phaseName(phase), next: next && until ? nextPhaseText(next.phase, Date.parse(until) - now) : '', range: since && until ? t('ux.day.since', { start: clock(since), end: clock(until) }) : '' };
 }
 
@@ -30,7 +32,7 @@ export function UnknownPhase({ today }: { today: Today }) {
     ? ['dayphase.noContract', '/contracts/list/all?new=1', 'ux.day.unknown.create'] as const
     : today.siteMissing ? ['dayphase.noSite', '/settings/installation', 'ux.day.unknown.setup'] as const
       : today.live.stale ? ['ux.day.unknown.stale', '/settings/system', 'ux.day.unknown.status'] as const
-        : ['ux.day.unknown.sun', `/contracts/view/${encodeURIComponent(today.contract.id)}`, 'ux.day.unknown.check'] as const;
+        : [today.contract.own ? 'ux.day.unknown.own' : 'ux.day.unknown.sun', `/contracts/view/${encodeURIComponent(today.contract.id)}`, 'ux.day.unknown.check'] as const;
   return <Card><Hero sub={t(text)}>{t('dayphase.unknown')}</Hero><Actions><ButtonLink primary to={to}>{t(action)}</ButtonLink></Actions></Card>;
 }
 
@@ -53,17 +55,26 @@ export function DayCard({ children }: { children?: ReactNode }) {
   return <Card>
     <div className="flex items-center justify-between gap-3"><h2 className="flex items-center gap-2.5 font-semibold"><Clock size={18} strokeWidth={1.75} aria-hidden="true" />{t('ux.day.card')}</h2><span className="ux-small ux-wide">{dayAndYear(plan.date)}</span></div>
     <Hero sub={<>{words.next && <span className="block text-accent">{words.next}</span>}<span className="ux-small">{words.range}</span></>}>{words.name}</Hero>
+    {today.contract.all.length > 1 && <Actions>{today.contract.all.map(row => <Pill key={row.id} pressed={row.id === today.contract.id} onClick={() => setParams(row.id === today.contract.all[0]!.id ? {} : { contract: row.id }, { replace: true })}>{row.name || t('ux.day.own.name')}</Pill>)}</Actions>}
     <DayBar plan={plan} now={today.now} live={index} people={today.people} peopleTo="/day-phase/people" selected={chosen} onSelect={select} />
     <DayLegend />
     <PhasePicker plan={plan} selected={chosen ?? 0} live={index} onSelect={select} />
     <div className="flex flex-wrap items-center justify-between gap-x-3">
-      <TextLink to="/day-phase/phases">{t('ux.day.all')}</TextLink>
+      <TextLink to={withContract('/day-phase/phases', today)}>{t(today.contract.own ? 'ux.day.own.all' : 'ux.day.all')}</TextLink>
       <TextButton onClick={() => select(undefined)}>{t('ux.day.now')}</TextButton>
       <TextButton icon={CircleHelp} onClick={() => setWhy(true)}>{t('dayphase.why')}</TextButton>
     </div>
     {children && <DayLines>{children}</DayLines>}
-    <WhyDialog open={why} onOpenChange={setWhy} date={plan.date} />
+    {today.contract.own ? <OwnWhyDialog open={why} onOpenChange={setWhy} id={today.contract.id} /> : <WhyDialog open={why} onOpenChange={setWhy} date={plan.date} />}
   </Card>;
+}
+
+/** The chosen contract stays chosen on the pages below. */
+export const withContract = (path: string, today: Today) => today.contract.id && today.contract.id !== today.contract.all[0]?.id ? `${path}?contract=${encodeURIComponent(today.contract.id)}` : path;
+
+/** The times come from a rule somebody built: it explains itself on its own page. */
+function OwnWhyDialog({ open, onOpenChange, id }: { open: boolean; onOpenChange: (open: boolean) => void; id: string }) {
+  return <Dialog open={open} onOpenChange={onOpenChange} title={t('ux.day.why.title')} footer={<ButtonLink primary to={`/contracts/view/${encodeURIComponent(id)}`}>{t('ux.day.own.open')}</ButtonLink>}><p>{t('ux.day.own.why')}</p></Dialog>;
 }
 
 /** The small version for other pages: the phase, the next change and one thin line. */
@@ -93,7 +104,8 @@ export function WhyDialog({ open, onOpenChange, date }: { open: boolean; onOpenC
 
 const SAME = 90_000;
 /** Which phase change is tied to sunrise today; without an exact match, the phase around it. */
-function sunSentence(plan: Plan): string {
+function sunSentence(plan: Plan, own: boolean): string {
+  if (own) return t('ux.day.own.sentence');
   const rise = Date.parse(plan.sunrise);
   const index = plan.phases.findIndex(row => Math.abs(Date.parse(row.start) - rise) < SAME);
   if (index === 0) return t('ux.day.sun.starts', { phase: phaseName(plan.phases[0]!.phase) });
@@ -101,16 +113,20 @@ function sunSentence(plan: Plan): string {
   return t('ux.day.sun.moves');
 }
 export function SunBlock() {
-  const { plan, phase } = useToday();
+  const { plan, phase, contract } = useToday();
   if (!plan || !phase) return null;
   return <Section title={t('ux.day.sun.title')}><Rows>
     {plan.sunrise && <Row icon={Sunrise} title={t('ux.day.sun.rise')} value={t('ux.time.clock', { time: clockOf(plan.sunrise) })} />}
     {plan.sunset && <Row icon={Sunset} title={t('ux.day.sun.set')} value={t('ux.time.clock', { time: clockOf(plan.sunset) })} />}
-    <Row title={sunSentence(plan)} />
+    <Row title={sunSentence(plan, contract.own)} />
   </Rows></Section>;
 }
 
 export function DayActions() {
+  const { contract } = useToday();
+  if (contract.own) return <Section title={t('ux.day.do.title')}><Rows>
+    <Row icon={ListFilter} to={`/contracts/view/${encodeURIComponent(contract.id)}`} title={t('dayphase.change')} sub={t('ux.day.own.edit')} />
+  </Rows></Section>;
   return <Section title={t('ux.day.do.title')}><Rows>
     <Row icon={Calendar} to="/day-phase/date" title={t('ux.day.do.date')} sub={t('ux.day.do.dateHint')} />
     <Row icon={Sun} to="/day-phase/year" title={t('ux.day.do.year')} sub={t('ux.day.do.yearHint')} />

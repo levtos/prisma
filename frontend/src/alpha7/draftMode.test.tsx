@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it } from 'vitest';
 import { Workbench } from '@/Workbench';
+import { clickReadyButton } from '../../test/gui';
 import { installFakeApi, reply } from '../../test/fakeApi';
 import type { UserEvent } from '@testing-library/user-event';
 import { idleLive } from '../../test/harness';
@@ -13,7 +14,7 @@ function app(hash = '#/sources/technical') {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={idleLive()} /></QueryClientProvider>);
 }
 async function openSource(user: UserEvent) {
-  await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
+  await clickReadyButton(user, await screen.findByRole('button', { name: 'Quelle hinzufügen' }), 'Quelle hinzufügen');
   await user.click(await screen.findByRole('button', { name: 'Ohne Gerät anlegen' }));
   return screen.findByRole('dialog', { name: 'Quelle bearbeiten' });
 }

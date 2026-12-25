@@ -1,8 +1,7 @@
-import { readableName } from '@/features/ask/shipped';
 import { t } from '@/i18n';
 import { asArray, str } from '@/features/authoring/model';
 import { bindingHref, definitionHref, ObjectReadLink } from '@/features/authoring/ObjectReadLinks';
-import { typeName } from '@/features/ask/shipped';
+import { readableName, typeName } from '@/features/ask/shipped';
 import { isObject, type JsonObject } from '@/lib/json';
 import type { Registry } from '@/lib/types';
 import type { ContractSource } from './presentation';

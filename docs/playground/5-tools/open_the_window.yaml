@@ -1,0 +1,36 @@
+# Die Regel dazu. Sie kennt nur das Taschenmesser; den Rest bringt es selbst mit.
+kind: contract_blueprint
+id: open_the_window
+version: 1
+interface: 1
+origin: local
+text:
+  name: "Fenster auf?"
+  description: "Sagt, ob es sich lohnt, das Fenster zu öffnen."
+  help: "Wähle zwei Fühler drinnen und einen draußen."
+  diagnosis: "Fenster auf: {value}."
+  unavailable: "Ein Fühler fehlt."
+inputs:
+  one: {type: number, unit: "°C", minimum: -50, maximum: 80, required: true, quality: valid, label: "Drinnen 1", help: "Der erste Fühler."}
+  two: {type: number, unit: "°C", minimum: -50, maximum: 80, required: true, quality: valid, label: "Drinnen 2", help: "Der zweite Fühler."}
+  outside: {type: number, unit: "°C", minimum: -50, maximum: 80, required: true, quality: valid, label: "Draußen", help: "Der Fühler draußen."}
+settings:
+  at_least: {type: number, unit: "°C", minimum: 0, maximum: 30, default: 3, label: "Mindestens", help: "So viel kühler muss es draußen sein."}
+outputs:
+  value: {type: boolean, label: "Fenster auf", help: "Ja, wenn sich Lüften lohnt."}
+requires: {formula: 1, tool: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    value: {use: pocket_knife@1, take: worth_it, with: {one: one, two: two, outside: outside, at_least: at_least}}
+  return: [value]
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+tests:
+  defaults: {one: 24, two: 26, outside: 19}
+  cases:
+    - {case: evening, now: "2030-07-01T20:00:00Z", expect: {status: valid, value: true}}
+    - {case: noon, now: "2030-07-01T12:00:00Z", input: {outside: 33}, expect: {status: valid, value: false}}
+    - {case: missing, now: "2030-07-01T12:00:00Z", input: {outside: null}, expect: {status: unknown, reason: input_unavailable}}
