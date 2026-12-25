@@ -5,40 +5,27 @@ import { Checkbox } from '@/components/ui/controls';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, FileInput, Input, Select } from '@/components/ui/form';
 import { Notice, Spinner } from '@/components/ui/layout';
-import { FIGURES, MiniDayBar, OUTLINE, PersonFigure } from '@/features/dayphase/DayBar';
-import { decideOwnChoices, IMAGE_LIMIT, useLooks, type Look } from '@/features/dayphase/looks';
+import { MiniDayBar, OUTLINE, PersonFigure } from '@/features/dayphase/DayBar';
+import { decideOwnChoices, useLooks, type Look } from '@/features/dayphase/looks';
 import { personText, type DayPerson, type PersonState } from '@/features/dayphase/people';
 import { useToday } from '@/features/dayphase/useDay';
 import { t } from '@/i18n';
+import { cutOut, openPicture, PICTURE_TYPES, PictureCrop, WHOLE } from './PictureCrop';
 import { ApiError } from '@/lib/api';
 
 const COLOURS = ['blue', 'green', 'yellow'];
 const STATES: PersonState[] = ['home', 'asleep', 'away', 'unknown'];
-
-/** A square PNG or SVG as data, or the reason why it cannot be used. */
-async function readImage(file: File): Promise<{ image: string } | { error: string }> {
-  if (!['image/png', 'image/svg+xml'].includes(file.type)) return { error: t('ux.looks.image.type') };
-  if (file.size > IMAGE_LIMIT) return { error: t('ux.looks.image.size') };
-  const image = await new Promise<string>((done, failed) => { const reader = new FileReader(); reader.onload = () => done(String(reader.result)); reader.onerror = () => failed(reader.error); reader.readAsDataURL(file); });
-  const probe = new Image();
-  probe.src = image;
-  try { await probe.decode?.(); } catch { return { error: t('ux.looks.image.broken') }; }
-  return probe.naturalWidth === probe.naturalHeight ? { image } : { error: t('ux.looks.image.square') };
-}
 
 /** Why the server did not keep it, in words; the server checks every picture itself. */
 function refused(error: unknown): string {
   const code = error instanceof ApiError ? error.code : '';
   if (code === 'person_look_conflict') return t('ux.looks.conflict');
   if (code === 'person_image_unsafe') return t('ux.looks.image.unsafe');
-  if (code === 'person_image_type') return t('ux.looks.image.type');
-  if (code === 'person_image_size') return t('ux.looks.image.size');
-  if (code === 'person_image_square') return t('ux.looks.image.square');
-  if (code === 'person_image_broken') return t('ux.looks.image.broken');
+  if (/^person_image_(broken|type|size|square)$/.test(code)) return t('ux.looks.image.broken');
   return t('ux.looks.notStored');
 }
 
-const same = (first: Look, second: Look | undefined) => !!second && (['name', 'figure', 'colour', 'image'] as const).every(key => first[key] === second[key]);
+const same = (first: Look, second: Look | undefined) => !!second && (['name', 'colour', 'image'] as const).every(key => first[key] === second[key]);
 
 /** What this browser held before persons belonged to the household: offered once, never taken silently. */
 function Takeover({ people }: { people: DayPerson[] }) {
@@ -46,7 +33,7 @@ function Takeover({ people }: { people: DayPerson[] }) {
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
-  const offered = people.filter(person => own[person.id] && !same(own[person.id]!, stored[person.id]));
+  const offered = people.filter(person => Object.keys(own[person.id] ?? {}).length && !same(own[person.id]!, stored[person.id]));
   if (!offered.length) return null;
   // Something already stored is only replaced when you tick it yourself.
   const chosen = (id: string) => picked[id] ?? !stored[id];
@@ -81,14 +68,20 @@ function Editor({ person, all }: { person: DayPerson; all: DayPerson[] }) {
   const [edit, setEdit] = useState<Look | null>(null);
   const draft = edit ?? saved;
   const [picking, setPicking] = useState(false);
-  const [picked, setPicked] = useState<string | undefined>();
+  const [picture, setPicture] = useState<ImageBitmap | null>(null);
+  const [cut, setCut] = useState(WHOLE);
   const [problem, setProblem] = useState('');
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const shown: DayPerson = { ...person, ...draft, image: edit ? edit.image : person.image, name: draft.name?.trim() || person.name };
   const changed = edit !== null && !same(edit, saved);
   const change = (next: Look) => { setEdit(next); setResult(null); };
-  const open = () => { setPicked(draft.image); setProblem(''); setPicking(true); };
+  const open = () => { setPicture(null); setProblem(''); setPicking(true); };
+  const read = async (file: File | undefined) => {
+    if (!file) return;
+    const opened = await openPicture(file);
+    if (typeof opened === 'string') { setProblem(t(`ux.looks.image.${opened}`)); setPicture(null); } else { setProblem(''); setCut(WHOLE); setPicture(opened); }
+  };
   const apply = async () => {
     setBusy(true); setResult(null);
     try { await save(person.id, draft); setEdit(null); setResult({ ok: true, text: t('ux.looks.applied') }); }
@@ -99,7 +92,6 @@ function Editor({ person, all }: { person: DayPerson; all: DayPerson[] }) {
     <Stack>
       <Card>
         <Field label={t('ux.looks.name')}>{props => <Input {...props} maxLength={40} value={draft.name ?? person.name} onChange={event => change({ ...draft, name: event.target.value })} />}</Field>
-        <Field label={t('ux.looks.figure')}>{props => <Select {...props} value={shown.figure % FIGURES.length} onChange={event => change({ ...draft, figure: Number(event.target.value) })}>{FIGURES.map((_, index) => <option key={index} value={index}>{t(`ux.looks.figure.${index}`)}</option>)}</Select>}</Field>
         <Field label={t('ux.looks.colour')}>{props => <Select {...props} value={shown.colour % OUTLINE.length} onChange={event => change({ ...draft, colour: Number(event.target.value) })}>{COLOURS.map((colour, index) => <option key={colour} value={index}>{t(`ux.looks.colour.${colour}`)}</option>)}</Select>}</Field>
         <p className="ux-small">{t('ux.looks.shared')}</p>
         <Actions>
@@ -124,16 +116,11 @@ function Editor({ person, all }: { person: DayPerson; all: DayPerson[] }) {
     <Dialog open={picking} onOpenChange={setPicking} title={t('ux.looks.image.title', { name: shown.name })} footer={<>
       <Button onClick={() => setPicking(false)}>{t('common.cancel')}</Button>
       {draft.image && <Button onClick={() => { const { image: _, ...rest } = draft; change(rest); setPicking(false); }}>{t('ux.looks.image.remove')}</Button>}
-      <Button variant="primary" disabled={!picked || picked === draft.image} disabledReason={t('ux.looks.image.choose')} onClick={() => { change({ ...draft, image: picked }); setPicking(false); }}>{t('ux.looks.image.use')}</Button>
+      <Button variant="primary" disabled={!picture} disabledReason={t('ux.looks.image.choose')} onClick={() => { change({ ...draft, image: cutOut(picture!, cut) }); setPicking(false); }}>{t('ux.looks.image.use')}</Button>
     </>}>
       <p>{t('ux.looks.image.rules')}</p>
-      <div className="my-3"><PersonFigure person={{ ...shown, image: picked, state: 'away' }} /></div>
-      <FileInput aria-label={t('ux.looks.image')} accept="image/png,image/svg+xml" onChange={async event => {
-        const file = event.target.files?.[0];
-        if (!file) return;
-        const read = await readImage(file);
-        if ('image' in read) { setPicked(read.image); setProblem(''); } else setProblem(read.error);
-      }} />
+      <FileInput aria-label={t('ux.looks.image')} accept={PICTURE_TYPES.join(',')} className="my-3" onChange={event => void read(event.target.files?.[0])} />
+      {picture && <PictureCrop picture={picture} cut={cut} onChange={setCut} />}
       {problem && <Notice tone="warn">{problem}</Notice>}
     </Dialog>
   </Grid>;

@@ -51,5 +51,5 @@ export const searched = (entries: Entry[], words: string): Entry[] => {
   return needle ? entries.filter(row => `${row.name} ${row.description}`.toLocaleLowerCase('de').includes(needle)) : entries;
 };
 
-export const filePath = (target: string, part = '') => `/settings/extensions/file/${encodeURIComponent(target)}${part ? `/${part}` : ''}`;
-export const draftPath = (draftId: string, part = '') => `/settings/extensions/draft/${encodeURIComponent(draftId)}${part ? `/${part}` : ''}`;
+export const filePath = (target: string, part = '') => `/tools/file/${encodeURIComponent(target)}${part ? `/${part}` : ''}`;
+export const draftPath = (draftId: string, part = '') => `/tools/draft/${encodeURIComponent(draftId)}${part ? `/${part}` : ''}`;

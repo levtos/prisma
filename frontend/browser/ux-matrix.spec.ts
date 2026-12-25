@@ -92,10 +92,10 @@ test.describe('phone 360px · controls, dialogs and focus', () => {
     await dialog.getByRole('link', { name: 'Kaleido' }).click();
     await expect(page).toHaveURL(/#\/settings\/appearance$/);
     await expect(dialog).toHaveCount(0);
-    // #322: the seven areas of Prisma left the menu and stand on top; "Mehr" spells all of them out.
+    // #322: the areas of Prisma left the menu and stand on top; "Mehr" spells all of them out.
     const areas = page.getByRole('navigation', { name: 'Bereiche von Prisma' });
     await areas.getByRole('button', { name: 'Mehr' }).press('Enter');
-    await expect(dialog.getByRole('link')).toHaveText(['Übersicht', 'Verträge', 'Quellen', 'Mailbox', 'Tagesphase', 'Änderungen', 'Einstellungen']);
+    await expect(dialog.getByRole('link')).toHaveText(['Übersicht', 'Verträge', 'Quellen', 'Mailbox', 'Tagesphase', 'Werkzeuge', 'Änderungen', 'Einstellungen']);
     await dialog.getByRole('link', { name: 'Tagesphase' }).click();
     await expect(page).toHaveURL(/#\/day-phase$/);
     await expect(dialog).toHaveCount(0);

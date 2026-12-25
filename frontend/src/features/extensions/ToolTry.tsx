@@ -114,7 +114,7 @@ export function ToolWhy({ file }: { file: ToolFile }) {
       <Stack>
         <Rows>
           <Row title={t('ux.tools.edition', { name: form.text.name, version: form.version })} to={file.route} />
-          {refs.map(ref => <Row key={ref} title={tool(ref)} to={`/settings/extensions/file/${encodeURIComponent(`tool:${ref}`)}`} />)}
+          {refs.map(ref => <Row key={ref} title={tool(ref)} to={`/tools/file/${encodeURIComponent(`tool:${ref}`)}`} />)}
         </Rows>
       </Stack>
     </Grid>

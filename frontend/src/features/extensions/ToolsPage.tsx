@@ -1,6 +1,6 @@
 import { Calculator, Clock, FileUp, PencilLine, Play } from 'lucide-react';
 import { useState } from 'react';
-import { BackLink, Card, Grid, PageHead, Row, Rows, SearchField, Section, Stack } from '@/components/ui/blocks';
+import { Card, Grid, PageHead, Row, Rows, SearchField, Section, Stack } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { Notice, Spinner } from '@/components/ui/layout';
 import { t } from '@/i18n';
@@ -22,7 +22,6 @@ export default function ToolsPage() {
     <Row key={entry.id} icon={icon} title={entry.name} sub={sub} value={value} to={filePath(entry.target)} />;
 
   return <>
-    <BackLink to="/settings">{t('ux.tools.back')}</BackLink>
     <PageHead title={t('ux.tools.title')} sub={t('ux.tools.intro')} />
     <FileImport>{(choose, busy) => <div className="mb-4 flex gap-2">
       <SearchField className="min-w-0 flex-1" label={t('ux.tools.search')} value={words} onChange={event => setWords(event.target.value)} />

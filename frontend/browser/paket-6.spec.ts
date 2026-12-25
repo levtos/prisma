@@ -45,7 +45,8 @@ test.describe('persons of the household', () => {
     expect(written).toEqual([]);
     await page.getByRole('button', { name: 'Für alle Geräte übernehmen' }).click();
     await expect(offer).toHaveCount(0);
-    expect(written).toEqual([{ id: 'mika', expected_version: 0, figure: 2, colour: 1 }]);
+    // The drawn figures are gone (#346); only what is still shown is taken over.
+    expect(written).toEqual([{ id: 'mika', expected_version: 0, colour: 1 }]);
     await page.reload();
     await expect(page.getByLabel('Farbe am Rand')).toHaveValue('1');
     await expect(offer).toHaveCount(0);

@@ -3,7 +3,6 @@ import { BackLink, Grid, PageHead, Row, Rows, Section } from '@/components/ui/bl
 import { t } from '@/i18n';
 import { EXPERT_TOOLS } from '@/lib/navigation';
 
-/** The extensions page stands on the settings start page as "Werkzeuge". */
 const GROUPS: [string, [string, LucideIcon][]][] = [
   ['understand', [['templates', Copy], ['relations', Network], ['diagnostics', Search], ['log', History]]],
   ['care', [['transfer', ArrowLeftRight], ['catalog-care', ListChecks], ['operations', Settings], ['access', KeyRound]]],

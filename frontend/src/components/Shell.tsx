@@ -2,7 +2,9 @@ import { t as uiText } from '@/i18n';
 import { Menu as MenuIcon, Search, SunMoon } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { expertBack, locate } from '@/lib/navigation';
-import { setAppearance, useAppearance } from '@/lib/appearance';
+import { followWorlds, setAppearance, useAppearance, worldId } from '@/lib/appearance';
+import type { ColourWorld } from '@/lib/colours';
+import { useHouseholdList } from '@/lib/householdList';
 import { LayoutPreferencesProvider, useCollapsedNavigation } from './PanelLayout';
 import { Link, Outlet, useLocation } from 'react-router';
 import { ReadinessBadge } from '@/components/ReadinessBadge';
@@ -55,8 +57,14 @@ export function StatusChips({ extra }: { extra?: ReactNode }) {
 
 const iconButton = 'ux-icon-button';
 
-/** The seven areas stand above the page, Kaleido modules on the left (UX-Lastenheft §3.1). */
-/** The overview and single pages under „Änderungen“ show the draft themselves; a second bar would repeat them. */
+/** Keeps an own colour world of this device in step with what is stored in Prisma. */
+function ColourSync() {
+  const { palette } = useAppearance(); const own = worldId(palette) !== null; const { items, ready } = useHouseholdList<ColourWorld>('colour_worlds', own);
+  useEffect(() => { if (own && ready) followWorlds(items); }, [own, ready, items]);
+  return null;
+}
+
+/** The areas stand above the page, Kaleido modules on the left (UX-Lastenheft §3.1). The overview and single pages under „Änderungen“ show the draft themselves; a second bar would repeat them. */
 const OWN_DRAFT_PAGE = /^\/changes\/(drafts(\/[^/]+(\/conflict)?)?|versions.*)$/;
 
 export function Shell(_props: { onSetup: () => void }) {
@@ -110,6 +118,7 @@ export function Shell(_props: { onSetup: () => void }) {
           </div>
         </main>
       </div>
+      <ColourSync />
       <Dialog open={menu && !wide} onOpenChange={setMenu} title={uiText('nav.menu')}><ModuleNav onNavigate={() => setMenu(false)} /></Dialog>
     </div>
   );

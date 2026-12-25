@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Workbench } from '@/Workbench';
 import { fitting } from '@/lib/fitting';
-import { locate } from '@/lib/navigation';
+import { legacyTarget, locate } from '@/lib/navigation';
 import { installFakeApi } from '../../test/fakeApi';
 import { idleLive } from '../../test/harness';
 
@@ -21,9 +21,13 @@ describe('locate', () => {
     ['/', 'overview', undefined],
     ['/contracts/view/room', 'contracts', 'list'],
     ['/sources/freshness', 'sources', 'freshness'],
+    ['/sources/rooms', 'sources', 'devices'],
+    ['/contracts/rooms', 'contracts', 'list'],
     ['/day-phase/year', 'day-phase', 'year'],
     ['/changes/versions', 'changes', 'versions'],
     ['/settings/appearance', 'settings', 'appearance'],
+    ['/tools', 'tools', 'files'],
+    ['/tools/template/example', 'tools', 'files'],
     ['/settings', 'settings', 'home'],
     ['/settings/people', 'settings', 'home'],
     ['/unknown/path', 'overview', undefined],
@@ -37,6 +41,16 @@ describe('locate', () => {
       const place = locate(path);
       expect([place.module.id, place.section?.id, Boolean(place.tool)], path).toEqual(['settings', 'expert', true]);
     }
+  });
+});
+
+describe('the tools have an area of their own (#346)', () => {
+  it('keeps every old address usable', async () => {
+    expect(legacyTarget('/settings/extensions')).toBe('/tools');
+    expect(legacyTarget('/settings/extensions/template/example', '?tab=a')).toBe('/tools/template/example?tab=a');
+    app('#/settings/extensions');
+    await waitFor(() => expect(window.location.hash).toBe('#/tools'));
+    expect(await screen.findByRole('link', { name: 'Werkzeuge' })).toHaveAttribute('aria-current', 'page');
   });
 });
 
@@ -66,14 +80,14 @@ describe('below 901 px', () => {
   });
 });
 
-describe('the seven areas', () => {
-  const narrow = { widths: { overview: 80, contracts: 60, 'day-phase': 80, sources: 50, mailbox: 60, changes: 90, settings: 100, more: 60 }, gap: 12 };
-  const order = (active: string) => [active, ...['overview', 'contracts', 'day-phase', 'sources', 'mailbox', 'changes', 'settings'].filter(id => id !== active)];
+describe('the eight areas', () => {
+  const narrow = { widths: { overview: 80, contracts: 60, 'day-phase': 80, sources: 50, mailbox: 60, tools: 90, changes: 90, settings: 100, more: 60 }, gap: 12 };
+  const order = (active: string) => [active, ...['overview', 'contracts', 'day-phase', 'sources', 'mailbox', 'tools', 'changes', 'settings'].filter(id => id !== active)];
   it('keeps the active area visible in every width and shows all of them when they fit', () => {
     expect([...fitting(narrow.widths, order('overview'), 340, 60, 12)]).toEqual(['overview', 'contracts', 'day-phase']);
     expect(fitting(narrow.widths, order('settings'), 340, 60, 12).has('settings')).toBe(true);
     expect([...fitting(narrow.widths, order('changes'), 40, 60, 12)]).toEqual(['changes']);
-    expect(fitting(narrow.widths, order('overview'), 900, 60, 12).size).toBe(7);
+    expect(fitting(narrow.widths, order('overview'), 900, 60, 12).size).toBe(8);
   });
 });
 
@@ -107,7 +121,7 @@ describe('section tabs', () => {
     app('#/settings');
     await screen.findByRole('heading', { level: 1, name: 'Was möchtest du einstellen?' });
     const targets = within(screen.getByRole('main')).getAllByRole('link').map(link => link.getAttribute('href'));
-    for (const page of ['system', 'installation', 'connections', 'people', 'appearance', 'notifications', 'retention', 'extensions', 'keys', 'expert']) expect(targets, page).toContain(`#/settings/${page}`);
+    for (const page of ['system', 'installation', 'connections', 'people', 'appearance', 'notifications', 'retention', 'keys', 'expert']) expect(targets, page).toContain(`#/settings/${page}`);
     expect(screen.queryByRole('navigation', { name: 'Bereiche' })).not.toBeInTheDocument();
   });
 });

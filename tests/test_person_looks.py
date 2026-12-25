@@ -211,3 +211,11 @@ def test_a_drawing_that_could_act_is_refused(picture: str) -> None:
 def test_a_picture_that_cannot_be_used_says_why(picture: str, code: str) -> None:
     with pytest.raises(ValueError, match=f"^{code}$"):
         checked_image(picture)
+
+
+def test_a_picture_never_keeps_where_it_was_taken() -> None:
+    noted = png()[:-12] + b"".join(
+        chunk(name, b"place") for name in (b"eXIf", b"tEXt", b"zTXt", b"iTXt", b"tIME")
+    )
+    kept = checked_image(data("png", noted + png()[-12:]))
+    assert kept == data("png", png())

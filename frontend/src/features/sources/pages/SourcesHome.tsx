@@ -1,7 +1,7 @@
-import { CircleHelp, Link2, Cable } from 'lucide-react';
+import { CircleHelp, DoorOpen, Link2, Cable } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 import { Card, Grid, Row, Rows, SearchField, Section, Stack, TextLink } from '@/components/ui/blocks';
-import { byPlace } from '@/lib/byPlace';
+import { byPlace, inColumns } from '@/lib/byPlace';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/layout';
 import { ReadOnlyNotice } from '@/features/authoring/DraftBar';
@@ -35,7 +35,8 @@ export default function SourcesHome({ add }: { add?: 'calendar' }) {
   const urgent = shown.filter(item => needed.has(item.id));
   const open = shown.filter(item => item.openKind);
   const answering = shown.filter(item => !needed.has(item.id));
-  const blocks = byPlace(answering, item => item.room ?? '', item => item.kind, { all: t('ux.sources.answering'), rest: t('ux.contracts.elsewhere') });
+  // The place of a list never depends on who needs you right now, or it would jump to the other column.
+  const blocks = byPlace(shown, item => item.room ?? '', item => item.kind, { all: t('ux.sources.answering'), rest: t('ux.contracts.elsewhere') });
   const row = (item: SourceItem) => <Row key={item.id} icon={item.icon} title={item.name} sub={needed.has(item.id) ? item.problem ?? needs.find(need => need.source?.id === item.id)!.source!.reason : item.line} to={sourceHref(item.id)} />;
   const needsYou = (urgent.length > 0 || open.length > 0) && <Section title={t('ux.sources.needsYou')}>
     <Rows>
@@ -44,6 +45,7 @@ export default function SourcesHome({ add }: { add?: 'calendar' }) {
     </Rows>
   </Section>;
   const more = <>
+    <Row icon={DoorOpen} title={t('ux.rooms.title')} sub={t('ux.rooms.more')} to="/sources/rooms" />
     <Row icon={Link2} title={t('ux.sources.links')} sub={t('ux.sources.links.sub')} to="/sources/bindings" />
     <Row icon={Cable} title={t('ux.sources.needs')} sub={t('ux.sources.needs.row')} to="/sources/dependencies" />
   </>;
@@ -56,11 +58,12 @@ export default function SourcesHome({ add }: { add?: 'calendar' }) {
     {!loading && !items.length && <Card className="mt-5"><p>{t('ux.sources.none')}</p></Card>}
     {!loading && items.length > 0 && !shown.length && <p className="ux-small mt-5">{t('ux.sources.noMatch')}</p>}
     {blocks.length > 1
-      // Many sources stand by room, then by kind of report, and flow into two columns (#309).
+      // Many sources stand by room, then by kind of report, in two columns (#309). Which block stands where
+      // depends on the number of sources only, so a report never moves one (#346).
       ? <Stack className="mt-6">
         {needsYou}
-        <div className="gap-x-6 min-[901px]:columns-2">
-          {blocks.map(([title, list]) => <Section key={title} title={title} className="mb-5 break-inside-avoid-column"><Rows>{list.map(row)}</Rows></Section>)}
+        <div className="grid items-start gap-x-6 min-[901px]:grid-cols-2">
+          {inColumns(blocks).map((column, index) => <div key={index} className="min-w-0">{column.flatMap(([title, list]) => { const quiet = list.filter(item => !needed.has(item.id)); return quiet.length ? [<Section key={title} title={title} className="mb-5"><Rows>{quiet.map(row)}</Rows></Section>] : []; })}</div>)}
         </div>
         <Section title={t('ux.sources.more')}><Rows>{more}</Rows></Section>
       </Stack>

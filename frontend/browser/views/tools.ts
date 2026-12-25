@@ -58,13 +58,13 @@ function server(preview: Json = plan()): Scenario {
 }
 /** The same file with a pace of its own (#332). */
 export const paceScenario: Scenario = { api: (name, body, url) => name === 'management/extensions/v1/show' ? { document: { ...DOCUMENT, schedule: { min_interval_s: 60, max_wait_s: 900 } }, schema, python: false } : server().api?.(name, body, url) };
-const FILE = '/settings/extensions/file/day_part%403';
+const FILE = '/tools/file/day_part%403';
 const view = (key: string, path: string, sees: string | RegExp, more: Partial<View> = {}): View => ({ key, path, sees, scenario: server(), ...more });
 const click = (name: string) => (page: Page) => page.getByRole('button', { name, exact: true }).first().click();
 
 export const toolViews: View[] = [
-  view('werkzeuge', '/settings/extensions', 'Baupläne', { light: true }),
-  view('werkdatei', '/settings/extensions', 'Neue Art · noch nicht aktiv', { act: page => page.locator('input[type=file]').setInputFiles({ name: 'tagesphase.yaml', mimeType: 'text/yaml', buffer: Buffer.from('kind: contract_blueprint') }) }),
+  view('werkzeuge', '/tools', 'Baupläne', { light: true }),
+  view('werkdatei', '/tools', 'Neue Art · noch nicht aktiv', { act: page => page.locator('input[type=file]').setInputFiles({ name: 'tagesphase.yaml', mimeType: 'text/yaml', buffer: Buffer.from('kind: contract_blueprint') }) }),
   view('editor', FILE, 'Was soll passieren?', { light: true }),
   view('bauentwurf', FILE, 'Bleibt erst im Entwurf.', { act: click('Entwurf speichern') }),
   view('schritte', `${FILE}/steps`, 'Jeder Schritt hat eine Aufgabe.'),

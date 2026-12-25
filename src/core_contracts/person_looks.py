@@ -1,6 +1,6 @@
 """How a person is drawn, for the whole household (#309).
 
-A display choice like a room name: name, figure, colour and picture. It never
+A display choice like a room name: name, colour and picture. It never
 changes a contract or an answer. The picture comes from a browser, so it is
 checked here: an SVG may draw, it may never run or load anything.
 """
@@ -31,6 +31,7 @@ IMAGE_SIDE = 4096
 PNG = "data:image/png"
 SVG = "data:image/svg+xml"
 
+_NOTES = frozenset({b"eXIf", b"tEXt", b"zTXt", b"iTXt", b"tIME"})
 _SVG_NS = "http://www.w3.org/2000/svg"
 _XLINK_NS = "http://www.w3.org/1999/xlink"
 _XML_NS = "http://www.w3.org/XML/1998/namespace"
@@ -55,6 +56,7 @@ class PersonLookWrite(Model):
     id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
     expected_version: int = Field(ge=0, strict=True)
     name: str | None = Field(default=None, max_length=40)
+    # No longer drawn (#346); a page from before may still send it.
     figure: int | None = Field(default=None, ge=0, le=31, strict=True)
     colour: int | None = Field(default=None, ge=0, le=31, strict=True)
     image: str | None = Field(default=None, max_length=300_000)
@@ -86,6 +88,17 @@ def _png(raw: bytes) -> tuple[float, float]:
             return size
         position = end
     raise ValueError("person_image_broken")
+
+
+def _bare(raw: bytes) -> bytes:
+    """The checked picture without what a camera or a program noted in it, such as the place."""
+    kept, position = [raw[:8]], 8
+    while position < len(raw):
+        end = position + 12 + struct.unpack_from(">I", raw, position)[0]
+        if raw[position + 4 : position + 8] not in _NOTES:
+            kept.append(raw[position:end])
+        position = end
+    return b"".join(kept)
 
 
 def _inert(value: str) -> bool:
@@ -184,6 +197,8 @@ def checked_image(value: str) -> str:
     width, height = _png(raw) if kind == PNG else _svg(raw)
     if width != height:
         raise ValueError("person_image_square")
+    if kind == PNG:
+        raw = _bare(raw)
     return f"{kind};base64,{base64.b64encode(raw).decode()}"
 
 

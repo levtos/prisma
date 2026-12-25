@@ -1049,6 +1049,11 @@ class API:
                 ],
                 "categories": CATEGORIES,
             }
+        elif path == "editorial/rooms" and method == "PUT":
+            result = await runtime.submit(
+                "editorial_rooms_put",
+                {"request": await self.object_body(request), "_actor": request["actor"]},
+            )
         elif path == "editorial" and method == "PUT":
             result = await runtime.submit(
                 "editorial_put", {"request": await request.json(), "_actor": request["actor"]}
