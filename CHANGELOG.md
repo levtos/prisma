@@ -1,7 +1,8 @@
 # Changelog
 
-## 2.0.0 (noch nicht veröffentlicht)
+## 2.0.0b1
 
+- **Vor dem Update:** Stoppe Prisma und sichere die Datenbank. Nur mit dieser Sicherung kommst du auf 1.3.0 zurück. Lege auch in Home Assistant eine Sicherung der App an.
 - Prisma sieht neu aus. Jede Seite stellt eine einfache Frage und zeigt zuerst die Antwort.
 - Das gilt für Übersicht, Verträge und Tagesphase, für Quellen, Mailbox, Änderungen und Einstellungen und für den Expertenbereich.
 - Jede mitgelieferte Vorlage hat eine Frage und Antworten in Alltagssprache. Auch Meldungen nennen sie so.
