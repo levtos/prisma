@@ -4,6 +4,7 @@ import { inputText } from '@/features/contracts/inputPresentation';
 import { contractFieldValue } from '@/features/contracts/presentation';
 import type { Detail } from '@/features/contracts/detail/useDetail';
 import { reportOf } from '@/features/contracts/detail/why';
+import { displayValue } from '@/lib/status';
 import { shownValue } from '@/features/extensions/server';
 import { answersOf, type Template } from '@/features/expert/templates';
 import { sourceItems, type CurrentSource } from '@/features/sources/pages/model';
@@ -93,6 +94,10 @@ describe('one fact, one wording on every page (#346)', () => {
   it('names each part of the day as the day phase page does', () => {
     for (const [phase, name] of [['late_morning', 'Spätmorgen'], ['early_morning', 'Frühmorgen'], ['late_evening', 'Spätabend'], ['night', 'Nacht']] as const)
       expect(contractFieldValue('day.phase', 'value', field(phase))).toBe(name);
+  });
+  it('reads the borders of the day without the words of the code', () => {
+    expect(displayValue(field({ '2026-12-25': { at: '2026-12-25T05:16:00+01:00', source: 'sun2', provisional: false } }))).toBe('25.12.2026: Zeitpunkt: 25.12.2026, 05:16; Quelle: Sonne aus Home Assistant; Vorläufig: Nein');
+    expect(displayValue(field({ source: 'my own word' }))).toBe('Quelle: my own word');
   });
   it('says a source is silent only when the server said so', () => {
     const detail = { inputs: {}, refused: new Set(), envelope: own, config: house, now } as unknown as Detail;

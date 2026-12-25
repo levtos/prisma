@@ -4967,7 +4967,7 @@
   "ux.phase.the.early_night": "die frühe Nacht",
   "ux.phase.the.night": "die Nacht",
   "ux.people.title": "Wer ist gerade da?",
-  "ux.people.hint": "Alle Figuren hängen am selben Jetzt-Strich.",
+  "ux.people.hint": "Alle Personen hängen am selben Jetzt-Strich.",
   "ux.people.none": "Für Personen gibt es noch keinen Vertrag.",
   "ux.when.today": "um {time} Uhr",
   "ux.when.yesterday": "gestern um {time} Uhr",
@@ -8456,5 +8456,8 @@
   "ux.contract.noReport.manualAction": "Angabe eintragen",
   "ux.connections.now": "{name} · gerade eben",
   "ux.tools.usable.raw": "In Regeln:",
-  "ux.ai.namesMore": "{name} und {count} weitere Verträge"
+  "ux.ai.namesMore": "{name} und {count} weitere Verträge",
+  "ux.solar.sun2": "Sonne aus Home Assistant",
+  "ux.solar.astronomy": "von Prisma berechnet",
+  "fields.provisional": "Vorläufig"
 }
