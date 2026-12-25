@@ -282,6 +282,7 @@ export function describeError(error: unknown, fallback = uiText('alpha9.form.una
       const { id, expected, current } = error.objectVersion;
       return uiText('b38.objects.versionConflict', { id, expected: expected ?? '–', current: current ?? '–' });
     }
+    if (error.failureReason === 'database_address_refused') return uiText('codes.database_address_refused');
     return MESSAGES[error.code] ?? (hasTranslation(`codes.${error.code}`) ? uiText(`codes.${error.code}`) : fallback);
   }
   return fallback;

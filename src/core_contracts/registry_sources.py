@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import copy
 from collections import Counter
-from collections.abc import Mapping
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, cast
 
@@ -25,6 +24,7 @@ from .registry import (
     Dependency,
     RegistryConfig,
     Source,
+    SourceIdentity,
     contract_fingerprint_delta,
     legacy_context_compatibility,
     lineage_types,
@@ -187,17 +187,6 @@ async def _immutable_source(runtime: Runtime, key: str, old: Any, new: Any) -> N
     """
     from .validation import ValidationIssue
 
-    inferred = {"boolean": "bool", "numeric": "number", "text": "text"}
-
-    def signature(row: Mapping[str, Any]) -> tuple[Any, Any, Any, set[Any]]:
-        schema = row.get("value_schema") or {}
-        return (
-            row.get("source_type"),
-            schema.get("type") or inferred.get(row.get("source_type", "")),
-            schema.get("unit"),
-            set(schema.get("value_catalog") or ()),
-        )
-
     current = new.model_dump(mode="json")
     previous = (
         [old.model_dump(mode="json")]
@@ -207,12 +196,12 @@ async def _immutable_source(runtime: Runtime, key: str, old: Any, new: Any) -> N
             for item in await runtime.store.source_history(key, include_revision=True)
         ]
     )
-    mine = signature(current)
+    mine = SourceIdentity.of(current)
     for row in previous:
-        theirs = signature(row)
-        if mine[:3] != theirs[:3]:
+        theirs = SourceIdentity.of(row)
+        if mine.fixed != theirs.fixed:
             code = "immutable_source_type"
-        elif not theirs[3] <= mine[3]:
+        elif not theirs.values <= mine.values:
             code = "immutable_source_catalog"
         else:
             continue

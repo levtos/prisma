@@ -8,7 +8,7 @@ from core_contracts.validation import validate_document as validate
 from .conftest import activate, activate_draft
 
 
-async def test_history_revision_loaded_once_for_all_changed_sources(runtime, config, monkeypatch):
+async def test_changed_sources_need_no_whole_historical_version(runtime, config, monkeypatch):
     for index in range(3):
         source = copy.deepcopy(config["sources"][0])
         source.update(
@@ -30,8 +30,7 @@ async def test_history_revision_loaded_once_for_all_changed_sources(runtime, con
 
     monkeypatch.setattr(runtime.store, "get", counted)
     await runtime._source_types(validate(candidate, runtime.types))
-    assert len(counts) == 3
-    assert set(counts.values()) == {1}
+    assert not counts  # The stored rows of a source are enough; each was loaded once before.
 
 
 async def test_unchanged_sources_do_not_read_history(runtime, config, monkeypatch):

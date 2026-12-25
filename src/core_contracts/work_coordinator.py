@@ -344,7 +344,9 @@ class Coordinator:
                             else {}
                         ),
                     },
-                    status=409,
+                    # A process that ended early is a fault here, not a conflict with
+                    # somebody else's change.
+                    status=500 if job["error"] == "work_worker_failed" else 409,
                 )
             response = web.StreamResponse(
                 status=job["status"], headers={"Content-Type": "application/json"}

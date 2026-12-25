@@ -7742,5 +7742,8 @@
   "codes.history_care_busy": "Prisma räumt gerade schon auf. Warte, bis das fertig ist.",
   "codes.history_care_preview_required": "Rechne zuerst eine neue Vorschau.",
   "codes.history_care_confirmation_required": "Bestätige zuerst die offenen Punkte.",
-  "codes.copies_not_proven": "Einige Zeilen gibt es nur noch in den Kopien. Die Kopien bleiben deshalb."
+  "codes.copies_not_proven": "Einige Zeilen gibt es nur noch in den Kopien. Die Kopien bleiben deshalb.",
+  "codes.database_address_refused": "Die Datenbank lässt Prisma über diese Adresse nicht hinein. Im Systemzustand siehst du, ob die Verbindung wieder steht.",
+  "codes.work_worker_failed": "Prisma wurde dabei unterbrochen. Es wurde nichts geändert. Versuche es gleich noch einmal.",
+  "setup.databaseAddressRefused": "Die Datenbank lässt Prisma über diese Adresse nicht hinein. Trage in der Datenbank ein, dass Prisma sich von dieser Adresse aus anmelden darf (Datei pg_hba.conf)."
 }

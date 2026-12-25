@@ -53,7 +53,8 @@ class WorkJournal:
         """An incomplete upload is invisible. Its key is reserved during transfer."""
         async with self.lock, self.connection.transaction():
             exists = await self.connection.fetchrow(
-                "SELECT owner, operation, phase FROM cc_work_job WHERE id=$1",
+                "SELECT owner, operation, phase, result_status FROM cc_work_job "
+                "WHERE id=$1 FOR UPDATE",
                 job_id,
             )
             if exists is not None and (
@@ -62,6 +63,15 @@ class WorkJournal:
                 or exists["phase"] == "receiving"
             ):
                 raise JobConflict("job_identity_conflict")
+            if (
+                exists is not None
+                and exists["phase"] == "failed"
+                and (exists["result_status"] is None or exists["result_status"] >= 500)
+            ):
+                # The process ended before anything was handed to the writer, so there
+                # is no receipt to repeat: the same request may simply run again.
+                await self.connection.execute("DELETE FROM cc_work_job WHERE id=$1", job_id)
+                exists = None
             if exists is None:
                 await self.connection.execute(
                     "INSERT INTO cc_work_job (id, owner, operation, request_hash, metadata, phase) "

@@ -45,7 +45,7 @@ const failureReasons = new Map(Object.entries({
   persistence_unavailable: 'work.error.persistence',
   invalid_request: 'work.error.invalidRequest',
 }));
-const reasonOf = (job: WorkJob) => `${t(failureReasons.get(job.error ?? '') ?? 'work.jobFailed')}${job.failure_reason ? ` ${t('work.error.code', { code: job.failure_reason })}` : ''}`;
+const reasonOf = (job: WorkJob) => job.failure_reason === 'database_address_refused' ? t('codes.database_address_refused') : `${t(failureReasons.get(job.error ?? '') ?? 'work.jobFailed')}${job.failure_reason ? ` ${t('work.error.code', { code: job.failure_reason })}` : ''}`;
 
 const open = (job: WorkJob) => job.phase === 'waiting' || job.phase === 'running';
 const committing = (job: WorkJob) => job.phase === 'running' && job.cancellable === false;

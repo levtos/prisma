@@ -75,7 +75,9 @@ async def connect(dsn: str | None = None, **options: Any) -> asyncpg.Connection[
     failed: Exception | None = None
     for address in await addresses(host, port):
         try:
-            connection: asyncpg.Connection[Any] = await asyncpg.connect(dsn, host=address, port=port, **options)
+            connection: asyncpg.Connection[Any] = await asyncpg.connect(
+                dsn, host=address, port=port, **options
+            )
         except asyncpg.InvalidAuthorizationSpecificationError as error:
             if not refused(error):
                 raise

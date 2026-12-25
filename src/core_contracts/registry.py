@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from functools import cache, lru_cache, partial, wraps
 from itertools import islice
 from threading import Lock
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Any, Literal, NamedTuple, Self
 
 from pydantic import Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
@@ -145,6 +145,34 @@ class Source(Model):
             ):
                 raise ValueError("manual_numeric_bounds_required")
         return self
+
+
+class SourceIdentity(NamedTuple):
+    """What an adopted source may never change, read from a row as it was stored."""
+
+    source_type: Any
+    value_type: Any
+    unit: Any
+    catalog: tuple[Any, ...]
+
+    @classmethod
+    def of(cls, row: Mapping[str, Any]) -> Self:
+        schema = row.get("value_schema") or {}
+        inferred = {"boolean": "bool", "numeric": "number", "text": "text"}
+        return cls(
+            row.get("source_type"),
+            schema.get("type") or inferred.get(row.get("source_type", "")),
+            schema.get("unit"),
+            tuple(schema.get("value_catalog") or ()),
+        )
+
+    @property
+    def fixed(self) -> tuple[Any, Any, Any]:
+        return self.source_type, self.value_type, self.unit
+
+    @property
+    def values(self) -> frozenset[Any]:
+        return frozenset(self.catalog)
 
 
 class Transform(Model):

@@ -22,6 +22,7 @@ const errors: Record<string, string> = {
   bridge_flow_changed: uiText("setup.setup.bridge_config_flow_entspricht_nicht_dem_erwartet_2b24e0"),
   bridge_configuration_failed: uiText("setup.setup.bridge_konfiguration_nicht_bestatigt_zustand_in__27f18b"),
   database_connection_failed: uiText("setup.setup.postgresql_nicht_erreichbar_oder_anmeldung_tls_f_4d0581"),
+  database_address_refused: uiText('setup.databaseAddressRefused'),
   postgres_version_unsupported: uiText("setup.setup.postgresql_14_oder_neuer_ist_erforderlich_85b1b5"),
   application_role_too_privileged: uiText("setup.setup.die_anwendungsrolle_besitzt_administratorrechte_9d1faf"),
   foreign_database: uiText("setup.setup.die_datenbank_enthalt_fremde_daten_eine_eigene_l_0c9df2"),
