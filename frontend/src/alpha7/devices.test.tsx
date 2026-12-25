@@ -6,6 +6,7 @@ import { Workbench } from '@/Workbench';
 import { planDevice, freshnessPreset } from '@/features/sources/devicePlan';
 import { isObject } from '@/lib/json';
 import type { HaEntity } from '@/lib/types';
+import { clickReadyButton } from '../../test/gui';
 import { installFakeApi, reply, sampleConfig } from '../../test/fakeApi';
 import { idleLive } from '../../test/harness';
 
@@ -56,7 +57,7 @@ it('creates and takes over a temperature contract through the single draft actio
 
 it('filters the guided selection by area and domain and explains contact freshness', async () => {
   const user = userEvent.setup(); fake(); app('#/sources/technical'); // #323: the same editor, moved
-  await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
+  await clickReadyButton(user, await screen.findByRole('button', { name: 'Quelle hinzufügen' }), 'Quelle hinzufügen');
   const wizard = await screen.findByRole('dialog'); await within(wizard).findByRole('radio', { name: 'Fensterkontakt' });
   await user.selectOptions(within(wizard).getByLabelText('Bereich'), 'flur');
   expect(within(wizard).queryByRole('radio', { name: 'Temperatur im Zimmer' })).not.toBeInTheDocument();
@@ -114,7 +115,7 @@ it('never silently discards malformed imported entries or changes an existing so
 
 it('keeps selection across source subpages and keeps the editor mounted while clearing and renaming its identifier', async () => {
   const user = userEvent.setup(); const api = fake(); app('#/sources/technical'); // #323: the same editor, moved
-  await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
+  await clickReadyButton(user, await screen.findByRole('button', { name: 'Quelle hinzufügen' }), 'Quelle hinzufügen');
   await user.click(await screen.findByRole('button', { name: 'Ohne Gerät anlegen' }));
   await screen.findByLabelText('Name');
   const sourceEditor = screen.getByLabelText('Name').parentElement!.parentElement!;
