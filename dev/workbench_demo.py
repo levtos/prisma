@@ -20,6 +20,7 @@ works on its own, for registries built in the UI. The Workbench end-to-end test
 import argparse
 import asyncio
 import json
+import sys
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -29,7 +30,7 @@ from uuid import uuid4
 from aiohttp import ClientSession, web
 from workbench_devices import attach as attach_devices
 from workbench_devices import feed as feed_devices
-from workbench_household import LivedClock
+from workbench_household import LivedClock, beside, on_disk, work_client
 from workbench_household import live as live_household
 from workbench_household import opened as open_household
 from workbench_household import seed as seed_household
@@ -132,6 +133,9 @@ async def main() -> None:
         for entity in entities:
             entity["display_name"] = entity["display_name"].partition(" (un")[0]
     data = Path(tempfile.mkdtemp(prefix="terra-demo-"))
+    # The helper processes of the app talk over Unix sockets, so they run on Linux only.
+    helped = on_disk(runtime) is not None and sys.platform == "linux"
+    work = work_client(runtime) if helped else None
     api = API(
         runtime,
         Tokens(data / "secrets"),
@@ -140,6 +144,7 @@ async def main() -> None:
         ingress_address="127.0.0.1",
         frontend=args.frontend,
         setup=FinishedSetup(data, None),
+        work=work,
     )
     # The production limiter allows 120 requests/minute for the whole Ingress; scripted end-to-end
     # runs are far faster than a person, so the review harness lifts it (it is not under test here).
@@ -173,6 +178,9 @@ async def main() -> None:
     if isinstance(clock, LivedClock):
         await seed_household(runtime, clock)
         tasks.append(asyncio.create_task(live_household(runtime, clock)))
+        for job in beside(runtime, clock, work):
+            tasks.append(task := asyncio.create_task(job))
+            task.add_done_callback(lambda done: done.cancelled() or done.result())
     if args.seed:
         document = json.loads(
             (ROOT / "docs" / "alpha4" / "example-registry.json").read_text(encoding="utf-8")

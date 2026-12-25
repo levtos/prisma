@@ -8455,5 +8455,6 @@
   "ux.contract.noReport.manualText": "Trag sie einmal ein, dann kann Prisma antworten.",
   "ux.contract.noReport.manualAction": "Angabe eintragen",
   "ux.connections.now": "{name} · gerade eben",
-  "ux.tools.usable.raw": "In Regeln:"
+  "ux.tools.usable.raw": "In Regeln:",
+  "ux.ai.namesMore": "{name} und {count} weitere Verträge"
 }

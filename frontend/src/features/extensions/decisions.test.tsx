@@ -162,6 +162,14 @@ describe('AI activations', () => {
     expect(calls.find(call => call.action === 'rollback')!.body).toMatchObject({ plan_id: 'plan', plan_digest: 'digest' });
   });
 
+  it('names up to three contracts, of more the first one and their number', async () => {
+    const many = (count: number) => Array.from({ length: count }, (_, index) => ({ ...contract(null), id: `c${index}`, name: `Raum ${index + 1}` }));
+    server({ activity: page([row('a', many(3), { ai: false, by: 'human' }), row('b', many(13), { ai: false, by: 'human' })]) });
+    open('/tools/changes');
+    expect(await screen.findByText('Raum 1, Raum 2, Raum 3')).toBeVisible();
+    expect(screen.getByText('Raum 1 und 12 weitere Verträge')).toBeVisible();
+  });
+
   it('shows what you activated yourself apart from the AI, with the same way back', async () => {
     const own = row('b', [contract({ values: [value], parts: [] })], { ai: false, by: 'human', prepared_by: 'human', name: 'Tonne rausstellen' });
     server({ activity: page([row('a', [contract({ values: [value], parts: [] })]), own]) });

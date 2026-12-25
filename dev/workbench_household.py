@@ -9,14 +9,17 @@ import json
 import math
 import os
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 from uuid import uuid4
 
 import asyncpg
+from pydantic import SecretStr
 
 from core_contracts import library, solar
+from core_contracts.app import apply_work
 from core_contracts.blueprint_changes import HUMAN, execute
 from core_contracts.clock import SystemClock
 from core_contracts.evidence import Observation
@@ -24,7 +27,9 @@ from core_contracts.extension_tools import resolve
 from core_contracts.persistence import MemoryStore, PostgresStore
 from core_contracts.rules.blueprint import parse_blueprint
 from core_contracts.runtime import Runtime
+from core_contracts.setup import Connection
 from core_contracts.testing.authoring import activate_draft
+from core_contracts.work_client import WorkClient
 
 type Data = dict[str, Any]
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,6 +83,7 @@ WEEK = timedelta(days=7)
 CHANGES = 400  # lived through one by one
 # Answers of one contract within the week, as measured in a real house (#338).
 BUSY, ANSWERS = "room.office.climate_dew_point", 11_000
+COUNT = "SELECT count(*) FROM contract_state_history WHERE payload->>'contract_id' = $1"
 # The rest of those answers: copies of a real one with their own time and value.
 MORE = """INSERT INTO contract_state_history
 SELECT 'walk' || n || ':' || (payload->>'contract_id'), jsonb_set(jsonb_set(jsonb_set(jsonb_set(
@@ -334,6 +340,55 @@ async def opened(clock: LivedClock, types: Any) -> Runtime:
     return runtime
 
 
+def on_disk(runtime: Runtime) -> PostgresStore | None:
+    """The database of this house; the runtime wraps it to measure its times."""
+    store = getattr(runtime.store, "_wrapped", runtime.store)
+    return store if isinstance(store, PostgresStore) else None
+
+
+def work_client(runtime: Runtime) -> WorkClient:
+    """Jobs and long questions run beside the house, in the helper processes of the app."""
+
+    async def discover(*, preview: bool = False) -> list[Data]:
+        return []
+
+    return WorkClient(
+        runtime.clock,
+        discover,
+        partial(apply_work, runtime),
+        writer_idle=runtime.writer_idle,
+    )
+
+
+def beside(runtime: Runtime, clock: LivedClock, work: WorkClient | None) -> list[Any]:
+    """What the app does beside its answers (see app.py): care for the history, and jobs."""
+    store = on_disk(runtime)
+    if store is None:
+        return []
+    care = store.complete_history(
+        clock.sleep, lambda: runtime.load_guard.state != "normal", now=clock.now_utc
+    )
+    if work is None:
+        return [care]
+    parts = urlsplit(store.dsn)
+    connection = Connection(
+        host=parts.hostname or "",
+        port=parts.port or 5432,
+        database=parts.path[1:],
+        user=parts.username or "",
+        password=SecretStr(parts.password or ""),
+        sslmode="disable",
+    )
+    options = {
+        "connection": connection.private(),
+        "database_address": None,
+        "operations": runtime.operations.model_dump(mode="json"),
+        "installation_id": runtime.installation_id,
+        "title_classifier": {"database": "", "user": "", "password": ""},
+    }
+    return [care, work.supervise(options)]
+
+
 async def live(runtime: Runtime, clock: LivedClock) -> None:
     """The person and the sun keep reporting, as devices do."""
     house = Household(runtime, clock)
@@ -353,9 +408,12 @@ async def seed(runtime: Runtime, clock: LivedClock, changes: int = CHANGES) -> N
     await house.own_rules()
     await house.rooms()
     await house.week(changes)
-    if isinstance(runtime.store, PostgresStore):
-        connection = await asyncpg.connect(runtime.store.dsn, ssl=False)
+    if store := on_disk(runtime):
+        connection = await asyncpg.connect(store.dsn, ssl=False)
         try:
             await connection.execute(MORE, BUSY, ANSWERS, timeout=120)
+            found = await connection.fetchval(COUNT, BUSY)
+            if found < ANSWERS:
+                raise SystemExit(f"only {found} answers in the week of {BUSY}")
         finally:
             await connection.close()

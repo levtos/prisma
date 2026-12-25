@@ -29,7 +29,12 @@ const useActivity = () => useInfiniteQuery({
   getNextPageParam: page => page.next_offset ?? undefined,
 });
 
-const names = (row: Activation) => row.contracts.map(contract => contract.name ?? t('ux.decide.newContract')).join(', ') || row.name;
+const NAMED = 3;
+/** Up to three names; of a larger change the first one and how many more. */
+const names = (row: Activation) => {
+  const all = row.contracts.map(contract => contract.name ?? t('ux.decide.newContract'));
+  return all.length > NAMED ? t('ux.ai.namesMore', { name: all[0]!, count: all.length - 1 }) : all.join(', ') || row.name;
+};
 const step = (contract: Switched) => contract.before === null ? t('ux.ai.step.added', { after: contract.after ?? 0 })
   : contract.after === null ? t('ux.ai.step.removed') : t('ux.ai.step.changed', { before: contract.before, after: contract.after });
 const titled = (contract: Switched) => contract.name ?? t('ux.decide.newContract');
