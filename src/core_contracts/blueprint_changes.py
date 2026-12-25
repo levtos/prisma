@@ -1371,7 +1371,10 @@ async def execute(runtime: Runtime, action: str, body: Data, actor: str) -> Data
     if action == "suggest":
         return suggest(runtime, body)
     if action == "usable":
-        return {"rows": await asyncio.to_thread(usable, runtime, runtime.state)}
+        rows = await asyncio.to_thread(usable, runtime, runtime.state)
+        if actor != HUMAN:  # an access learns what exists, not what the house reports
+            rows = [{k: v for k, v in row.items() if k not in ("value", "at")} for row in rows]
+        return {"rows": rows}
     if action == "trial":
         state, config = runtime.state, runtime.config
         if "document" in body:

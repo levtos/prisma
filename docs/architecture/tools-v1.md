@@ -81,8 +81,8 @@ Regel oder Quellen der Stelle ändern. `wake` nennt den Schritt mit dem nächste
 | Aufruf | Wirkung |
 |---|---|
 | `create` mit `start` oder `copy` | Entwurf aus einer erklärten Startdatei oder aus Vorhandenem. Eine Kopie erhält eine freie Kennung |
-| `trial` | rechnet mit aktuellen Werten oder bis zu 7 vergangenen Tagen, höchstens 5.000 Schritte und 20 Sekunden. Schreibt nichts |
-| `usable` | alle Quellen, Antworten und Werkzeuge mit Typ und jetzigem Wert |
+| `trial` (nur du) | rechnet mit aktuellen Werten oder bis zu 7 vergangenen Tagen, höchstens 5.000 Schritte und 20 Sekunden. Schreibt nichts |
+| `usable` | alle Quellen, Antworten und Werkzeuge mit Typ. Den jetzigen Wert siehst nur du, ein KI-Zugang nicht |
 
 Ein unfertiger Text darf im Entwurf bleiben. Fehler nennen die Stelle, zum Beispiel
 `port_mismatch:<Schritt>` oder `bounds_required:<Ausgabe>`. `incomplete_requires` heißt: Unter
