@@ -104,14 +104,19 @@ async def evaluated(
 
 
 async def continued(
-    program: Program, inputs: Data, settings: Data, now: datetime, memory: Data | None = None
+    program: Program,
+    inputs: Data,
+    settings: Data,
+    now: datetime,
+    memory: Data | None = None,
+    show: Data | None = None,
 ) -> tuple[Data, Data]:
     """An answer together with what the tools remember for the next one."""
     try:
         for _ in range(ROUNDS):
             program.missing.clear()
             state = json.loads(canonical(memory or {}))
-            result = program.evaluate(inputs, settings, now, state)
+            result = program.evaluate(inputs, settings, now, state, show)
             if not program.missing:
                 return result, state
             for asked, request in list(program.missing.items()):

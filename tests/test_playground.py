@@ -471,6 +471,20 @@ async def test_a_trial_reads_now_and_the_past_and_changes_nothing(runtime, confi
         await execute(runtime, "trial", {**body, "inputs": {"press": "source.none"}}, HUMAN)
 
 
+async def test_a_trial_uses_your_settings_and_shows_every_step(runtime, config):
+    await activate(runtime, config)
+    source = next(row for row in library.recipes() if "id: room_is_dark" in row)
+    body = {"source": source, "settings": {"winter_dark": 77}}
+    now = (await execute(runtime, "trial", body, HUMAN))["now"]
+    # Nothing is connected, so there is no answer; the steps before it still explain why.
+    assert (now["status"], now["reason"]) == ("unknown", "input_unavailable")
+    assert now["steps"]["dark_outside"] == 77
+    assert "value" not in now["steps"]
+    body["settings"] = {"unheard_of": 1}
+    with pytest.raises(ValueError, match="unknown_setting"):
+        await execute(runtime, "trial", body, HUMAN)
+
+
 async def test_a_trial_runs_python_too(runtime, config, executor):  # noqa: F811
     roles, _ = await install(runtime, config)
     await observe(runtime, roles, {"temperature": 20, "humidity": 50})

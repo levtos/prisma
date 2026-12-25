@@ -5,10 +5,10 @@ sources in the order they arrived. Nothing here is stored, published or remember
 """
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 from .blueprint_runtime import given
 from .evidence import Observation, assess
@@ -18,7 +18,7 @@ from .model import canonical, checksum
 from .persistence import State
 from .quality import FieldValue, ReasonCode, unknown
 from .registry import Contract, RegistryConfig
-from .rules.blueprint import Data, Program, instant, wire
+from .rules.blueprint import Data, Program, checked, instant, wire
 from .rules.toolbox import AnyTool, checked_value, is_tool, plain
 from .runtime import Runtime
 
@@ -37,6 +37,8 @@ class Subject:
     settings: Data
     refs: dict[str, str]
     memory: Data = field(default_factory=dict)
+    # What each step of a blueprint came to, for the explanation of this moment.
+    steps: Data = field(default_factory=dict)
 
     @property
     def ports(self) -> Mapping[str, Any]:
@@ -53,7 +55,10 @@ class Subject:
     ) -> tuple[Data, Data]:
         seen = given(self.ports, self.refs, values, lambda _: reports, now, self.memory)
         if isinstance(self.rule, Program):
-            answer, self.memory = await continued(self.rule, seen, self.settings, now, self.memory)
+            self.steps = {}
+            answer, self.memory = await continued(
+                self.rule, seen, self.settings, now, self.memory, self.steps
+            )
             return seen, answer
         outcome = await used_tool(self.rule, seen, self.settings, now, self.memory.get("tool", {}))
         self.memory["tool"] = outcome.get("state", {})
@@ -82,20 +87,22 @@ def _shown(subject: Subject, answer: Data) -> Data:
 async def subject_of(runtime: Runtime, source: str, offered: Data, body: Data) -> Subject:
     state = runtime.state
     rule: Program | AnyTool
+    known: Mapping[str, Any]
+    check: Callable[..., Any]
     if is_tool(source):
         parts = await asyncio.to_thread(together, state, source, offered)
         tool, _ = await test_tool(source, parts)
-        rule, known = tool, tool.header.settings
+        rule, known, check = tool, tool.header.settings, cast(Any, checked_value)
     else:
         tools = await asyncio.to_thread(resolve, state, source, offered)
         program = await asyncio.to_thread(compiled, source, tools)
         await verify(program)
-        rule, known = program, program.spec.settings
+        rule, known, check = program, program.spec.settings, checked
     given_settings = body.get("settings", {})
     if set(given_settings) - set(known):
         raise ValueError("unknown_setting")
     settings = {
-        name: plain(checked_value(port, given_settings.get(name, port.default)))
+        name: plain(check(port, given_settings.get(name, port.default)))
         for name, port in known.items()
     }
     subject = Subject(rule, settings, dict(body.get("inputs", {})))
@@ -145,6 +152,7 @@ async def current(runtime: Runtime, subject: Subject) -> Data:
             for name, value in values.items()
         },
         **_shown(subject, answer),
+        "steps": {name: short(value) for name, value in subject.steps.items()},
         "trace": answer.get("trace"),
         "next_due": answer.get("next_due"),
     }

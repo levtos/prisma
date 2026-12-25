@@ -17,6 +17,7 @@
 # cost: small
 # compute: {entry: evaluate}
 # state: {}
+# schedule: {}
 # tests:
 #   cases:
 #     - {case: doubled, input: {measured: 4}, expect: {status: valid, result: 8}}

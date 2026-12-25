@@ -290,9 +290,17 @@ class Program(Steps, Desk):
         ]
 
     def evaluate(
-        self, inputs: Data, settings: Data, now: datetime, memory: Data | None = None
+        self,
+        inputs: Data,
+        settings: Data,
+        now: datetime,
+        memory: Data | None = None,
+        show: Data | None = None,
     ) -> Data:
-        """``memory`` carries tool states, findings and results; it is updated in place."""
+        """``memory`` carries tool states, findings and results; it is updated in place.
+
+        ``show`` receives what every step came to, as far as the calculation went.
+        """
         b = self.spec
         now = utc(now)
         if settings.keys() - b.settings.keys():
@@ -309,6 +317,8 @@ class Program(Steps, Desk):
         extra: Data = {}
 
         def close(result: Data) -> Data:
+            if show is not None:
+                show.update({k: env[k] for k in b.compute.steps if k in env})
             if run_.trace:
                 extra["trace"] = run_.trace
             if result["status"] != "valid" and result.get("reason") != PENDING:
