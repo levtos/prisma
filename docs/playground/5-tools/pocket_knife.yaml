@@ -1,0 +1,32 @@
+# Stufe 3, das Taschenmesser: Es benutzt die Spitzhacke und gibt einen Rat.
+kind: tool
+category: composite
+id: pocket_knife
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Taschenmesser · Lüften lohnt sich"
+  description: "Sagt, ob Lüften den Raum kühler macht."
+  help: "Verbinde zwei Fühler drinnen und einen draußen."
+  diagnosis: "Lüften lohnt sich: {worth_it}."
+  unavailable: "Ein Fühler fehlt."
+inputs:
+  one: {type: number, unit: "°C", minimum: -50, maximum: 80, label: "Drinnen 1", help: "Der erste Fühler."}
+  two: {type: number, unit: "°C", minimum: -50, maximum: 80, label: "Drinnen 2", help: "Der zweite Fühler."}
+  outside: {type: number, unit: "°C", minimum: -50, maximum: 80, label: "Draußen", help: "Der Fühler draußen."}
+settings:
+  at_least: {type: number, unit: "°C", minimum: 0, maximum: 30, default: 3, label: "Mindestens", help: "So viel kühler muss es draußen sein."}
+outputs:
+  worth_it: {type: boolean, label: "Lohnt sich", help: "Ja, wenn es draußen deutlich kühler ist."}
+requires: {tool: 1}
+cost: small
+spec:
+  steps:
+    warmer: {use: pickaxe@1, take: warmer, with: {one: one, two: two, outside: outside}}
+    worth_it: {expr: "warmer >= at_least"}
+tests:
+  cases:
+    - {case: evening, input: {one: 24, two: 26, outside: 19}, expect: {status: valid, worth_it: true}}
+    - {case: noon, input: {one: 24, two: 26, outside: 33}, expect: {status: valid, worth_it: false}}
+    - {case: missing, input: {one: 24, two: 26, outside: null}, expect: {status: unknown, reason: input_unavailable}}

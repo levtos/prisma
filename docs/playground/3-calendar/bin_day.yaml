@@ -1,0 +1,35 @@
+# Die eigene Kalenderregel. Sie benutzt das Werkzeug my_bins.yaml.
+kind: contract_blueprint
+id: bin_day
+version: 1
+interface: 1
+origin: local
+text:
+  name: "Tonne rausstellen"
+  description: "Sagt, ob heute eine Tonne abgeholt wird und welche."
+  help: "Wähle den Kalender mit den Abholterminen."
+  diagnosis: "Heute wird abgeholt: {value}."
+  unavailable: "Der Kalender meldet sich nicht."
+inputs:
+  bins: {type: object, required: true, quality: valid, label: "Abholkalender", help: "Der Kalender mit den Abholterminen."}
+settings: {}
+outputs:
+  value: {type: boolean, label: "Heute Abholung", help: "Ja, wenn heute eine Tonne dran ist."}
+  which: {type: text, label: "Welche", help: "Die Tonnen von heute. Leer an anderen Tagen."}
+requires: {formula: 1, tool: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    which: {use: my_bins@1, take: occasions, with: {calendars: [bins]}}
+    value: {expr: 'which != ""'}
+  return: [value, which]
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+tests:
+  defaults: {bins: {window_start: "2030-01-01T00:00:00Z", window_end: "2030-01-09T00:00:00Z", events: [{summary: "Papiertonne", start: "2030-01-02T23:00:00Z", end: "2030-01-03T23:00:00Z", all_day: true}]}}
+  cases:
+    - {case: paper, now: "2030-01-03T08:00:00Z", expect: {status: valid, value: true, which: "Papier"}}
+    - {case: nothing, now: "2030-01-05T08:00:00Z", expect: {status: valid, value: false, which: ""}}
+    - {case: missing, now: "2030-01-03T08:00:00Z", input: {bins: null}, expect: {status: unknown, reason: input_unavailable}}

@@ -204,6 +204,7 @@ MESSAGES = {
     "nimm den Zusatz für Belege heraus.",
     "unknown_category": "Diese Werkzeugart kennt Prisma nicht – prüfe die Datei.",
     "unsupported_interface": "Diese Datei braucht eine andere Prisma-Fassung – prüfe die Datei.",
+    "incomplete_requires": "Unter requires fehlt eine Angabe – jeder Bauplan braucht formula: 1, mit Werkzeugen auch tool: 1.",
     "unknown_state": "Eine Regel nennt einen unbekannten Zustand – wähle einen aus der Liste.",
     "name_required": "Es fehlt ein Name – nimm ein bis achtzig Zeichen.",
     "unknown_name": "Eine Rechnung nennt etwas Unbekanntes – nutze die Namen aus der Hilfe.",

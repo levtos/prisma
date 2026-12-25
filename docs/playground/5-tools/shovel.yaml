@@ -1,0 +1,29 @@
+# Stufe 1, die Schaufel: Sie macht aus zwei Fühlern einen Wert.
+kind: tool
+category: composite
+id: shovel
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Schaufel · Mitte aus zwei Werten"
+  description: "Rechnet die Mitte aus zwei Fühlern aus."
+  help: "Verbinde zwei Fühler im selben Raum."
+  diagnosis: "Die Mitte ist {middle}."
+  unavailable: "Ein Fühler fehlt."
+inputs:
+  one: {type: number, unit: "°C", minimum: -50, maximum: 80, label: "Fühler 1", help: "Der erste Fühler."}
+  two: {type: number, unit: "°C", minimum: -50, maximum: 80, label: "Fühler 2", help: "Der zweite Fühler."}
+settings: {}
+outputs:
+  middle: {type: number, unit: "°C", minimum: -50, maximum: 80, label: "Mitte", help: "Der Wert dazwischen."}
+requires: {tool: 1}
+cost: small
+spec:
+  steps:
+    middle: {expr: "(one + two) / 2"}
+tests:
+  cases:
+    - {case: warm, input: {one: 20, two: 23}, expect: {status: valid, middle: 21.5}}
+    - {case: cold, input: {one: -2, two: 0}, expect: {status: valid, middle: -1}}
+    - {case: missing, input: {one: 20, two: null}, expect: {status: unknown, reason: input_unavailable}}

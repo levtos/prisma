@@ -1,0 +1,31 @@
+# Stufe 2, die Spitzhacke: Sie benutzt die Schaufel und vergleicht mit draußen.
+kind: tool
+category: composite
+id: pickaxe
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Spitzhacke · Unterschied zu draußen"
+  description: "Sagt, wie viel wärmer es drinnen ist."
+  help: "Verbinde zwei Fühler drinnen und einen draußen."
+  diagnosis: "Der Unterschied ist {warmer}."
+  unavailable: "Ein Fühler fehlt."
+inputs:
+  one: {type: number, unit: "°C", minimum: -50, maximum: 80, label: "Drinnen 1", help: "Der erste Fühler."}
+  two: {type: number, unit: "°C", minimum: -50, maximum: 80, label: "Drinnen 2", help: "Der zweite Fühler."}
+  outside: {type: number, unit: "°C", minimum: -50, maximum: 80, label: "Draußen", help: "Der Fühler draußen."}
+settings: {}
+outputs:
+  warmer: {type: number, unit: "°C", minimum: -130, maximum: 130, label: "Wärmer", help: "Drinnen minus draußen."}
+requires: {tool: 1}
+cost: small
+spec:
+  steps:
+    inside: {use: shovel@1, take: middle, with: {one: one, two: two}}
+    warmer: {expr: "inside - outside"}
+tests:
+  cases:
+    - {case: summer, input: {one: 24, two: 26, outside: 19}, expect: {status: valid, warmer: 6}}
+    - {case: heat, input: {one: 24, two: 26, outside: 33}, expect: {status: valid, warmer: -8}}
+    - {case: missing, input: {one: 24, two: 26, outside: null}, expect: {status: unknown, reason: input_unavailable}}

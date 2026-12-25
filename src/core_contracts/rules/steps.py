@@ -84,7 +84,7 @@ class Steps:
             if key in self.feeds:
                 tool = self.tools[wiring[key].use]  # type: ignore[union-attr]
                 for slot, feed in self.feeds[key].items():
-                    want = tool.header.inputs[slot].unit
+                    want = (tool.header.inputs.get(slot) or tool.header.settings[slot]).unit
                     if unit_of(feed, units) not in (None, want) and want is not None:
                         raise ValueError("unit_mismatch")
                 continue
@@ -99,15 +99,18 @@ class Steps:
         tool = self.tools[step.use]
         if not isinstance(tool, PythonTool) and not tool.kind.step:
             raise ValueError("not_a_step")
-        ports = tool.header.inputs
+        ports, options = tool.header.inputs, tool.header.settings
         required = {name for name, port in ports.items() if getattr(port, "required", True)}
-        if not required <= step.with_.keys() <= ports.keys():
-            raise ValueError("port_mismatch")
+        # A setting takes a fixed value or, like an input, whatever the file calculates.
+        fed = step.with_.keys() & options.keys()
         if (
-            step.take not in tool.header.outputs
-            or step.settings.keys() - tool.header.settings.keys()
+            not required <= step.with_.keys() <= ports.keys() | options.keys()
+            or step.take not in tool.header.outputs
+            or step.settings.keys() - options.keys()
+            or fed & step.settings.keys()
+            or any(not isinstance(step.with_[name], str) for name in fed)
         ):
-            raise ValueError("port_mismatch")
+            raise ValueError(f"port_mismatch:{key}")
         found: set[str] = set()
         self.feeds[key] = {}
         for port, feed in step.with_.items():
@@ -164,23 +167,29 @@ class Steps:
                     }
                     for name in feed
                 ]
+        settings = dict(step.settings)
+        for name in tool.header.settings.keys() & values.keys():
+            settings[name] = values.pop(name)
+            if settings[name] is None:  # never quietly the default instead
+                outcome = {"status": "unknown", "reason": MISSING, "path": MISSING}
+                return {**outcome, "next_due": None, "outputs": {}}
         values = {port: value for port, value in values.items() if value is not None}
         # A state belongs to its step and kind: another kind of tool starts afresh.
         run_.ran.add(f"{place}:{tool.header.category}")
         if isinstance(tool, PythonTool):
-            return self._external(step, tool, values, run_, place)
-        outcome: Data = tool.step(values, step.settings, run_, place)
-        return outcome
+            return self._external(tool, values, settings, run_, place)
+        done: Data = tool.step(values, settings, run_, place)
+        return done
 
     def _external(
-        self, step: ToolStep, tool: PythonTool, values: Data, run_: Run, place: str
+        self, tool: PythonTool, values: Data, settings: Data, run_: Run, place: str
     ) -> Data:
         """Never calculates here: take the answer for exactly these inputs or ask for it."""
         idle: Data = {"next_due": None, "outputs": {}}
         memory = run_.memory
         if missing_input(tool, python_inputs(tool, values, run_.now)) is not None:
             return {**idle, "status": "unknown", "reason": MISSING, "path": "python"}
-        digest = checksum([tool.digest, values, step.settings])
+        digest = checksum([tool.digest, values, settings])
         stored = memory.get("results", {}).get(place, {})
         # Examples run at different times, and a tool may read the clock.
         asked = f"{digest}@{wire(run_.now)}"
@@ -195,9 +204,9 @@ class Steps:
                 "tool": tool_ref(tool),
                 "digest": digest,
                 "inputs": values,
-                "settings": step.settings,
+                "settings": settings,
             }
-            run_.desk.missing[asked] = tool, values, step.settings, run_.now
+            run_.desk.missing[asked] = tool, values, settings, run_.now
             return {**idle, "status": "unknown", "reason": PENDING, "path": "pending"}
         requests.pop(place, None)
         return {

@@ -173,7 +173,9 @@ class Program(Steps, Desk):
         needed = {"formula": 1, **({"tool": 1} if sources else {})}
         # A file may name the toolbox before its first tool step exists.
         offered = {"formula": 1, "tool": 1}
-        if not needed.items() <= b.requires.items() <= offered.items() or c.missing != {
+        if b.requires.items() <= offered.items() and not needed.keys() <= b.requires.keys():
+            raise ValueError("incomplete_requires")
+        if not b.requires.items() <= offered.items() or c.missing != {
             "status": "unknown",
             "reason": "input_unavailable",
         }:
@@ -193,15 +195,15 @@ class Program(Steps, Desk):
             if p.type in STRUCTURED:
                 raise ValueError("setting_type")
             checked(p, p.default)
-        ports = [*b.inputs.values(), *b.outputs.values()]
+        ports = [*b.inputs.items(), *b.outputs.items()]
         if b.evidence:
             # The contract types built into 1.3.0 set their readings no limits either.
-            ports = [p for p in ports if (p.minimum, p.maximum) != (None, None)]
-        for port in [*ports, *b.settings.values()]:
+            ports = [(k, p) for k, p in ports if (p.minimum, p.maximum) != (None, None)]
+        for name, port in [*ports, *b.settings.items()]:
             if port.type in ("integer", "number") and (
                 port.minimum is None or port.maximum is None or port.minimum > port.maximum
             ):
-                raise ValueError("bounds_required")
+                raise ValueError(f"bounds_required:{name}")
         if b.schedule.next and (
             b.schedule.next not in b.outputs or b.outputs[b.schedule.next].type != "instant"
         ):

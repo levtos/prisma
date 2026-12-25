@@ -1,0 +1,35 @@
+# Jeder Druck auf den Taster schaltet um, auch zweimal derselbe Druck.
+# press_switch ist ein mitgeliefertes Werkzeug. Es merkt sich seinen Stand selbst.
+kind: contract_blueprint
+id: bed_light
+version: 1
+interface: 1
+origin: local
+text:
+  name: "Licht am Bett"
+  description: "Ein kurzer Druck schaltet um: an, aus, an, aus."
+  help: "Wähle deinen Taster."
+  diagnosis: "Das Licht soll an sein: {value}."
+  unavailable: "Der Taster meldet sich nicht."
+inputs:
+  button: {type: event, required: true, quality: valid, label: "Taster", help: "Jeder Druck zählt einzeln."}
+settings:
+  only: {type: text, default: "single", label: "Nur dieser Druck", help: "Leer: jeder Druck zählt."}
+outputs:
+  value: {type: boolean, label: "Licht an", help: "Ja, wenn der letzte Druck eingeschaltet hat."}
+requires: {formula: 1, tool: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    value: {use: press_switch@1, take: "on", with: {press: button, only: only}}
+  return: [value]
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+tests:
+  defaults: {button: {id: "", at: "2030-01-01T08:00:00Z", value: null}}
+  cases:
+    - {case: untouched, now: "2030-01-01T08:01:00Z", expect: {status: valid, value: false}}
+    - {case: pressed, now: "2030-01-01T08:01:00Z", input: {button: {id: a, at: "2030-01-01T08:01:00Z", value: single}}, expect: {status: valid, value: true}}
+    - {case: missing, now: "2030-01-01T08:01:00Z", input: {button: null}, expect: {status: unknown, reason: input_unavailable}}

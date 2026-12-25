@@ -1,0 +1,38 @@
+# Der neue Mediensensor. Andere Regeln können seine Antworten benutzen.
+kind: contract_blueprint
+id: now_playing
+version: 1
+interface: 1
+origin: local
+text:
+  name: "Was läuft gerade?"
+  description: "Sagt, ob etwas läuft, welcher Titel es ist und die wievielte Wiedergabe."
+  help: "Wähle den Stand und den Titel deines Abspielgeräts."
+  diagnosis: "Es läuft etwas: {value}. Titel: {title}."
+  unavailable: "Das Abspielgerät meldet sich nicht."
+inputs:
+  state: {type: text, required: true, quality: valid, label: "Stand", help: "Der Zustand des Abspielgeräts."}
+  heading: {type: text, required: false, quality: valid, label: "Titel", help: "Der Titel des Abspielgeräts. Darf fehlen."}
+settings: {}
+outputs:
+  value: {type: boolean, label: "Es läuft etwas", help: "Ja, solange etwas läuft."}
+  title: {type: text, label: "Titel", help: "Der letzte bekannte Titel."}
+  number: {type: integer, minimum: 0, maximum: 1000000, label: "Nummer", help: "Die wievielte Wiedergabe es ist."}
+requires: {formula: 1, tool: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    value: {use: playback@1, take: playing, with: {state: state, heading: heading}}
+    title: {use: playback@1, take: title, with: {state: state, heading: heading}}
+    number: {use: playback@1, take: number, with: {state: state, heading: heading}}
+  return: [value, title, number]
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+tests:
+  defaults: {state: playing, heading: "Beispielfilm"}
+  cases:
+    - {case: film, now: "2030-01-01T20:00:00Z", expect: {status: valid, value: true, title: "Beispielfilm", number: 1}}
+    - {case: silent, now: "2030-01-01T20:00:00Z", input: {state: idle, heading: null}, expect: {status: valid, value: false, title: "", number: 0}}
+    - {case: missing, now: "2030-01-01T20:00:00Z", input: {state: null}, expect: {status: unknown, reason: input_unavailable}}

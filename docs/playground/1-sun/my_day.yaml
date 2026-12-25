@@ -1,0 +1,43 @@
+# Die eigene Tagesphase. Sie liest die Antworten des Vertrags „Sonne heute“.
+# Wer seine Phasen als Liste „phases“ liefert, erscheint auch auf der Seite Tagesphase.
+kind: contract_blueprint
+id: my_day
+version: 1
+interface: 1
+origin: local
+text:
+  name: "Unsere Tageszeiten"
+  description: "Sagt, ob gerade Morgen, Tag, Abend oder Nacht ist."
+  help: "Wähle Aufgang und Untergang aus deinem Vertrag „Sonne heute“."
+  diagnosis: "Gerade ist {value}."
+  unavailable: "Die Sonnenzeiten fehlen."
+inputs:
+  sunrise: {type: instant, required: true, quality: valid, label: "Aufgang", help: "Wann die Sonne heute aufgeht."}
+  sunset: {type: instant, required: true, quality: valid, label: "Untergang", help: "Wann die Sonne heute untergeht."}
+settings:
+  morning: {type: integer, unit: min, minimum: 5, maximum: 180, default: 60, label: "Morgen", help: "So lange vor und nach dem Aufgang ist Morgen."}
+  evening: {type: integer, unit: min, minimum: 5, maximum: 180, default: 60, label: "Abend", help: "So lange vor und nach dem Untergang ist Abend."}
+outputs:
+  value: {type: text, label: "Tageszeit", help: "Der Teil des Tages, der gerade gilt."}
+  start: {type: instant, label: "Beginn", help: "Wann dieser Teil begann."}
+  end: {type: instant, label: "Ende", help: "Wann der nächste Teil beginnt."}
+  phases: {type: list, label: "Alle Teile", help: "Von gestern bis morgen, mit Name, Beginn und Ende."}
+requires: {formula: 1, tool: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    value: {use: my_parts@1, take: now_is, with: {sunrise: sunrise, sunset: sunset, morning: morning, evening: evening}}
+    start: {use: my_parts@1, take: start, with: {sunrise: sunrise, sunset: sunset, morning: morning, evening: evening}}
+    end: {use: my_parts@1, take: end, with: {sunrise: sunrise, sunset: sunset, morning: morning, evening: evening}}
+    phases: {use: my_parts@1, take: phases, with: {sunrise: sunrise, sunset: sunset, morning: morning, evening: evening}}
+  return: [value, start, end, phases]
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+tests:
+  defaults: {sunrise: "2030-03-20T05:00:00Z", sunset: "2030-03-20T17:00:00Z"}
+  cases:
+    - {case: noon, now: "2030-03-20T12:00:00Z", expect: {status: valid, value: "Tag", start: "2030-03-20T06:00:00Z", end: "2030-03-20T16:00:00Z", phases: [{name: "Morgen", main: "morning", date: "2030-03-19", start: "2030-03-19T04:00:00Z", end: "2030-03-19T06:00:00Z"}, {name: "Tag", main: "day", date: "2030-03-19", start: "2030-03-19T06:00:00Z", end: "2030-03-19T16:00:00Z"}, {name: "Abend", main: "evening", date: "2030-03-19", start: "2030-03-19T16:00:00Z", end: "2030-03-19T18:00:00Z"}, {name: "Nacht", main: "night", date: "2030-03-19", start: "2030-03-19T18:00:00Z", end: "2030-03-20T04:00:00Z"}, {name: "Morgen", main: "morning", date: "2030-03-20", start: "2030-03-20T04:00:00Z", end: "2030-03-20T06:00:00Z"}, {name: "Tag", main: "day", date: "2030-03-20", start: "2030-03-20T06:00:00Z", end: "2030-03-20T16:00:00Z"}, {name: "Abend", main: "evening", date: "2030-03-20", start: "2030-03-20T16:00:00Z", end: "2030-03-20T18:00:00Z"}, {name: "Nacht", main: "night", date: "2030-03-20", start: "2030-03-20T18:00:00Z", end: "2030-03-21T04:00:00Z"}, {name: "Morgen", main: "morning", date: "2030-03-21", start: "2030-03-21T04:00:00Z", end: "2030-03-21T06:00:00Z"}, {name: "Tag", main: "day", date: "2030-03-21", start: "2030-03-21T06:00:00Z", end: "2030-03-21T16:00:00Z"}, {name: "Abend", main: "evening", date: "2030-03-21", start: "2030-03-21T16:00:00Z", end: "2030-03-21T18:00:00Z"}, {name: "Nacht", main: "night", date: "2030-03-21", start: "2030-03-21T18:00:00Z", end: "2030-03-22T04:00:00Z"}], next_due: "2030-03-20T16:00:00Z"}}
+    - {case: longer_evening, now: "2030-03-20T15:30:00Z", settings: {evening: 120}, expect: {status: valid, value: "Abend", start: "2030-03-20T15:00:00Z", end: "2030-03-20T19:00:00Z", phases: [{name: "Morgen", main: "morning", date: "2030-03-19", start: "2030-03-19T04:00:00Z", end: "2030-03-19T06:00:00Z"}, {name: "Tag", main: "day", date: "2030-03-19", start: "2030-03-19T06:00:00Z", end: "2030-03-19T15:00:00Z"}, {name: "Abend", main: "evening", date: "2030-03-19", start: "2030-03-19T15:00:00Z", end: "2030-03-19T19:00:00Z"}, {name: "Nacht", main: "night", date: "2030-03-19", start: "2030-03-19T19:00:00Z", end: "2030-03-20T04:00:00Z"}, {name: "Morgen", main: "morning", date: "2030-03-20", start: "2030-03-20T04:00:00Z", end: "2030-03-20T06:00:00Z"}, {name: "Tag", main: "day", date: "2030-03-20", start: "2030-03-20T06:00:00Z", end: "2030-03-20T15:00:00Z"}, {name: "Abend", main: "evening", date: "2030-03-20", start: "2030-03-20T15:00:00Z", end: "2030-03-20T19:00:00Z"}, {name: "Nacht", main: "night", date: "2030-03-20", start: "2030-03-20T19:00:00Z", end: "2030-03-21T04:00:00Z"}, {name: "Morgen", main: "morning", date: "2030-03-21", start: "2030-03-21T04:00:00Z", end: "2030-03-21T06:00:00Z"}, {name: "Tag", main: "day", date: "2030-03-21", start: "2030-03-21T06:00:00Z", end: "2030-03-21T15:00:00Z"}, {name: "Abend", main: "evening", date: "2030-03-21", start: "2030-03-21T15:00:00Z", end: "2030-03-21T19:00:00Z"}, {name: "Nacht", main: "night", date: "2030-03-21", start: "2030-03-21T19:00:00Z", end: "2030-03-22T04:00:00Z"}], next_due: "2030-03-20T19:00:00Z"}}
+    - {case: missing, now: "2030-03-20T12:00:00Z", input: {sunrise: null}, expect: {status: unknown, reason: input_unavailable}}

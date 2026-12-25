@@ -308,7 +308,8 @@ function newCase(document: Data): Data {
 function feeds(value: unknown, path: Path, env: Env): Group {
   const text = labels('with');
   const step = at(env.document, path.slice(0, -1)) as Data;
-  const ports = env.context.heads[String(step.use)]?.inputs ?? {};
+  const head = env.context.heads[String(step.use)];
+  const ports: Record<string, Port> = { ...head?.settings, ...head?.inputs };
   const own = [...env.names].filter(([name]) => name !== path.at(-2)).map(([item, label]) => ({ value: item, label }));
   const pick = (position: Path, current: unknown, label: Labels): Leaf => leaf(position, current, { ...label, kind: 'choice', choices: withCurrent(own, current), required: true });
   const group: Group = { path, title: text.label, help: text.help, leaves: [], groups: [] };
@@ -320,7 +321,8 @@ function feeds(value: unknown, path: Path, env: Env): Group {
     else if (isData(feed)) group.groups.push({ path: position, title: label.label, help: label.help, groups: [], leaves: Object.entries(feed).map(([part, item]) => pick([...position, part], item, { label: spoken(part), help: label.help })) });
     else group.leaves.push(pick(position, feed, label));
   }
-  const open = Object.entries(ports).filter(([name]) => !(name in content));
+  const fixed = isData(step.settings) ? step.settings : {};
+  const open = Object.entries(ports).filter(([name]) => !(name in content) && !(name in fixed));
   if (open.length) group.add = { label: t('extensions.row.value'), path, choices: open.map(([name, port]) => ({ value: name, label: port.label })), make: name => emptyFeed(env.context.heads[String(step.use)]!, name!) };
   return group;
 }
@@ -337,9 +339,10 @@ function emptyFeed(head: ToolHead, name: string): unknown {
 export function swapTool(step: Data, use: string, head: ToolHead): Data {
   const before = isData(step.with) ? step.with : {};
   const outputs = Object.keys(head.outputs);
+  const fed = Object.keys(head.settings).filter(name => typeof before[name] === 'string');
   return {
     use, take: outputs.includes(String(step.take)) ? step.take : outputs[0],
-    with: Object.fromEntries(Object.entries(head.inputs).filter(([name, port]) => name in before || port.required !== false).map(([name]) => [name, before[name] ?? emptyFeed(head, name)])),
+    with: Object.fromEntries(Object.entries(head.inputs).filter(([name, port]) => name in before || port.required !== false).map(([name]) => [name, before[name] ?? emptyFeed(head, name)] as const).concat(fed.map(name => [name, before[name]] as const))),
     ...(Object.keys(head.settings).length ? { settings: Object.fromEntries(Object.entries(isData(step.settings) ? step.settings : {}).filter(([name]) => name in head.settings)) } : {}),
   };
 }

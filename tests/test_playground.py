@@ -212,6 +212,58 @@ async def test_a_broken_lower_tool_is_named_before_anything_changes(runtime, con
     assert answer(runtime) is None and contract(runtime, "demo.first").type_version
 
 
+def knob(feed, settings=None):
+    """Adds the own setting of a tool that is itself fed by the file above it."""
+    inner = json.loads(stage("inner"))
+    limit = port("integer", minimum=0, maximum=50, default=1)
+    inner["settings"] = {"add": limit}
+    inner["spec"]["steps"] = {"result": {"expr": "value + add"}}
+    step = {"use": "inner@1", "take": "result", "with": {"value": "value", **feed}}
+    outer = {"result": step | ({"settings": settings} if settings else {})}
+    host = json.loads(
+        blueprint(
+            "host",
+            {"value": port("integer", minimum=0, maximum=100)},
+            outer,
+            port("integer", minimum=0, maximum=200),
+            [
+                {"case": "one", "expect": {"status": "valid", "result": 8}},
+                {
+                    "case": "two",
+                    "settings": {"more": 9},
+                    "expect": {"status": "valid", "result": 10},
+                },
+                {
+                    "case": "missing",
+                    "input": {"value": None},
+                    "expect": {"status": "unknown", "reason": "input_unavailable"},
+                },
+            ],
+            {"value": 1},
+            settings={"more": {**limit, "default": 7}},
+        )
+    )
+    return json.dumps(host), {"inner@1": json.dumps(inner)}
+
+
+async def test_an_own_setting_reaches_the_setting_of_a_tool(runtime, config):
+    source, below = knob({"add": "more"})
+    roles = wire_sources(config, source)
+    await activate(runtime, config)
+    binding = {"contract_id": "demo.first", "inputs": roles, "settings": {"more": 20}}
+    await switch(runtime, {"source": source, "tools": below, "bindings": [binding]})
+    await observe(runtime, roles, {"value": 5})
+    assert answer(runtime) == 25
+    for wrong in (
+        knob({"add": "more"}, {"add": 3}),
+        knob({"add": ["more"]}),
+        knob({"less": "more"}),
+    ):
+        body = {"source": wrong[0], "tools": wrong[1], "bindings": []}
+        with pytest.raises(ValueError, match="port_mismatch:result"):
+            await execute(runtime, "preview", body, HUMAN)
+
+
 def test_circles_and_towers_are_refused():
     ring = {"left@1": stage("left", "right@1"), "right@1": stage("right", "left@1")}
     with pytest.raises(ValueError, match="tool_cycle:left@1"):
