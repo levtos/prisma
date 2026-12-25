@@ -16784,6 +16784,21 @@
        }
       },
       {
+       "case": "one_sensor",
+       "now": "2030-01-01T06:00:00Z",
+       "input": {
+        "secondary": null,
+        "outdoor": null,
+        "lamp": null
+       },
+       "expect": {
+        "status": "valid",
+        "value": true,
+        "lux": 20,
+        "source": "primary"
+       }
+      },
+      {
        "case": "only_outside",
        "now": "2030-07-01T18:00:00Z",
        "input": {

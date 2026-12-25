@@ -12,7 +12,7 @@ from fractions import Fraction
 from typing import Any
 
 from ..model import checksum
-from .blueprint_expression import Tree, needed, ordered, parse, refs, run, unit_of
+from .blueprint_expression import Tree, lacking, ordered, parse, refs, run, unit_of
 from .document import STRUCTURED, Data, Expression, ToolStep, instant, wire
 from .python_tool import PythonTool, missing_input
 
@@ -127,7 +127,7 @@ class Steps:
         for key, tree in self.steps.items():
             step = self.wiring[key]
             if isinstance(step, Expression):
-                if any(env[name] is None for name in needed(tree)):
+                if lacking(tree, env):
                     return MISSING
                 env[key] = run(tree, env)
                 continue
@@ -152,7 +152,7 @@ class Steps:
         for port, feed in step.with_.items():
             if isinstance(feed, str):
                 tree = self.feeds[key][port]
-                missing = tree[0] != "ref" and any(env[name] is None for name in needed(tree))
+                missing = tree[0] != "ref" and lacking(tree, env)
                 values[port] = None if missing else wire(run(tree, env))
             elif isinstance(feed, dict):
                 record = {part: wire(env[name]) for part, name in feed.items()}

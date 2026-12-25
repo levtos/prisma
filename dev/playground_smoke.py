@@ -26,6 +26,7 @@ from core_contracts.clock import SystemClock
 HERE = Path(__file__).resolve().parent
 # The page is only answered from the address Home Assistant gives its supervisor.
 SUBNET, SUPERVISOR = "172.30.32.0/23", "172.30.32.2"
+OTHERS = "172.30.33.0/24"  # so that no other container takes that address first
 OPTIONS = {
     "postgres_host": "postgres",
     "postgres_port": 5432,
@@ -72,7 +73,7 @@ class Image:
         await self.clock.sleep(seconds)
 
     async def open(self) -> None:
-        docker("network", "create", "--subnet", SUBNET, self.network)
+        docker("network", "create", "--subnet", SUBNET, "--ip-range", OTHERS, self.network)
         docker("volume", "create", self.volume)
         docker(
             *("run", "-d", "--name", self.db, "--network", self.network),

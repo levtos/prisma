@@ -335,8 +335,11 @@ def candidate(
             seen.add(key)
             refs = entry["inputs"]
             settings = entry.get("settings", {})
+            # An optional source may stay open; the rule then calculates without it.
+            needed = {k for k, port in program.spec.inputs.items() if port.required}
             require(
-                isinstance(refs, dict) and set(refs) == set(program.spec.inputs), "missing_binding"
+                isinstance(refs, dict) and needed <= refs.keys() <= program.spec.inputs.keys(),
+                "missing_binding",
             )
             require(
                 isinstance(settings, dict) and not settings.keys() - program.spec.settings.keys(),

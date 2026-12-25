@@ -54,5 +54,6 @@ tests:
     - {case: day, after: night, now: "2030-01-01T09:00:00Z", input: {primary: 300}, expect: {status: valid, value: true, lux: 300, source: primary}}
     - {case: stays_bright, after: day, now: "2030-01-01T09:05:00Z", input: {primary: 300}, expect: {status: valid, value: false, lux: 300, source: primary}}
     - {case: second_sensor, now: "2030-01-01T06:00:00Z", input: {primary: null}, expect: {status: valid, value: true, lux: 25, source: secondary}}
+    - {case: one_sensor, now: "2030-01-01T06:00:00Z", input: {secondary: null, outdoor: null, lamp: null}, expect: {status: valid, value: true, lux: 20, source: primary}}
     - {case: only_outside, now: "2030-07-01T18:00:00Z", input: {primary: null, secondary: null, outdoor: 399}, expect: {status: valid, value: true, lux: 399, source: outdoor}}
     - {case: missing, now: "2030-01-01T06:00:00Z", input: {primary: null, secondary: null, outdoor: null}, expect: {status: unknown, reason: input_unavailable}}

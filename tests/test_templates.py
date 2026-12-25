@@ -154,6 +154,24 @@ async def test_a_dark_room_survives_a_lost_sensor_and_a_lamp(runtime, config):
     assert (field(runtime, "source"), field(runtime, "lux")) == ("secondary", 110)
 
 
+async def test_a_dark_room_needs_only_one_sensor(runtime, config):
+    source = recipe("room_is_dark")
+    roles = wire_sources(config, source)
+    await activate(runtime, config)
+    one = {"primary": roles["primary"]}
+    await switch(
+        runtime, {"source": source, "bindings": [{"contract_id": "demo.first", "inputs": one}]}
+    )
+    await observe(runtime, roles, {"primary": 20})
+    assert (field(runtime, "value"), field(runtime, "source")) == (True, "primary")
+    calendars = recipe("day_kind_of_today")
+    with pytest.raises(ValueError, match="missing_binding"):
+        await switch(
+            runtime,
+            {"source": calendars, "bindings": [{"contract_id": "demo.second", "inputs": {}}]},
+        )
+
+
 async def test_the_templates_are_offered_and_the_fixed_rules_stay(runtime, config):
     await activate(runtime, config)
     listed = await execute(runtime, "list", {}, HUMAN)

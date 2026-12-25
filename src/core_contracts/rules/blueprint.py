@@ -12,7 +12,7 @@ from pydantic import Field
 from ..model import canonical, utc
 from ..value_origin import OriginDeclaration
 from . import blueprint_evidence
-from .blueprint_expression import Tree, needed, parse, refs, run, unit_of
+from .blueprint_expression import Tree, lacking, parse, refs, run, unit_of
 from .composite import Calculate, Composite, bind, gather, prove, settle
 from .document import (
     OUTPUT_BYTES,
@@ -346,7 +346,7 @@ class Program(Steps, Desk):
             env[k] = checked(p, settings.get(k, p.default))
         try:
             for tree, reason in self.guards:
-                if any(env[name] is None for name in needed(tree)):
+                if lacking(tree, env):
                     return close({**failure, **b.compute.missing})
                 if run(tree, env) is not True:
                     before = b.schedule.before_interval

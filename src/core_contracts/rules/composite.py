@@ -11,7 +11,7 @@ from functools import lru_cache
 from typing import Any
 
 from ..model import checksum, utc
-from .blueprint_expression import needed, parse, refs, run, unit_of
+from .blueprint_expression import lacking, parse, refs, run, unit_of
 from .document import Data, Name, Port, ToolStep, checked, instant, kept_state, wire
 from .python_tool import PythonTool
 from .steps import MISSING, Desk, Run, Steps
@@ -118,7 +118,7 @@ class Composite(Tool, Steps, Desk):
         try:
             env = self._begin(values, settings, states.get(slot, {}), run_.now)
             for tree, otherwise in self.checks:
-                if any(env[name] is None for name in needed(tree)):
+                if lacking(tree, env):
                     raise Reject(MISSING)
                 if run(tree, env) is not True:
                     raise Reject(otherwise)
