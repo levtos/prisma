@@ -1,7 +1,8 @@
 # Changelog
 
-## 2.0.0 (noch nicht veröffentlicht)
+## 2.0.0b1
 
+- **Vor dem Update:** Stoppe Prisma und sichere die Datenbank. Nur mit dieser Sicherung kommst du auf 1.3.0 zurück. Lege auch in Home Assistant eine Sicherung der App an.
 - Prisma sieht neu aus. Jede Seite stellt eine einfache Frage und zeigt zuerst die Antwort.
 - Das gilt für Übersicht, Verträge und Tagesphase, für Quellen, Mailbox, Änderungen und Einstellungen und für den Expertenbereich.
 - Jede mitgelieferte Vorlage hat eine Frage und Antworten in Alltagssprache. Auch Meldungen nennen sie so.
@@ -14,6 +15,35 @@
 - Unter „Wartet auf dich“ entscheidest du, was die KI vorbereitet hat. „KI-Aktivierungen“ zeigt, was sie geändert hat, und nimmt es zurück.
 - Unter Werkzeuge liest du Baupläne ein, probierst sie aus und siehst die Folgen, bevor sich etwas ändert.
 - Unter Zugänge legst du fest, was Kommandozeile und KI dürfen. Mit der Notbremse sperrst du sie sofort.
+- Manche Geräte vermuten ihren Zustand nur, zum Beispiel ein Fernseher. Bei der Quelle erlaubst du jetzt, dass die Vermutung zählt. Ohne deine Erlaubnis bleibt alles wie bisher. [#326](https://github.com/Levtos/prisma/issues/326)
+- Während Prisma den Feiertagskalender neu abfragt, gilt die letzte Prüfung weiter, bis sie abläuft. Weckplan, Arbeitstag und Vor-Schlaf werden nicht mehr kurz „unbekannt“. Fällt die Weckzeit genau darauf, weckt Prisma trotzdem. [#327](https://github.com/Levtos/prisma/issues/327)
+- Taupunkt, absolute Feuchte, gefühlte Temperatur, Strahlung am Fenster und Homeoffice gibt es jetzt auch als Baupläne. Sie antworten genau wie die festen Vorlagen. Deine Verträge bleiben, wie sie sind. [#316](https://github.com/Levtos/prisma/issues/316)
+- Du kannst auf deinem System prüfen, ob diese Baupläne auch bei deinen gespeicherten Fällen gleich antworten. Die Prüfung liest nur und zeigt nur Zahlen. [#316](https://github.com/Levtos/prisma/issues/316)
+- „Alle Einzelheiten“ lässt sich auf dem Handy nicht mehr seitlich verschieben. Erklärungen öffnen sich immer innerhalb des Fensters. [#316](https://github.com/Levtos/prisma/issues/316)
+- Unter Zugänge gibt es den Schlüssel „Geräte-Auskunft“. Er darf nur fragen, welches Gerät zu einer Lampe oder einem Rollo gehört, und sonst nichts. [#330](https://github.com/Levtos/prisma/issues/330)
+- Wenn du einen einzelnen Eintrag änderst, bleiben die anderen Lampen schaltbar. Bisher lehnte Prisma die Abfrage für sie danach dauerhaft ab. [#330](https://github.com/Levtos/prisma/issues/330)
+- Zum Einmessen der Lampen nennt „Raum dunkel“ in Version 2 auch die Messwerte, bevor das Lampenlicht abgezogen wird. Füge dafür die neue Version unter Vorlagen hinzu. Deine bisherigen Verträge bleiben, wie sie sind. [#330](https://github.com/Levtos/prisma/issues/330)
+- Reißt die Verbindung zur Datenbank beim Annehmen einer Meldung ab, geht die Meldung nicht mehr verloren. Prisma merkt den Ausfall sofort und holt sie nach. [#312](https://github.com/Levtos/prisma/issues/312)
+- Prisma beendet sich auch dann ordentlich, wenn die Datenbank gerade nicht erreichbar ist. [#312](https://github.com/Levtos/prisma/issues/312)
+- Die Liste unter Werkzeuge bleibt auch mit sehr vielen Fassungen schnell. [#312](https://github.com/Levtos/prisma/issues/312)
+- Die Anleitung erklärt, wie du von 2.0 auf 1.3.0 zurückkommst. Dafür brauchst du die Sicherung von vor dem Wechsel. [#312](https://github.com/Levtos/prisma/issues/312)
+- Für den Langzeittest gibt es Tagesberichte. Sie enthalten nur Zahlen, keine Namen oder Werte. [#312](https://github.com/Levtos/prisma/issues/312)
+- Der Verlauf öffnet auch mit Millionen Einträgen sofort. Nach dem Update ordnet Prisma die alten Einträge im Hintergrund, du kannst es dabei normal benutzen. [#318](https://github.com/Levtos/prisma/issues/318)
+- Bestätigt eine Meldung nur den alten Wert, braucht sie weniger als die Hälfte des Platzes. Im Verlauf siehst du weiter jede Einzelheit. [#318](https://github.com/Levtos/prisma/issues/318)
+- Unter Fehlersuche siehst du, wie viel Platz die Datenbank braucht. Dort löschst du alte Sicherungskopien und doppelte Zeilen im Verlauf. Prisma zeigt dir vorher, was es bringt, und beginnt nie von selbst. [#318](https://github.com/Levtos/prisma/issues/318)
+- Du kannst den Verlauf nach 365 Tagen kürzen lassen. Dann bleiben für immer der Durchschnitt, der kleinste und der größte Wert je Tag und jeder Wechsel. Von selbst passiert das nicht. [#318](https://github.com/Levtos/prisma/issues/318)
+- Hast du die Datenbank über den Assistenten eingerichtet, erkennt Prisma sie nach dem Update sicher wieder. [#318](https://github.com/Levtos/prisma/issues/318)
+- Änderst du ein Werkzeug, rechnet Prisma nur die betroffenen Verträge neu. Das geht auch mit vielen Verträgen schnell. [#333](https://github.com/Levtos/prisma/issues/333)
+- Ändert sich ein Vertrag, überträgt Prisma an die Oberfläche nur noch diesen. Bisher kamen jedes Mal alle Verträge mit. [#318](https://github.com/Levtos/prisma/issues/318)
+- Langes „An“ schaltet das Arbeitslicht jetzt an jedem Raumtaster ein, nicht nur am Taster mit der Kennung `room`. Das ist anders als in 1.3.0. Der lange Druck, der dich weckt, zählt weiter nicht. [#334](https://github.com/Levtos/prisma/issues/334)
+- Das Arbeitslicht kann enden, sobald alle die Wohnung verlassen haben. Füge dafür Version 2 unter Vorlagen hinzu und verknüpfe die Meldung aus dem Flur. [#334](https://github.com/Levtos/prisma/issues/334)
+- Ein Bauplan kann jetzt einen Rechentakt haben. Er bremst Messwerte, die alle paar Sekunden kommen. Zähler und Ereignisse zählen weiter jeden Wert. [#332](https://github.com/Levtos/prisma/issues/332)
+- Prisma braucht weniger Platz: Das Programm belegt rund 880 statt 1280 MB, der Download rund 330 statt 420 MB. Alle Bibliotheken für Werkzeuge bleiben. [#318](https://github.com/Levtos/prisma/issues/318)
+- Prisma startet schneller. Auch Werkzeuge mit Python rechnen beim ersten Mal früher los. [#318](https://github.com/Levtos/prisma/issues/318)
+- Die Liste unter Werkzeuge ist nach einem Neustart schneller da. [#318](https://github.com/Levtos/prisma/issues/318)
+- Übernimmst du einen großen Katalog, stockt Prisma dabei nicht mehr spürbar. [#258](https://github.com/Levtos/prisma/issues/258)
+- Frühere Fassungen deiner Quellen und Definitionen findet Prisma sofort. Legst du eine gelöschte Quelle unter derselben Kennung neu an, muss ihr Typ passen. [#318](https://github.com/Levtos/prisma/issues/318)
+- Der Schalter „Datenbankstand für b37 wiederherstellen“ entfällt. Zurück geht es über die Sicherung von vor dem Wechsel. [#318](https://github.com/Levtos/prisma/issues/318)
 
 ## 1.3.0
 
