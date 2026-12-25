@@ -1,9 +1,16 @@
-import { t as uiText } from '@/i18n';
+import { hasTranslation, t as uiText } from '@/i18n';
 import type { FieldSchema } from '@/features/authoring/model';
 import { PLATFORM_VALUES } from './platform-values';
 import { asObject, str } from '@/features/authoring/model';
 
 export function hasValueLabel(value: string, schema?: FieldSchema): boolean { return !!str(asObject(asObject(schema?.legend)[value]).display_name) || !!PLATFORM_VALUES[value]; }
+
+/** The word for a state Home Assistant or an older template reports as a code; null for everything else. */
+export function stateWord(value: string): string | null {
+  if (PLATFORM_VALUES[value]) return PLATFORM_VALUES[value];
+  const key = ['ux.state.', 'codes.wake.', 'codes.sleep.'].map(prefix => prefix + value).find(hasTranslation);
+  return key ? uiText(key) : null;
+}
 
 /** Translate declared enums only; identical words in text fields remain user data. */
 export function valueText(value: unknown, schema?: FieldSchema): string {

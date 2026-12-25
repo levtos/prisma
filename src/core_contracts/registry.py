@@ -229,6 +229,10 @@ class Contract(Model):
     description: str = ""
     refresh_plan: RefreshPlan | None = Field(default=None, exclude_if=lambda value: value is None)
     ha_projection: bool = Field(default=False, strict=True, exclude_if=lambda value: not value)
+    # How long a yes outlasts the end of its signal; absent means not at all.
+    hold_s: int | None = Field(
+        default=None, ge=1, le=86400, strict=True, exclude_if=lambda value: value is None
+    )
 
 
 class Catalog(Model):

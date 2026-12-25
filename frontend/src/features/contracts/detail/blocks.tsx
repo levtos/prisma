@@ -3,7 +3,6 @@ import { useMemo, type ReactNode } from 'react';
 import { Card, Hero, Row, Rows, Section, TextLink } from '@/components/ui/blocks';
 import { openMembers } from '@/features/ask/ask';
 import { openingNoun, placeInName, sentence } from '@/features/ask/words';
-import { Spinner } from '@/components/ui/layout';
 import { definitionHref } from '@/features/authoring/ObjectReadLinks';
 import { asArray, str } from '@/features/authoring/model';
 import { t } from '@/i18n';
@@ -12,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { clockOf, daysAgo, localDay, midnight, sinceText, spanOf, whenText } from '@/lib/when';
 import { groupedInputs } from '../presentation';
 import { changeCount, seriesNames, stretches, useRecorded } from './changes';
+import { HistoryStatus } from './HistoryView';
 import { detailHref, usersOf, type Detail } from './useDetail';
 import { reportOf, whySteps, zoneKind } from './why';
 
@@ -68,15 +68,20 @@ export function TodayBlock({ detail }: { detail: Detail }) {
   if (detail.fields[name]?.type === 'number' || detail.fields[name]?.type === 'timestamp') return null;
   const parts = stretches(recorded.changes, detail, name, start, now); const lit = (value: unknown) => opening ? value === true || value === 'open' : value === true;
   const open = parts.filter(part => lit(part.value)).length; const changes = changeCount(parts);
+  // Tilted is an answer of its own: neither "open" nor "nothing happened" (#345).
+  const tilts = !opening ? [] : asked.typeId === 'opening_zone.facts' ? stretches(recorded.changes, detail, 'any_tilted', start, now).filter(part => part.value === true) : parts.filter(part => part.value === 'tilted');
   const count = opening ? open : changes; const key = `ux.contract.day.${opening ? 'open' : 'changes'}${count > (opening ? 2 : 1) ? 'N' : count}`;
+  const tilted = t(`ux.contract.day.tilted${tilts.length > 2 ? 'N' : tilts.length || 1}`, { count: tilts.length });
+  const summary = !tilts.length ? t(key, { count }) : open ? t('ux.contract.day.both', { open: t(key, { count }), tilted }) : sentence(tilted);
   const at = (moment: number) => `${Math.max(0, Math.min(100, (moment - start) / (now - start) * 100))}%`;
   const binary = opening || detail.fields[name]?.type === 'bool';
   return <Section title={t('ux.contract.day')}><Card>
-    {recorded.pending ? <Spinner /> : !recorded.changes ? <p>{t('ux.contract.day.failed')}</p> : <>
+    {!recorded.changes ? <HistoryStatus recorded={recorded}>{null}</HistoryStatus> : <>
       {binary && <div><div role="img" aria-label={parts.map(part => `${clockOf(part.start)} ${part.text}`).join(', ')} className="relative h-[18px] overflow-hidden rounded bg-raised">
+        {tilts.map(part => <span key={`tilted-${part.start}`} className="absolute inset-y-0 min-w-[2px] opacity-50" style={{ left: at(part.start), width: `calc(${at(part.end)} - ${at(part.start)})`, background: OPEN_COLOR }} />)}
         {parts.filter(part => part.gap || part.value === null || lit(part.value)).map(part => <span key={part.start} className={cn('absolute inset-y-0 min-w-[2px]', (part.gap || part.value === null) && 'ux-hatch')} style={{ left: at(part.start), width: `calc(${at(part.end)} - ${at(part.start)})`, background: part.gap || part.value === null ? undefined : opening ? OPEN_COLOR : 'var(--accent)' }} />)}
       </div><p className="ux-small mt-1.5 flex justify-between"><span>{t('ux.contract.day.start')}</span><span>{t('ux.contract.day.now')}</span></p></div>}
-      <div><TextLink to={detailHref(detail.id, undefined, '?tab=history')}>{t('ux.contract.day.toHistory', { text: t(key, { count }) })}</TextLink></div>
+      <div><TextLink to={detailHref(detail.id, undefined, '?tab=history')}>{t('ux.contract.day.toHistory', { text: summary })}</TextLink></div>
     </>}
   </Card></Section>;
 }

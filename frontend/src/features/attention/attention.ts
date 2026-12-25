@@ -1,13 +1,17 @@
 import { CalendarX, CircleAlert, CircleHelp, PlugZap, Radio, Wrench, type LucideIcon } from 'lucide-react';
-import { t } from '@/i18n';
+import { hasTranslation, t } from '@/i18n';
 import { asArray, asObject, str } from '@/features/authoring/model';
 import { contractHref, sourceHref } from '@/features/authoring/ObjectReadLinks';
-import type { Asked } from '@/features/ask/ask';
+import { restOfContract, usable, type Asked } from '@/features/ask/ask';
+import { mediaDetail, type Reports } from '@/features/ask/media';
+import { readableName } from '@/features/ask/shipped';
 import type { CalendarStatus } from '@/features/sources/CalendarSourceStatus';
 import { consumersOfSource } from '@/features/authoring/usage';
+import type { SourceItem } from '@/features/sources/pages/model';
+import type { Rest } from '@/features/sources/pages/resting';
 import { assumedHref } from '@/features/sources/pages/assumed';
 import { problemAdvice, problemSources } from '@/features/overview/overviewModel';
-import { isObject } from '@/lib/json';
+import { isObject, type JsonObject } from '@/lib/json';
 import type { Envelope, Reason, Registry } from '@/lib/types';
 import { sinceText, whenText } from '@/lib/when';
 
@@ -36,6 +40,10 @@ export interface AttentionInput {
   heldValues?: number;
   /** Sources that stay unknown for no other reason than an assumed value. */
   refused?: ReadonlySet<string>;
+  /** What the list of sources says about each of them: both lists are one. */
+  sources?: SourceItem[];
+  resting?: ReadonlyMap<string, Rest>;
+  reports?: Reports;
   now: number;
 }
 
@@ -44,7 +52,7 @@ export const affectedText = (names: string[]) => names.length ? t('ux.need.affec
 const both = (first: string, second: string) => t('ux.need.both', { first, second });
 const CALENDAR = new Set(['calendar_coverage_missing']);
 
-export function needItems({ config, live, asked, calendars = [], haGoneSince, heldValues = 0, refused = new Set(), now }: AttentionInput): NeedItem[] {
+export function needItems({ config, live, asked, calendars = [], haGoneSince, heldValues = 0, refused = new Set(), sources: overview = [], resting, reports, now }: AttentionInput): NeedItem[] {
   const items: NeedItem[] = [];
   if (haGoneSince) items.push({ id: 'home-assistant', icon: PlugZap, title: t('ux.need.ha.title'), text: heldValues ? both(t('ux.need.ha.text', { when: sinceText(haGoneSince, now) }), t(heldValues === 1 ? 'ux.need.ha.heldOne' : 'ux.need.ha.held', { count: heldValues })) : t('ux.need.ha.text', { when: sinceText(haGoneSince, now) }), affects: [], action: { to: '/settings/connections', label: t('ux.day.unknown.status') } });
 
@@ -55,9 +63,10 @@ export function needItems({ config, live, asked, calendars = [], haGoneSince, he
     const envelope = live?.[contract.id];
     const reasons = envelope ? envelope.contract_health === 'degraded' ? Object.values(envelope.fields).flatMap(field => field.reasons) : [] : [];
     if (!reasons.length && envelope?.contract_health !== 'degraded') continue;
+    if (envelope && restOfContract(contract.id, envelope, { config, resting })) continue;
     const roots = problemSources(reasons, config, contract.id);
     if (!roots.length) { alone.push({ contract, reasons }); continue; }
-    for (const root of roots) { const entry = bySource.get(root) ?? { contracts: [], reasons: [] }; entry.contracts.push(contract); entry.reasons.push(...reasons.filter(reason => problemSources([reason], config, contract.id).includes(root))); bySource.set(root, entry); }
+    for (const root of roots) if (!resting?.has(root)) { const entry = bySource.get(root) ?? { contracts: [], reasons: [] }; entry.contracts.push(contract); entry.reasons.push(...reasons.filter(reason => problemSources([reason], config, contract.id).includes(root))); bySource.set(root, entry); }
   }
 
   // One device, one card: the state and the title of a TV share the same decision.
@@ -69,7 +78,7 @@ export function needItems({ config, live, asked, calendars = [], haGoneSince, he
     const entry = devices.get(device) ?? { id, affects: new Set() }; for (const user of users) entry.affects.add(user.name); devices.set(device, entry);
   }
   for (const [device, { id, affects }] of devices) {
-    const name = str(sources.find(item => item.source_id === id)?.display_name) || t('ux.need.aSource');
+    const name = readableName(str(sources.find(item => item.source_id === id)?.display_name)) || t('ux.need.aSource');
     items.push({ id: `assumed:${device}`, icon: CircleHelp, title: t('ux.need.assumed.title', { name }), text: t('ux.need.assumed.text'), affects: [...affects], action: { to: assumedHref(id), label: t('ux.assumed.decide') },
       why: { title: t('ux.need.why.title'), steps: [{ title: t('ux.assumed.what') }, { title: t('ux.assumed.off') }] }, source: { id, name, reason: t('ux.sources.problem.assumed'), calendar: false } });
   }
@@ -78,7 +87,7 @@ export function needItems({ config, live, asked, calendars = [], haGoneSince, he
     if (refused.has(id)) continue;
     const source = sources.find(item => item.source_id === id); const binding = bindings.find(item => item.source_id === id); const status = calendars.find(item => item.source_id === id);
     const calendar = asObject(binding?.adapter).kind === 'ha_calendar' || !!status || reasons.some(reason => CALENDAR.has(reason.code));
-    const name = str(source?.display_name) || t(calendar ? 'ux.need.aCalendar' : 'ux.need.aSource'); const codes = new Set(reasons.map(reason => reason.code));
+    const name = readableName(str(source?.display_name)) || t(calendar ? 'ux.need.aCalendar' : 'ux.need.aSource'); const codes = new Set(reasons.map(reason => reason.code));
     const kind = calendar ? status?.error_code || codes.has('input_unavailable') || codes.has('input_stale') ? 'calendar' : 'calendarGap' : codes.has('input_stale') ? 'stale' : codes.has('input_unavailable') || codes.has('dependency_unavailable') ? 'gone' : codes.has('invalid_value') ? 'invalid' : 'other';
     const since = reasons.map(reason => reason.since).filter(value => Number.isFinite(Date.parse(value))).sort()[0];
     const when = since ? sinceText(since, now) : '';
@@ -97,16 +106,47 @@ export function needItems({ config, live, asked, calendars = [], haGoneSince, he
     items.push({ id: `contract:${contract.id}`, icon: CircleAlert, title: t('ux.need.contract.title', { name: contract.name }), text: both(advice.text, advice.advice), affects: [], action: { to: advice.to, label: advice.action } });
   }
   for (const row of calendars) if (row.coverage?.gap && row.coverage.message && !bySource.has(row.source_id)) {
-    const name = str(sources.find(item => item.source_id === row.source_id)?.display_name) || t('ux.need.aCalendar');
+    const name = readableName(str(sources.find(item => item.source_id === row.source_id)?.display_name)) || t('ux.need.aCalendar');
     items.push({ id: `coverage:${row.binding_id}`, icon: CalendarX, title: t('ux.need.calendarGap.title', { name }), text: row.coverage.message, affects: [], action: { to: sourceHref(row.source_id), label: t('ux.need.checkCalendar') }, source: { id: row.source_id, name, reason: t('ux.need.calendarGap.short'), calendar: true } });
   }
+  // A source that is silent or broken for a contract that copes without it is the same task on every page.
+  for (const row of overview) {
+    const affects = row.contracts.flatMap(contract => names.get(contract.id)?.enabled ? [contract.name] : []);
+    if (!row.problem || !affects.length || refused.has(row.id) || items.some(item => item.source?.id === row.id)) continue;
+    items.push({ id: `source:${row.id}`, icon: row.icon, title: t('ux.need.source.title', { name: row.name }), text: row.problem, affects, action: { to: sourceHref(row.id), label: t(row.calendar ? 'ux.need.checkCalendar' : 'ux.day.unknown.check') }, source: { id: row.id, name: row.name, reason: row.problem, calendar: row.calendar } });
+  }
+  // One new title can leave several contracts unfinished; it is one question, asked where the title is sorted in.
+  const titles = new Set<string>();
   for (const [id, envelope] of Object.entries(live ?? {})) {
-    const open = Object.values(envelope.fields).filter(field => field.configuration?.complete === false); const contract = names.get(id);
+    // The standard counts for a new title until somebody sorts it in. As long as it gives an answer, nothing is missing.
+    const open = Object.values(envelope.fields).filter(field => field.configuration?.complete === false && !(usable(field) && field.configuration.hints?.every(hint => hint.code === NEW_TITLE))); const contract = names.get(id);
     if (!open.length || !contract?.enabled || items.some(item => item.id === `contract:${id}`)) continue;
-    const hint = open.flatMap(field => field.configuration?.hints ?? []).map(item => item.message).find(Boolean);
-    items.push({ id: `setup:${id}`, icon: Wrench, title: t('ux.need.setup.title', { name: contract.name }), text: hint || t('ux.need.setup.text'), affects: [], action: { to: contractHref(id), label: t('ux.need.setup.action') } });
+    const hints = open.flatMap(field => field.configuration?.hints ?? []); const row = asArray(config?.contracts).filter(isObject).find(item => item.contract_id === id);
+    if (row && hints.length && hints.every(hint => hint.code === NEW_TITLE)) {
+      const title = mediaDetail(row, envelope, { config, live, reports }); const key = title ?? contract.typeId;
+      if (titles.has(key)) continue;
+      titles.add(key);
+      items.push({ id: `setup:${id}`, icon: Wrench, title: newTitle(row, title), text: t('ux.need.newTitle.text'), affects: [], action: { to: catalogHref(row, config), label: t('ux.need.newTitle.action') } });
+      continue;
+    }
+    items.push({ id: `setup:${id}`, icon: Wrench, title: t('ux.need.setup.title', { name: contract.name }), text: hints.map(item => item.message).find(Boolean) || t('ux.need.setup.text'), affects: [], action: { to: contractHref(id), label: t('ux.need.setup.action') } });
   }
   return items;
+}
+
+const NEW_TITLE = 'catalog_assignment_missing';
+/** The contract met a title that nobody has sorted in yet. */
+export const waitsForTitle = (envelope: Envelope) => Object.values(envelope.fields).some(field => field.configuration?.hints?.some(hint => hint.code === NEW_TITLE));
+/** "Neues Lied: … Wie laut soll es sein?" */
+export function newTitle(contract: JsonObject, title: string | null): string {
+  const key = `ux.need.newTitle.${str(contract.type_id)}`;
+  return t(hasTranslation(key) ? key : 'ux.need.newTitle', { title: title ?? t('ux.need.newTitle.unnamed') });
+}
+/** The catalog a template looks its titles up in; without one the overview of all catalogs. */
+export function catalogHref(contract: JsonObject, config: Registry | null | undefined): string {
+  const definition = asArray(config?.definitions).filter(isObject).find(row => row.type_id === contract.type_id && row.type_version === contract.type_version);
+  const found = /"catalog_id":"([^"]+)","definition_version":(\d+)/.exec(JSON.stringify(definition?.outputs ?? {}));
+  return found ? `/sources/catalogs?catalog=${encodeURIComponent(`${found[1]}@${found[2]}`)}` : '/sources/catalogs';
 }
 
 /** "Eine Sache braucht dich" – the number words people use, digits from thirteen on. */

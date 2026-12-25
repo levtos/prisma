@@ -1,3 +1,4 @@
+import { readableName } from '@/features/ask/shipped';
 import { useState } from 'react';
 import { DoorClosed, Grid2x2, Radio, Thermometer } from 'lucide-react';
 import { useParams } from 'react-router';
@@ -53,7 +54,7 @@ export default function DeviceSearchPage() {
           : !found.length ? <p className="ux-small">{t('ux.device.none')}</p>
           : <Rows>{found.slice(0, SHOWN).map(({ entity, kind, icon, value }) => {
             const current = entity.entity_id === item.entityId;
-            return <Row key={entity.entity_id} icon={icon} title={entity.display_name}
+            return <Row key={entity.entity_id} icon={icon} title={readableName(entity.display_name)}
               sub={[kind, entity.area_name, value, current && t('ux.device.current')].filter(Boolean).join(' · ')}
               onClick={current ? undefined : () => setChosen(entity.entity_id)} />;
           })}</Rows>}

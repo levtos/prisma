@@ -12,6 +12,7 @@ import { t } from '@/i18n';
 import { api } from '@/lib/api';
 import { deepEqual, isObject, type JsonObject } from '@/lib/json';
 import type { Registry } from '@/lib/types';
+import { useSave } from '@/features/authoring/useSave';
 import { effectiveRule, ownRule, sensorTypeName, upgradeFreshness } from '../freshness';
 import { confirmSensorTypes, shareIdenticalRule, useProposals } from '../SensorTypes';
 import { ruleDuration } from './freshnessModel';
@@ -133,37 +134,43 @@ export function SourceRulePage() {
   </>;
 }
 
-/** "Art bestätigen": one source at a time, nothing is chosen in advance. */
+/** "Art bestätigen": every proposal at once, each one can be changed before it is saved. */
 export function KindPage() {
-  const { config, loading, items } = useSources();
-  const [params] = useSearchParams();
-  const [skipped, setSkipped] = useState<string[]>([]);
-  const [choice, setChoice] = useState('');
-  const [change, setChange] = useState<Change | null>(null);
-  const open = items.filter(item => item.openKind && !skipped.includes(item.id));
-  const item = open.find(entry => entry.id === params.get('source')) ?? open[0];
-  const proposals = useProposals(config ?? {}, !!config && !!item);
+  const { config, loading, items } = useSources(); const navigate = useNavigate(); const [params, setParams] = useSearchParams();
+  const [choices, setChoices] = useState<Record<string, string>>({});
+  const { review, dialog } = useSave(() => { setChoices({}); if (only || !undecided) void navigate(BACK); });
+  const open = items.filter(item => item.openKind);
+  const only = open.find(item => item.id === params.get('source')); const shown = only ? [only] : open;
+  const proposals = useProposals(config ?? {}, !!config && open.length > 0);
   const head = <Head title={t('ux.freshness.kind.title')} sub={t('ux.freshness.kind.sub')} />;
-  if (loading || (item && proposals.isPending)) return <>{head}<Spinner /></>;
-  if (!config || !item) return <>{head}<Card><p>{t('ux.freshness.kind.none')}</p></Card></>;
-  const kinds = proposals.data?.sensor_kinds ?? [];
-  const proposed = proposals.data?.proposals[item.id]?.sensor_kind;
+  const proposed = (id: string) => proposals.data?.proposals[id]?.sensor_kind ?? ''; const chosen = (id: string) => choices[id] ?? proposed(id);
+  const undecided = shown.filter(item => !chosen(item.id)).length;
+  if (loading || open.length > 0 && proposals.isPending) return <>{head}<Spinner /></>;
+  if (!config || !open.length) return <>{head}{dialog}<Card><p>{t('ux.freshness.kind.none')}</p></Card></>;
+  const kinds = proposals.data?.sensor_kinds ?? []; const name = (kind: string) => kinds.find(row => row.sensor_kind === kind)?.display_name ?? sensorTypeName(config, kind);
+  const taken = shown.filter(item => chosen(item.id)); const suggested = shown.filter(item => proposed(item.id));
+  const save = () => {
+    const next = confirmSensorTypes(config, kinds, Object.fromEntries(taken.map(item => [item.id, chosen(item.id)])));
+    const counts = new Map<string, string[]>(); for (const item of taken) counts.set(chosen(item.id), [...counts.get(chosen(item.id)) ?? [], item.name]);
+    review({ base: config, config: next, lines: [...counts].map(([kind, names]) => ({ label: name(kind), text: names.join(', ') })), title: t('ux.freshness.kind.title') });
+  };
+  const list = (title: string, rows: typeof shown) => rows.length > 0 && <Section title={title}><Card className="grid gap-4">{rows.map(item =>
+    <Field key={item.id} label={item.name} hint={item.room}>{props => <Select {...props} value={chosen(item.id)} onChange={event => setChoices({ ...choices, [item.id]: event.target.value })}>
+      <option value="">{t('ux.freshness.kind.skip')}</option>
+      {kinds.map(kind => <option key={kind.sensor_kind} value={kind.sensor_kind}>{kind.display_name}</option>)}
+    </Select>}</Field>)}</Card></Section>;
   return <>
     {head}
-    <Card className="max-w-xl space-y-3">
-      <h2 className="ux-h2">{item.name}</h2>
-      {proposals.isError && <p role="alert" className="text-warn">{t('b31.sensor.proposalsError')} <Button onClick={() => void proposals.refetch()}>{t('b31.sensor.retry')}</Button></p>}
-      <Field label={t('ux.freshness.kind.field')}>{props => <Select {...props} value={choice} onChange={event => setChoice(event.target.value)}>
-        <option value="">{t('b4.choose')}</option>
-        {kinds.map(kind => <option key={kind.sensor_kind} value={kind.sensor_kind}>{kind.display_name}</option>)}
-      </Select>}</Field>
-      {proposed && <p className="ux-small">{t('ux.freshness.kind.proposal', { name: kinds.find(kind => kind.sensor_kind === proposed)?.display_name ?? sensorTypeName(config, proposed) })}</p>}
-      <Actions>
-        <Button onClick={() => { setSkipped([...skipped, item.id]); setChoice(''); }}>{t('ux.freshness.kind.skip')}</Button>
-        <Button variant="primary" disabled={!choice} disabledReason={t('ux.freshness.kind.choose')} onClick={() => setChange({ config: confirmSensorTypes(config, kinds, { [item.id]: choice }), title: t('ux.freshness.kind.title'), summary: t('ux.freshness.kind.summary', { name: item.name, kind: sensorTypeName(config, choice) }) })}>{t('ux.manual.check')}</Button>
-      </Actions>
-    </Card>
-    {change && <Check base={config} change={change} onClose={() => setChange(null)} />}
+    {proposals.isError ? <Card><p role="alert" className="text-warn">{t('b31.sensor.proposalsError')}</p><Actions><Button onClick={() => void proposals.refetch()}>{t('b31.sensor.retry')}</Button></Actions></Card> : <Stack>
+      <Card className="space-y-3">
+        <p>{t(suggested.length ? shown.length === 1 ? 'ux.freshness.kind.haveOne' : 'ux.freshness.kind.have' : 'ux.freshness.kind.haveNone', { count: suggested.length, all: shown.length })}</p>
+        <Actions><Button variant="primary" disabled={!taken.length} disabledReason={t('ux.freshness.kind.choose')} onClick={save}>{t(taken.length === 1 ? 'ux.freshness.kind.takeOne' : 'ux.freshness.kind.take', { count: taken.length })}</Button>
+          {only && open.length > 1 && <Button onClick={() => setParams({})}>{t('ux.freshness.kind.all', { count: open.length })}</Button>}</Actions>
+      </Card>
+      {list(t('ux.freshness.kind.without'), shown.filter(item => !proposed(item.id)))}
+      {list(t('ux.freshness.kind.proposals'), suggested)}
+    </Stack>}
+    {dialog}
   </>;
 }
 

@@ -4,10 +4,11 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/layout';
 import { hasTranslation, t } from '@/i18n';
 import { formatTime } from '@/lib/format';
+import { clockOf, daysAgo, sinceText } from '@/lib/when';
 import { seriesPoints } from '../historyChanges';
 import { useHistoryWindow, windowBounds } from '../historyWindow';
 import { MiniHistory } from '../MiniHistory';
-import { briefText, causeOf, entries, gapText, momentLabel, seriesNames, seriesTitle, stretches, useRecorded, windowStart, type Stretch } from './changes';
+import { briefText, causeOf, entries, gapText, momentLabel, seriesNames, seriesTitle, stretches, useRecorded, windowText, type Stretch } from './changes';
 import { useDays } from './DaysPage';
 import { detailHref, type Detail } from './useDetail';
 
@@ -20,10 +21,13 @@ export function PeriodPills({ window, children }: { window: ReturnType<typeof us
   </span>{children}</div>;
 }
 
+const failureStart = (at: number) => daysAgo(at, Date.now()) === 0 ? `${clockOf(at)} Uhr` : sinceText(at, Date.now());
 /** Loading, a way out of a long wait, and what to do when it failed. */
 export function HistoryStatus({ recorded, children }: { recorded: ReturnType<typeof useRecorded>; children: React.ReactNode }) {
   if (recorded.pending) return <div><Spinner label={recorded.slow ? t('ux.history.slow') : undefined} />{recorded.slow && <Button onClick={recorded.stop}>{t('ux.history.stop')}</Button>}</div>;
-  if (recorded.stopped && !recorded.changes || recorded.failed) return <div role={recorded.failed ? 'alert' : undefined}><p>{t(recorded.failed ? 'ux.history.failed' : 'ux.history.stopped')}</p><Button className="mt-2" onClick={recorded.retry}>{t('ux.history.retry')}</Button></div>;
+  if (recorded.stopped && !recorded.changes || recorded.failed) return <div role={recorded.failed ? 'alert' : undefined}>
+    <p>{recorded.failed ? [t('ux.history.failed', { since: failureStart(recorded.failedSince) }), recorded.safe && t('ux.history.safe')].filter(Boolean).join(' ') : t('ux.history.stopped')}</p>
+    <Button className="mt-2" disabled={recorded.fetching} onClick={recorded.retry}>{t(recorded.fetching ? 'ux.history.retrying' : 'ux.history.retry')}</Button></div>;
   return children;
 }
 /** Says what a long history leaves out, only when it does. */
@@ -47,7 +51,7 @@ export function HistoryView({ detail }: { detail: Detail }) {
   return <Stack>
     <PeriodPills window={window}><ButtonLink to={detailHref(detail.id, 'changes')}>{t('ux.history.list')}</ButtonLink></PeriodPills>
     <Card>
-      <p className="ux-small">{windowStart(since, detail.now)}</p>
+      {recorded.changes && <p className="ux-small">{windowText(since, detail.now)}</p>}
       <HistoryStatus recorded={recorded}>{series.every(row => !row.parts.length) ? <p>{t('ux.history.none')}</p>
         : series.map(({ name, numeric, parts }) => <section key={name} aria-label={seriesTitle(detail, name)}>
           {numeric ? <MiniHistory name={name} contractTypeId={detail.asked.typeId} schema={detail.fields[name]} since={since} until={until} now={until} stale={detail.stale} current={detail.envelope?.fields[name]} points={seriesPoints(recorded.changes, name)} /> : <>
@@ -60,10 +64,10 @@ export function HistoryView({ detail }: { detail: Detail }) {
             </div></>}
           <Shortened recorded={recorded} name={name} now={detail.now} />
         </section>)}</HistoryStatus>
-      {names.more.length > 0 && <div><TextButton aria-expanded={more} onClick={() => setMore(value => !value)}>{t(more ? 'ux.history.less' : 'ux.history.more')}</TextButton></div>}
+      {recorded.changes && names.more.length > 0 && <div><TextButton aria-expanded={more} onClick={() => setMore(value => !value)}>{t(more ? 'ux.history.less' : 'ux.history.more')}</TextButton></div>}
     </Card>
     {selected && first && !first.numeric && <Section title={t('ux.history.chosen')}><Chosen part={selected} before={before} detail={detail} /></Section>}
-    {older && <p><TextLink to={detailHref(detail.id, 'days')}>{t('ux.days.link', { day: formatTime(older).slice(0, 10) })}</TextLink></p>}
+    {older && recorded.changes && <p><TextLink to={detailHref(detail.id, 'days')}>{t('ux.days.link', { day: formatTime(older).slice(0, 10) })}</TextLink></p>}
   </Stack>;
 }
 

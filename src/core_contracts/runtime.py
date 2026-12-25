@@ -17,6 +17,7 @@ from uuid import uuid4
 from pydantic import Field, ValidationError, field_validator
 
 from . import slots
+from .answer_hold import hold_answer, hold_due
 from .calendar_inputs import project
 from .clock import Alarm, Clock
 from .declarative import GuardEvaluationError, records_answers
@@ -2171,6 +2172,7 @@ class Runtime:
                         and source.source_type == "event"
                     )
                     and all(datetime.fromisoformat(at) > now for at in known.get("clock_due", ()))
+                    and not ((held := hold_due(known)) and held <= now)
                     and (
                         due := waits_until(
                             pace,
@@ -2298,6 +2300,7 @@ class Runtime:
                         inputs,
                         declaration.grace_outputs,
                     )
+                    fields = hold_answer(fields, node, contract.hold_s, now)
                     self.pending_refresh.update(refresh)
                 producer_latches.commit()
             except Exception as error:
@@ -3101,6 +3104,8 @@ class Runtime:
         node = self.state.peek("node_state", key) or {}
         pace = self.paces.get(key)
         waiting = (pace.due,) if pace and pace.due else ()
+        if held := hold_due(node):
+            waiting = (*waiting, held)
         if waiting or node.get("clock_due"):
             self._clock_due_contracts.add(key)
         else:

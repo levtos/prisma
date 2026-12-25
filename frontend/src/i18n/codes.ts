@@ -1,4 +1,5 @@
 import type { Issue } from '@/lib/api';
+import { readableName } from '@/features/ask/shipped';
 import { hasTranslation, t } from './index';
 
 /** Only platform-owned enums are translated; user identifiers and values stay intact. */
@@ -11,7 +12,11 @@ export const reasonLabel = codeLabel;
 export function fieldLabel(name: string): string {
   const key = `fields.${name}`;
   const normalized = `fields.${name.replace(/([a-z])([A-Z])/g, '$1_$2').replace(/\s+/g, '_').toLowerCase()}`;
-  return hasTranslation(key) ? t(key) : hasTranslation(normalized) ? t(normalized) : name;
+  if (hasTranslation(key) || hasTranslation(normalized)) return t(hasTranslation(key) ? key : normalized);
+  const counted = /^([a-z]+(?:_[a-z]+)*_)(\d+)((?:_[a-z]+)*)$/.exec(name);
+  const pattern = counted && `fields.${counted[1]}N${counted[3]}`;
+  if (pattern && hasTranslation(pattern)) return t(pattern, { number: counted[2]! });
+  return /^[a-z0-9]+(_[a-z0-9]+)+$/.test(name) ? readableName(name) : name;
 }
 
 /** The name of one setting. The same setting is called the same everywhere, whatever a template calls it. */

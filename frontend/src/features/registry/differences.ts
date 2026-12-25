@@ -1,3 +1,4 @@
+import { readableName } from '@/features/ask/shipped';
 import { isObject, deepEqual, type JsonObject } from '@/lib/json';
 import { asArray, str } from '@/features/authoring/model';
 
@@ -28,7 +29,7 @@ export function differences(before: JsonObject, after: JsonObject): Difference[]
     const next = new Map(asArray(after[collection]).filter(isObject).map(row => [str(row[key]), row]));
     for (const [id, row] of next) {
       const prior = old.get(id);
-      const name = str(row.display_name) || id;
+      const name = readableName(str(row.display_name)) || id;
       if (!prior) { found.push({ collection, id, name, change: 'added', more: 0 }); continue; }
       const keys = new Set([...Object.keys(prior), ...Object.keys(row)]);
       const changed = [...keys].filter(entry => !deepEqual(prior[entry], row[entry]));
@@ -42,7 +43,7 @@ export function differences(before: JsonObject, after: JsonObject): Difference[]
         more: changed.filter(entry => entry !== 'display_name' && entry !== 'enabled').length,
       });
     }
-    for (const [id, row] of old) if (!next.has(id)) found.push({ collection, id, name: str(row.display_name) || id, change: 'removed', more: 0 });
+    for (const [id, row] of old) if (!next.has(id)) found.push({ collection, id, name: readableName(str(row.display_name)) || id, change: 'removed', more: 0 });
   }
   return found;
 }

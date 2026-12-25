@@ -12,6 +12,7 @@ const SLEEP_GROUPS = [
 /** The values that answer "what was it and why": shown first in the history, more on request (#294 U3). */
 export function coreFields(typeId: string, names: string[]): string[] {
   const wanted = ['sleep.flow', 'sleep.state_view', 'wake.plan_view'].includes(typeId) ? ['value', 'next_wake_start', 'wake_next_wake_start'] : ['value'];
+  if (typeId === 'media.quiet_facts') return names.filter(name => ['entry_door_open', 'track_muted'].includes(name));
   const core = names.filter(name => wanted.includes(name));
   return core.length ? core : names.slice(0, 1);
 }

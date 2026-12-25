@@ -39,6 +39,7 @@ export function appendPublication(history: HistoryChanges, envelope: Envelope): 
 
 export const changesPath = (id: string, since: number, until: number) => `history/changes?${new URLSearchParams({ contract_id: id, since: new Date(since).toISOString(), until: new Date(until).toISOString() })}`;
 
+const failedSince = new Map<string, number>();
 /**
  * One loaded history per contract and period, shared by every view of it.
  * Going back to a period already loaded shows it at once; publications that arrived
@@ -68,13 +69,23 @@ export function useHistoryChanges(id: string, envelope: Envelope | null, span: {
     later.current = setTimeout(() => void refetch(), 1500);
   }, [client, data, enabled, envelope, id, queryKey, refetch]);
   const waiting = enabled && !stopped && query.isPending;
+  // The first failed attempt after the last success, also when the view was left meanwhile.
+  const broken = query.isError && !data; const failedAt = query.errorUpdatedAt;
+  useEffect(() => {
+    if (data) failedSince.delete(id);
+    else if (broken && !failedSince.has(id)) failedSince.set(id, failedAt);
+  }, [broken, data, failedAt, id]);
+  const proof = useQuery({ queryKey: ['history-proof', id, failedAt], queryFn: ({ signal }) => api<{ tables: { name: string; rows: number }[] }>('history/storage', { signal }), enabled: broken, retry: false, staleTime: Infinity });
   useEffect(() => {
     if (!waiting) return;
     const timer = setTimeout(() => setSlow(true), 2500);
     return () => { clearTimeout(timer); setSlow(false); };
   }, [waiting]);
   return {
-    changes: data ?? null, pending: waiting, slow: slow && waiting, stopped, failed: query.isError && !data, fetching: isFetching,
+    changes: data ?? null, pending: waiting, slow: slow && waiting, stopped, failed: broken, fetching: isFetching,
+    failedSince: failedSince.get(id) ?? failedAt,
+    /** Asked and confirmed: what was recorded is still there. */
+    safe: broken && !!proof.data?.tables?.some(table => table.name.startsWith('contract_state_history') && table.rows > 0),
     stop: () => { setStopped(true); void client.cancelQueries({ queryKey }); },
     retry: () => { if (stopped) setStopped(false); else void refetch(); },
   };

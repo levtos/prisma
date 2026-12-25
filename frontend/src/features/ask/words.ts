@@ -27,4 +27,19 @@ export function theThing(name: string): string {
   const gender = /(kontakt|sensor|fühler|kalender|melder|schalter|fernseher|taster|messer|plan)$/.test(word) ? 'm' : /(telefon|handy|gerät|fenster|tablet|thermometer|tor)$/.test(word) ? 'n' : /(tür|klingel|kamera|lampe|uhr|steckdose|waage)$/.test(word) ? 'f' : null;
   return gender ? t(`ux.why.the.${gender}`, { name }) : t('ux.why.quoted', { name });
 }
+
+/** Words at the end of a name that repeat what the question asks anyway. */
+const STATE_WORD = /(?:\s*[:–]\s*|\s+|-)(?:ist )?(?:an\/aus|an|aus|aktiv|läuft|lädt|laden|online|status|zustand|medienzustand|wiedergabezustand|wiedergabestatus|wiedergabe|eingeschaltet|verbunden|verbindung|in benutzung|benutzt|nutzung|strom|leistung|akku|akkustand|ladezustand)$/i;
+export interface Thing { name: string; the: string | null; many: boolean }
+/** The device a name is about, without the state it repeats: "Denon an" → "Denon", "HomePods-Wiedergabe" → "HomePods". */
+export function thingOf(full: string): Thing {
+  let name = full.trim();
+  for (let next = name.replace(STATE_WORD, ''); next && next !== name; next = name.replace(STATE_WORD, '')) name = next;
+  const word = /^[\p{L}-]+/u.exec(name)?.[0].toLocaleLowerCase('de') ?? '';
+  const many = /^(homepods|lautsprecher|boxen|\p{L}*lampen|\p{L}*lichter|\p{L}*geräte|\p{L}*kopfhörer)$/u.test(word);
+  const gender = many ? 'f' : /^apple ?tv/i.test(name) || /(telefon|handy|gerät|tablet|iphone|ipad|macbook|notebook|headset|licht|rollo|radio)$/.test(word) ? 'n'
+    : /(maschine|playstation|konsole|switch|xbox|lampe|leuchte|steckdose|pumpe|heizung|kamera|waage|uhr|soundbar|dusche|leinwand)$/.test(word) ? 'f'
+      : /(fernseher|computer|pc|laptop|verstärker|receiver|drucker|trockner|spüler|herd|ofen|beamer|projektor|schalter|lüfter|monitor|bildschirm|server|router|homepod|subwoofer|kühlschrank|staubsauger|akku)$/.test(word) ? 'm' : null;
+  return { name, the: gender && t(`ux.why.the.${gender}`, { name }), many };
+}
 export const sentence = (text: string) => /^\p{Ll}\p{Lu}/u.test(text) ? text : text.charAt(0).toLocaleUpperCase('de') + text.slice(1);

@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
-import { afterEach, beforeEach, vi } from 'vitest';
+import { afterEach, beforeEach, expect, vi } from 'vitest';
+import { missingTexts } from '@/i18n';
 import { browserSession } from '@/lib/browser-session';
 
 // Pages load on demand; on a busy machine that takes longer than the default second. Only the upper limit.
@@ -38,4 +39,6 @@ beforeEach(() => browserSession.newDocument());
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  const missing = [...missingTexts]; missingTexts.clear();
+  expect(missing, 'texts without a translation').toEqual([]);
 });

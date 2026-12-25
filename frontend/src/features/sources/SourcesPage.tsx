@@ -1,3 +1,4 @@
+import { readableName } from '@/features/ask/shipped';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Collapsible } from '@/components/ui/controls';
@@ -83,7 +84,7 @@ function Collection({ name, idKey, singular, make, render, subtitle, usage, onMo
 
   const items = list.map((item, index) => ({
     key: String(index),
-    label: name === 'sources' ? str(item.display_name) || ha.entities.find(entity => asArray(config.bindings).filter(isObject).some(binding => binding.source_id === item.source_id && isObject(binding.adapter) && binding.adapter.ha_entity_id === entity.entity_id))?.display_name || str(item[idKey]) : str(item[idKey]),
+    label: name === 'sources' ? readableName(str(item.display_name)) || ha.entities.find(entity => asArray(config.bindings).filter(isObject).some(binding => binding.source_id === item.source_id && isObject(binding.adapter) && binding.adapter.ha_entity_id === entity.entity_id))?.display_name || str(item[idKey]) : str(item[idKey]),
     sub: name === 'sources' ? `${rowsMode ? '' : `${str(item[idKey])} · `}${freshnessLabel(config, item)}` : subtitle(item),
     errors: issues.filter((i) => i.path === `/${name}/${index}` || i.path.startsWith(`/${name}/${index}/`)).length,
   })).filter(item => { if (name !== 'sources') return true; const source = list[Number(item.key)]!; if (filterSources) return requestedSources.includes(str(source.source_id)); const selection = asObject(source.freshness_selection); return (!templateFilter || selection.template_id === templateFilter || selection.comparison_template_id === templateFilter) && (!deviationsOnly || freshnessLabel(config, source).includes(uiText('b4.differs'))); });
@@ -161,7 +162,7 @@ function Collection({ name, idKey, singular, make, render, subtitle, usage, onMo
         {current && selected !== null && (
           <div className="flex flex-col gap-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">{str(current.display_name) || str(current[idKey]) || uiText("features.sources.SourcesPage.neu_391955")}</h2>
+              <h2 className="text-sm font-semibold">{readableName(str(current.display_name)) || str(current[idKey]) || uiText("features.sources.SourcesPage.neu_391955")}</h2>
               <ObjectActions key={`${name}:${str(current[idKey])}`} collection={name} idKey={idKey} value={current} editing={false} onEdit={beginEdit} identity={rowsMode && name !== 'catalogs'} />
               {onEntity && (name === 'bindings' ? str(asObject(current.adapter).kind).startsWith('ha_') : asArray(config.bindings).filter(isObject).some(row => row.source_id === current.source_id && str(asObject(row.adapter).kind).startsWith('ha_'))) && <Button onClick={() => onEntity(name === 'bindings' ? str(current.source_id) : str(current[idKey]), name === 'bindings' ? str(current.binding_id) : undefined)}>{uiText('b22.entity.change')}</Button>}
               {onMove && <Button size="sm" onClick={() => onMove(str(current[idKey]))}>{uiText('alpha7.move.action')}</Button>}

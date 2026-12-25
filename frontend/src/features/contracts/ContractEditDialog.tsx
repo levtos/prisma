@@ -1,3 +1,4 @@
+import { readableName } from '@/features/ask/shipped';
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router';
@@ -39,7 +40,7 @@ export function ContractEditDialog({ contractId, base, onClose }: { contractId: 
   const refreshSources = asArray(editor.config.sources).filter(isObject).map(source => {
     const bindingIndex = refreshBindings.findIndex(binding => binding.source_id === source.source_id);
     const refresh = asObject(refreshBindings[bindingIndex]?.refresh);
-    return { id: str(source.source_id), name: str(source.display_name) || str(source.source_id), bindingIndex: bindingIndex >= 0 ? bindingIndex : undefined,
+    return { id: str(source.source_id), name: readableName(str(source.display_name)) || str(source.source_id), bindingIndex: bindingIndex >= 0 ? bindingIndex : undefined,
       profile: refresh.profile === 'entity_poll' || refresh.profile === 'companion_location' && refresh.permission_confirmed === true ? str(refresh.profile) : undefined };
   });
   return <>

@@ -1,3 +1,4 @@
+import { readableName } from '@/features/ask/shipped';
 import { t as uiText } from '@/i18n';
 import { fieldLabel } from '@/i18n/codes';
 import { isObject, type JsonObject } from '@/lib/json';
@@ -45,7 +46,7 @@ export function buildGraph(config: JsonObject | null | undefined, options: { str
 
   asArray(config?.sources).filter(isObject).forEach((source, index) => {
     const id = str(source.source_id);
-    nodes.set(nodeId('source', id), { id: nodeId('source', id), kind: 'source', label: str(source.display_name) || id, detail: uiText('alpha7.graph.sourceDetail'), index });
+    nodes.set(nodeId('source', id), { id: nodeId('source', id), kind: 'source', label: readableName(str(source.display_name)) || id, detail: uiText('alpha7.graph.sourceDetail'), index });
   });
   asArray(config?.contracts).filter(isObject).forEach((contract, index) => {
     const id = str(contract.contract_id);

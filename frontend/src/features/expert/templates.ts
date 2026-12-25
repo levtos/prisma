@@ -4,6 +4,7 @@ import { asArray, asObject, definitionKey, str } from '@/features/authoring/mode
 import type { AuthoringSource } from '@/features/authoring/useAuthoringSource';
 import { isBundled } from '@/features/contracts/bundledTemplates';
 import { phaseName } from '@/features/dayphase/names';
+import { stateWord } from '@/lib/valueText';
 import { hasTranslation, t } from '@/i18n';
 import { fieldLabel } from '@/i18n/codes';
 import { isObject, type Json, type JsonObject } from '@/lib/json';
@@ -52,12 +53,12 @@ export function valueWord(typeId: string, value: string): string | null {
   return shippedText(typeId, `a.${value}`);
 }
 
-/** All answers of a shipped template. A partial list would mislead, so it is all or nothing. */
+/** All answers of a template: your own words first, then the ones Prisma knows. A partial list would mislead, so it is all or nothing. */
 export function answersOf(template: Template): string[] {
   const field = asObject(template.fields.value as Json);
-  if (!template.shipped) return [];
+  const legend = asObject(field.legend); const named = (value: string) => str(asObject(legend[value]).display_name) || (template.shipped ? valueWord(template.typeId, value) : stateWord(value));
   if (field.type === 'bool') return [t('ux.ask.yes'), t('ux.ask.no')];
-  const words = asArray(field.value_catalog).map(value => valueWord(template.typeId, String(value)));
+  const words = asArray(field.value_catalog).map(value => named(String(value)));
   return words.length && words.every(Boolean) ? words as string[] : [];
 }
 

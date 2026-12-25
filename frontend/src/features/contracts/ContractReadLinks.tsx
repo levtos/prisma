@@ -1,3 +1,4 @@
+import { readableName } from '@/features/ask/shipped';
 import { t } from '@/i18n';
 import { asArray, str } from '@/features/authoring/model';
 import { bindingHref, definitionHref, ObjectReadLink } from '@/features/authoring/ObjectReadLinks';
@@ -22,7 +23,7 @@ export function InputReadLinks({ input, config, includeTarget = true }: { input:
   return <span className="inline-flex flex-wrap gap-x-3 gap-y-1">
     {includeTarget && <ObjectReadLink to={input.href}>{t(input.kind === 'source' ? 'a2.read.viewSource' : 'a2.read.viewContract')}</ObjectReadLink>}
     {input.kind === 'source' && asArray(config?.bindings).filter(isObject).filter(row => row.source_id === input.id).map(row =>
-      <ObjectReadLink key={str(row.binding_id)} to={bindingHref(str(row.binding_id))}>{str(row.display_name) || t('a2.read.viewBinding')}</ObjectReadLink>)}
+      <ObjectReadLink key={str(row.binding_id)} to={bindingHref(str(row.binding_id))}>{readableName(str(row.display_name)) || t('a2.read.viewBinding')}</ObjectReadLink>)}
     {contract && <ContractTemplateLink contract={contract} config={config} />}
   </span>;
 }

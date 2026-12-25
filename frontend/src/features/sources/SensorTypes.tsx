@@ -1,3 +1,4 @@
+import { readableName } from '@/features/ask/shipped';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { IdentityInput } from '@/components/IdentityInput';
@@ -15,7 +16,7 @@ import { effectiveRule, ownRule, sensorTypeName, type SensorType, upgradeFreshne
 
 interface Proposal {
   sensor_kind: string | null;
-  basis: 'device_class' | 'unit' | 'value_type' | 'uncertain';
+  basis: 'device_class' | 'unit' | 'reading' | 'use' | 'value_type' | 'uncertain';
 }
 
 interface ProposalResult {
@@ -27,6 +28,8 @@ interface ProposalResult {
 const explain: Record<Proposal['basis'], string> = {
   device_class: t('b31.sensor.deviceClass'),
   unit: t('b31.sensor.unit'),
+  reading: t('b31.sensor.reading'),
+  use: t('b31.sensor.use'),
   value_type: t('b31.sensor.valueType'),
   uncertain: t('b31.sensor.uncertain'),
 };
@@ -85,7 +88,7 @@ export function ConfirmSensorTypes({ base, onClose, onSaved }: EditorProps) {
           const id = str(source.source_id);
           const rule = effectiveRule(base, source);
           const hint = [explain[proposals[id]!.basis], rule.interval_s == null ? null : durationText(Number(rule.interval_s))].filter(Boolean).join(' · ');
-          return <Field key={id} label={str(source.display_name) || id} help={hint}>{props =>
+          return <Field key={id} label={readableName(str(source.display_name)) || id} help={hint}>{props =>
             <Select {...props} value={choices[id] || ''} onChange={event => setChoices({ ...choices, [id]: event.target.value })}>
               <option value="">{t('b31.sensor.skip')}</option>
               {kinds.map(kind => <option key={kind.sensor_kind} value={kind.sensor_kind}>{kind.display_name}</option>)}
@@ -210,6 +213,6 @@ export function ShareSensorRules({ base, onClose, onSaved }: EditorProps) {
       {groups.map((item, i) => <option key={i} value={i}>{sensorTypeName(base, item.sensor_kind)} · {t('b31.sensor.count', { count: Object.keys(item.sources).length })} · {t(`alpha7.freshness.${str(item.rule.mode)}`)} {item.rule.interval_s == null ? '' : durationText(Number(item.rule.interval_s))}</option>)}
     </Select>}</Field>
     {group && <><Field label={t('b31.sensor.templateName')}>{props => <Input {...props} value={name} maxLength={256} onChange={event => setName(event.target.value)} />}</Field>
-      <ul>{Object.keys(group.sources).map(id => <li key={id}>{str(sources.get(id)?.display_name) || id}</li>)}</ul></>}
+      <ul>{Object.keys(group.sources).map(id => <li key={id}>{readableName(str(sources.get(id)?.display_name)) || id}</li>)}</ul></>}
   </DraftEditor>;
 }

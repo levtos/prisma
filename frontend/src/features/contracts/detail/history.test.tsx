@@ -7,7 +7,7 @@ import type { Envelope, FieldStatus } from '@/lib/types';
 import { installFakeApi, reply } from '../../../../test/fakeApi';
 import type { Cause, ChangePoint, HistoryChanges } from '../historyChanges';
 import { changeCount, entries, stretches } from './changes';
-import { AnswerBlock } from './blocks';
+import { AnswerBlock, TodayBlock } from './blocks';
 import { ChangeList, HistoryView } from './HistoryView';
 import type { Detail } from './useDetail';
 
@@ -156,4 +156,32 @@ it('never says that an answer was checked before it began', () => {
   render(<MemoryRouter><AnswerBlock detail={detail} /></MemoryRouter>);
   expect(document.body.textContent).toMatch(/13:00 Uhr.*13:55 Uhr/);
   expect(document.body.textContent).not.toContain('12:11');
+});
+
+it('says since when the history does not load, and nothing about earlier values (#345)', async () => {
+  const page = mount(detail => <HistoryView detail={detail} />, evening);
+  expect(await screen.findByText('Von gestern 14:00 Uhr bis jetzt')).toBeVisible();
+  cleanup();
+  let rows = 4; let works = false; const fake = installFakeApi();
+  fake.routes.push({ match: /^history\/changes/, respond: () => works ? reply(200, { ...evening, contract_id: 'synthetic.other' }) : reply(503, { error: 'persistence_unavailable' }) },
+    { match: /^history\/storage/, respond: () => reply(200, { tables: [{ name: 'contract_state_history', rows }] }) }, { match: /^history\/days/, respond: () => reply(200, { by: 'year', items: [], condensed_until: '2025-01-01T00:00:00Z' }) });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); const other = { ...page.detail, id: 'synthetic.other', envelope: { ...page.detail.envelope!, contract_id: 'synthetic.other' } };
+  const show = (key: string) => <QueryClientProvider client={client}><MemoryRouter key={key}><HistoryView detail={other} /></MemoryRouter></QueryClientProvider>;
+  const view = render(show('first'));
+  expect(await screen.findByText('Der Verlauf lässt sich seit 14:00 Uhr nicht laden. Deine Aufzeichnungen sind noch da.')).toBeVisible();
+  expect(document.body).not.toHaveTextContent(/Davor gibt es|bis jetzt|Gewählter Wechsel|Weitere Werte/); expect(screen.queryByRole('link', { name: /Tag/ })).toBeNull();
+  // Half an hour later it still counts from the first attempt, and nobody confirms the records any more.
+  rows = 0; vi.setSystemTime(now + 30 * 60_000);
+  view.rerender(show('second')); await userEvent.click(await screen.findByRole('button', { name: 'Noch einmal laden' }));
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/^Der Verlauf lässt sich seit 14:00 Uhr nicht laden\.(Noch einmal laden)$/));
+  works = true; await userEvent.click(screen.getByRole('button', { name: 'Noch einmal laden' }));
+  expect(await screen.findByText('Von gestern 14:00 Uhr bis jetzt')).toBeVisible(); expect(screen.queryByRole('alert')).toBeNull();
+  works = false; act(() => client.clear()); vi.setSystemTime(now + 45 * 60_000); view.rerender(show('third'));
+  expect(await screen.findByText(/seit 14:45 Uhr nicht laden/)).toBeVisible();
+});
+
+it('counts tilted on its own, for a window and for all windows together (#345)', async () => {
+  const window = detailOf('opening.single_contact'); window.id = 'synthetic.window'; window.contract = { ...window.contract, contract_id: window.id };
+  mount(detail => <TodayBlock detail={detail} />, { ...history([point(ago(600), 'closed'), point(ago(300), 'tilted'), point(ago(240), 'closed'), point(ago(100), 'tilted')]), contract_id: window.id }, window);
+  expect(await screen.findByText('Zweimal gekippt · Verlauf ansehen')).toBeVisible(); expect(document.body).not.toHaveTextContent('noch nicht offen');
 });

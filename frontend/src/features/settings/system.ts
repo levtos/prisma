@@ -3,6 +3,7 @@ import { useLive } from '@/lib/live-context';
 import { POLL_MS, useActiveRevision, useDiagnostics, useHistory, useInfo } from '@/lib/queries';
 import { classifySystem, type ConditionKind } from '@/lib/status';
 import type { HistoryItem } from '@/lib/types';
+import { whenText } from '@/lib/when';
 
 /** How Prisma is doing, said once for every settings page. Only reported facts. */
 export function useSystem() {
@@ -38,15 +39,21 @@ function newest(items: HistoryItem[]) {
   return items.reduce<{ at: number; item: HistoryItem } | undefined>((best, item) => { const at = timeOf(item); return at !== undefined && (!best || at > best.at) ? { at, item } : best; }, undefined);
 }
 
-/** The last answer Prisma sent out. */
-export function useLastSent() {
-  const history = useHistory('contracts', { limit: 20 }, true, POLL_MS);
-  return newest(history.data?.pages.flatMap(page => page.items) ?? [])?.at;
+/** `none` only when the record was read and is empty; until then nobody can say that nothing was sent. */
+type Read = 'looking' | 'failed' | 'none';
+const unread = (history: { isPending: boolean; isError: boolean }): Read => history.isPending ? 'looking' : history.isError ? 'failed' : 'none';
+
+/** The last answer Prisma sent out, the same on every page: from the answers in front of us, else from the record. */
+export function useLastSent(): number | Read {
+  const { contracts } = useLive(); const history = useHistory('contracts', { limit: 20 }, true, POLL_MS);
+  const times = [...Object.values(contracts ?? {}).map(item => Date.parse(item.published_at)), newest(history.data?.pages.flatMap(page => page.items) ?? [])?.at ?? NaN].filter(Number.isFinite);
+  return times.length ? Math.max(...times) : unread(history);
 }
+export const lastSentText = (sent: number | Read, key: string, now: number) => typeof sent === 'number' ? t(key, { when: whenText(sent, now) }) : t(`ux.output.${sent}`);
 
 /** The last report that came in, with the source it came from. */
 export function useLastInput() {
   const history = useHistory('observations', { limit: 20, compact: true }, true, POLL_MS);
   const found = newest(history.data?.pages.flatMap(page => page.items) ?? []);
-  return found && { at: found.at, sourceId: String(found.item.source_id ?? '') };
+  return found ? { at: found.at, sourceId: String(found.item.source_id ?? '') } : unread(history);
 }

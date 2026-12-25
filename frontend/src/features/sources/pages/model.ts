@@ -8,11 +8,13 @@ import { POLL_MS } from '@/lib/queries';
 import type { HaEntity, Registry } from '@/lib/types';
 import { spanOf, whenText } from '@/lib/when';
 import { asArray, asObject, str, type FieldSchema } from '@/features/authoring/model';
-import { valueText } from '@/lib/valueText';
+import { stateWord, valueText } from '@/lib/valueText';
 import { consumersOfSource } from '@/features/authoring/usage';
 import { contractTitle } from '@/features/contracts/presentation';
 import type { CalendarStatus } from '../CalendarSourceStatus';
 import { effectiveRule, sensorTypeName } from '../freshness';
+import { deviceStates, restOf, restText } from './resting';
+import { readableName } from '@/features/ask/shipped';
 
 export interface CurrentSource {
   source_id: string;
@@ -61,12 +63,14 @@ export interface SourceItem {
   contracts: { id: string; name: string }[];
   /** The device only assumes this value. */
   assumed?: 'refused' | 'accepted';
+  /** The device is off or has nothing to do; that explains a missing or old value and is no task. */
+  resting?: string;
   /** Why it needs a person; empty when it answers. */
   problem?: string;
   line: string;
 }
 
-export function sourceValue(value: unknown, kind: string | undefined, schema: FieldSchema, now: number): string {
+export function sourceValue(value: unknown, kind: string | undefined, schema: FieldSchema, now: number, attribute = false): string {
   const unit = str(schema.unit);
   if (value !== null && value !== undefined && schema.type === 'enum') {
     const word = valueText(value, schema);
@@ -80,7 +84,7 @@ export function sourceValue(value: unknown, kind: string | undefined, schema: Fi
   if (typeof value === 'number') return `${formatNumber(value)}${unit ? ` ${unit}` : ''}`;
   if (typeof value !== 'string') return t('ux.sources.manyValues');
   if (/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(value) && Number.isFinite(Date.parse(value))) return whenText(value, now);
-  return value;
+  return (attribute ? null : stateWord(value)) ?? value;
 }
 
 export function agoText(at: number, now: number): string {
@@ -93,6 +97,7 @@ export function sourceItems(config: Registry | null | undefined, current: Curren
   if (!config) return [];
   const bindings = asArray(config.bindings).filter(isObject);
   const contractRows = asArray(config.contracts).filter(isObject);
+  const states = deviceStates(bindings, current);
   return asArray(config.sources).filter(isObject).map(source => {
     const id = str(source.source_id);
     const own = bindings.filter(binding => binding.source_id === id);
@@ -102,6 +107,7 @@ export function sourceItems(config: Registry | null | undefined, current: Curren
     const manual = source.origin === 'manual';
     const calendar = adapter.kind === 'ha_calendar';
     const sensorKind = source.sensor_kind_origin ? str(source.sensor_kind) : '';
+    const rest = restOf(adapter, current?.find(item => item.source_id === id), entity?.current_value ?? states.get(entityId ?? ''));
     const openKind = !manual && !calendar && !sensorKind;
     const report = current?.find(item => item.source_id === id);
     const rule = effectiveRule(config, source);
@@ -109,11 +115,11 @@ export function sourceItems(config: Registry | null | undefined, current: Curren
     const bounded = rule.mode === 'periodic_ttl' || rule.mode === 'report_heartbeat';
     const until = report?.valid_until ? Date.parse(report.valid_until) : at !== null && bounded && Number(rule.interval_s) > 0 ? at + Number(rule.interval_s) * 1000 : null;
     const status = calendars?.find(item => item.source_id === id);
-    const value = report && !calendar ? report.forecast_points ? t('alpha9.valueOrigin.series', { count: report.forecast_points }) : sourceValue(report.value, sensorKind || undefined, asObject(source.value_schema) as unknown as FieldSchema, now) : null;
+    const value = report && !calendar ? report.forecast_points ? t('alpha9.valueOrigin.series', { count: report.forecast_points }) : sourceValue(report.value, sensorKind || undefined, asObject(source.value_schema) as unknown as FieldSchema, now, adapter.kind === 'ha_attribute') : null;
     // An exception that is only entered when needed is fine while empty or over.
     const onDemand = source.manual_structured_schema === 'wake_exception_v1';
     const idle = onDemand && (!report || until !== null && until <= now);
-    const problem = idle ? undefined : calendar
+    const fault = idle ? undefined : calendar
       ? status?.error_code ? t('ux.sources.problem.calendar') : status?.coverage?.gap ? t('ux.sources.problem.coverage') : undefined
       : current === undefined ? undefined
       : !report ? t(manual ? 'ux.sources.problem.empty' : 'ux.sources.problem.silent')
@@ -122,12 +128,15 @@ export function sourceItems(config: Registry | null | undefined, current: Curren
       : report.assumed === 'refused' ? t('ux.sources.problem.assumed')
       : until !== null && until <= now ? t(manual ? 'ux.sources.problem.ended' : 'ux.sources.problem.old')
       : undefined;
-    const line = problem ?? (idle ? t('ux.sources.noException') : calendar ? t('ux.sources.calendarAnswers')
+    // Only a value that is missing or old needs the explanation; a value that counts speaks for itself.
+    const resting = fault && rest && report?.assumed !== 'refused' ? restText(rest, adapter) : undefined;
+    const problem = resting ? undefined : fault;
+    const line = problem ?? resting ?? (idle ? t('ux.sources.noException') : calendar ? t('ux.sources.calendarAnswers')
       : manual && until !== null ? t('ux.sources.validUntil', { time: whenText(until, now) })
       : value !== null && at !== null ? `${value} · ${agoText(at, now)}` : t('ux.sources.noValue'));
     return {
       id,
-      name: str(source.display_name) || entity?.display_name || t(manual ? 'ux.sources.aManual' : calendar ? 'ux.need.aCalendar' : 'ux.need.aSource'),
+      name: readableName(str(source.display_name) || entity?.display_name || '') || t(manual ? 'ux.sources.aManual' : calendar ? 'ux.need.aCalendar' : 'ux.need.aSource'),
       kind: calendar ? t('ux.sources.kind.calendar') : manual ? t('ux.sources.kind.manual') : sensorKind ? sensorTypeName(config, sensorKind) : t('ux.sources.kind.open'),
       room: entity?.area_name ?? undefined,
       icon: calendar ? problem ? CalendarX2 : Calendar : manual ? Pencil : openKind ? CircleHelp : sensorKind === 'contact' ? Grid2x2 : sensorKind === 'door' ? DoorClosed : Radio,
@@ -135,7 +144,7 @@ export function sourceItems(config: Registry | null | undefined, current: Curren
       bindingId: str(own[0]?.binding_id) || undefined,
       value, at, until,
       contracts: consumersOfSource(config, id).contracts.map(contract => ({ id: contract, name: contractTitle(contractRows.find(row => row.contract_id === contract), contract) })),
-      assumed: report?.assumed, problem, line,
+      assumed: report?.assumed, resting, problem, line,
     };
   });
 }

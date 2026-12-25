@@ -1,3 +1,4 @@
+import { readableName } from '@/features/ask/shipped';
 import { t } from '@/i18n';
 import { codeLabel, fieldLabel } from '@/i18n/codes';
 import { useQuery } from '@tanstack/react-query';
@@ -62,7 +63,7 @@ export function EvidenceTab({ initialReference = '' }: { initialReference?: stri
     <Panel>
       <PanelHeader title={t('alpha7.evidence.title')} description={t('alpha7.evidence.help')} />
       <div className="space-y-4 p-4">
-        {active.isPending ? <Spinner /> : active.isError ? <Notice tone="bad" title={t('alpha7.evidence.sourcesFailed')}>{describeError(active.error)}</Notice> : sources.length === 0 ? <Empty title={t('alpha7.evidence.noSources')} /> : <Field label={t('alpha7.evidence.source')}>{props => <Select {...props} value={sourceId} onChange={event => { setSourceId(event.target.value); setReference(''); }}><option value="">{t('alpha7.evidence.choose')}</option>{sources.map(item => <option key={str(item.source_id)} value={str(item.source_id)}>{str(item.display_name) || str(item.source_id)}</option>)}</Select>}</Field>}
+        {active.isPending ? <Spinner /> : active.isError ? <Notice tone="bad" title={t('alpha7.evidence.sourcesFailed')}>{describeError(active.error)}</Notice> : sources.length === 0 ? <Empty title={t('alpha7.evidence.noSources')} /> : <Field label={t('alpha7.evidence.source')}>{props => <Select {...props} value={sourceId} onChange={event => { setSourceId(event.target.value); setReference(''); }}><option value="">{t('alpha7.evidence.choose')}</option>{sources.map(item => <option key={str(item.source_id)} value={str(item.source_id)}>{readableName(str(item.display_name)) || str(item.source_id)}</option>)}</Select>}</Field>}
         {sourceId && source.isPending && <Spinner />}
         {source.isError && <Notice tone="bad" title={t('features.diagnostics.EvidenceLookup.nicht_lesbar_05abf0')}>{describeError(source.error)}</Notice>}
         {sourceId && source.data && (source.data.length === 0 ? <Empty title={t('features.diagnostics.EvidenceLookup.keine_aktuelle_beobachtung_4e0775')} /> : source.data.map((observation, index) => <section key={`${sourceId}:${index}`} className="rounded-lg border border-line"><h3 className="border-b border-line px-3 py-2 font-medium">{t('alpha7.evidence.observation', { n: index + 1 })}</h3><EvidenceTable observation={observation} /></section>))}

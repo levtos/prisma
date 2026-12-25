@@ -3,9 +3,9 @@ import { BackLink, ButtonLink, Card, Grid, Hero, PageHead, Row, Rows, Stack, Tex
 import { useNeeds } from '@/features/attention/useNeeds';
 import { t } from '@/i18n';
 import { programVersion } from '@/lib/programVersion';
-import { clockOf, whenText } from '@/lib/when';
+import { clockOf } from '@/lib/when';
 import { useNow } from '@/lib/now';
-import { headline, problems, useLastSent, useSystem, type System } from './system';
+import { headline, lastSentText, problems, useLastSent, useSystem, type System } from './system';
 
 function Status() {
   const system = useSystem(); const { needs } = useNeeds();
@@ -36,7 +36,7 @@ function Status() {
 }
 
 /** What goes out to Home Assistant: running, paused or not yet confirmed. */
-function Output({ system, sent }: { system: System; sent: number | undefined }) {
+function Output({ system, sent }: { system: System; sent: ReturnType<typeof useLastSent> }) {
   const now = useNow();
   const kind = system.paused ? 'paused' : system.published ? 'running' : 'open';
   return <>
@@ -44,7 +44,7 @@ function Output({ system, sent }: { system: System; sent: number | undefined }) 
     <PageHead title={t(`ux.output.${kind}`)} sub={t(`ux.output.${kind}.sub`)} />
     <Stack>
       <Card>
-        <Hero sub={t(system.ha === false ? 'ux.output.checking' : 'ux.output.linked')}>{sent ? t('ux.output.last', { when: whenText(sent, now) }) : t('ux.output.never')}</Hero>
+        <Hero sub={t(system.ha === false ? 'ux.output.checking' : 'ux.output.linked')}>{lastSentText(sent, 'ux.output.last', now)}</Hero>
         <div className="ux-actions"><ButtonLink primary to="/settings/connections">{t('ux.output.connection')}</ButtonLink></div>
       </Card>
       <TextLink to="/settings/diagnostics/system-state">{t('ux.output.control')}</TextLink>

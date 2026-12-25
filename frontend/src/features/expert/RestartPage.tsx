@@ -37,9 +37,10 @@ export default function RestartPage() {
           : t('ux.left.ending', { now: clockOf(now), end: clockOf(deadline!) })}</p>}
         {found && <p className="mt-4"><TextLink to={contractHref(id)}>{t('ux.left.open')}</TextLink></p>}
       </Card>
-      <Section title={t('ux.left.missingStart')}>
-        <Rows><Row title={t('ux.left.unknown')} sub={t('ux.left.missingHelp')} to={`/settings/diagnostics/evidence?${new URLSearchParams({ contract: id })}`} /></Rows>
-      </Section>
+      {/* Only while it is so: shown all the time, the explanation reads like a fault. */}
+      {unknown && <Section title={t('ux.left.missingStart')}>
+        <Rows><Row title={t('ux.left.missingWhy')} sub={t('ux.left.missingHelp')} to={`/settings/diagnostics/evidence?${new URLSearchParams({ contract: id })}`} /></Rows>
+      </Section>}
     </Grid>
   </>;
 }

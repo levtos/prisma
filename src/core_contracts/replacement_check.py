@@ -14,6 +14,7 @@ from decimal import Decimal
 from typing import Any
 
 from . import replacement
+from .answer_hold import HELD_FIELD
 from .blueprint_runtime import definition
 from .clock import FakeClock
 from .evidence import Observation
@@ -53,6 +54,14 @@ def written(value: Any) -> Any:
     if isinstance(value, int | float) and not isinstance(value, bool):
         return Decimal(repr(value))
     return value
+
+
+def released(fields: Row, before: Row, contract: Contract) -> Row:
+    """A yes that was only held on (``hold_s``) is the no of the rule, with the same proof."""
+    answer, ruled = fields.get(HELD_FIELD), before.get(HELD_FIELD)
+    if contract.hold_s and answer and ruled and answer["value"] is True and ruled["value"] is False:
+        return {**fields, HELD_FIELD: {**answer, "value": False}}
+    return fields
 
 
 def timeless(fields: Row) -> Row:
@@ -199,7 +208,7 @@ async def compare(past: Past, since: datetime, counts: Row) -> None:
                 continue
             # Off the loop, row by row, so the writer never waits for a comparison.
             before, after = await asyncio.to_thread(past.answers, inputs)
-            if timeless(before) != timeless(row["fields"]):
+            if timeless(before) != timeless(released(row["fields"], before, past.contract)):
                 counts["open"]["stored_answer_not_rebuilt"] += 1
                 continue
             counts["compared"] += 1

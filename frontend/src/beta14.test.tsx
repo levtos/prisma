@@ -37,7 +37,10 @@ it('keeps the list summaries short and preserves unknown and user text', () => {
   expect(contractValue(wake, {})).not.toContain('rule_wake');
   expect(contractValue(internal, {})).toBe('Arbeitet im Hintergrund für Schlafzustand und Weckplan');
   expect(contractValue({ ...state, fields: { ...state.fields, value: { ...valid(null), status: 'unknown' } } }, {})).toContain('Zustand: unbekannt');
-  expect(contractFieldValue('user.text', 'entry_origin', valid('initial'))).toBe('initial');
+  // #345: a code is never shown raw; words a person wrote stay as they are, also when they look like one.
+  expect(contractFieldValue('user.text', 'entry_origin', valid('initial'))).toBe('zu Beginn');
+  expect(contractFieldValue('user.text', 'entry_origin', valid('Initiale'))).toBe('Initiale');
+  expect(contractFieldValue('user.text', 'title', valid('initial'))).toBe('initial');
   expect(contractTitle({ type_id: 'sleep.flow' })).toBe('Schritte beim Schlafen');
   expect(contractName(sleepRegistry, internal.contract_id)).toBe('Schritte beim Schlafen');
 });

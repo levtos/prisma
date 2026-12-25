@@ -98,7 +98,7 @@ EXTENSION_TABLES = (
     "extension_policy",
 )
 IDENTITY_TABLES = ("registry_identity", "registry_alias")
-DISPLAY_TABLES = ("person_look",)
+DISPLAY_TABLES = ("person_look", "household_list")
 DATABASE_FUNCTIONS = (
     "cc_index_observation",
     "cc_b38_catalog_search",
@@ -602,6 +602,7 @@ class State(BaseModel):
                 "editorial_current",
                 "editorial_draft",
                 "person_look",
+                "household_list",
                 "node_state",
                 "contract_state_current",
                 "contract_lifecycle",

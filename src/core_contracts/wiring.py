@@ -7,6 +7,7 @@ from . import (  # noqa: F401
     blueprint_changes,
     blueprint_runtime,
     editorial,
+    household_lists,
     management,
     manual_restart,
     mqtt_restore,
