@@ -20,6 +20,7 @@ works on its own, for registries built in the UI. The Workbench end-to-end test
 import argparse
 import asyncio
 import json
+import logging
 import sys
 import tempfile
 from datetime import UTC, datetime
@@ -38,6 +39,7 @@ from workbench_household import seed as seed_household
 from core_contracts import wiring  # noqa: F401
 from core_contracts.adapters.ha import BridgeAdapter
 from core_contracts.api import API
+from core_contracts.app import JsonFormatter
 from core_contracts.clock import FakeClock, SystemClock
 from core_contracts.evidence import Observation
 from core_contracts.persistence import MemoryStore
@@ -92,6 +94,10 @@ def observation(runtime: Runtime, name: str, value: bool, seq: int) -> Observati
 
 
 async def main() -> None:
+    # As the app logs: a failed job names its reason, never its content.
+    handler = logging.StreamHandler()
+    handler.setFormatter(JsonFormatter())
+    logging.basicConfig(level=logging.WARNING, handlers=[handler])
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
     )

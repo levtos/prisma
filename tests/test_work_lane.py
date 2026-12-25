@@ -594,6 +594,35 @@ async def test_protected_coordinator_keeps_admitted_work_running(tmp_path):
         await asyncio.gather(task, return_exceptions=True)
 
 
+async def test_a_job_never_goes_to_a_process_that_was_just_called_off(tmp_path, monkeypatch):
+    """Leaving a page ends its process; the next question may be claimed in that very moment."""
+    journal = AsyncMock()
+    coordinator = Coordinator(journal, {}, WorkCapacity(4, 2, 2), tmp_path)
+
+    def process(returncode):
+        return Worker(MagicMock(process=SimpleNamespace(returncode=returncode)), 0, tmp_path)
+
+    left, fresh = process(None), process(None)
+    left.job = UUID(int=1)
+    coordinator.workers.append(left)
+    waiting = [{"id": UUID(int=2), "metadata": '{"long":false}'}]
+
+    async def claim(**_):
+        left.job, left.child.process.returncode = None, -9
+        return waiting.pop() if waiting else None
+
+    async def start():
+        coordinator.workers.append(fresh)
+        return fresh
+
+    journal.claim.side_effect = claim
+    monkeypatch.setattr(coordinator, "start_worker", start)
+    monkeypatch.setattr(coordinator, "execute", execute := AsyncMock())
+    await coordinator.fill_slots()
+    execute.assert_called_once()
+    assert execute.call_args.args[0] is fresh
+
+
 async def test_protected_client_claims_a_prepared_result_when_writer_frees(runtime, monkeypatch):
     apply = AsyncMock()
     work = WorkClient(runtime.clock, apply=apply, writer_idle=runtime.writer_idle)
