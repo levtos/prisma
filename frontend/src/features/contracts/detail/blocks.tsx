@@ -11,7 +11,7 @@ import { isObject } from '@/lib/json';
 import { cn } from '@/lib/utils';
 import { clockOf, daysAgo, localDay, sinceText, spanOf, whenText } from '@/lib/when';
 import { groupedInputs } from '../presentation';
-import { seriesNames, stretches, useRecorded } from './changes';
+import { changeCount, seriesNames, stretches, useRecorded } from './changes';
 import { detailHref, usersOf, type Detail } from './useDetail';
 import { reportOf, whySteps, zoneKind } from './why';
 
@@ -60,16 +60,15 @@ const OPEN_COLOR = 'var(--phase-morning)';
 export function TodayBlock({ detail }: { detail: Detail }) {
   const { asked, now, envelope } = detail; const name = seriesNames(detail).core[0] ?? 'value'; const opening = /^opening/.test(asked.typeId);
   const start = useMemo(() => midnight(now), [localDay(now)]); // eslint-disable-line react-hooks/exhaustive-deps
-  const until = Math.max(start + 1, Date.parse(envelope?.published_at ?? '') || 0);
-  const recorded = useRecorded(detail.id, envelope, start, until);
+  const recorded = useRecorded(detail.id, envelope, { from: start });
   if (detail.fields[name]?.type === 'number' || detail.fields[name]?.type === 'timestamp') return null;
-  const parts = stretches(recorded.rows, recorded.gaps, detail, name, start, now); const lit = (value: unknown) => opening ? value === true || value === 'open' : value === true;
-  const open = parts.filter(part => lit(part.value)).length; const changes = parts.filter((part, index) => !part.gap && part.value !== null && index > 0).length;
+  const parts = stretches(recorded.changes, detail, name, start, now); const lit = (value: unknown) => opening ? value === true || value === 'open' : value === true;
+  const open = parts.filter(part => lit(part.value)).length; const changes = changeCount(parts);
   const count = opening ? open : changes; const key = `ux.contract.day.${opening ? 'open' : 'changes'}${count > (opening ? 2 : 1) ? 'N' : count}`;
   const at = (moment: number) => `${Math.max(0, Math.min(100, (moment - start) / (now - start) * 100))}%`;
   const binary = opening || detail.fields[name]?.type === 'bool';
   return <Section title={t('ux.contract.day')}><Card>
-    {recorded.pending ? <Spinner /> : recorded.failed ? <p>{t('ux.contract.day.failed')}</p> : <>
+    {recorded.pending ? <Spinner /> : !recorded.changes ? <p>{t('ux.contract.day.failed')}</p> : <>
       {binary && <div><div role="img" aria-label={parts.map(part => `${clockOf(part.start)} ${part.text}`).join(', ')} className="relative h-[18px] overflow-hidden rounded bg-raised">
         {parts.filter(part => part.gap || part.value === null || lit(part.value)).map(part => <span key={part.start} className={cn('absolute inset-y-0 min-w-[2px]', (part.gap || part.value === null) && 'ux-hatch')} style={{ left: at(part.start), width: `calc(${at(part.end)} - ${at(part.start)})`, background: part.gap || part.value === null ? undefined : opening ? OPEN_COLOR : 'var(--accent)' }} />)}
       </div><p className="ux-small mt-1.5 flex justify-between"><span>{t('ux.contract.day.start')}</span><span>{t('ux.contract.day.now')}</span></p></div>}

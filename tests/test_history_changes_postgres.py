@@ -90,7 +90,8 @@ async def test_the_answer_holds_every_change_of_the_stored_rows(lived):
         # Reasons alone are a change as well, so the answer may name more moments, never fewer.
         moments = {point["at"] for point in item["points"]}
         assert {at.isoformat() for at, _ in spoken(rows, name)} <= moments
-    assert {gap["reason"] for gap in whole["gaps"]} >= {"ha_disconnect", "process_restart"}
+    # The contract went on answering while Home Assistant was away.
+    assert {gap["reason"] for gap in whole["gaps"]} == {"process_restart"}
     assert all(gap["at"] <= gap["until"] for gap in whole["gaps"])
     kinds = {cause["kind"] for causes in whole["causes"] for cause in causes}
     assert "source" in kinds

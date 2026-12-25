@@ -15,7 +15,8 @@ export interface ChangeLine { key: string; title: string; sub: string; to?: stri
 const byId = (config: JsonObject, list: string, id: string) => new Map(asArray(config[list]).filter(isObject).map(row => [str(row[id]), row]));
 const contractPage = (id: string) => `/contracts/view/${encodeURIComponent(id)}`;
 
-function sourceName(config: JsonObject, id: string): string {
+/** The name a person gave a source; never its ID. */
+export function sourceName(config: JsonObject, id: string): string {
   const source = byId(config, 'sources', 'source_id').get(id);
   return str(source?.display_name) || str(byId(config, 'bindings', 'source_id').get(id)?.display_name) || t('ux.changes.source');
 }

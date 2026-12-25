@@ -32,6 +32,9 @@ MOST_GAPS = 2000
 MOST_NAMED = 6
 MOST_EVENTS = 1000
 SONG = ("media_title", "media_artist")
+# Without Home Assistant or MQTT Prisma goes on answering: whoever depends on them says
+# "unknown" at once, and for everyone else nothing is missing.
+STILL_ANSWERING = ("ha_disconnect", "mqtt_disconnect")
 
 
 class ChangesQuery(Model):
@@ -277,6 +280,7 @@ def answer(
     query: ChangesQuery,
     series: dict[str, list[Point]],
     gaps: list[Gap],
+    sequence: int,
 ) -> tuple[Row, dict[int, list[tuple[str, Point]]]]:
     """The document without causes, and the newest changes that still need one."""
     fields: Row = {}
@@ -303,6 +307,8 @@ def answer(
         "contract_id": query.contract_id,
         "since": query.since.isoformat(),
         "until": query.until.isoformat(),
+        # The last publication this answer knows; whatever comes later is new to its reader.
+        "sequence": sequence,
         "fields": {name: {**fields[name], "points": kept[name]} for name in fields},
         "gaps": [
             {
@@ -493,15 +499,28 @@ async def read_changes(
     gaps = await connection.fetch(
         "WITH g AS MATERIALIZED ("
         f"(SELECT {gap_time} AS at,payload->>'reason' AS reason FROM history_gap"
-        f" WHERE {gap_time}<$1 ORDER BY {gap_time} DESC LIMIT 1) UNION ALL"
+        f" WHERE {gap_time}<$1 AND payload->>'reason'<>ALL($4::text[])"
+        f" ORDER BY {gap_time} DESC LIMIT 1) UNION ALL"
         f" (SELECT {gap_time},payload->>'reason' FROM history_gap"
-        f" WHERE {gap_time}>=$1 AND {gap_time}<=$2 ORDER BY {gap_time} DESC LIMIT {MOST_GAPS}))"
+        f" WHERE {gap_time}>=$1 AND {gap_time}<=$2 AND payload->>'reason'<>ALL($4::text[])"
+        f" ORDER BY {gap_time} DESC LIMIT {MOST_GAPS}))"
         f" SELECT g.at,g.reason,({heard}) AS until FROM g ORDER BY g.at,g.reason",
         query.since,
         query.until,
         query.contract_id,
+        list(STILL_ANSWERING),
     )
-    document, wanted = answer(query, series, [Gap(*row) for row in gaps])
+    last = (
+        f"(SELECT {SEQUENCE_SQL} FROM contract_state_history"
+        f" WHERE {CONTRACT_SQL}=$1 AND {time}<=$2 ORDER BY {time} DESC,{SEQUENCE_SQL} DESC LIMIT 1)"
+    )
+    if confirmations:
+        last = (
+            f"GREATEST({last},(SELECT publication_seq FROM contract_confirmation"
+            " WHERE contract_id=$1 AND at<=$2 ORDER BY at DESC,publication_seq DESC LIMIT 1))"
+        )
+    sequence = await connection.fetchval(f"SELECT {last}", query.contract_id, query.until)
+    document, wanted = answer(query, series, [Gap(*row) for row in gaps], sequence or 0)
     said = await _proofs(connection, query.contract_id, list(wanted), confirmations)
     found = await connection.fetch(
         "SELECT key,payload->'value_normalized' AS value_normalized,"
@@ -681,7 +700,11 @@ def changes_in_memory(
     series = reduce_points(
         (timestamp(row), row["publication_seq"], row["fields"]) for row in (*earlier[-1:], *inside)
     )
-    marks = sorted((parse_time(row["at"]), row["reason"]) for row in tables["history_gap"].values())
+    marks = sorted(
+        (parse_time(row["at"]), row["reason"])
+        for row in tables["history_gap"].values()
+        if row["reason"] not in STILL_ANSWERING
+    )
     first = max(bisect_left(marks, (query.since, "")) - 1, 0)
     heard = [timestamp(row) for row in rows]
     gaps = []
@@ -689,7 +712,9 @@ def changes_in_memory(
         if at <= query.until:
             place = bisect_left(heard, at)
             gaps.append(Gap(at, reason, heard[place] if place < len(heard) else None))
-    document, wanted = answer(query, series, gaps)
+    document, wanted = answer(
+        query, series, gaps, (inside or earlier)[-1]["publication_seq"] if inside or earlier else 0
+    )
     said = {}
     for index, row in enumerate(rows):
         if (seq := row["publication_seq"]) not in wanted:

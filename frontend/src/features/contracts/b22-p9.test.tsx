@@ -8,7 +8,9 @@ import type { FieldSchema } from '@/features/authoring/model';
 import { installFakeApi, reply } from '../../../test/fakeApi';
 import { MiniHistory } from './MiniHistory';
 import { ContractHistory } from './ContractHistory';
-import { historyIntervals, historyPoints, mergePublications, nearestPoint, publication, windowPoints } from './historyModel';
+import { appendPublication } from './historyChanges';
+import { historyIntervals, nearestPoint, windowPoints } from './historyModel';
+import { changesFrom, pointsOf } from '../../../test/history';
 import { fieldsForContract } from './presentation';
 
 const base = Date.parse('2032-01-05T10:00:00Z');
@@ -45,10 +47,10 @@ it('selects the nearest publication between points immediately and exposes the f
 });
 
 it.each(['process_restart', 'ha_disconnect', 'db_outage', 'mqtt_disconnect'])('shows the recorded %s gap extent and its clear reason without joining the value line', reason => {
-  const points = historyPoints([
+  const points = pointsOf([
     { id: 'one', contract_id: 'synthetic', published_at: at(0), fields: { value: field(1) } },
     { id: 'two', contract_id: 'synthetic', published_at: at(15), fields: { value: field(2) } },
-  ], 'synthetic', 'value', undefined, [{ id: 'gap', reason, at: at(5) }]);
+  ], 'synthetic', 'value', [{ id: 'gap', reason, at: at(5) }]);
   render(<MiniHistory name="value" since={base} until={base + 20 * 60_000} points={points} />);
   const svg = plot();
   expect(within(svg).getByText('unbekannt / Lücke')).toBeVisible();
@@ -66,7 +68,7 @@ it.each(['process_restart', 'ha_disconnect', 'db_outage', 'mqtt_disconnect'])('s
 it('retains an unknown field reason after a gap marker and keeps an unrecorded prefix empty', () => {
   const unknown = field(null, 'unknown');
   unknown.reasons = [{ code: 'input_stale', input: 'synthetic', since: at(5) }];
-  const points = historyPoints([{ id: 'one', contract_id: 'synthetic', published_at: at(5), fields: { value: unknown } }, { id: 'two', contract_id: 'synthetic', published_at: at(15), fields: { value: field(true) } }], 'synthetic', 'value', undefined, [{ id: 'gap', at: at(5), reason: 'process_restart' }]);
+  const points = pointsOf([{ id: 'one', contract_id: 'synthetic', published_at: at(5), fields: { value: unknown } }, { id: 'two', contract_id: 'synthetic', published_at: at(15), fields: { value: field(true) } }], 'synthetic', 'value', [{ id: 'gap', at: at(5), reason: 'process_restart' }]);
   render(<MiniHistory name="value" schema={bool} since={base} until={base + 20 * 60_000} points={points} />);
   const svg = plot();
   expect(svg.querySelectorAll('[data-gap]').length).toBeGreaterThanOrEqual(2);
@@ -125,12 +127,19 @@ it('keeps every enum tick inside the plot even when no known state has been obse
   expect(svg.querySelector('[data-gap]')).not.toBeNull();
 });
 
-it('deduplicates a stored and live publication by epoch and sequence without confusing equal timestamps', () => {
-  const first = { id: 'stored', epoch_id: 'synthetic', publication_seq: 1, published_at: at(0), fields: { value: field(true) } };
-  const second = { ...first, id: 'other', publication_seq: 2, fields: { value: field(false) } };
-  expect(mergePublications([first], [{ ...first, id: 'live' }, second])).toHaveLength(2);
-  expect(mergePublications([first], [second]).map(item => item.publication_seq)).toEqual([1, 2]);
-  expect(mergePublications([{ ...first, contract_id: 'synthetic.one' }], [{ ...first, contract_id: 'synthetic.other' }])).toHaveLength(2);
+it('adds a live publication once by sequence and never to another contract', () => {
+  const row = (seq: number, minute: number, value: boolean): Envelope => ({ contract_id: 'synthetic.one', type: { id: 'test.echo', version: 1 }, enabled: true, available: true, contract_health: 'healthy', computed_at: at(minute), published_at: at(minute), epoch_id: 'synthetic', publication_seq: seq, registry_revision: 1, fields: { value: field(value) } });
+  const stored = changesFrom([row(1, 0, true) as never], [], 'synthetic.one', base - 60_000, base + 60_000);
+  // Published before the answer was read: the server already knows it.
+  expect(appendPublication(stored, row(1, 0, true))).toBe(stored);
+  const second = appendPublication(stored, row(2, 5, false));
+  expect(second.fields.value!.points.map(point => point.value)).toEqual([true, false]);
+  expect(appendPublication(second, { ...row(2, 5, false) })).toBe(second);
+  // The same answer again moves the end of the window and is no change.
+  const third = appendPublication(second, row(3, 9, false));
+  expect(third.fields.value!.points).toHaveLength(2);
+  expect(third.until).toBe(at(9));
+  expect(appendPublication(stored, { ...row(2, 5, false), contract_id: 'synthetic.other' })).toBe(stored);
 });
 
 it('does not paint a known state tail after the last confirmed publication when the connection is stale', () => {
@@ -147,12 +156,12 @@ function fixture() {
   const time = new Date(Date.now() - 60_000).toISOString();
   const envelope: Envelope = { contract_id: 'synthetic.history', type: { id: 'test.echo', version: 1 }, enabled: true, fields: { value: field(1) }, available: true, contract_health: 'healthy', computed_at: time, published_at: time, epoch_id: 'synthetic', publication_seq: 1, registry_revision: 1 };
   const fake = installFakeApi();
-  fake.routes.push({ match: /^history\/query\/contracts/, respond: path => reply(200, { items: new URLSearchParams(path.split('?')[1]).has('since') ? [publication(envelope)] : [], next_cursor: null }) });
+  fake.routes.push({ match: /^history\/query\/contracts/, respond: () => reply(200, { items: [envelope], next_cursor: null }) });
   fake.routes.push({ match: /^history\/query\/gaps/, respond: () => reply(200, { items: [], next_cursor: null }) });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const ui = (next = envelope) => <QueryClientProvider client={client}><ContractHistory envelope={next} stale={false} fields={{ value: { type: 'number', required: true, physical_state: false } }} /></QueryClientProvider>;
   const view = render(ui());
-  const requests = () => fake.calls.filter(call => call.path.startsWith('history/query/')).length;
+  const requests = () => fake.calls.filter(call => call.path.startsWith('history/changes?')).length;
   return { envelope, fake, ui, view, requests };
 }
 
@@ -189,7 +198,7 @@ it('reloads only on explicit request and does not share expansion between differ
   await waitFor(() => expect(screen.getByRole('button', { name: 'Neu laden' })).toBeEnabled());
   await user.click(screen.getByRole('button', { name: 'Neu laden' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Neu laden' })).toBeEnabled());
-  expect(requests()).toBe(loaded + 4); // one page plus one boundary for contracts and gaps
+  expect(requests()).toBe(loaded + 1); // #343: everything in one answer
   view.unmount();
   render(ui({ ...envelope, contract_id: 'synthetic.other' }));
   expect(screen.getByRole('button', { name: 'Verlauf: Wert' })).toHaveAttribute('aria-expanded', 'false');

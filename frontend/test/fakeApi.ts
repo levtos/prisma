@@ -1,3 +1,6 @@
+import type { Cause } from '@/features/contracts/historyChanges';
+import type { HistoryItem } from '@/lib/types';
+import { changesFrom } from './history';
 import { vi } from 'vitest';
 import type { Issue } from '@/lib/api';
 import type { JsonObject } from '@/lib/json';
@@ -45,6 +48,8 @@ export interface FakeApi {
   /** Route overrides, consulted first (first match wins). */
   routes: { match: RegExp; method?: string; respond: (path: string, body: any) => Response | Promise<Response> }[];
   active: () => number;
+  /** Which source an evidence reference belongs to. */
+  causeOf: (reference: string) => Cause | null;
   fetch: ReturnType<typeof vi.fn>;
 }
 
@@ -74,6 +79,7 @@ export function installFakeApi(initial: { revisions?: FakeRevision[]; drafts?: F
     },
     failNext: [],
     routes: [],
+    causeOf: () => null,
     active: () => api.revisions.at(-1)?.revision ?? 0,
     fetch: vi.fn(),
   };
@@ -194,6 +200,18 @@ export function installFakeApi(initial: { revisions?: FakeRevision[]; drafts?: F
       api.revisions.push(revision);
       api.activations.push({ revision: revision.revision, at: revision.created_at, operation: 'rollback' });
       return json(200, revision);
+    }
+    if (path.startsWith('history/changes?')) {
+      // Scenarios are written as stored rows; the answer is what the server makes of them.
+      const wanted = new URLSearchParams(path.split('?')[1]); const since = Date.parse(wanted.get('since')!); const until = Date.parse(wanted.get('until')!);
+      const stored = async (kind: string) => {
+        const query = `history/query/${kind}?${wanted}`; const route = api.routes.find(row => row.match.test(query) && (!row.method || row.method === 'GET'));
+        const response = await route?.respond(query, undefined);
+        if (response && !response.ok) throw response;
+        return ((await response?.json()) as { items: HistoryItem[] } | undefined)?.items ?? [];
+      };
+      try { return json(200, changesFrom(await stored('contracts'), await stored('gaps'), wanted.get('contract_id')!, since, until, api.causeOf)); }
+      catch (error) { if (error instanceof Response) return error; throw error; }
     }
     if (path.startsWith('history/query/activations')) return json(200, { items: api.activations.map((a) => ({ id: String(a.revision), ...a })), next_cursor: null, limit: 200, order: 'time_desc_key_desc' });
     if (path.startsWith('history/query/')) return json(200, { items: [], next_cursor: null, limit: 100, order: 'time_desc_key_desc' });
