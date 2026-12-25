@@ -116,6 +116,10 @@ export interface RevisionRow {
   created_at: string;
   actor?: JsonObject;
   note?: string;
+  operation?: string;
+  draft_id?: string;
+  /** How many titles or other list entries this state changed. */
+  entries?: number;
 }
 
 export interface DiffGroup {

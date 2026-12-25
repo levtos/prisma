@@ -54,10 +54,12 @@ from .object_storage import (
     ObjectKind,
     ObjectRow,
     ObjectWrite,
+    adoption_of,
     apply_object_changes,
     list_objects,
     load_catalog_snapshot,
     load_registry_document,
+    read_adopted,
     read_catalog_editor_rows,
     read_object,
     read_objects,
@@ -713,6 +715,7 @@ class Store(Protocol):
         self, table: str, *, contract_id: str | None = None, limit: int = 100
     ) -> list[dict[str, Any]]: ...
     async def history(self, table: str, query: HistoryQuery) -> dict[str, Any]: ...
+    async def adopted(self) -> dict[str, Any] | None: ...
     async def definition(self, type_id: str, version: int) -> dict[str, Any] | None: ...
     async def sensor_profile(self, profile_id: str, version: int) -> dict[str, Any] | None: ...
     async def source_history(
@@ -1311,6 +1314,7 @@ class PostgresStore:
                         "revision": state.active_revision,
                         "config": document,
                         "checksum": checksum(document),
+                        **await adoption_of(connection, state.active_revision),
                     }
                 continue
             if object_storage and table == "catalog_head":
@@ -1840,6 +1844,14 @@ class PostgresStore:
         )
         return [json.loads(row["payload"]) for row in records]
 
+    async def adopted(self) -> dict[str, Any] | None:
+        """What row storage adopted since it keeps no whole configurations."""
+        if self.pool is None:
+            raise PersistenceUnavailable("persistence_unavailable")
+        if not self.object_storage:
+            return None
+        return await read_adopted(self.pool)
+
     async def _latest_answers(self, contract_id: str | None, limit: int) -> list[dict[str, Any]]:
         assert self.pool is not None
         values: list[Any] = [limit]
@@ -2269,6 +2281,9 @@ class MemoryStore:
                 reverse=True,
             )[:limit]
         )
+
+    async def adopted(self) -> dict[str, Any] | None:
+        return None
 
     async def history(self, table: str, query: HistoryQuery) -> dict[str, Any]:
         await self.probe()

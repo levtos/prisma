@@ -93,6 +93,7 @@ def test_route_manifest_matches_core_and_extensions(runtime, tmp_path):
         "portable/stage",
         "registry/freshness",
         "registry/freshness/proposals",
+        "registry/adopted",
         "registry/revisions",
         "registry/validate",
     }

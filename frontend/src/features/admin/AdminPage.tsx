@@ -22,6 +22,7 @@ import { BRIDGE_LABELS } from '@/setup/SetupWizard';
 import { setupRequest } from '@/setup/setup';
 import { programVersion } from '@/lib/programVersion';
 import type { HaEntityPage, TokenRotation } from '@/lib/types';
+import { operationText } from '@/features/changes/words';
 import { EventFeed } from '@/features/overview/EventFeed';
 import { ContextProducersPanel } from './ContextProducersPanel';
 
@@ -211,7 +212,7 @@ function AuditPanel() {
           kind="diagnostics"
           filters={{ limit: 100 }}
           columns={[
-            { header: uiText("features.admin.AdminPage.operation_0f044f"), render: (i) => <span className="flex items-center gap-2"><code>{codeLabel(i.operation ?? i.kind)}</code>{i.operation === 'token_rotation_requested' && !completed.has(String(i.rotation_id)) && <Badge tone="warn">{uiText("features.admin.AdminPage.ausgang_unbestimmt_ef46c4")}</Badge>}</span> },
+            { header: uiText("features.admin.AdminPage.operation_0f044f"), render: (i) => <span className="flex items-center gap-2"><span>{operationText(i.operation ?? i.kind)}</span>{i.operation === 'token_rotation_requested' && !completed.has(String(i.rotation_id)) && <Badge tone="warn">{uiText("features.admin.AdminPage.ausgang_unbestimmt_ef46c4")}</Badge>}</span> },
             { header: uiText("features.admin.AdminPage.akteur_30711f"), render: (i) => { const a = i.actor as { kind?: string; role?: string } | undefined; return a ? `${codeLabel(a.role)} · ${codeLabel(a.kind)}` : '–'; } },
             { header: uiText("features.admin.AdminPage.objekt_fe41f9"), render: (i) => <code>{String(i.draft_id ?? i.rotation_id ?? (i.revision !== undefined ? `Rev. ${String(i.revision)}` : '–'))}</code> },
             { header: uiText("features.admin.AdminPage.revision_2e516d"), render: (i) => String(i.registry_revision ?? '–') },

@@ -297,7 +297,9 @@ async def run(
             if method == "GET":
                 if path.startswith("history/"):
                     tables = {"registry_revision"}
-                elif path == "registry/revisions" or path.startswith("registry/revisions/"):
+                elif path in {"registry/adopted", "registry/revisions"} or path.startswith(
+                    "registry/revisions/"
+                ):
                     tables = set()
                 elif path == "diagnostics/problems":
                     tables = {"contract_state_current"}

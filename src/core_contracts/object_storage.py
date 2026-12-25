@@ -516,6 +516,91 @@ async def apply_object_changes(
         return version
 
 
+# A household saves a few objects at a time; only an imported title list writes thousands of
+# rows at once. Those are counted, not listed, so every version keeps its place in the answer.
+MOST_LISTED_ENTRIES = 500
+
+
+async def read_adopted(connection: Any) -> dict[str, Any]:
+    """Every configuration version since row storage, newest first, with what it changed.
+
+    A reader gets an older configuration by undoing these changes one after another.
+    """
+    activations = await connection.fetch(
+        "SELECT payload FROM registry_activation WHERE key::bigint > COALESCE("
+        "(SELECT max(key::bigint) FROM registry_revision),0)"
+    )
+    rows = await connection.fetch(
+        "SELECT registry_version,kind,scope,key,changed_at,actor,before,after,entries FROM ("
+        " SELECT *,count(*) FILTER (WHERE kind='catalog_entry') OVER versions AS entries,"
+        " row_number() OVER (PARTITION BY registry_version,kind ORDER BY scope,key) AS place"
+        " FROM cc_object_change WINDOW versions AS (PARTITION BY registry_version)"
+        ") AS changes WHERE kind<>'catalog_entry' OR entries<=$1 OR place=1"
+        " ORDER BY registry_version,kind,scope,key",
+        MOST_LISTED_ENTRIES,
+    )
+    catalogs = await connection.fetch(
+        "SELECT key,payload->>'catalog_id' AS catalog_id,(payload->>'version')::int AS version"
+        " FROM cc_object_catalog"
+    )
+    return await asyncio.to_thread(_adopted, rows, activations, catalogs)
+
+
+def _adopted(
+    rows: list[asyncpg.Record], activations: list[asyncpg.Record], catalogs: list[asyncpg.Record]
+) -> dict[str, Any]:
+    fields = {kind.value: name for name, kind, _ in COLLECTIONS}
+    versions: dict[int, dict[str, Any]] = {}
+    for record in activations:
+        row = json.loads(record["payload"])
+        versions[row["revision"]] = {
+            "revision": row["revision"],
+            "at": row["at"],
+            "operation": row["operation"],
+            **({"draft_id": row["draft_id"]} if "draft_id" in row else {}),
+            "objects": [],
+        }
+    for row in rows:
+        number = row["registry_version"]
+        version = versions.setdefault(
+            number, {"revision": number, "at": row["changed_at"].isoformat(), "objects": []}
+        )
+        version["actor"] = json.loads(row["actor"])
+        if row["entries"]:
+            version["entries"] = row["entries"]
+        if row["kind"] == ObjectKind.CATALOG_ENTRY.value and row["entries"] > MOST_LISTED_ENTRIES:
+            continue
+        version["objects"].append(
+            {
+                "collection": fields.get(row["kind"], row["kind"]),
+                "key": row["key"],
+                **({"catalog": row["scope"]} if row["scope"] else {}),
+                "before": None if row["before"] is None else json.loads(row["before"]),
+                "after": None if row["after"] is None else json.loads(row["after"]),
+            }
+        )
+    return {
+        "collections": {name: list(key) for name, _, key in COLLECTIONS},
+        "catalogs": {row["key"]: [row["catalog_id"], row["version"]] for row in catalogs},
+        "versions": [versions[number] for number in sorted(versions, reverse=True)],
+    }
+
+
+async def adoption_of(connection: asyncpg.Connection[Any], version: int) -> dict[str, Any]:
+    """When and by whom the active configuration was adopted; a restart must not forget it."""
+    row = await connection.fetchrow(
+        "SELECT changed_at,actor FROM cc_object_change WHERE registry_version=$1 LIMIT 1", version
+    )
+    if row is not None:
+        return {"created_at": row["changed_at"].isoformat(), "actor": json.loads(row["actor"])}
+    at = await connection.fetchval(
+        "SELECT COALESCE((SELECT payload->>'at' FROM registry_activation WHERE key=$1),"
+        "(SELECT payload->>'created_at' FROM registry_revision WHERE key=$1))",
+        str(version),
+    )
+    return {"created_at": at} if at else {}
+
+
 async def require_object_versions(
     connection: asyncpg.Connection[Any], expected: Mapping[ObjectKey, int | None]
 ) -> dict[ObjectKey, ObjectRow]:

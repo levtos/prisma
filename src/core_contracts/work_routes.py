@@ -16,6 +16,7 @@ READ_ROUTES = {
             "catalogs/classes/rollback",
             "catalogs/classes/outputs",
             "diagnostics/problems",
+            "registry/adopted",
             "registry/revisions",
             "title-sync/mapping",
             "title-sync/page",

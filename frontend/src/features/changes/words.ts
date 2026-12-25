@@ -1,11 +1,12 @@
-import { t } from '@/i18n';
+import { hasTranslation, t } from '@/i18n';
 import { typeKey, type TypeEntry } from '@/features/authoring/catalog';
 import { asArray, asObject, str } from '@/features/authoring/model';
 import { resolveRef } from '@/features/authoring/usage';
 import { parameterText } from '@/features/contracts/ContractParameters';
 import { contractTitle } from '@/features/contracts/presentation';
 import { fieldLabel } from '@/i18n/codes';
-import { deepEqual, isObject, type JsonObject } from '@/lib/json';
+import { deepEqual, isObject, type Json, type JsonObject } from '@/lib/json';
+import type { RevisionRow } from '@/lib/types';
 import { clockOf, daysAgo } from '@/lib/when';
 import { sourceHref } from '@/features/authoring/ObjectReadLinks';
 
@@ -20,6 +21,7 @@ export function sourceName(config: JsonObject, id: string): string {
   const source = byId(config, 'sources', 'source_id').get(id);
   return str(source?.display_name) || str(byId(config, 'bindings', 'source_id').get(id)?.display_name) || t('ux.changes.source');
 }
+export const contractName = (config: JsonObject | null | undefined, id: string): string => contractTitle(byId(config ?? {}, 'contracts', 'contract_id').get(id), t('ux.changes.contract'));
 function refName(config: JsonObject, ref: string): string {
   const target = resolveRef(ref, config);
   if (target?.kind === 'contract') return contractTitle(byId(config, 'contracts', 'contract_id').get(target.id), t('ux.changes.contract'));
@@ -102,6 +104,23 @@ export function changeSummary(lines: ChangeLine[]): string {
   if (lines.length > 1) return t(lines.length === 2 ? 'ux.changes.summaryMoreOne' : 'ux.changes.summaryMore', { name: first.title, count: lines.length - 1 });
   return t(`ux.changes.summary.${first.kind}`, { name: first.title });
 }
+
+/** What one adopted state brought, compared with the one before it. */
+export function stateSummary(row: RevisionRow, before: RevisionRow | undefined, types: TypeEntry[]): string {
+  const lines = before ? changeLines(before.config, row.config, types) : [];
+  if (row.entries && lines.every(line => line.key === 'rest')) return t(row.entries === 1 ? 'ux.changes.entriesOne' : 'ux.changes.entries', { count: row.entries });
+  return before ? changeSummary(lines) : t('ux.changes.versions.firstState');
+}
+
+/** Who did it, in words: never a role or an access type. */
+export function authorText(actor: Json | undefined): string {
+  if (!isObject(actor)) return t('ux.changes.author.unknown');
+  const kind = String(actor.kind);
+  return t(`ux.changes.author.${['ingress', 'token', 'extension', 'internal'].includes(kind) ? kind : 'unknown'}`);
+}
+
+/** What was done, for the log. An operation without its own word is still a change somebody made. */
+export const operationText = (code: unknown): string => t(hasTranslation(`ux.log.what.${String(code)}`) ? `ux.log.what.${String(code)}` : 'ux.log.what.other');
 
 const dayAndMonth = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: 'numeric', month: 'long' });
 /** A stored state is named by its moment: "Heute um 08:05 Uhr", "20. Dezember um 17:00 Uhr". */

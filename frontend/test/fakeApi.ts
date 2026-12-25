@@ -119,6 +119,7 @@ export function installFakeApi(initial: { revisions?: FakeRevision[]; drafts?: F
     if (path === 'info') return json(200, { version: '1.0.0a4', api_protocol: 1, bridge_protocol: 1, config_schema_version: 1, installation_id: 'inst-1', installation_label: 'Test', epoch_id: 'e1', publication_seq: 1, server_time: stamp() });
     if (path === 'registry/active') return json(200, api.revisions.at(-1) ?? null);
     if (path === 'registry/active/export') return api.revisions.length ? json(200, api.revisions.at(-1)!.config) : json(409, { error: 'no_active_registry' });
+    if (path === 'registry/adopted') return json(200, { collections: {}, catalogs: {}, versions: [] });
     if (path === 'registry/revisions') return json(200, api.revisions);
     if ((path === 'registry/drafts' || path === 'registry/drafts?lifecycle=completed') && method === 'GET') {
       const completed = path.endsWith('=completed');

@@ -82,6 +82,7 @@ LOGICAL_ROUTES = frozenset(
         "reasons",
         "registry/active",
         "registry/active/export",
+        "registry/adopted",
         "registry/batch/preview",
         "registry/batch/save",
         "registry/drafts",
@@ -1427,6 +1428,12 @@ class API:
                     path, config, lambda: config.model_dump(mode="json"), state=state
                 )
             return await self.configuration_metadata(path, config, state.registry_head, state=state)
+        elif path == "registry/adopted" and method == "GET":
+            result = await runtime.store.adopted() or {
+                "collections": {},
+                "catalogs": {},
+                "versions": [],
+            }
         elif path == "registry/revisions" and method == "GET":
             result = await runtime.store.rows("registry_revision")
         elif path.startswith("registry/revisions/") and method == "GET":

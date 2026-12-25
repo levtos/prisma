@@ -351,3 +351,71 @@ async def test_contract_create_and_delete_keep_order_across_restart(
     finally:
         await restarted.stop()
         await store.close()
+
+
+def undone(config, version, collections):
+    """The configuration before one version, as a reader of registry/adopted gets it."""
+    result = {**config}
+    for change in version["objects"]:
+        name = change["collection"]
+        rows = [
+            row
+            for row in result[name]
+            if str(row[collections[name][0]]) != change["key"] or len(collections[name]) > 1
+        ]
+        result[name] = rows + ([change["before"]] if change["before"] else [])
+    return result
+
+
+async def test_every_adopted_save_is_told_with_time_content_and_author(
+    database, config, aiohttp_client, tmp_path
+):
+    """#345: the list of states ended with the last whole document, the active one had no time."""
+    store, runtime, api, client, admin = await started(
+        database, inventory(config, 6), aiohttp_client, tmp_path
+    )
+    try:
+        first = runtime.config.model_dump(mode="json")
+        begun = runtime.snapshot()["registry_revision"]
+        for name in ("Erster Name", "Zweiter Name"):
+            runtime.clock.advance(60)
+            row = await open_row(client, admin, "fixture.echo")
+            payload = {**row["payload"], "display_name": name}
+            body = await (
+                await preview(
+                    client, admin, "fixture.echo", payload, row_version=row["row_version"]
+                )
+            ).json()
+            assert (await save(client, admin, "fixture.echo", body)).status == 200
+        response = await client.get("/api/v1/registry/adopted", headers=admin)
+        answer = await response.json()
+        newest, before = answer["versions"][:2]
+        assert [newest["revision"], before["revision"]] == [begun + 2, begun + 1]
+        assert newest["at"] > before["at"]
+        assert newest["actor"]["role"] == "admin"
+        (change,) = newest["objects"]
+        assert (change["collection"], change["key"]) == ("contracts", "fixture.echo")
+        assert change["before"]["display_name"] == "Erster Name"
+        assert change["after"]["display_name"] == "Zweiter Name"
+
+        rebuilt = runtime.config.model_dump(mode="json")
+        for version in answer["versions"][:2]:
+            rebuilt = undone(rebuilt, version, answer["collections"])
+
+        def by_id(document):
+            return {row["contract_id"]: row for row in document["contracts"]}
+
+        assert by_id(rebuilt) == by_id(first)
+        head = await (await client.get("/api/v1/registry/active", headers=admin)).json()
+    finally:
+        await store.close()
+    again = PostgresStore(database, MIGRATIONS, tls=False, object_storage=True)
+    await again.open()
+    try:
+        state = await again.load()
+        row = state.registry_head()
+        assert row["revision"] == head["revision"]
+        # A restart knows as well when the active state was adopted, and by whom.
+        assert row["created_at"] == newest["at"] and row["actor"] == newest["actor"]
+    finally:
+        await again.close()
