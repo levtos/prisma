@@ -1,6 +1,6 @@
 import { Cable, FileText } from 'lucide-react';
 import { useState } from 'react';
-import { Card, Grid, PageHead, Row, Rows, SearchField, Section, Stack } from '@/components/ui/blocks';
+import { BackLink, Card, Grid, PageHead, Row, Rows, SearchField, Section, Stack } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { Notice, Spinner } from '@/components/ui/layout';
 import { t } from '@/i18n';
@@ -33,6 +33,7 @@ export default function UsablePage() {
     return <Section title={t('ux.tools.usable.group', { title, count: rows.length })}>{rows.length ? <UsableRows key={needle} rows={rows} now={now} /> : <Card><p>{needle ? t('ux.tools.noMatch') : empty}</p></Card>}</Section>;
   };
   return <>
+    <BackLink to="/tools">{t('ux.tools.title')}</BackLink>
     <PageHead title={t('ux.tools.usable.title')} sub={t('ux.tools.usable.sub')} />
     {query.isError ? <Notice tone="bad">{refusalText(query.error)}</Notice> : !query.data ? <Spinner /> : <>
       <SearchField className="mb-4" label={t('ux.tools.usable.search')} value={words} onChange={event => setWords(event.target.value)} />

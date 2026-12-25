@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Search, type LucideIcon } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Search, type LucideIcon } from 'lucide-react';
 import type { HTMLAttributes, InputHTMLAttributes, ReactNode, Ref } from 'react';
 import { Link, type To } from 'react-router';
 import { cn } from '@/lib/utils';
@@ -67,24 +67,27 @@ export interface RowProps {
   /** Question and answer: on a phone the answer stands below the question. */
   answer?: boolean;
   selected?: boolean;
+  /** One of several choices on this page: the chosen one says so to everybody. */
+  pressed?: boolean;
   aside?: ReactNode;
   className?: string;
   label?: string;
 }
 
 /** One line of a list. It is a link, a button or plain text, never a mixture. */
-export function Row({ title, sub, icon, value, tone, to, onClick, answer, selected, aside, className, label }: RowProps) {
+export function Row({ title, sub, icon, value, tone, to, onClick, answer, pressed, selected = pressed, aside, className, label }: RowProps) {
   const body = <>
     {icon && <IconBox icon={icon} />}
     <span className="ux-row-main min-w-0 flex-1">{title}{sub && <span className="ux-small">{sub}</span>}</span>
-    {value !== undefined && value !== null
+    {pressed !== undefined ? pressed && <Check size={18} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+      : value !== undefined && value !== null
       ? <span className={cn('ux-row-value', tone && { warn: '!text-warn', ok: '!text-ok', bad: '!text-bad' }[tone])}>{value}</span>
       : to || onClick ? <ChevronRight size={18} strokeWidth={1.75} className="shrink-0" aria-hidden="true" /> : null}
     {aside}
   </>;
   const classes = cn('ux-row', answer && 'ux-row-answer', selected && 'ux-row-selected', className);
   if (to) return <Link to={to} onClick={onClick} aria-label={label} className={classes}>{body}</Link>;
-  if (onClick) return <button type="button" onClick={onClick} aria-label={label} className={classes}>{body}</button>;
+  if (onClick) return <button type="button" onClick={onClick} aria-label={label} aria-pressed={pressed} className={classes}>{body}</button>;
   return <div className={classes}>{body}</div>;
 }
 

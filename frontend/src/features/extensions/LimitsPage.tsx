@@ -1,5 +1,5 @@
 import { ShieldCheck, Wrench } from 'lucide-react';
-import { ButtonLink, Card, Grid, PageHead, Row, Rows, Section, Stack } from '@/components/ui/blocks';
+import { BackLink, ButtonLink, Card, Grid, PageHead, Row, Rows, Section, Stack } from '@/components/ui/blocks';
 import { t } from '@/i18n';
 
 /** Honest words about what files can do and what still needs a new version of the app. */
@@ -7,6 +7,7 @@ export default function LimitsPage() {
   const rows = (group: 'files' | 'build' | 'bounds', parts: string[], icon: typeof Wrench) =>
     <Rows>{parts.map(part => <Row key={part} icon={icon} title={t(`ux.tools.limits.${group}.${part}`)} sub={t(`ux.tools.limits.${group}.${part}.sub`)} />)}</Rows>;
   return <>
+    <BackLink to="/tools">{t('ux.tools.title')}</BackLink>
     <PageHead title={t('ux.tools.limits.title')} sub={t('ux.tools.limits.sub')} />
     <Grid>
       <Stack>

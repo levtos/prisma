@@ -44,10 +44,27 @@ const CHAIN = plan({
   effects: { affected: ['window', 'heating', 'reminder'], selected: ['window'], issues: [{ contract: 'heating', code: 'history_context_missing' }], protected_change: false, protection: [], readers: {} },
 });
 
+const usable = (ref: string, name: string, type: string | null, value: unknown, more: Json = {}) => ({ ref, kind: 'source', name, type, unit: null, value, status: 'valid', at: null, ...more });
+const answers = (id: string, name: string, fields: [string, string, unknown][]) => fields.map(([field, type, value]) => usable(`${id}.${field}`, name, type, value, { kind: 'contract', contract_id: id, field, enabled: true }));
+const USABLE = [
+  usable('clock', 'Uhr im Flur', 'number', 23, { unit: 'Uhr' }), usable('button', 'Taster am Bett', 'text', 'kurz'), usable('bins', 'Müllkalender', 'object', { entries: 12 }), usable('group', 'Lampen im Wohnzimmer', 'bool', true), usable('attic', 'Fühler unter dem Dach', 'number', null, { status: 'unknown' }),
+  ...answers('day.part', 'Tagesphase', [['value', 'enum', 'Nacht'], ['end', 'timestamp', '2027-12-21T06:12:00Z'], ['date', 'text', 'Dienstag']]),
+  ...answers('people', 'Wer ist zu Hause', [['value', 'bool', true]]),
+];
+const tried = { at: '2027-12-21T07:23:00Z', status: 'valid', reason: null, outputs: { part: 'Nacht' } };
+const TRIAL = {
+  now: { ...tried, inputs: { hour: { ref: 'clock', value: 23, status: 'valid', reason: null } }, steps: { part: 'Nacht' }, trace: {}, next_due: '2027-12-21T22:00:00Z' },
+  past: { since: '2027-12-18T07:23:00Z', until: '2027-12-21T07:23:00Z', stopped: false, shortened: false, without_history: [], steps: 40, changes: [18, 19, 20].flatMap(day => [{ ...tried, at: `2027-12-${day}T21:00:00Z` }, { ...tried, at: `2027-12-${day + 1}T05:00:00Z`, outputs: { part: 'Tag' } }]).concat({ ...tried, at: '2027-12-21T07:01:00Z', status: 'unknown', outputs: {} as never, reason: 'input_unavailable' as never }) },
+};
+const TEXT = `# Ein Bauplan ist eine Regel. Zeilen mit # sind nur Erklärung.\nkind: contract_blueprint\nid: day_part\nversion: 3\ninterface: 1\norigin: local\ntext:\n  name: "Tagesphase"\n  description: "Sagt, welcher Abschnitt des Tages gerade ist."\ninputs:\n  hour: {type: integer, minimum: 0, maximum: 23, required: true, quality: valid, label: "Stunde", help: "Wie spät ist es?"}\ncompute:\n  steps:\n    part: {expr: 'select(hour >= night, "Nacht", "Tag")'}\n`;
+
 function server(preview: Json = plan()): Scenario {
   return {
     api: (name, body) => {
       if (name === 'management/extensions/v1/list') return body?.only === 'pending' ? { revision: 12, waiting: 0 } : list;
+      if (name === 'management/extensions/v1/usable') return { rows: USABLE };
+      if (name === 'management/extensions/v1/trial') return body?.days ? TRIAL : { ...TRIAL, past: null };
+      if (name === 'management/extensions/v1/show' && !body?.outline) return { source: TEXT, tools: {}, name: 'Tagesphase' };
       if (name === 'management/extensions/v1/show') return body?.target === 'tool:all_closed@1' ? shipped('tool:all_closed@1') : { document: DOCUMENT, schema, python: false };
       if (name === 'management/extensions/v1/preview') return preview;
       if (name === 'management/extensions/v1/check') return plan();
@@ -62,7 +79,19 @@ const FILE = '/tools/file/day_part%403';
 const view = (key: string, path: string, sees: string | RegExp, more: Partial<View> = {}): View => ({ key, path, sees, scenario: server(), ...more });
 const click = (name: string) => (page: Page) => page.getByRole('button', { name, exact: true }).first().click();
 
+const tryReal = (days: string) => async (page: Page) => { await page.getByRole('combobox', { name: /^Stunde/ }).selectOption('clock'); await page.getByRole('button', { name: days }).click(); await page.getByRole('button', { name: 'Ausprobieren', exact: true }).click(); };
+const TOOLS = plan({ names: { 'day.part': 'Tagesphase' }, effects: { affected: ['day.part'], selected: ['day.part'], issues: [], protected_change: false, protection: [], readers: {}, tools: [{ target: 'tool:pickaxe@1', name: 'Spitzhacke', issue: null }, { target: 'tool:pocket_knife@1', name: 'Taschenmesser', issue: 'port_mismatch' }] } });
+
 export const toolViews: View[] = [
+  view('werkneu', '/tools/new', 'Womit fängst du an?', { light: true }),
+  view('werkkopie', '/tools/new?from=brightness%401', 'Vorbild'),
+  view('werktext', `${FILE}/text`, 'Als Text bearbeiten', { light: true }),
+  view('texthilfe', `${FILE}/text`, 'Rundet auf so viele Stellen.', { act: click('Was kann ich in einer Rechnung benutzen?') }),
+  view('echt', `${FILE}/real`, 'Jetzt käme heraus', { act: tryReal('Nur jetzt'), light: true }),
+  view('echttage', `${FILE}/real`, 'So wäre es gewesen', { act: tryReal('Letzte 3 Tage') }),
+  view('benutzbar', '/tools/usable', 'Antworten deiner Verträge', { light: true }),
+  view('updates', '/tools/limits', 'Das braucht eine neue Version', { light: true }),
+  view('kettenteile', `${FILE}/effects`, 'Passt noch nicht zur neuen Fassung und bleibt bei der bisherigen.', { scenario: server(TOOLS) }),
   view('werkzeuge', '/tools', 'Baupläne', { light: true }),
   view('werkdatei', '/tools', 'Neue Art · noch nicht aktiv', { act: page => page.locator('input[type=file]').setInputFiles({ name: 'tagesphase.yaml', mimeType: 'text/yaml', buffer: Buffer.from('kind: contract_blueprint') }) }),
   view('editor', FILE, 'Was soll passieren?', { light: true }),

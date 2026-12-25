@@ -18,7 +18,7 @@ export interface ToolHead { inputs: Record<string, Port>; outputs: Record<string
 export interface Context { tools: FieldChoice[]; blueprints: FieldChoice[]; heads: Record<string, ToolHead> }
 
 export interface Leaf { path: Path; model: FieldModel; value: FieldValue; write: (raw: FieldValue) => unknown }
-export interface Add { label: string; path: Path; named?: boolean; choices?: FieldChoice[]; make: (key?: string) => unknown }
+export interface Add { label: string; path: Path; named?: boolean; choices?: FieldChoice[]; /** A named step may be done by one of these tools. */ tools?: FieldChoice[]; make: (key?: string, tool?: string) => unknown }
 export interface Group { path: Path; title: string; help?: string; leaves: Leaf[]; groups: Group[]; add?: Add; drop?: { label: string; path: Path }[]; remove?: Path }
 
 /** Fields that belong to the file format, not to a decision of yours. */
@@ -283,7 +283,7 @@ function mapping(key: string, raw: Schema, value: unknown, path: Path, env: Env)
   }
   if (!complex) group.drop = Object.keys(content).map(name => ({ label: env.names.get(name) ?? spoken(name), path: [...path, name] }));
   if (head) { const open = Object.entries(head.settings).filter(([name]) => !(name in content)); if (open.length) group.add = { label: t('extensions.row.value'), path, choices: open.map(([name, port]) => ({ value: name, label: port.label })), make: name => head.settings[name!]?.default }; }
-  else group.add = { label: t('extensions.row.add', { name: text.label }), path, named: true, make: name => complex ? newEntry(key, schema, name ?? '', env) : schema.type === 'boolean' ? true : '' };
+  else group.add = { label: t('extensions.row.add', { name: text.label }), path, named: true, ...(complex && key === 'steps' ? { tools: env.context.tools } : {}), make: (name, tool) => tool ? { use: tool, take: '', with: {} } : complex ? newEntry(key, schema, name ?? '', env) : schema.type === 'boolean' ? true : '' };
   return group;
 }
 function newEntry(key: string, schema: Schema, name: string, env: Env): unknown {

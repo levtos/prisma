@@ -27,7 +27,7 @@ const USABLE = { rows: [
   answer('source-a', 'Quelle A', null, 12),
   answer('source-b', 'Taster im Flur', 'text', 'kurz', { status: 'unknown', value: null }),
   answer('day.type.value', 'Kalendertag', 'enum', 'Feiertag', { kind: 'contract', contract_id: 'day.type', field: 'value', enabled: true }),
-  answer('day.type.events', 'Kalendertag', 'object', { entries: 3 }, { kind: 'contract', contract_id: 'day.type', field: 'events', enabled: true }),
+  answer('day.type.events', 'Kalendertag', 'object', { entries: 3 }, { kind: 'contract', contract_id: 'day.type', field: 'events', label: 'Termine', enabled: true }),
 ] };
 
 type Call = { action: string; body: Record<string, unknown> };
@@ -57,6 +57,7 @@ function open(path: string) {
   return router;
 }
 const FILE = '/tools/file/brightness%401';
+const FILE_TOOL = 'tool:titles_today@1';
 
 beforeEach(() => { vi.mocked(api).mockReset(); });
 
@@ -168,7 +169,7 @@ describe('tool pages', () => {
     await user.click(await screen.findByRole('link', { name: 'Neu anlegen' }));
     await user.click(await screen.findByRole('button', { name: 'Entwurf anlegen' }));
     expect(screen.getByText('Gib deinem Werkzeug einen Namen.')).toBeVisible();
-    await user.click(screen.getByRole('radio', { name: /Werkzeug aus Werkzeugen/ }));
+    await user.click(screen.getByRole('button', { name: /Werkzeug aus Werkzeugen/ }));
     await user.type(screen.getByRole('textbox', { name: 'Dein Name dafür' }), 'Meine Regel');
     await user.click(screen.getByRole('button', { name: 'Entwurf anlegen' }));
     expect(await screen.findByRole('textbox', { name: 'Text der Datei' })).toHaveValue('kind: tool');
@@ -239,7 +240,7 @@ describe('tool pages', () => {
     open('/tools/usable');
     expect(await screen.findByRole('link', { name: /Quelle A/ })).toHaveTextContent('Art noch offen12');
     expect(screen.getByRole('link', { name: /Taster im Flur/ })).toHaveTextContent('Unbekannt');
-    expect(screen.getByRole('link', { name: /Kalendertag · events/ })).toHaveTextContent('3 Einträge');
+    expect(screen.getByRole('link', { name: /Kalendertag · Termine/ })).toHaveTextContent('3 Einträge');
     await user.type(screen.getByRole('searchbox'), 'kalender');
     expect(screen.queryByText('Quelle A')).not.toBeInTheDocument();
   });
@@ -248,5 +249,24 @@ describe('tool pages', () => {
     server();
     open('/tools/limits');
     for (const part of ['Neue Verbindungswege', 'Neue Arten von Seiten', 'Neue Python-Bibliotheken', 'Korrekturen an der Sicherheit']) expect(await screen.findByText(part)).toBeVisible();
+  });
+
+  it('adds a tool as a step of another tool, with everything it needs', async () => {
+    const user = userEvent.setup();
+    const composite = outline('tool:titles_today@1');
+    const calls = server();
+    const normal = vi.mocked(api).getMockImplementation()!;
+    vi.mocked(api).mockImplementation(async (path, options) => {
+      const target = (options?.body as { target?: string } | undefined)?.target;
+      if (path.endsWith('/show')) return (target === FILE_TOOL ? composite : outline(target as keyof typeof outlines.files)) as never;
+      if (path.endsWith('/list')) return { ...list, library: { tools: [{ target: 'tool:weekday@1', name: 'Wochentag', version: 1 }], recipes: [] } } as never;
+      return normal(path, options) as never;
+    });
+    open(`/tools/file/${encodeURIComponent(FILE_TOOL)}`);
+    await user.type(await screen.findByRole('textbox', { name: /^Name für „Schritte/ }), 'Nummer');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Womit rechnet dieser Schritt?' }), 'weekday@1');
+    await user.click(screen.getByRole('button', { name: 'Schritte: Eintrag ergänzen' }));
+    expect(await screen.findByRole('combobox', { name: /^Datum/ })).toBeVisible();
+    expect(calls.map(call => call.action)).not.toContain('create');
   });
 });

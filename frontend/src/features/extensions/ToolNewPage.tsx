@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Calculator, Copy, FileCode, Workflow } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { Actions, BackLink, Card, Grid, PageHead, Section, Stack } from '@/components/ui/blocks';
+import { Actions, BackLink, Card, Grid, PageHead, Row, Rows, Section, Stack } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/form';
 import { Notice, Spinner } from '@/components/ui/layout';
@@ -50,11 +50,7 @@ export default function ToolNewPage() {
     <Grid>
       <Stack>
         <Section title={t('ux.tools.new.kind')}>
-          <Card role="radiogroup" aria-label={t('ux.tools.new.kind')}>{KINDS.map(([id, Icon]) => <label key={id} className="flex min-h-11 cursor-pointer items-center gap-3 py-2">
-            <input type="radio" name="kind" className="size-5 shrink-0 accent-[var(--primary)]" checked={kind === id} onChange={() => setKind(id)} />
-            <span className="min-w-0 flex-1">{t(`ux.tools.new.${id}`)}<span className="ux-small block">{t(`ux.tools.new.${id}.sub`)}</span></span>
-            <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
-          </label>)}</Card>
+          <Rows>{KINDS.map(([id, icon]) => <Row key={id} icon={icon} title={t(`ux.tools.new.${id}`)} sub={t(`ux.tools.new.${id}.sub`)} pressed={kind === id} onClick={() => setKind(id)} />)}</Rows>
         </Section>
       </Stack>
       <Stack>

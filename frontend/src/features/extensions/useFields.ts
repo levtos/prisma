@@ -31,8 +31,8 @@ export function useFields(saved: Data | undefined, rearrange: (value: Data, path
 export type Fields = ReturnType<typeof useFields>;
 
 /** Where a new row goes and what it starts with; `key` is the chosen or typed name. */
-export function addition(add: Add, key: string | undefined, named: (words: string) => string): { path: Path; value: unknown } {
-  if (add.named) return { path: [...add.path, named(key!)], value: add.make(key) };
+export function addition(add: Add, key: string | undefined, named: (words: string) => string, tool?: string): { path: Path; value: unknown } {
+  if (add.named) return { path: [...add.path, named(key!)], value: add.make(key, tool) };
   if (add.choices && typeof add.path.at(-1) !== 'number') return { path: [...add.path, key!], value: add.make(key) };
   return { path: add.path, value: add.make(key) };
 }

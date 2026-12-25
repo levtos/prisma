@@ -5,6 +5,7 @@ sources in the order they arrived. Nothing here is stored, published or remember
 """
 
 import asyncio
+import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -347,7 +348,15 @@ def usable(runtime: Runtime, state: State) -> list[Data]:
                 "at": row.get("measured_at") or row.get("received_at"),
             }
         )
+    words = {
+        (item.type_id, item.type_version): {
+            name: port["label"] for name, port in json.loads(item.blueprint)["outputs"].items()
+        }
+        for item in config.definitions
+        if item.blueprint
+    }
     for contract in config.contracts:
+        own = words.get((contract.type_id, contract.type_version), {})
         declared = types.get(contract.type_id, contract.type_version).schema.fields
         answer = (state.peek("contract_state_current", contract.contract_id) or {}).get("fields")
         for name, schema in declared.items():
@@ -358,6 +367,7 @@ def usable(runtime: Runtime, state: State) -> list[Data]:
                     "kind": "contract",
                     "contract_id": contract.contract_id,
                     "field": name,
+                    "label": own.get(name),
                     "name": contract.display_name or contract.contract_id,
                     "enabled": contract.enabled,
                     "type": schema.type,

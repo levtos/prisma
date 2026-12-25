@@ -68,8 +68,8 @@ export function ToolReal({ file }: { file: ToolFile }) {
         <Card>
           {inputs.length === 0 && <p>{t('ux.tools.real.noInputs')}</p>}
           <Mask fields={fields} values={values} errors={errors} focusErrorToken={focus} onChange={change} />
-          <div role="group" aria-label={t('ux.tools.real.days')}>
-            <p className="font-medium">{t('ux.tools.real.days')}</p>
+          <div role="group" aria-label={t('ux.tools.real.days')} className="mt-4">
+            <p className="mb-2 font-medium">{t('ux.tools.real.days')}</p>
             <Actions>{DAYS.map(count => <Pill key={count} pressed={days === count} onClick={() => setDays(count)}>{t(count === 0 ? 'ux.tools.real.onlyNow' : count === 1 ? 'ux.tools.real.oneDay' : 'ux.tools.real.manyDays', { count })}</Pill>)}</Actions>
           </div>
           {error && <Notice tone="bad">{error}</Notice>}
@@ -77,18 +77,18 @@ export function ToolReal({ file }: { file: ToolFile }) {
         </Card>
       </Stack>
       <Stack>
-        {found && <Section title={t('ux.tools.real.now')}>
+        {found && <Section title={t('ux.tools.real.now')} className="space-y-3">
           <Card aria-live="polite">
             <Hero as="h2" sub={why(found.now) ?? (found.now.next_due ? t('ux.tools.real.next', { when: whenLabel(found.now.next_due, now) }) : undefined)}>{answer(found.now)}</Hero>
           </Card>
-          {Object.keys(found.now.outputs).length > 0 && <Rows>{Object.entries(found.now.outputs).map(([name, value]) => <Row key={name} answer title={form.outputs[name]?.label ?? spoken(name)} value={shownValue(value, now, form.outputs[name]?.unit)} />)}</Rows>}
-          {Object.keys(found.now.inputs).length > 0 && <Rows>{Object.entries(found.now.inputs).map(([name, row]) => <Row key={name} answer title={form.inputs[name]?.label ?? spoken(name)} sub={nameOf(row.ref)}
+          {Object.keys(found.now.outputs).length > 0 && <Rows>{Object.entries(found.now.outputs).map(([name, value]) => <Row key={name} title={form.outputs[name]?.label ?? spoken(name)} value={shownValue(value, now, form.outputs[name]?.unit)} />)}</Rows>}
+          {Object.keys(found.now.inputs).length > 0 && <Rows>{Object.entries(found.now.inputs).map(([name, row]) => <Row key={name} title={form.inputs[name]?.label ?? spoken(name)} sub={nameOf(row.ref)}
             tone={row.status === 'unknown' ? 'warn' : undefined} value={row.status === 'unknown' ? t('ux.tools.usable.unknown') : shownValue(row.value, now, form.inputs[name]?.unit)} />)}</Rows>}
           {steps.length > 0 && <Card><Collapsible title={t('ux.tools.real.steps')}>
             <dl className="space-y-2">{steps.map(([name, value]) => <div key={name}><dt className="ux-small">{names.get(name) ?? spoken(name)}</dt><dd>{value === null ? t('ux.tools.usable.unknown') : shownValue(value, now)}</dd></div>)}</dl>
           </Collapsible></Card>}
         </Section>}
-        {past && <Section title={t('ux.tools.real.past')}>
+        {past && <Section title={t('ux.tools.real.past')} className="space-y-3">
           <Card>
             <p>{t(changes.length === 1 ? 'ux.tools.real.changesOne' : 'ux.tools.real.changes', { count: changes.length, since: whenLabel(past.since, now) })}</p>
             {past.shortened && <p className="ux-small">{t('ux.tools.real.shortened')}</p>}

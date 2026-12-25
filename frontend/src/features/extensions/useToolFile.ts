@@ -14,11 +14,17 @@ export type Binding = { contract_id: string; inputs?: Record<string, string>; se
 const rearrange = (value: Data, path: (string | number)[], next: unknown) => restructure(value, path, next);
 const show = (body: Data) => extensions<FileView>('show', { ...body, outline: true });
 
+/** The steps of a blueprint or of a tool made of tools. */
+export function stepsOf(document: Data | undefined): Record<string, Data> {
+  const part = (document?.compute as { steps?: Record<string, Data> } | undefined)?.steps ? document!.compute : document?.kind === 'tool' && document.category === 'composite' ? document.spec : undefined;
+  return (part as { steps?: Record<string, Data> } | undefined)?.steps ?? {};
+}
+
 /** The tool files a blueprint names in its steps and attachments. */
 function usedTools(document: Data | undefined): string[] {
-  const compute = document?.compute as { steps?: Record<string, Data> } | undefined;
+  const compute = stepsOf(document);
   const attach = (document?.attach ?? []) as Data[];
-  return [...new Set([...Object.values(compute?.steps ?? {}), ...attach].map(row => row.use).filter((use): use is string => typeof use === 'string' && !!use))];
+  return [...new Set([...Object.values(compute), ...attach].map(row => row.use).filter((use): use is string => typeof use === 'string' && !!use))];
 }
 
 /** One blueprint or tool file, stored (`file`) or a draft, with everything its pages share. */
@@ -50,12 +56,19 @@ export function useToolFile(kind: 'file' | 'draft', key: string) {
   /** What an action is about: the stored file, plus your changes if there are any. */
   const request = (): Data => fields.dirty ? { ...source, document } : source;
 
+  const headOf = (use: string) => client.fetchQuery({ queryKey: ['extensions', 'head', use], queryFn: () => show({ target: `tool:${use}` }), staleTime: Infinity });
+  /** A new step with a tool starts with everything that tool needs. */
+  const change = (path: (string | number)[], next: unknown) => {
+    const use = path.length === 3 && path[1] === 'steps' && typeof next === 'object' && next !== null ? (next as Data).use : undefined;
+    if (typeof use !== 'string') return fields.change(path, next);
+    void headOf(use).then(head => fields.change(path, swapTool({}, use, head.document as unknown as ToolHead))).catch(() => fields.change(path, next));
+  };
   /** A replaced tool takes over the assignments it understands. */
   const setLeaf = (leaf: Leaf, entered: FieldValue) => {
     const path = leaf.path;
-    if (path[0] !== 'compute' || path[1] !== 'steps' || path.at(-1) !== 'use' || typeof entered !== 'string' || !entered) return fields.setLeaf(leaf, entered);
-    const step = (document!.compute as { steps: Record<string, Data> }).steps[String(path[2])]!;
-    void client.fetchQuery({ queryKey: ['extensions', 'head', entered], queryFn: () => show({ target: `tool:${entered}` }), staleTime: Infinity })
+    if (!['compute', 'spec'].includes(String(path[0])) || path[1] !== 'steps' || path.at(-1) !== 'use' || typeof entered !== 'string' || !entered) return fields.setLeaf(leaf, entered);
+    const step = stepsOf(document)[String(path[2])]!;
+    void headOf(entered)
       .then(head => fields.change(path.slice(0, -1), swapTool(step, entered, head.document as unknown as ToolHead)))
       .catch(() => fields.setLeaf(leaf, entered));
   };
@@ -63,6 +76,6 @@ export function useToolFile(kind: 'file' | 'draft', key: string) {
   const isTool = document?.kind === 'tool';
   const route = kind === 'draft' ? draftPath(key) : filePath(key);
   return { kind, key, route, overview, query, catalog: all, context, document, schema: query.data?.schema, python: !!query.data?.python, isTool,
-    fields: { ...fields, setLeaf } as Fields, trial, now, source, request, bindings, setBindings, real, setReal };
+    fields: { ...fields, setLeaf, change } as Fields, trial, now, source, request, bindings, setBindings, real, setReal };
 }
 export type ToolFile = ReturnType<typeof useToolFile>;

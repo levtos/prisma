@@ -12,7 +12,7 @@ import { whenText } from '@/lib/when';
 import { FieldGroup, focusFirstProblem } from './FieldGroups';
 import { answerText, refusalText, type Form, type Plan, type Result } from './server';
 import { findProblems, readFormula, scope, spoken, trial as trialGroups, usedNames, type Data, type Port } from './structure';
-import type { ToolFile } from './useToolFile';
+import { stepsOf, type ToolFile } from './useToolFile';
 
 interface Outcome { plan: Plan; result: Result }
 
@@ -83,9 +83,9 @@ export function ToolWhy({ file }: { file: ToolFile }) {
   const document = file.document!;
   const form = document as unknown as Form & { version: number };
   const names = scope(document);
-  const compute = document.compute as { steps?: Record<string, Data> } | undefined;
+  const own = stepsOf(document);
   const tool = (ref: string) => file.context.tools.find(row => row.value === ref)?.label ?? spoken(ref.split('@')[0]!);
-  const steps = Object.entries(compute?.steps ?? {}).map(([name, step]) => {
+  const steps = Object.entries(own).map(([name, step]) => {
     const title = names.get(name) ?? spoken(name);
     if (typeof step.use === 'string') return { name, title, sub: t('ux.tools.why.tool', { name: tool(step.use) }) };
     const formula = String(step.expr ?? '');
@@ -93,7 +93,7 @@ export function ToolWhy({ file }: { file: ToolFile }) {
     return { name, title, sub: used.length ? t('ux.tools.why.from', { names: used.join(', ') }) : t('ux.tools.why.fixed'), formula: readFormula(formula, names) };
   });
   const formulas = steps.filter(step => step.formula);
-  const refs = [...new Set(Object.values(compute?.steps ?? {}).map(step => step.use).filter((use): use is string => typeof use === 'string'))];
+  const refs = [...new Set(Object.values(own).map(step => step.use).filter((use): use is string => typeof use === 'string'))];
   const users = file.kind === 'file' ? (file.overview.data?.contracts ?? []).filter(row => file.isTool ? row.tools?.includes(file.key.replace(/^tool:/, '')) : row.target === file.key) : [];
   const [asked, setAsked] = useState<string>();
   const explained = useQuery({ queryKey: ['extensions', 'explain', asked], queryFn: () => extensions<Explained>('explain', { target: asked }), enabled: !!asked, retry: false });

@@ -8411,5 +8411,9 @@
   "extensions.spec.words.label": "Wörter in Terminen",
   "extensions.spec.words.help": "Welche Termine zählen und wie sie heißen sollen. Ohne Wörter zählt jeder Termin unter seinem eigenen Titel.",
   "extensions.spec.contains.label": "Kommt im Titel vor",
-  "extensions.spec.contains.help": "Ein Wort aus dem Titel des Termins. Groß und klein ist egal."
+  "extensions.spec.contains.help": "Ein Wort aus dem Titel des Termins. Groß und klein ist egal.",
+  "ux.tools.step.with": "Womit rechnet dieser Schritt?",
+  "ux.tools.step.formula": "Mit einer Rechnung",
+  "ux.tools.usable.row": "Alle Quellen und Antworten mit ihrem Wert von jetzt",
+  "ux.tools.limits.row": "Und welche Grenzen immer bleiben"
 }
