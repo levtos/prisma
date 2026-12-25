@@ -1,5 +1,50 @@
 # Changelog
 
+## 2.0.0b2
+
+- **Vor dem Update:** Stoppe Prisma und sichere die Datenbank. Nur mit dieser Sicherung kommst du auf 2.0.0b1 zurück. Lege auch in Home Assistant eine Sicherung der App an.
+- Deine Einstellungen und Verträge bleiben, wie sie sind. Prisma löscht beim Update nichts.
+
+**Verlauf, Speichern und Verbindung**
+
+- Sieben Tage Verlauf öffnen auch bei vielen Meldungen schnell. Prisma überträgt nur noch die Wechsel. [#343](https://github.com/Levtos/prisma/issues/343)
+- „Hier fehlen Meldungen“ steht nur noch da, wo wirklich etwas fehlt. Läuft nichts, steht es auch so da. Zu jedem Wechsel liest du den Grund. [#344](https://github.com/Levtos/prisma/issues/344)
+- „Heute passiert“ und „Alle Ereignisse“ zeigen den ganzen Tag, auch bei sehr vielen Meldungen. [#345](https://github.com/Levtos/prisma/issues/345)
+- Verlässt du eine Seite, während sie noch lädt, schlägt die nächste Abfrage nicht mehr fehl. [#346](https://github.com/Levtos/prisma/issues/346)
+- „Seit“ übersteht einen Neustart. Eine Antwort, die davor und danach gleich ist, behält ihren Beginn. [#346](https://github.com/Levtos/prisma/issues/346)
+- Beim Start meldet Prisma nicht mehr kurz einen Ausfall der Datenbank. [#338](https://github.com/Levtos/prisma/issues/338)
+- Mehrere Quellen lassen sich immer gemeinsam speichern. Klappt etwas nicht, nennt Prisma die Quelle. [#341](https://github.com/Levtos/prisma/issues/341)
+- Hat deine Datenbank mehrere Adressen und lehnt eine ab, nimmt Prisma die nächste. [#342](https://github.com/Levtos/prisma/issues/342)
+- Du legst fest, wie lange einzelne Messungen, Versionen und Aufträge bleiben. Ohne deine Wahl bleibt alles wie bisher. [#346](https://github.com/Levtos/prisma/issues/346)
+- Home Assistant warnt nicht mehr vor einer alten Einstellung, die es in 2.0 nicht mehr gibt. [#346](https://github.com/Levtos/prisma/issues/346)
+
+**Klare Aussagen**
+
+- Eine Ursache steht nur noch einmal in der Liste, und alle Seiten nennen dieselben Dinge mit denselben Worten. [#345](https://github.com/Levtos/prisma/issues/345)
+- Ein ausgeschaltetes Gerät ist kein Fehler mehr. Technische Wörter und Schlüssel sind aus den Seiten verschwunden. [#345](https://github.com/Levtos/prisma/issues/345)
+- Ein gekipptes Fenster heißt „gekippt“ und nicht mehr „zu“. [#345](https://github.com/Levtos/prisma/issues/345)
+- Deine Filter in der Vertragsliste kannst du unter eigenem Namen speichern. [#346](https://github.com/Levtos/prisma/issues/346)
+- Neu ist die Haltezeit am Vertrag: Ein „Ja“ gilt sofort, ein „Nein“ erst nach deiner Wartezeit. Prisma schlägt 2 Stunden für die Kaffeemaschine und 3 Minuten für die Dusche vor. Ohne deine Wahl bleibt alles wie bisher. [#345](https://github.com/Levtos/prisma/issues/345)
+
+**Selbst einstellen**
+
+- Jede Quelle bekommt einen Raum oder Bereich, den du änderst, auch für mehrere auf einmal. [#346](https://github.com/Levtos/prisma/issues/346)
+- Alle Grenzen und Zeiten eines Vertrags sind änderbar, mit Vorschau und den Verträgen, die davon abhängen. [#346](https://github.com/Levtos/prisma/issues/346)
+- Quellen springen beim Scrollen nicht mehr. [#346](https://github.com/Levtos/prisma/issues/346)
+- Eigene Farbwelten: anlegen, kopieren und ändern, je für hell und dunkel. [#346](https://github.com/Levtos/prisma/issues/346)
+- Personen zeigen ein Bild oder den Anfangsbuchstaben. Du wählst den Ausschnitt, Prisma verkleinert das Bild und entfernt den Aufnahmeort. [#346](https://github.com/Levtos/prisma/issues/346)
+
+**Die Spielwiese**
+
+- „Werkzeuge“ ist ein eigener Hauptreiter. Dort legst du Regeln und Werkzeuge neu an oder kopierst und änderst vorhandene. [#346](https://github.com/Levtos/prisma/issues/346)
+- Eine Regel erreicht alles, was Prisma kennt: Quellen und Antworten, Kalender, Sonne, Personen, Kataloge, Taster, Lampen und Gruppen. Ein zweiter Druck auf denselben Taster zählt als eigenes Ereignis. [#346](https://github.com/Levtos/prisma/issues/346)
+- Aus Werkzeugen baust du neue Werkzeuge, bis zu acht Stufen tief. Eine Vorschau zeigt alle Verträge und Werkzeuge, die davon abhängen. [#346](https://github.com/Levtos/prisma/issues/346)
+- Du probierst mit echten Werten von jetzt oder von den letzten sieben Tagen. Erst „Aktivieren“ ändert etwas, und unter „Deine Wechsel“ nimmst du es zurück. [#346](https://github.com/Levtos/prisma/issues/346)
+- Rechnet ein Werkzeug noch, gilt die letzte Antwort höchstens 30 Sekunden weiter, statt kurz „unbekannt“ zu werden. Ein Werkzeug merkt sich kleine Angaben auch über einen Neustart. [#346](https://github.com/Levtos/prisma/issues/346)
+- Tagesphase mit zwölf Phasen, Kalendertag und „Raum dunkel“ liegen als Bauplan bei. Deine bisherigen Verträge bleiben aktiv, bis du umstellst. [#346](https://github.com/Levtos/prisma/issues/346)
+- Die Seite Tagesphase zeigt immer die Zeiten des Vertrags, der gerade gilt, auch bei einem selbst gebauten. [#345](https://github.com/Levtos/prisma/issues/345)
+- „Was ein Update braucht“ sagt ehrlich, wofür weiterhin eine neue Version nötig ist. [#346](https://github.com/Levtos/prisma/issues/346)
+
 ## 2.0.0b1
 
 - **Vor dem Update:** Stoppe Prisma und sichere die Datenbank. Nur mit dieser Sicherung kommst du auf 1.3.0 zurück. Lege auch in Home Assistant eine Sicherung der App an.

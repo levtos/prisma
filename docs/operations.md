@@ -261,7 +261,7 @@ ist eine neue Revision. Datenbank-Rollback und Registry-Rollback sind getrennt.
 
 ## Versionswechsel auf 2.0 und Rückweg zu 1.3.0
 
-2.0 ergänzt die Datenbank um eigene Tabellen und eine Zeitspalte im Verlauf (Schritte 13 bis 18). 1.3.0 kennt
+2.0 ergänzt die Datenbank um eigene Tabellen und eine Zeitspalte im Verlauf (Schritte 13 bis 19). 1.3.0 kennt
 das nicht und verweigert deshalb den Start auf dieser Datenbank mit
 `newer_database_schema`, ohne etwas zu ändern. Der Rückweg führt über die
 Sicherung von **vor** dem Upgrade. Lösche keine Migrationseinträge von Hand.
@@ -291,6 +291,9 @@ Alles seit dem Upgrade, also Verlauf, neue Verträge, Baupläne und Werkzeuge,
 steht nur in der umbenannten 2.0-Datenbank. Sie bleibt erhalten, bis du sie
 selbst löschst. `tests/test_rollback_postgres.py` prüft diesen Weg mit
 erfundenen Daten gegen den echten Stand `v1.3.0`.
+
+**Von 2.0.0b2 zurück zu 2.0.0b1:** 2.0.0b2 ergänzt Schritt 19. 2.0.0b1 startet darauf nicht mehr. Der Weg ist derselbe:
+Sicherung von vor dem Update einspielen, danach die App-Sicherung mit 2.0.0b1 wiederherstellen.
 
 Den früheren App-Schalter für den Rückweg zu b37 gibt es in 2.0 nicht mehr. Wer
 zu b37 muss, geht zuerst auf 1.3.0 zurück; dort ist er noch vorhanden. Die
