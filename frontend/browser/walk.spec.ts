@@ -105,7 +105,7 @@ for (const size of SIZES.filter(item => item.width !== 768)) test.describe(`walk
     await page.goto('/#/contracts/view/room.office.climate_dew_point?view=history');
     const week = page.getByRole('button', { name: '7 Tage' }); await week.click(); const asked = Date.now();
     await expect(week).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByText('Gewählter Wechsel')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('img', { name: 'Verlauf: Wert' })).toBeVisible({ timeout: 30_000 });
     console.log(`${size.width}px: a week with 11,000 answers in ${Date.now() - asked} ms`);
     console.log(`${size.width}px: ${seen.size} pages of ${kinds.size} kinds`);
     expect([...new Set(faults)]).toEqual([]);

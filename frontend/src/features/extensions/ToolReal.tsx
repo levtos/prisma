@@ -83,7 +83,7 @@ export function ToolReal({ file }: { file: ToolFile }) {
           </Card>
           {Object.keys(found.now.outputs).length > 0 && <Rows>{Object.entries(found.now.outputs).map(([name, value]) => <Row key={name} title={form.outputs[name]?.label ?? spoken(name)} value={shownValue(value, now, form.outputs[name]?.unit)} />)}</Rows>}
           {Object.keys(found.now.inputs).length > 0 && <Rows>{Object.entries(found.now.inputs).map(([name, row]) => <Row key={name} title={form.inputs[name]?.label ?? spoken(name)} sub={nameOf(row.ref)}
-            tone={row.status === 'unknown' ? 'warn' : undefined} value={row.status === 'unknown' ? t('ux.tools.usable.unknown') : shownValue(row.value, now, form.inputs[name]?.unit)} />)}</Rows>}
+            tone={row.status === 'unknown' ? 'warn' : undefined} value={row.status === 'unknown' ? t('ux.tools.usable.unknown') : shownValue(row.value, now, form.inputs[name]?.unit ?? rows.find(item => item.ref === row.ref)?.unit)} />)}</Rows>}
           {steps.length > 0 && <Card><Collapsible title={t('ux.tools.real.steps')}>
             <dl className="space-y-2">{steps.map(([name, value]) => <div key={name}><dt className="ux-small">{names.get(name) ?? spoken(name)}</dt><dd>{value === null ? t('ux.tools.usable.unknown') : shownValue(value, now)}</dd></div>)}</dl>
           </Collapsible></Card>}
