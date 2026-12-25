@@ -339,7 +339,10 @@ def compute(ev: Any) -> dict[str, FieldValue]:
 def answered(ev: Any, program: Program, inputs: Data, answer: Data) -> dict[str, FieldValue]:
     spec = program.spec
     if answer["status"] != "valid":
-        missing = next((k for k, p in spec.inputs.items() if p.required and k not in inputs), None)
+        absent = [k for k in spec.inputs if k not in inputs]
+        missing = next((k for k in absent if spec.inputs[k].required), None)
+        if missing is None and answer["reason"] == "input_unavailable":
+            missing = next(iter(absent), None)  # none of the optional ones was enough
         code = ReasonCode.INPUT_UNAVAILABLE if missing else ReasonCode.EVALUATION_ERROR
         return {k: unknown(code, missing or spec.id, ev.now) for k in spec.outputs}
     used = [ev.inputs[name] for name in spec.inputs if name in inputs]

@@ -1,21 +1,27 @@
 """An invented household for the walk over all pages (#346): a hundred contracts, a week of life.
 
-Real engine, real API, in memory. Rooms, names and values are made up. A clock that starts
-a week ago lets the household live through its seven days before the first page opens.
+Real engine, real API, real PostgreSQL if TEST_DATABASE_DSN names a ``*_test`` server. Rooms,
+names and values are made up. A clock that starts a week ago lets the household live through
+its seven days before the first page opens.
 """
 
 import json
 import math
+import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 from uuid import uuid4
 
-from core_contracts import library
+import asyncpg
+
+from core_contracts import library, solar
 from core_contracts.blueprint_changes import HUMAN, execute
 from core_contracts.clock import SystemClock
 from core_contracts.evidence import Observation
 from core_contracts.extension_tools import resolve
+from core_contracts.persistence import MemoryStore, PostgresStore
 from core_contracts.rules.blueprint import parse_blueprint
 from core_contracts.runtime import Runtime
 from core_contracts.testing.authoring import activate_draft
@@ -47,8 +53,39 @@ RULES: dict[str, dict[str, str]] = {
 }
 CATEGORIES = {"room_comfort": "climate", "climate_dew_point": "climate",
               "climate_absolute_humidity": "climate"}  # fmt: skip
+CONTACTS = ("Balkontür", "Haustür", "Kellerfenster", "Garagentor")
+PACKAGE = ("Balkontür", "Haustür", "Kellerfenster", "Garagentor", "Fenster unten", "Alle Fenster",
+           "Alle Öffnungen", "Verbindung zum Haus")  # fmt: skip
+# The invented person is at home, everything reports, only nobody ever said if there is a visitor.
+PERSON = {
+    "example.phone.gps_icloud": "Zuhause",
+    "example.phone.gps_app": "Zuhause",
+    "example.phone.parents_router": False,
+    "example.phone.wifi_name": "SYNTHETIC_HOME_A",
+    "example.phone.home_distance": 12.0,
+    "example.phone.home_direction": "stationary",
+    "synthetic.connectivity": True,
+    **{f"test.{n}.{part}": False for n in range(3) for part in ("open", "tilt")},
+    "test.3.contact": False,
+}
+SITE = (50.0, 10.0)
+SUN = tuple(f"{edge}_{day}" for edge in ("rising", "setting") for day in
+            ("yesterday", "today", "tomorrow"))  # fmt: skip
 WEEK = timedelta(days=7)
-CHANGES = 11_000  # of one contract within the week, as measured in a real house (#338)
+CHANGES = 400  # lived through one by one
+# Answers of one contract within the week, as measured in a real house (#338).
+BUSY, ANSWERS = "room.office.climate_dew_point", 11_000
+# The rest of those answers: copies of a real one with their own time and value.
+MORE = """INSERT INTO contract_state_history
+SELECT 'walk' || n || ':' || (payload->>'contract_id'), jsonb_set(jsonb_set(jsonb_set(jsonb_set(
+    payload, '{fields,value,value}', to_jsonb(8 + (n % 300) / 100.0)),
+    '{fields,value,since_at}', to_jsonb(stamp)), '{published_at}', to_jsonb(stamp)),
+    '{computed_at}', to_jsonb(stamp))
+FROM (SELECT payload FROM contract_state_history WHERE payload->>'contract_id' = $1
+        AND payload->'fields'->'value'->>'status' = 'valid' LIMIT 1) AS one,
+     (SELECT n, to_char((now() - interval '7 days' + n * interval '7 days' / $2::int)
+        AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS stamp
+      FROM generate_series(1, $2::int) AS n) AS times"""
 
 
 class LivedClock(SystemClock):
@@ -68,7 +105,8 @@ def source(name: str, kind: str, unit: str | None, label: str) -> tuple[Data, Da
         {
             "source_id": f"source.{name}",
             "display_name": label,
-            "source_type": {"number": "numeric", "bool": "boolean", "text": "text"}[kind],
+            "source_type": {"number": "numeric", "bool": "boolean", "text": "text",
+                            "timestamp": "state"}[kind],  # fmt: skip
             "source_origin": "local",
             "dependency_id": "dep.house",
             "physical_source_key": f"physical.{name}",
@@ -79,7 +117,9 @@ def source(name: str, kind: str, unit: str | None, label: str) -> tuple[Data, Da
             "binding_id": f"binding.{name}",
             "source_id": f"source.{name}",
             "adapter": {"kind": "ha_state", "ha_entity_id": f"sensor.example_{name}"},
-            "transform": {"kind": "type_cast", "target": kind},
+            **(
+                {} if kind == "timestamp" else {"transform": {"kind": "type_cast", "target": kind}}
+            ),
         },
     )
 
@@ -94,23 +134,44 @@ def registry() -> Data:
         for slug, room in zip(SLUGS, ROOMS, strict=True)
         for key, (kind, unit, label) in SENSORS.items()
     ]
+    pairs += [source(f"sun_{name}", "timestamp", None, f"Sonne {name}") for name in SUN]
+    package |= {"config_schema_version": 3, "fingerprint_version": 3}
     package["sources"] += [row for row, _ in pairs]
     package["bindings"] += [row for _, row in pairs]
     package["dependencies"].append(
         {"dependency_id": "dep.house", "kind": "ha", "monitor": "internal"}
     )
+    parts = {"open": "offen", "tilt": "gekippt", "contact": "Kontakt"}
     for row in package["sources"]:
-        row["display_name"] = row.get("display_name") or f"Kontakt {row['source_id'][-6:]}"
-    names = iter(("Balkontür", "Haustür", "Kellerfenster", "Garagentor", "Fenster unten",
-                  "Alle Fenster", "Alle Öffnungen", "Verbindung zum Haus"))  # fmt: skip
+        if row["source_id"].startswith("source.test."):
+            _, _, number, part = row["source_id"].split(".")
+            row["display_name"] = f"{CONTACTS[int(number)]} · {parts[part]}"
+        row["display_name"] = row.get("display_name") or "Erreichbarkeit"
+    names = iter(PACKAGE)
     for row in package["contracts"]:
         row["display_name"] = row.get("display_name") or next(names)
+    package["definitions"] += json.loads(
+        (ROOT / "examples/solar-templates-v2.json").read_text(encoding="utf-8")
+    )
+    package["contracts"].append(
+        {
+            "contract_id": "day.phase",
+            "display_name": "Tagesphase",
+            "type_id": "day.phase",
+            "type_version": 2,
+            "enabled": True,
+            "inputs": [{"name": name, "ref": f"source.sun_{name}"} for name in SUN],
+            "parameters": {},
+        }
+    )
     return package
 
 
 class Household:
     def __init__(self, runtime: Runtime, clock: LivedClock) -> None:
         self.runtime, self.clock, self.seq = runtime, clock, 0
+        assert runtime.config
+        self.bindings = {b.source_id: b.binding_id for b in runtime.config.bindings}
 
     async def report(self, name: str, value: Any) -> None:
         now, self.seq = self.clock.now_utc(), self.seq + 1
@@ -118,7 +179,7 @@ class Household:
             "observation",
             Observation(
                 source_id=f"source.{name}",
-                binding_id=f"binding.{name}",
+                binding_id=self.bindings[f"source.{name}"],
                 adapter="ha_state",
                 value_raw=value,
                 observation_kind="live_change",
@@ -192,9 +253,19 @@ class Household:
         for index, slug in enumerate(SLUGS):
             if slug == "attic":  # a room whose devices have never reported
                 continue
-            values = (19.5 + index / 4, 40 + index, 5.0 * index, index % 3 == 0, False, index > 8)
+            values = (19.5 + index / 4, 52 + index, 5.0 * index, index % 3 == 0, False, index > 8)
             for key, value in zip(SENSORS, values, strict=True):
                 await self.report(f"{slug}_{key}", value)
+
+    async def person_and_sun(self) -> None:
+        for name, value in PERSON.items():
+            await self.report(name, value)
+        today = self.clock.now_utc().astimezone(solar.ZONE).date()
+        times = solar.series(today, SITE)
+        for name in SUN:
+            edge, _, day = name.partition("_")
+            when = today + timedelta(days=("yesterday", "today", "tomorrow").index(day) - 1)
+            await self.report(f"sun_{name}", getattr(times, edge)[when].isoformat())
 
     async def week(self, changes: int) -> None:
         """The office thermometer never rests, everything else changes a few times a day."""
@@ -202,22 +273,78 @@ class Household:
         for turn in range(changes):
             self.clock.behind = WEEK - step * (turn + 1)
             await self.report("office_temperature", round(20 + 3 * math.sin(turn / 40), 2))
+            if turn % (changes // 168 or 1) == 0:
+                await self.person_and_sun()
             if turn % (changes // 28 or 1) == 0:
                 slug = SLUGS[turn // (changes // 28 or 1) % len(SLUGS)]
                 if slug != "attic":
                     await self.report(f"{slug}_window_a", turn % 2 == 0)
                     await self.report(f"{slug}_lux", float(turn % 90))
         self.clock.behind = timedelta()
+        await self.person_and_sun()
+
+
+async def opened(clock: LivedClock, types: Any) -> Runtime:
+    """A started runtime that already knows the sources, on an empty database of its own."""
+    solar.set_site({"latitude": SITE[0], "longitude": SITE[1]})
+
+    async def started(store: Any) -> Runtime:
+        runtime = Runtime(store, clock, types)
+        await runtime.start()
+        return runtime
+
+    async def known(runtime: Runtime) -> None:
+        draft = await runtime.submit("draft_create", {"config": registry()})
+        await activate_draft(runtime, draft, expected_active_revision=0)
+
+    dsn = os.environ.get("TEST_DATABASE_DSN", "")
+    if not dsn:
+        runtime = await started(MemoryStore())
+        await known(runtime)
+        return runtime
+    parts = urlsplit(dsn)
+    if not parts.path.endswith("_test"):
+        raise SystemExit("TEST_DATABASE_DSN must name an isolated *_test database")
+    admin = await asyncpg.connect(dsn, ssl=False)
+    try:
+        await admin.execute('DROP DATABASE IF EXISTS "prisma_walk_test" WITH (FORCE)')
+        await admin.execute('CREATE DATABASE "prisma_walk_test"')
+    finally:
+        await admin.close()
+    own = urlunsplit(parts._replace(path="/prisma_walk_test"))
+    for objects in (False, True):  # sources first, then the storage of a house in use
+        store = PostgresStore(own, ROOT / "migrations", tls=False, object_storage=objects)
+        await store.open()
+        runtime = await started(store)
+        if not objects:
+            await known(runtime)
+            await runtime.stop()
+            await store.close()
+    return runtime
+
+
+async def live(runtime: Runtime, clock: LivedClock) -> None:
+    """The person and the sun keep reporting, as devices do."""
+    house = Household(runtime, clock)
+    house.seq = 1_000_000
+    while True:
+        await clock.sleep(60)
+        await house.person_and_sun()
 
 
 async def seed(runtime: Runtime, clock: LivedClock, changes: int = CHANGES) -> None:
-    draft = await runtime.submit("draft_create", {"config": registry()})
-    await activate_draft(runtime, draft, expected_active_revision=0)
     runtime.first_snapshot = True
     await runtime.submit("bridge_state", ("connected", "connected"))
     house = Household(runtime, clock)
+    await house.person_and_sun()
     await house.first_values()
     await house.contracts()
     await house.own_rules()
     await house.rooms()
     await house.week(changes)
+    if isinstance(runtime.store, PostgresStore):
+        connection = await asyncpg.connect(runtime.store.dsn, ssl=False)
+        try:
+            await connection.execute(MORE, BUSY, ANSWERS, timeout=120)
+        finally:
+            await connection.close()

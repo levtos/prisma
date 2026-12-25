@@ -164,6 +164,9 @@ async def test_a_dark_room_needs_only_one_sensor(runtime, config):
     )
     await observe(runtime, roles, {"primary": 20})
     assert (field(runtime, "value"), field(runtime, "source")) == (True, "primary")
+    await observe(runtime, roles, {"primary": None})
+    row = runtime.snapshot()["contracts"]["demo.first"]["fields"]["value"]
+    assert row["reasons"][0]["code"] == "input_unavailable"
     calendars = recipe("day_kind_of_today")
     with pytest.raises(ValueError, match="missing_binding"):
         await switch(

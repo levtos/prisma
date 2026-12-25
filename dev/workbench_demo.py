@@ -29,6 +29,10 @@ from uuid import uuid4
 from aiohttp import ClientSession, web
 from workbench_devices import attach as attach_devices
 from workbench_devices import feed as feed_devices
+from workbench_household import LivedClock
+from workbench_household import live as live_household
+from workbench_household import opened as open_household
+from workbench_household import seed as seed_household
 
 from core_contracts import wiring  # noqa: F401
 from core_contracts.adapters.ha import BridgeAdapter
@@ -99,6 +103,7 @@ async def main() -> None:
     parser.add_argument(
         "--post1", action="store_true", help="deterministic synthetic correction screenshots"
     )
+    parser.add_argument("--household", action="store_true", help="a hundred contracts, one week")
     parser.add_argument("--interval", type=float, default=8.0, help="feed period in seconds")
     parser.add_argument("--frontend", type=Path, default=ROOT / "frontend" / "dist")
     args = parser.parse_args()
@@ -106,14 +111,19 @@ async def main() -> None:
     clock = (
         FakeClock(datetime(2026, 10, 17, 10, tzinfo=UTC))
         if args.post1 or args.alpha8 or args.alpha9 or args.alpha10
+        else LivedClock()
+        if args.household
         else SystemClock()
     )
     from core_contracts.extensions.openings import register as register_openings
 
     types = type_registry()
     register_openings(types)
-    runtime = Runtime(MemoryStore(), clock, types)
-    await runtime.start()
+    if isinstance(clock, LivedClock):
+        runtime = await open_household(clock, types)
+    else:
+        runtime = Runtime(MemoryStore(), clock, types)
+        await runtime.start()
     session = ClientSession()
     # This adapter only normalizes synthetic local records; its network methods are never called.
     adapter = BridgeAdapter(runtime, session, "ws://127.0.0.1:1/unused", "synthetic-only")
@@ -157,6 +167,9 @@ async def main() -> None:
         from workbench_alpha10 import seed as seed_alpha10
 
         await seed_alpha10(runtime)
+    if isinstance(clock, LivedClock):
+        await seed_household(runtime, clock)
+        tasks.append(asyncio.create_task(live_household(runtime, clock)))
     if args.seed:
         document = json.loads(
             (ROOT / "docs" / "alpha4" / "example-registry.json").read_text(encoding="utf-8")

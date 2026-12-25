@@ -9,5 +9,7 @@ export default defineConfig({
   webServer: [
     { command: 'node browser/serve.mjs', url: 'http://127.0.0.1:4174', reuseExistingServer: false },
     { command: 'uv run --project .. python ../dev/workbench_demo.py --seed --port 4175', url: 'http://127.0.0.1:4175', reuseExistingServer: false, timeout: 180_000 },
+    // A hundred contracts and a week of history on PostgreSQL, for browser/walk.spec.ts.
+    ...(process.env.TEST_DATABASE_DSN ? [{ command: 'uv run --project .. python ../dev/workbench_demo.py --household --port 4176', url: 'http://127.0.0.1:4176', reuseExistingServer: false, timeout: 180_000 }] : []),
   ],
 });
