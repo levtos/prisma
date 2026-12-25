@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it } from 'vitest';
 import { Workbench } from '@/Workbench';
+import { ownDays } from './ownDay';
 import { draftStore, numbers, phaseOf, wallClock, weightName } from './model';
 import { installFakeApi, reply, sampleConfig } from '../../../test/fakeApi';
+import { LiveStore, type SocketLike } from '@/lib/live';
 import { idleLive } from '../../../test/harness';
 
 const STANDARD = [
@@ -116,4 +118,60 @@ it('asks before restoring the standard and keeps the values on Abbrechen', async
   await user.click(screen.getByRole('button', { name: 'Standard wiederherstellen' }));
   await user.click(await screen.findByRole('button', { name: 'Vorgaben ausprobieren' }));
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'Teile für Frühmorgen' })).toHaveValue('110'));
+});
+
+const at = (hours: number) => new Date(Math.floor(Date.now() / 60_000) * 60_000 + hours * 3_600_000).toISOString();
+const ownPhases = [{ name: 'morning', main: 'morning', date: '2032-01-02', start: at(-5), end: at(-1) }, { name: 'Siesta', main: 'day', date: '2032-01-02', start: at(-1), end: at(1) }, { name: 'night', main: 'night', date: '2032-01-02', start: at(1), end: at(6) }];
+function ownSetup(contracts: Record<string, unknown>[], phases: unknown = ownPhases, status = 'valid') {
+  const config = sampleConfig({ contracts: contracts as never });
+  const fake = installFakeApi({ revisions: [{ revision: 1, checksum: 'synthetic', config, created_at: '2032-04-05T12:00:00Z' }] });
+  fake.routes.push({ match: /^day-phase\/plan$/, respond: () => reply(200, { available: false, reason: 'site_missing' }) });
+  const field = (value: unknown) => ({ status, quality: 'healthy', value });
+  const socket: SocketLike = { onopen: null, onmessage: null, onclose: null, onerror: null, send() {}, close() {} };
+  const live = new LiveStore({ createSocket: () => socket });
+  return async (hash: string) => {
+    window.location.hash = hash;
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={live} /></QueryClientProvider>);
+    await waitFor(() => expect(socket.onmessage).not.toBeNull());
+    act(() => socket.onmessage?.({ data: JSON.stringify({ type: 'snapshot', epoch_id: 'e', registry_revision: 1, publication_seq: 1, contracts: { 'synthetic.own': { contract_id: 'synthetic.own', fields: { phases: field(phases), value: field('Siesta') } } } }) }));
+  };
+}
+const own = { contract_id: 'synthetic.own', display_name: 'Meine Tageszeiten', type_id: 'blueprint.my_day', type_version: 1, enabled: true, parameters: {}, inputs: [] };
+const builtIn = { contract_id: 'synthetic.phase', display_name: 'Eingebaut', type_id: 'day.phase', type_version: 2, enabled: true, parameters: {}, inputs: [] };
+
+it('shows the times of a day phase somebody built, with its own names and without the sun', async () => {
+  await ownSetup([own])('#/day-phase');
+  expect((await screen.findAllByText('Siesta', {}, { timeout: 5000 }))[0]).toBeVisible();
+  expect(screen.getByText(/beginnt die Nacht/)).toBeVisible();
+  expect(within(screen.getByRole('group', { name: 'Phasen des Tages' })).getAllByRole('button')).toHaveLength(3);
+  expect(screen.getByRole('link', { name: 'Alle Phasen' })).toBeVisible();
+  // The weights of the built-in rule do not belong to it.
+  expect(screen.queryByText('Ganzes Jahr ansehen')).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /Zeiten ändern/ })).toHaveAttribute('href', '#/contracts/view/synthetic.own');
+});
+
+it('says where the built-in pages have no meaning for an own rule', async () => {
+  await ownSetup([own])('#/day-phase/edit');
+  expect(await screen.findByText('Diese Seite gehört zur eingebauten Tagesphase', {}, { timeout: 5000 })).toBeVisible();
+});
+
+it('lets two day phases stand side by side and starts with the built-in one', async () => {
+  await ownSetup([own, builtIn])('#/day-phase');
+  await screen.findByText('Der Standort fehlt. Trage ihn in Home Assistant ein, dann berechnet Prisma die Phasen.', {}, { timeout: 5000 });
+  window.location.hash = '#/day-phase?contract=synthetic.own';
+  expect((await screen.findAllByText('Siesta'))[0]).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Meine Tageszeiten' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+it('stays unknown instead of guessing when an own rule has no answer', async () => {
+  await ownSetup([own], null, 'unknown')('#/day-phase');
+  expect(await screen.findByText('Dein Vertrag nennt gerade keine Phasen – prüfe seine Quellen.', {}, { timeout: 5000 })).toBeVisible();
+});
+
+it('reads a list without end times and keeps the German clock', () => {
+  const days = ownDays([{ name: 'morning', start: '2032-07-01T04:00:00Z' }, { name: 'Pause', start: '2032-07-01T10:00:00Z' }, { name: 'night', start: '2032-07-01T20:00:00Z', end: '2032-07-02T04:00:00Z' }, { start: 'x' }, 7]);
+  expect(days).toHaveLength(1);
+  expect(days[0]!.phases.map(row => [row.phase, row.main, row.start, row.minutes])).toEqual([
+    ['morning', 'morning', '2032-07-01T06:00:00+02:00', 360], ['Pause', 'day', '2032-07-01T12:00:00+02:00', 600], ['night', 'night', '2032-07-01T22:00:00+02:00', 480]]);
+  expect(ownDays({})).toEqual([]);
 });

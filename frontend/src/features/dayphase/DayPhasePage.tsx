@@ -1,11 +1,11 @@
 import { CircleHelp, DoorOpen, House, Moon } from 'lucide-react';
 import { useLocation, useSearchParams } from 'react-router';
-import { Actions, BackLink, Card, Grid, Hero, PageHead, Pill, Row, Rows, Stack, TextLink } from '@/components/ui/blocks';
+import { Actions, BackLink, ButtonLink, Card, Grid, Hero, PageHead, Pill, Row, Rows, Section, Stack, TextLink } from '@/components/ui/blocks';
 import { Field, Input } from '@/components/ui/form';
 import { Notice, Spinner } from '@/components/ui/layout';
 import { t } from '@/i18n';
 import { describeError } from '@/lib/api';
-import { DayActions, DayCard, PhaseRows, SunBlock, UnknownPhase } from './blocks';
+import { DayActions, DayCard, PhaseRows, SunBlock, UnknownPhase, withContract } from './blocks';
 import { SEASON_DAYS, clockChanges, dayName, longDay, validDate } from './dates';
 import { DayLegend, MiniDayBar } from './DayBar';
 import { EditTimes } from './EditTimes';
@@ -35,6 +35,8 @@ function People() {
 
 function AllPhases() {
   const today = useToday();
+  if (today.contract.own) return <><BackLink to={withContract('/day-phase', today)}>{t('ux.day.card')}</BackLink><PageHead title={t('ux.day.own.all')} sub={t('ux.day.own.allHint')} />
+    {today.loading ? <Card><Spinner /></Card> : today.days.length ? <Stack>{today.days.map(day => <Section key={day.date} title={longDay(day.date)}><PhaseRows plan={day} selected={day.date === today.plan?.date ? today.index : undefined} /></Section>)}</Stack> : <UnknownPhase today={today} />}</>;
   return <><BackLink to="/day-phase">{t('ux.day.card')}</BackLink><PageHead title={t('ux.day.all')} sub={t('ux.day.allHint')} />
     {today.loading ? <Card><Spinner /></Card> : today.error ? <Notice tone="bad">{describeError(today.error)}</Notice> : today.plan ? <PhaseRows plan={today.plan} selected={today.index} link /> : <UnknownPhase today={today} />}</>;
 }
@@ -66,6 +68,9 @@ function OtherDay() {
 
 export default function DayPhasePage() {
   const path = useLocation().pathname;
+  const { loading, own } = useDayContract();
+  // Weights, other dates and the year belong to the built-in rule.
+  if (!loading && own && /\/(edit|year|date)$/.test(path)) return <><BackLink to="/day-phase">{t('ux.day.card')}</BackLink><PageHead title={t('ux.day.own.other.title')} /><Card><p>{t('ux.day.own.other.text')}</p><Actions><ButtonLink primary to="/day-phase/phases">{t('ux.day.own.other.action')}</ButtonLink></Actions></Card></>;
   if (path.endsWith('/edit')) return <EditTimes />;
   if (path.endsWith('/year')) return <YearPreview />;
   if (path.endsWith('/phases')) return <AllPhases />;

@@ -8233,5 +8233,17 @@
   "ux.colours.loadFailed": "Deine eigenen Farbwelten lassen sich gerade nicht laden.",
   "ux.looks.cut": "Ausschnitt",
   "ux.looks.cut.help": "Ziehe das Bild an die richtige Stelle. Mit der Tastatur gehen die Pfeiltasten.",
-  "ux.looks.zoom": "Näher heran"
+  "ux.looks.zoom": "Näher heran",
+  "ux.phase.beginsOwn": "beginnt {phase}",
+  "ux.day.unknown.own": "Dein Vertrag nennt gerade keine Phasen – prüfe seine Quellen.",
+  "ux.day.own.name": "Eigene Tagesphase",
+  "ux.day.own.all": "Alle Phasen",
+  "ux.day.own.open": "Vertrag öffnen",
+  "ux.day.own.why": "Diese Zeiten kommen aus deinem eigenen Bauplan. Auf der Seite des Vertrags siehst du jeden Rechenschritt und deine Einstellungen.",
+  "ux.day.own.sentence": "Die Zeiten kommen aus deinem eigenen Bauplan.",
+  "ux.day.own.edit": "Die Einstellungen deines Bauplans",
+  "ux.day.own.allHint": "Von gestern bis morgen, so wie dein Bauplan sie nennt",
+  "ux.day.own.other.title": "Diese Seite gehört zur eingebauten Tagesphase",
+  "ux.day.own.other.text": "Gerade gilt dein eigener Bauplan. Er nennt die Zeiten für gestern, heute und morgen.",
+  "ux.day.own.other.action": "Phasen ansehen"
 }
