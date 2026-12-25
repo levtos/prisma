@@ -29,6 +29,8 @@ class DeclarativeModel(Model):
 class TypedInput(DeclarativeModel):
     name: Identifier
     field_schema: FieldSchema = Field(alias="schema")
+    # Takes any value as a happening of its own, so the source may have any type.
+    event: bool = Field(default=False, strict=True, exclude_if=lambda value: not value)
 
     @model_validator(mode="after")
     def complete(self) -> Self:

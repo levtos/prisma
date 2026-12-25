@@ -10,7 +10,7 @@ from uuid import uuid4
 from . import library, slots
 from .authoring import finish_activation
 from .blueprint_replay import replay
-from .blueprint_runtime import carried, definition
+from .blueprint_runtime import carried, definition, given
 from .extension_actions import (
     ACTIONS,
     HOUR,
@@ -30,7 +30,7 @@ from .extension_documents import (
     render,
 )
 from .extension_tools import (
-    calculate,
+    above,
     check_profiles,
     compiled,
     definition_program,
@@ -49,7 +49,9 @@ from .extension_tools import (
     store_tool,
     stored_tool,
     test_tool,
+    together,
     tool_users,
+    used_tool,
     verify,
     view_rows,
 )
@@ -57,9 +59,8 @@ from .model import canonical, checksum
 from .persistence import State
 from .reconfiguration import context_effects
 from .registry import RegistryConfig, storage_document
-from .rules.blueprint import Data, Program, checked, compile_blueprint, instant, python_inputs, wire
+from .rules.blueprint import Data, Program, checked, compile_blueprint, instant, wire
 from .rules.document import parse_blueprint
-from .rules.python_tool import build_call
 from .rules.readers import Report, judge
 from .rules.toolbox import Tool, category, is_tool, load_tool, tool_key
 from .runtime import Runtime
@@ -255,7 +256,8 @@ def edited(state: State, body: Data, actor: str, config: RegistryConfig | None) 
     text = base
     if document != outline(base)["document"]:
         number = next_version(state, config, document, is_tool(base))
-        text = render({**document, "version": number}, base)
+        swap = head_of(base).get("swap")
+        text = render({**document, "version": number, **({"swap": swap} if swap else {})}, base)
     rest = {k: v for k, v in rest.items() if k not in ("target", "source", "tools")}
     return {**rest, "source": text, **({"tools": tools} if tools else {})}
 
@@ -416,9 +418,9 @@ async def compare(
             continue
         program = programs[name]
         values = runtime.inspect_inputs(c, proposed, state)
-        observed = {k: v.value for k, v in values.items() if v.status == "valid" and v.usable(now)}
         before = None
         history: Data | None = None
+        lookup = runtime._observations(state).evidence
         # Both sides start from what the running contract's tools remember now.
         node = state.peek("node_state", name) or {}
         remembered = node.get("rules", {}).get("blueprint", {}).get("memory", {})
@@ -438,24 +440,18 @@ async def compare(
                     "incompatible_reader",
                 )
             old_values = runtime.inspect_inputs(prev, config, state)
-            before = await evaluated(
-                prior,
-                {
-                    k: v.value
-                    for k, v in old_values.items()
-                    if v.status == "valid" and v.usable(now)
-                },
-                prev.parameters,
-                now,
-                carried(prior, prev.parameters, lineage, remembered),
-            )
+            old_memory = carried(prior, prev.parameters, lineage, json.loads(canonical(remembered)))
+            old_refs = {i.name: i.ref for i in prev.inputs}
+            seen = given(prior, old_refs, old_values, lookup, now, old_memory)
+            before = await evaluated(prior, seen, prev.parameters, now, old_memory)
             if prior.external or program.external:
                 history = {"complete": False, "reason": "python_replay"}
             else:
                 history = await replay(runtime, prev, c, prior, program, now)
             if not history["complete"]:
                 missing.append({"contract": name, "code": "history_context_missing"})
-        memory = carried(program, c.parameters, lineage, remembered)
+        memory = carried(program, c.parameters, lineage, json.loads(canonical(remembered)))
+        observed = given(program, {i.name: i.ref for i in c.inputs}, values, lookup, now, memory)
         after = await evaluated(program, observed, c.parameters, now, memory)
         check_profiles(program, after, now)
         entry = {"contract_id": name, "inputs": {i.name: i.ref for i in c.inputs}}
@@ -623,7 +619,8 @@ async def preview_tool(
 ) -> tuple[Data, RegistryConfig]:
     """Adding a tool version changes nothing; moving its users is shown per contract."""
     now = runtime.clock.now_utc()
-    tool, cases = await test_tool(source, now)
+    parts = await asyncio.to_thread(together, state, source, offered(state, body, actor, config))
+    tool, cases = await test_tool(source, now, parts)
     ref = tool_key(tool)
     known = stored_tool(state, ref)
     require(known is None or known == source, "version_conflict")
@@ -651,7 +648,7 @@ async def preview_tool(
         if old != ref:
             name = f"{program.spec.id}@{program.spec.version}"
             row = state.peek("extension_version", name) or {}
-            text = rewritten(program, old, ref, source, row.get("tools", program.spec.lock))
+            text = rewritten(program, old, ref, parts, row.get("tools", program.spec.lock))
             program = await asyncio.to_thread(compile_blueprint, text)
         await verify(program, now)
         programs[key] = program
@@ -670,6 +667,8 @@ async def preview_tool(
     )
     effects, comparison, promises = await compare(runtime, state, config, proposed, ids, programs)
     effects["ranges"] = promises
+    if found_tools := await above(state, tool.header.id, ref, source, now):
+        effects["tools"] = found_tools
     guard_target(state, effects, "tool:" + ref, source)
     plan = plan_for(
         runtime,
@@ -686,26 +685,15 @@ async def preview_tool(
         tool.header.model_dump(mode="json", include={"text", "inputs", "outputs", "settings"}),
     )
     plan.update(kind="tool", category=category(tool), previous_tools=before)
+    if len(parts) > 1:
+        plan["tools"] = {name: text for name, text in parts.items() if name != ref}
     if "undoes" in body:
         plan["undoes"] = body["undoes"]
     if "inputs" in body:
         moment = instant(body["now"]) if "now" in body else now
         settings = body.get("settings", {})
-        plan["simulation"] = (
-            tool.evaluate(body["inputs"], settings, body.get("state", {}), moment)
-            if isinstance(tool, Tool)
-            else await calculate(
-                tool,
-                build_call(
-                    tool,
-                    python_inputs(tool, body["inputs"], moment),
-                    settings,
-                    {},
-                    now=moment,
-                    run_id="simulate",
-                ),
-                moment,
-            )
+        plan["simulation"] = await used_tool(
+            tool, body["inputs"], settings, moment, body.get("state", {})
         )
     return sealed(plan), proposed
 
@@ -1719,7 +1707,8 @@ async def switch(
     if plan.get("remove"):
         pass
     elif plan.get("kind") == "tool":
-        store_tool(versions, plan["source"])
+        for text in (plan["source"], *plan.get("tools", {}).values()):
+            store_tool(versions, text)
     else:
         tools = plan.get("tools", {})
         spec = compiled(plan["source"], tools).spec

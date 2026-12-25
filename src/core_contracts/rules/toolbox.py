@@ -1,4 +1,4 @@
-"""Tool files: 22 categories share one header, one pure evaluation and one example run.
+"""Tool files: 23 categories share one header, one pure evaluation and one example run.
 
 A tool reads and writes nothing. It receives checked values, a bounded state of its own
 and the evaluation time, and it proposes outputs. Python tools keep their own format
@@ -21,27 +21,36 @@ from pydantic import Field
 from ..model import canonical, utc
 from .blueprint_expression import Tree, ordered, parse, refs, run, run_binary64, unit_of
 from .document import (
+    ITEMS,
+    STRUCTURED,
     Data,
+    Expression,
+    Guard,
+    Kept,
     Name,
     Port,
+    Scalar,
+    Shape,
     Strict,
     Text,
+    ToolStep,
     checked,
     instant,
     parse_blueprint,
+    structured,
     wire,
 )
 from .python_tool import OPENING, PythonTool, parse_tool
+from .steps import Run, tool_ref
+
+__all__ = ["ITEMS", "Scalar"]
 
 EPOCH = "1970-01-01T00:00:00Z"
-ITEMS = 1024
 ZERO = Fraction(0)
-
-type Scalar = bool | int | float | str
 
 
 class ToolPort(Strict):
-    type: Literal["integer", "number", "instant", "text", "boolean", "list", "object"]
+    type: Shape
     label: str = Field(min_length=1)
     help: str = Field(min_length=1)
     minimum: float | None = None
@@ -179,7 +188,7 @@ def _calculation(f: Frame) -> Data:
     for tree, reason in f.tool.guards:
         if solve(tree, env) is not True:
             raise Reject(reason)
-    for name, tree in f.tool.steps:
+    for name, tree in f.tool.formulas:
         env[name] = solve(tree, env)
     return {name: env[name] for name in f.tool.header.outputs}
 
@@ -257,7 +266,7 @@ def _pattern(f: Frame) -> Data:
         progress, started = 0, None
     matched, event = False, f.inputs.get("event")
     if event is not None:
-        key = str(event["id"])
+        key, name = str(event["id"]), event.get("name", event.get("value"))
         at = instant(event.get("at") or f.now)
         if key in seen:
             f.path = "duplicate"
@@ -265,11 +274,11 @@ def _pattern(f: Frame) -> Data:
             seen = [*seen, key][-64:]
             if started and started + seconds(spec.within_s) <= at:
                 progress = 0
-            if event.get("name") == spec.events[progress]:
+            if name == spec.events[progress]:
                 started = started if progress else at
                 progress += 1
             else:
-                progress = int(event.get("name") == spec.events[0])
+                progress = int(name == spec.events[0])
                 started = at if progress else None
             if progress == len(spec.events):
                 matched, progress, started = True, 0, None
@@ -917,7 +926,24 @@ def _ports(*names: str) -> frozenset[str]:
     return frozenset(names)
 
 
+class CompositeSpec(Strict):
+    """A tool made of other tools. The steps read and write like those of a blueprint."""
+
+    guards: list[Guard] = Field(default_factory=list, max_length=32)
+    steps: dict[Name, Expression | ToolStep] = Field(min_length=1, max_length=64)
+    # What the tool remembers, and which step or input fills it after a valid result.
+    keep: dict[Name, Kept] = Field(default_factory=dict, max_length=16)
+    remember: dict[Name, Name] = Field(default_factory=dict, max_length=16)
+    # A step with the time at which to calculate again.
+    wake: Name | None = None
+
+
+def _composite(f: Frame) -> Data:
+    raise Reject("tool_not_linked")
+
+
 CATEGORIES: dict[str, Category] = {
+    "composite": Category(CompositeSpec, _composite, None, None),
     "calculation": Category(CalculationSpec, _calculation, None, None),
     "formula": Category(FormulaSpec, _calculation, None, None),
     "plausibility": Category(
@@ -1043,10 +1069,15 @@ CATEGORIES: dict[str, Category] = {
 
 
 def checked_value(port: ToolPort, value: Any) -> Any:
-    if port.type in ("list", "object"):
-        if not isinstance(value, list if port.type == "list" else dict) or len(value) > ITEMS:
-            raise Reject("invalid_type")
-        return value
+    if port.type in STRUCTURED:
+        if port.type != "event":
+            if not isinstance(value, list if port.type == "list" else dict) or len(value) > ITEMS:
+                raise Reject("invalid_type")
+            return value
+        try:
+            return structured("event", value)
+        except ValueError as error:
+            raise Reject(str(error)) from None
     try:
         result = checked(cast(Port, port), value)
     except ValueError as error:
@@ -1082,7 +1113,7 @@ def plain(value: Any) -> Any:
 
 def after_gap(state: Data) -> Data:
     """A gap never counts as time. What already happened stays true."""
-    return {k: v for k, v in state.items() if k in ("last_id", "count", "current")}
+    return {k: v for k, v in state.items() if k in ("last_id", "count", "current", "seen")}
 
 
 class Tool:
@@ -1109,7 +1140,7 @@ class Tool:
         for setting in header.settings.values():
             checked_value(setting, setting.default)
         self.guards: list[tuple[Tree, str]] = []
-        self.steps: list[tuple[str, Tree]] = []
+        self.formulas: list[tuple[str, Tree]] = []
         self.moves: list[Tree] = []
         self._compile()
         self.tested = self.examples()
@@ -1138,7 +1169,7 @@ class Tool:
             for tree, _ in self.guards:
                 unit_of(tree, units)
             for key in ordered({k: refs(t) for k, t in trees.items()}, set(names)):
-                self.steps.append((key, trees[key]))
+                self.formulas.append((key, trees[key]))
                 inferred = unit_of(trees[key], units)
                 if inferred is not None:
                     if units.get(key) not in (None, inferred):
@@ -1226,6 +1257,19 @@ class Tool:
             "state": frame.state,
         }
 
+    @property
+    def remembers(self) -> bool:
+        """An example has to show what happens after another one."""
+        return self.kind.stateful
+
+    def step(self, values: Data, settings: Data, run_: Run, place: str) -> Data:
+        """One use inside a contract. The memory of the run keeps the state under its place."""
+        slot = f"{place}:{self.header.category}"
+        states = run_.memory.setdefault("tools", {})
+        outcome = self.evaluate(values, settings, states.get(slot, {}), run_.now)
+        states[slot] = outcome.pop("state")
+        return outcome
+
     def examples(self) -> list[str]:
         """Every example runs before a version can exist at all."""
         tests = self.header.tests
@@ -1259,7 +1303,7 @@ class Tool:
             left[case.case] = got["state"], now
         if valid < 2 or not any(case.expect.get("reason") for case in tests.cases):
             raise ValueError("coverage_required")
-        if self.kind.stateful and not any(case.after for case in tests.cases):
+        if self.remembers and not any(case.after for case in tests.cases):
             raise ValueError("sequence_required")
         return [case.case for case in tests.cases]
 
@@ -1277,12 +1321,17 @@ def is_tool(source: str) -> bool:
         return False
 
 
+# Categories with a class of their own register it here.
+CLASSES: dict[str, type[Tool]] = {}
+
+
 @lru_cache(maxsize=256)
 def load_tool(source: str) -> AnyTool:
     """YAML tools are compiled and tested here. Python text stays text."""
     if source.startswith(OPENING):
         return parse_tool(source)
-    return Tool(ToolHeader.model_validate(parse_blueprint(source)), source)
+    header = ToolHeader.model_validate(parse_blueprint(source))
+    return CLASSES.get(header.category, Tool)(header, source)
 
 
 def category(tool: AnyTool) -> str:
@@ -1290,4 +1339,4 @@ def category(tool: AnyTool) -> str:
 
 
 def tool_key(tool: AnyTool) -> str:
-    return f"{tool.header.id}@{tool.header.version}"
+    return tool_ref(tool)

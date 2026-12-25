@@ -11,6 +11,7 @@ from typing import Any
 from . import library
 from .blueprint_runtime import definition
 from .rules.blueprint import Program, compile_blueprint, parse_blueprint, tool_refs
+from .rules.composite import gather
 from .rules.replacements import BLUEPRINTS, ORIGINALS, TypeKey
 
 type Document = dict[str, Any]
@@ -19,8 +20,8 @@ type Document = dict[str, Any]
 @lru_cache(maxsize=32)
 def program(name: str) -> Program:
     source = next(s for s in library.recipes() if parse_blueprint(s)["id"] == name)
-    tools = library.tools()
-    return compile_blueprint(source, tuple((ref, tools[ref]) for ref in tool_refs(source)))
+    tools = gather(tool_refs(source), library.tools().get)
+    return compile_blueprint(source, tuple(sorted(tools.items())))
 
 
 def _moved(document: Document, contract_ids: set[str], types: dict[TypeKey, TypeKey]) -> Document:

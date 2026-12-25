@@ -9,6 +9,8 @@ from datetime import datetime, timedelta
 from fractions import Fraction
 from typing import Any
 
+from ..model import utc
+
 _TOKEN = re.compile(
     r'[a-z][a-z0-9_]{0,63}\b|(?:0|[1-9]\d*)(?:\.\d+)?|<=|>=|==|!=|[-+*/(),<>]|"(?:[^"\\]|\\.)*"'
 )
@@ -36,6 +38,14 @@ _FUNCTIONS = {
     "concat": 2,
     "select": 3,
     "lookup": 2,
+    # Records, lists and values that may be missing.
+    "field": 2,
+    "item": 2,
+    "count": 1,
+    "has": 2,
+    "moment": 1,
+    "known": 1,
+    "either": 2,
 }
 
 # Only for ``binary64`` calculations: the processor's own numbers and mathematics.
@@ -153,6 +163,20 @@ def refs(node: Tree) -> set[str]:
     return {ref for child in node[1:] for ref in refs(child)}
 
 
+def needed(node: Tree) -> set[str]:
+    """Names without which there is no result. ``known`` and ``either`` cope with a gap."""
+    if node[0] in ("known", "either") and node[1][0] == "ref":
+        return {ref for child in node[2:] for ref in needed(child)}
+    if node[0] in ("ref", "literal"):
+        return refs(node)
+    return {ref for child in node[1:] for ref in needed(child)}
+
+
+def inner(value: Any) -> Any:
+    """A value taken out of a record counts like every other value of an expression."""
+    return Fraction(str(value)) if type(value) in (int, float) else value
+
+
 def run(node: Tree, values: dict[str, Any]) -> Any:
     op = node[0]
     if op == "ref":
@@ -188,6 +212,27 @@ def run(node: Tree, values: dict[str, Any]) -> Any:
         return b in a
     if op == "lookup":
         return a[b]
+    if op == "known":
+        return a is not None
+    if op == "either":
+        return b if a is None else a
+    if op in ("field", "has"):
+        if not isinstance(a, dict) or not isinstance(b, str):
+            raise ValueError("record_required")
+        return inner(a.get(b)) if op == "field" else a.get(b) is not None
+    if op in ("item", "count"):
+        if not isinstance(a, list):
+            raise ValueError("list_required")
+        if op == "count":
+            return Fraction(len(a))
+        # Counted from one, as people do. Beyond the end there is nothing.
+        if type(b) is not Fraction or b.denominator != 1 or b < 1:
+            raise ValueError("position_required")
+        return inner(a[int(b) - 1]) if b <= len(a) else None
+    if op == "moment":
+        if not isinstance(a, str):
+            raise ValueError("instant_required")
+        return utc(datetime.fromisoformat(a))
     if op == "concat" and isinstance(a, str) and isinstance(b, str) and len(a) + len(b) <= 4096:
         return a + b
     if op in ("elapsed", "interpolate_time"):

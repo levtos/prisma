@@ -763,11 +763,12 @@ def validate_document(
                 ),
                 None,
             )
-            expected = (
-                next((i.field_schema for i in declared.inputs if i.name == item.name), None)
+            port = (
+                next((i for i in declared.inputs if i.name == item.name), None)
                 if declared
                 else None
             )
+            expected = port.field_schema if port and not port.event else None
             if contract.type_id in {"opening.dual_contact", "opening.single_contact"}:
                 expected = FieldSchema(type="bool", required=True, physical_state=True)
                 if field is None and sources[ref].freshness.mode not in {

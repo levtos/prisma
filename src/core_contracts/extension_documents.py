@@ -35,6 +35,7 @@ def outline(source: str) -> Data:
     head = head_of(source)
     head.pop("lock", None)
     head.pop("variant", None)
+    head.pop("swap", None)
     if is_python(source):
         schema = python_tool.ToolHeader.model_json_schema()
     elif is_tool(source):

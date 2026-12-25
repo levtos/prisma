@@ -17,9 +17,10 @@ from .rules.blueprint import (
     python_inputs,
     tool_refs,
 )
+from .rules.composite import ROUNDS, Composite, bind, gather, prove, uses
 from .rules.python_tool import PythonTool, build_call, run_examples
 from .rules.readers import Report
-from .rules.toolbox import Tool, category, load_tool, tool_key
+from .rules.toolbox import AnyTool, Tool, category, load_tool, tool_key
 
 
 def require(ok: Any, reason: str) -> None:
@@ -52,15 +53,16 @@ def stored_tool(state: State, ref: str) -> str | None:
 
 def resolve(state: State, source: str, offered: Mapping[str, str]) -> dict[str, str]:
     """The exact source of every tool a blueprint names: brought along, stored or shipped."""
-    tools: dict[str, str] = {}
-    for ref in tool_refs(source):
+    return gather(tool_refs(source), finder(state, offered), swaps(source))
+
+
+def finder(state: State, offered: Mapping[str, str]) -> Callable[[str], str | None]:
+    def find(ref: str) -> str | None:
         known, brought = stored_tool(state, ref), offered.get(ref)
         require(not known or not brought or known == brought, "version_conflict")
-        found = brought or known
-        if found is None:
-            raise ValueError("unknown_tool:" + ref)
-        tools[ref] = found
-    return tools
+        return brought or known
+
+    return find
 
 
 def compiled(source: str, tools: Mapping[str, str]) -> Program:
@@ -101,7 +103,7 @@ async def evaluated(
 ) -> Data:
     run = _caller(now)
     try:
-        for _ in range(16):
+        for _ in range(ROUNDS):
             program.missing.clear()
             state = json.loads(canonical(memory or {}))
             result = program.evaluate(inputs, settings, now, state)
@@ -116,9 +118,52 @@ async def evaluated(
         program.missing.clear()
 
 
-async def test_tool(source: str, now: datetime) -> tuple[Any, list[str]]:
+async def used_tool(
+    tool: AnyTool, inputs: Data, settings: Data, now: datetime, memory: Data | None = None
+) -> Data:
+    """One calculation of a tool alone. ``state`` in the answer continues it."""
+    if isinstance(tool, PythonTool):
+        slot = memory or {}
+        call = build_call(
+            tool, python_inputs(tool, inputs, now), settings, slot, now=now, run_id="simulate"
+        )
+        answer = await calculate(tool, call, now)
+        return {**answer, "state": answer.get("state") or slot}
+    if not isinstance(tool, Composite) or not tool.external:
+        return tool.evaluate(inputs, settings, memory or {}, now)
+    run = _caller(now)
+    try:
+        for _ in range(ROUNDS):
+            tool.missing.clear()
+            answer = tool.evaluate(inputs, settings, memory or {}, now)
+            if not tool.missing:
+                return answer
+            for key, (part, values, chosen) in list(tool.missing.items()):
+                tool.computed[key] = await run(part, values, chosen)
+        raise ValueError("operation_budget")
+    finally:
+        tool.computed.clear()
+        tool.missing.clear()
+
+
+def together(state: State, source: str, offered: Mapping[str, str]) -> dict[str, str]:
+    """A tool file with the sources of everything it uses."""
+    ref = tool_key(load_tool(source))
+    find = finder(state, offered)
+    return gather([ref], lambda name: source if name == ref else find(name))
+
+
+async def test_tool(
+    source: str, now: datetime, sources: Mapping[str, str] | None = None
+) -> tuple[Any, list[str]]:
     """Load a tool file and run all its examples; a wrong expectation blocks it."""
     tool = load_tool(source)
+    if isinstance(tool, Composite):
+        joined = bind(sources or {tool_key(tool): source})
+        await prove(joined.values(), _caller(now))
+        whole = joined[tool_key(tool)]
+        assert isinstance(whole, Composite)
+        return whole, whole.tested
     if not isinstance(tool, PythonTool):
         return tool, tool.tested
     report = await run_examples(tool, calculate)
@@ -258,38 +303,90 @@ def source_rows(config: RegistryConfig) -> list[Data]:
 
 
 def tool_users(config: RegistryConfig, tool_id: str) -> list[tuple[Any, Program, str]]:
-    """Contracts whose definition locks a version of this tool: contract, program, ref."""
+    """Contracts with this tool anywhere below them: contract, program and version used."""
     users = []
     for contract in config.contracts:
         if family(contract.type_id) is None:
             continue
         program = definition_program(config, contract.type_id, contract.type_version)
-        for ref in program.spec.lock:
+        for ref in sorted(program.spec.lock, key=lambda ref: int(ref.split("@")[1])):
             if ref.split("@")[0] == tool_id:
                 users.append((contract, program, ref))
     return users
 
 
 def rewritten(
-    program: Program, old: str, new: str, source: str, original: Mapping[str, str]
+    program: Program, old: str, new: str, sources: Mapping[str, str], original: Mapping[str, str]
 ) -> str:
-    """The same blueprint with one locked tool version exchanged."""
+    """The same blueprint with one tool version exchanged, wherever it is used.
+
+    A step of the blueprint names the new version itself. Inside another tool the file
+    stays as it is, and ``swap`` notes which version stands in its place.
+    """
     spec = program.spec.model_dump(mode="json", by_alias=True, exclude_unset=True)
     spec.pop("variant", None)
-    spec["lock"].pop(old)
-    spec["lock"][new] = source
     for step in spec["compute"]["steps"].values():
         if step.get("use") == old:
             step["use"] = new
     for item in spec.get("attach", []):
         if item["use"] == old:
             item["use"] = new
+    swap = dict(spec.pop("swap", {}))
+    known = {**spec["lock"], **sources}
+    named = {name for source in known.values() for name in uses(source)}
+    for name in named:
+        if swap.get(name, name) == old:
+            swap[name] = new
+    names = {step["use"] for step in spec["compute"]["steps"].values() if "use" in step}
+    names |= {item["use"] for item in spec.get("attach", [])}
+    # A version newly brought in may name others; only what is really used stays locked.
+    lock = gather(sorted(names), known.get, swap)
+    inside = {name for source in lock.values() for name in uses(source)}
+    swap = {name: chosen for name, chosen in sorted(swap.items()) if name in inside - {chosen}}
+    spec["lock"] = lock
+    if swap:
+        spec["swap"] = swap
     # Back on the file's own versions means back on the plain type.
-    if spec["lock"] != dict(original):
-        spec["variant"] = checksum(
-            sorted((ref, digest(text)) for ref, text in spec["lock"].items())
-        )[:8]
+    if spec["lock"] != dict(original) or swap:
+        rows = [*((ref, digest(text)) for ref, text in lock.items()), *swap.items()]
+        spec["variant"] = checksum(sorted(rows))[:8]
     return canonical(spec)
+
+
+async def above(state: State, tool_id: str, new: str, source: str, now: datetime) -> list[Data]:
+    """Tools that use this one, and whether they still pass their examples with the new file."""
+    stored = {
+        f"{row['id']}@{row['version']}": str(row["source"])
+        for row in dict.values(state.tables["extension_version"])
+        if row.get("kind") == "tool"
+    }
+    known = {**library.tools(), **stored, new: source}
+    found = []
+    for ref in sorted(known):
+        if ref == new or not uses(known[ref]):
+            continue
+        try:
+            below = gather([ref], known.get)
+        except ValueError:
+            continue
+        older = [name for name in below if name.split("@")[0] == tool_id and name != ref]
+        if not older or ref.split("@")[0] == tool_id:
+            continue
+        swap = {name: new for name in older if name != new}
+        issue = None
+        try:
+            joined = bind(gather([ref], known.get, swap), swap)
+            await prove(joined.values(), _caller(now))
+        except ValueError as error:
+            issue = str(error)[:80]
+        found.append(
+            {
+                "target": "tool:" + ref,
+                "name": load_tool(known[ref]).header.text.name,
+                "issue": issue,
+            }
+        )
+    return found
 
 
 def store_tool(versions: Any, source: str) -> None:

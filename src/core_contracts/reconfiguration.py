@@ -272,8 +272,12 @@ def apply_context_effects(
                 node["slot_candidates"] = discarded["slots"]
                 if memory := discarded.get("memory"):
                     node["memory_candidates"] = {
-                        k: v for k, v in memory.items() if k in ("tools", "meaning", "watch")
+                        k: v
+                        for k, v in memory.items()
+                        if k in ("tools", "meaning", "watch", "events")
                     }
+                if last := discarded.get("last"):
+                    node["answer_candidate"] = last
         elif storage == "temporal":
             for field in ("temporal", "restore_pending", "age_input", "age_value", "edge_active"):
                 node.pop(field, None)

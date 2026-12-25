@@ -2,6 +2,7 @@
 
 import json
 import re
+from collections.abc import Mapping
 from datetime import datetime
 from fractions import Fraction
 from typing import Annotated, Any, Literal
@@ -21,6 +22,14 @@ from ..model import canonical, utc
 
 type Name = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")]
 type Data = dict[str, Any]
+type Scalar = bool | int | float | str
+REF = r"^[a-z][a-z0-9_]{0,63}@[1-9]\d{0,9}$"
+# A list collects named values as members, a mapping builds one record.
+type Feed = str | list[Name] | dict[Name, Name]
+ITEMS = 1024
+VALUE_BYTES = 256 * 1024
+OUTPUT_BYTES = 64 * 1024
+STATE_BYTES = 16 * 1024
 
 
 def parse_blueprint(source: str) -> Data:
@@ -92,8 +101,13 @@ class Text(Strict):
     unavailable: str = Field(min_length=1)
 
 
+# ``event`` is one happening ``{id, at, value}``: the same value twice is two events.
+type Shape = Literal["integer", "number", "instant", "text", "boolean", "list", "object", "event"]
+STRUCTURED = frozenset({"list", "object", "event"})
+
+
 class Port(Strict):
-    type: Literal["integer", "number", "instant", "text", "boolean"]
+    type: Shape
     label: str = Field(min_length=1)
     help: str = Field(min_length=1)
     minimum: float | None = None
@@ -103,7 +117,8 @@ class Port(Strict):
 
 
 class Input(Port):
-    required: Literal[True]
+    # The calculation of an optional input runs without it instead of not at all.
+    required: bool
     quality: Literal["valid"]
 
 
@@ -120,6 +135,30 @@ class Memory(Strict):
     use: Literal["diagnosis"]
     restore: Literal["compatible_only"]
     reset: Literal["interval_changed"]
+
+
+class Kept(Strict):
+    """What a tool remembers for itself, over a restart too. Its own data, never a truth."""
+
+    type: Literal["integer", "number", "instant", "text", "boolean", "list", "object"]
+    label: str = Field(default="", max_length=128)
+    initial: Any = None
+
+
+class Guard(Strict):
+    require: str
+    otherwise: Name
+
+
+class Expression(Strict):
+    expr: str
+
+
+class ToolStep(Strict):
+    use: str = Field(pattern=REF)
+    take: Name
+    with_: dict[Name, Feed] = Field(alias="with", max_length=32)
+    settings: dict[Name, Scalar] = Field(default_factory=dict, max_length=32)
 
 
 class Schedule(Strict):
@@ -151,7 +190,41 @@ def instant(value: Any) -> datetime:
     return utc(datetime.fromisoformat(value))
 
 
+def structured(kind: str, value: Any) -> Any:
+    """A list, a record or one event as bounded plain data. Nothing inside is interpreted."""
+    if not isinstance(value, list if kind == "list" else dict) or len(value) > ITEMS:
+        raise ValueError("invalid_type")
+    if kind == "event" and isinstance(value, dict):
+        if (
+            not {"id", "at"} <= value.keys() <= {"id", "at", "value", "name"}
+            or type(value["id"]) not in (str, int)
+            or len(str(value["id"])) > 128
+        ):
+            raise ValueError("invalid_type")
+        instant(value["at"])
+    try:
+        size = len(canonical(value).encode())
+    except TypeError, ValueError, RecursionError:
+        raise ValueError("invalid_type") from None
+    if size > VALUE_BYTES:
+        raise ValueError("value_size")
+    return value
+
+
+def kept_state(rules: Mapping[str, Any], state: Data) -> Data:
+    """The checked memory of one tool. It is bounded as a whole, not per entry."""
+    for name, value in state.items():
+        rule = rules[name]
+        if value is not None:
+            checked(Port(type=rule.type, label="-", help="-"), value)
+    if len(canonical(state).encode()) > STATE_BYTES:
+        raise ValueError("state_size")
+    return state
+
+
 def checked(port: Port, value: Any) -> Any:
+    if port.type in STRUCTURED:
+        return structured(port.type, value)
     if port.type == "instant":
         return instant(value)
     if port.type == "boolean" and type(value) is bool:

@@ -1,23 +1,35 @@
 """One declarative rule per output, one shared computation per evaluation."""
 
 import json
-from datetime import datetime
+from collections.abc import Callable, Iterable, Mapping
+from datetime import datetime, timedelta
 from typing import Any
 
 from . import declarative_models as dm
 from . import slots
+from .evidence import Observation
 from .model import canonical, checksum
 from .quality import FieldValue, ReasonCode, derive, unknown
 from .rules import blueprint_evidence
 from .rules.blueprint import Data, Port, Program, compile_blueprint, instant, wire
+from .rules.steps import PENDING
 from .schema import FieldSchema
+
+# How long the last answer still counts while its successor is being calculated.
+WAITING = timedelta(seconds=30)
+
+type Lookup = Callable[[Iterable[str]], list[Observation]]
 
 
 def port_schema(port: Port) -> Data:
     return {
-        "type": {"integer": "number", "boolean": "bool", "instant": "timestamp"}.get(
-            port.type, port.type
-        ),
+        "type": {
+            "integer": "number",
+            "boolean": "bool",
+            "instant": "timestamp",
+            "list": "object",
+            "event": "object",
+        }.get(port.type, port.type),
         "required": getattr(port, "required", True),
         "physical_state": False,
         "unit": port.unit,
@@ -34,7 +46,14 @@ def definition(program: Program) -> dm.DeclarativeDefinition:
             "blueprint": canonical(b.model_dump(mode="json", by_alias=True, exclude_unset=True)),
             "display_name": b.text.name,
             "description": b.text.description,
-            "inputs": [{"name": k, "schema": port_schema(p)} for k, p in sorted(b.inputs.items())],
+            "inputs": [
+                {
+                    "name": k,
+                    "schema": port_schema(p),
+                    **({"event": True} if p.type == "event" else {}),
+                }
+                for k, p in sorted(b.inputs.items())
+            ],
             "schema": {
                 "fields": {k: port_schema(v) for k, v in b.outputs.items()},
                 "available_projection": sorted(b.outputs),
@@ -138,19 +157,106 @@ def carried(program: Program, settings: Data, lineage: Data, memory: Data) -> Da
     return {**memory, "tools": tools}
 
 
+def happening(
+    memory: Data, name: str, ref: str, value: Any, mark: str | None, at: str | None, live: bool
+) -> Data | None:
+    """One event with an identity of its own: the same button twice is two events.
+
+    A rule sees what happens from its start on. What was already there, a repeated report
+    after a restart and a value that merely comes back after an outage are no new events.
+    ``mark`` is the moment this value began.
+    """
+    known = memory.setdefault("events", {})
+    old = known.get(name)
+    if old is not None and old["ref"] != ref:
+        old = None
+    event = None if old is None else old["event"]
+    if (
+        old is not None
+        and old["value"] == value
+        and (old["mark"] == mark or old["gap"] or not live)
+    ):
+        known[name] = {**old, "mark": mark, "gap": False}
+        return event
+    if old is None or not live or (moment := at or mark) is None:
+        event = None
+    elif isinstance(value, dict) and {"id", "at"} <= value.keys():
+        event = value  # an event another contract passes on
+    else:
+        event = {"id": checksum([ref, moment, value])[:16], "at": moment, "value": value}
+    known[name] = {"ref": ref, "mark": mark, "value": value, "gap": False, "event": event}
+    return event
+
+
+def given(
+    program: Program,
+    refs: Mapping[str, str],
+    values: Mapping[str, FieldValue],
+    lookup: Lookup,
+    now: datetime,
+    memory: Data,
+) -> Data:
+    """What the rule gets to see. Only current observations, events with their identity."""
+    found: Data = {}
+    for name, port in program.spec.inputs.items():
+        field, ref = values.get(name), refs.get(name, name)
+        if field is None or not field.fresh_evidence(now):
+            if port.type == "event":
+                nothing = {"ref": ref, "mark": None, "value": None, "event": None}
+                known = memory.setdefault("events", {})
+                known[name] = {**known.get(name, nothing), "gap": True}
+            continue
+        value = wire(field.value)
+        if port.type == "event":
+            seen = next((o for o in lookup(field.evidence) if o.source_id == ref), None)
+            if seen:
+                times = wire(seen.mark), wire(seen.measurement)
+                live = seen.observation_kind in ("report", "live_change")
+            else:
+                times, live = (wire(field.since_at or field.measured_at), None), True
+            value = happening(memory, name, ref, value, *times, live)
+            if value is None:
+                continue
+        found[name] = value
+    return found
+
+
+def lasting(program: Program, previous: Data, now: datetime) -> dict[str, FieldValue] | None:
+    """The last answer with its own times, while the next one is still being calculated."""
+    last = previous.get("last")
+    if not last or last["fields"].keys() != program.spec.outputs.keys():
+        return None
+    if previous.get("waiting") and instant(previous["waiting"]) + WAITING <= now:
+        return None
+    fields = {name: FieldValue.model_validate(row) for name, row in last["fields"].items()}
+    ports = {name: port.type for name, port in program.spec.outputs.items()}
+    return (
+        fields if last["ports"] == ports and all(f.usable(now) for f in fields.values()) else None
+    )
+
+
 def compute(ev: Any) -> dict[str, FieldValue]:
     program = compile_blueprint(ev.definition.blueprint)
     spec = program.spec
     if spec.evidence:
         return blueprint_evidence.answers(program, ev.inputs, ev.parameters, ev.now)
-    inputs = {k: wire(v.value) for k, v in ev.inputs.items() if v.fresh_evidence(ev.now)}
     remembered: dict[str, Any] = {}
+    previous: Data = {}
     lineage: Data = {}
     if ev.context:
         lineage = ev.context.node.get("input_lineage", {})
-        kept = ev.context.node.get("rules", {}).get("blueprint", {}).get("memory", {})
-        remembered = carried(program, ev.parameters, lineage, json.loads(canonical(kept)))
+        previous = ev.context.node.get("rules", {}).get("blueprint", {})
+        kept = json.loads(canonical(previous.get("memory", {})))
+        remembered = carried(program, ev.parameters, lineage, kept)
     memory_now = json.loads(canonical(remembered))
+    inputs = given(
+        program,
+        {i.name: i.ref for i in ev.context.contract.inputs} if ev.context else {},
+        ev.inputs,
+        ev.context.evidence_observations if ev.context else lambda _: [],
+        ev.now,
+        memory_now,
+    )
     try:
         answer = program.evaluate(inputs, ev.parameters, ev.now, memory_now)
         remembered = memory_now
@@ -163,10 +269,15 @@ def compute(ev: Any) -> dict[str, FieldValue]:
             }
     except ValueError:
         answer = {"status": "unknown", "reason": "evaluation_error", "next_due": None}
+        if "events" in memory_now:
+            remembered["events"] = memory_now["events"]
+    pending = answer["status"] != "valid" and answer["reason"] == PENDING
+    bridged = lasting(program, previous, ev.now) if pending else None
+    fields = {} if bridged else answered(ev, program, inputs, answer)
     if ev.context:
         ctx = ev.context
         node = ctx.node
-        previous = node.setdefault("rules", {}).get("blueprint", {})
+        node.setdefault("rules", {})
         binding = ctx.state.peek("extension_binding", ctx.contract.contract_id) or {}
         measured = min((v.measured_at for v in ev.inputs.values() if v.measured_at), default=None)
         memory = advance_slots(
@@ -184,6 +295,10 @@ def compute(ev: Any) -> dict[str, FieldValue]:
         deadlines = {slot["deadline"] for slot in memory.values() if slot["deadline"]}
         if answer.get("next_due"):
             deadlines.add(answer["next_due"])
+        waiting = previous.get("waiting") or wire(ev.now)
+        if bridged:
+            memory = previous.get("slots", {})
+            deadlines.add(wire(instant(waiting) + WAITING))
         node.setdefault("clock_due", []).extend(sorted(deadlines))
         node["rules"]["blueprint"] = {
             "version": spec.version,
@@ -191,14 +306,27 @@ def compute(ev: Any) -> dict[str, FieldValue]:
             "inputs": inputs,
             "previous": {
                 k: v["previous"]
-                for k, v in zip(spec.state, memory.values(), strict=True)
+                for k, v in zip(spec.state, memory.values(), strict=False)
                 if v["previous"] is not None
             },
             "state": {k: answer[k] for k in spec.state} if answer["status"] == "valid" else {},
             "slots": memory,
             "result": answer,
             **({"memory": remembered} if remembered else {}),
+            **({"waiting": waiting} if pending else {}),
         }
+        if program.external and (kept_answer := previous.get("last") if bridged else None):
+            node["rules"]["blueprint"]["last"] = kept_answer
+        elif program.external and answer["status"] == "valid":
+            node["rules"]["blueprint"]["last"] = {
+                "ports": {name: port.type for name, port in spec.outputs.items()},
+                "fields": {name: field.model_dump(mode="json") for name, field in fields.items()},
+            }
+    return bridged or fields
+
+
+def answered(ev: Any, program: Program, inputs: Data, answer: Data) -> dict[str, FieldValue]:
+    spec = program.spec
     if answer["status"] != "valid":
         missing = next((k for k, p in spec.inputs.items() if p.required and k not in inputs), None)
         code = ReasonCode.INPUT_UNAVAILABLE if missing else ReasonCode.EVALUATION_ERROR
