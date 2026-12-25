@@ -27,6 +27,15 @@ from .database_address import connect as connect_database
 from .errors import failure_details
 from .history import CONTRACT_SQL, HISTORY_TABLES, TIME_SQL, HistoryQuery, page, timestamp
 from .history_care import CARE_FUNCTIONS, HISTORY_CARE_MIGRATION, HistoryCare, storage
+from .history_changes import (
+    ChangesQuery,
+    EventsQuery,
+    Origins,
+    changes_in_memory,
+    events_in_memory,
+    read_changes,
+    read_events,
+)
 from .history_days import read_days
 from .history_rows import history_key, lengthen, parse_key, shorten
 from .history_upgrade import (
@@ -1184,6 +1193,22 @@ class PostgresStore:
             raise PersistenceUnavailable("persistence_unavailable")
         return await read_days(self.pool, contract_id, since, until, by)
 
+    async def history_changes(self, query: ChangesQuery, origins: Origins) -> dict[str, Any]:
+        timed = await self._timed_tables()
+        confirmations = await self._has_confirmations()
+        return await read_changes(
+            self.pool, query, origins, timed=timed, confirmations=confirmations
+        )
+
+    async def history_events(self, query: EventsQuery) -> dict[str, Any]:
+        return await read_events(self.pool, query, timed=await self._timed_tables())
+
+    async def _timed_tables(self) -> set[str]:
+        if self.pool is None:
+            raise PersistenceUnavailable("persistence_unavailable")
+        tables = ("contract_state_history", "history_gap", "source_observation_history")
+        return {table for table in tables if await self._timed(table)}
+
     def migration_files(self) -> dict[int, Path]:
         known = {int(p.name.split("_")[0]): p for p in self.migrations.glob("[0-9]*.sql")}
         if self.object_storage:
@@ -2275,6 +2300,14 @@ class MemoryStore:
         ]
         records.sort(key=lambda row: (timestamp(row[1]), row[0]), reverse=True)
         return page(copy.deepcopy(records[: query.limit + 1]), query, table)
+
+    async def history_changes(self, query: ChangesQuery, origins: Origins) -> dict[str, Any]:
+        await self.probe()
+        return copy.deepcopy(changes_in_memory(self.state.tables, query, origins))
+
+    async def history_events(self, query: EventsQuery) -> dict[str, Any]:
+        await self.probe()
+        return copy.deepcopy(events_in_memory(self.state.tables, query))
 
     async def definition(self, type_id: str, version: int) -> dict[str, Any] | None:
         await self.probe()

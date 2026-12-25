@@ -61,6 +61,7 @@ PLAN_ROUTES = frozenset(
 )
 HISTORY_KIND = "contracts|observations|transitions|episodes|deadlines|commands|gaps|diagnostics|revisions|activations"
 _HISTORY_QUERY = re.compile(r"history/query/(?:" + HISTORY_KIND + r")")
+HISTORY_WINDOWS = frozenset({"history/rollups", "history/changes", "history/events"})
 _DRAFT_PREVIEW = re.compile(r"registry/drafts/[^/]+/(?P<action>validate|activation-preview)")
 _DRAFT_ACTIVATE = re.compile(r"registry/drafts/[^/]+/activate")
 _JOB_PATH = re.compile(r"work/jobs/[0-9A-Fa-f-]{36}(?P<result>/result)?")
@@ -106,7 +107,7 @@ def read_operation(method: str, path: str) -> str | None:
     if path in READ_ROUTES.get(method, ()):
         return path
     if method == "GET":
-        if path == "history/rollups" or _HISTORY_QUERY.fullmatch(path):
+        if path in HISTORY_WINDOWS or _HISTORY_QUERY.fullmatch(path):
             return path
         if re.fullmatch(r"history/[^/]+", path):
             return "history/{id}"

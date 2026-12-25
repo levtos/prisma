@@ -20,6 +20,7 @@ from .capabilities import capabilities, configuration_schema, describe_types, re
 from .database_address import DatabaseAddressRefused
 from .extension_actions import KEYS, refusal
 from .history import HISTORY_TABLES, HistoryQuery
+from .history_changes import SONG, ChangesQuery, EventsQuery, Origins
 from .history_days import DaysQuery
 from .isolation_probe import self_check
 from .model import canonical, checksum
@@ -64,6 +65,8 @@ LOGICAL_ROUTES = frozenset(
         "editorial",
         "ha/contexts",
         "ha/entities",
+        "history/changes",
+        "history/events",
         "history/retention/preview",
         "history/retention/run",
         "history/rollups",
@@ -130,6 +133,18 @@ PARAMETERIZED_ROUTES = (
         "registry/drafts/{id}",
     ),
 )
+
+
+def history_origins(config: RegistryConfig | None) -> Origins:
+    bindings = config.bindings if config else ()
+    return Origins(
+        {binding.binding_id: binding.source_id for binding in bindings},
+        {
+            binding.binding_id: binding.adapter.ha_attribute
+            for binding in bindings
+            if binding.adapter.ha_attribute in SONG
+        },
+    )
 
 
 def logical_route(pattern: str, path: str) -> str:
@@ -1324,6 +1339,18 @@ class API:
                 )
                 if days
                 else {"by": wanted.by, "items": [], "condensed_until": None}
+            )
+        elif path == "history/changes" and method == "GET":
+            window = dict(request.query)
+            window["contract_id"] = resolve_identifier(
+                state, "contract", window.get("contract_id", "")
+            )
+            result = await runtime.store.history_changes(
+                ChangesQuery.model_validate(window), history_origins(config)
+            )
+        elif path == "history/events" and method == "GET":
+            result = await runtime.store.history_events(
+                EventsQuery.model_validate(dict(request.query))
             )
         elif path == "history/rollups" and method == "GET":
             result = await runtime.store.rollups(HistoryQuery.model_validate(dict(request.query)))

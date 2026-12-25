@@ -83,6 +83,8 @@ def test_route_manifest_matches_core_and_extensions(runtime, tmp_path):
     }
     work_core = {
         "diagnostics/problems",
+        "history/changes",
+        "history/events",
         "history/retention/preview",
         "history/retention/run",
         "history/rollups",
