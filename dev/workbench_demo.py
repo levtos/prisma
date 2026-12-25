@@ -128,6 +128,9 @@ async def main() -> None:
     # This adapter only normalizes synthetic local records; its network methods are never called.
     adapter = BridgeAdapter(runtime, session, "ws://127.0.0.1:1/unused", "synthetic-only")
     entities = attach_devices(adapter, ROOT)
+    if args.household:  # names as a person gives them, without the state they are meant to test
+        for entity in entities:
+            entity["display_name"] = entity["display_name"].partition(" (un")[0]
     data = Path(tempfile.mkdtemp(prefix="terra-demo-"))
     api = API(
         runtime,

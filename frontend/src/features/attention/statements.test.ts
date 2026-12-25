@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { askContract } from '@/features/ask/ask';
 import { inputText } from '@/features/contracts/inputPresentation';
+import { contractFieldValue } from '@/features/contracts/presentation';
+import type { Detail } from '@/features/contracts/detail/useDetail';
+import { reportOf } from '@/features/contracts/detail/why';
+import { shownValue } from '@/features/extensions/server';
 import { answersOf, type Template } from '@/features/expert/templates';
 import { sourceItems, type CurrentSource } from '@/features/sources/pages/model';
 import { restingSources } from '@/features/sources/pages/resting';
@@ -68,6 +72,32 @@ describe('no internal value in a report (#345)', () => {
     expect(text('value', 'forenoon', 'phase.value', 'contract')).not.toMatch(/forenoon/);
     expect(text('value', 'closed', 'window.value', 'contract')).toBe('zu'); expect(text('value', 'tilted', 'window.value', 'contract')).toBe('gekippt');
     expect(text('holidays', { events: [] })).toMatch(/^Keine Termine|^Mehrere/i); expect(text('anything', { raw: ['x'] })).not.toMatch(/raw|\[|\{/);
+  });
+});
+
+describe('one fact, one wording on every page (#346)', () => {
+  const house = {
+    contracts: [{ contract_id: 'reader', type_id: 'own.rule', type_version: 1, inputs: [{ name: 'warmth', ref: 'kitchen.warmth' }] }, { contract_id: 'where', type_id: 'presence.location', type_version: 1 }],
+    definitions: [{ type_id: 'own.rule', type_version: 1, inputs: [{ name: 'warmth', schema: { type: 'number', unit: null } }] }],
+    sources: [{ source_id: 'kitchen.warmth', display_name: 'Küche', value_schema: { type: 'number', unit: '°C' } }], bindings: [],
+  } as unknown as Registry;
+  const input = { kind: 'source', id: 'kitchen.warmth', ref: 'kitchen.warmth', inputName: 'warmth', name: 'Küche', href: '/x', sourceIndex: 0, role: '' } as const;
+  const own = { ...envelope('reader', {}), type: { id: 'own.rule', version: 1 } } as unknown as Envelope;
+  it('shows a number in the unit of its source when the rule names none', () => {
+    expect(inputText(input, field(19.75), own, house)).toBe('19,8 °C');
+    expect(shownValue(19.75, now, '°C')).toBe('19,8 °C'); expect(shownValue(58, now, 'lx')).toBe('58 lx');
+  });
+  it('calls the answer of another contract what its own page calls it', () => {
+    expect(inputText({ ...input, kind: 'contract', id: 'where', ref: 'where.value', inputName: 'where' }, field('away'), own, house)).toBe('Unterwegs');
+  });
+  it('names each part of the day as the day phase page does', () => {
+    for (const [phase, name] of [['late_morning', 'Spätmorgen'], ['early_morning', 'Frühmorgen'], ['late_evening', 'Spätabend'], ['night', 'Nacht']] as const)
+      expect(contractFieldValue('day.phase', 'value', field(phase))).toBe(name);
+  });
+  it('says a source is silent only when the server said so', () => {
+    const detail = { inputs: {}, refused: new Set(), envelope: own, config: house, now } as unknown as Detail;
+    expect(reportOf(input, detail).title).toBe('„Küche“ gehört zu dieser Antwort.');
+    expect(reportOf(input, { ...detail, inputs: { warmth: field(null, { status: 'unknown' }) } }).title).toMatch(/liefert gerade keinen Wert/);
   });
 });
 

@@ -62,7 +62,8 @@ for (const size of SIZES.filter(item => item.width !== 768)) test.describe(`walk
     let here = '';
     page.on('pageerror', error => faults.push(`${here}: crash: ${error.message}`));
     page.on('console', message => { if (message.type() === 'error' && !/Failed to load resource/.test(message.text())) faults.push(`${here}: console: ${message.text().slice(0, 200)}`); });
-    page.on('response', response => { if (response.status() >= 400) faults.push(`${here}: ${response.status()} ${new URL(response.url()).pathname}`); });
+    // The walk asks faster than any person; the app then waits as the server tells it (429) and goes on.
+    page.on('response', response => { if (response.status() >= 400 && response.status() !== 429) faults.push(`${here}: ${response.status()} ${new URL(response.url()).pathname}`); });
     let open = 0; let quietSince = 0;
     const own = (url: string, type: string) => url.startsWith(HOUSE) && ['fetch', 'xhr', 'script'].includes(type) && !/\/(stream|events)\b/.test(url);
     page.on('request', request => { if (own(request.url(), request.resourceType())) open++; });
@@ -100,8 +101,15 @@ for (const size of SIZES.filter(item => item.width !== 768)) test.describe(`walk
       if (wide > 1) faults.push(`${path}: ${wide}px too wide`);
       waiting.push(...await page.evaluate(() => [...document.querySelectorAll<HTMLAnchorElement>('a[href*="#/"]')].filter(link => link.origin === location.origin).map(link => link.hash.slice(1))));
     }
+    // Eleven thousand answers of one contract within the week. The time is a goal, the page itself a must.
+    await page.goto('/#/contracts/view/room.office.climate_dew_point?view=history');
+    const week = page.getByRole('button', { name: '7 Tage' }); await week.click(); const asked = Date.now();
+    await expect(week).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText('Gewählter Wechsel')).toBeVisible({ timeout: 30_000 });
+    console.log(`${size.width}px: a week with 11,000 answers in ${Date.now() - asked} ms`);
     console.log(`${size.width}px: ${seen.size} pages of ${kinds.size} kinds`);
     expect([...new Set(faults)]).toEqual([]);
-    expect(kinds.size).toBeGreaterThan(80);
+    expect(kinds.size).toBeGreaterThan(200);
+    expect(said.size).toBeGreaterThan(100);
   });
 });

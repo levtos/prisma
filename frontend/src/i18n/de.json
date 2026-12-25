@@ -7220,7 +7220,6 @@
   "ux.ai.unit.seconds": "Sekunden",
   "ux.ai.unit.minutes": "Minuten",
   "ux.ai.unit.hours": "Stunden",
-  "ux.ai.unit.lux": "Lux",
   "ux.ai.readers": "Andere Programme können die Antwort lesen. Nicht alle sind bekannt.",
   "extensions.spec.after.label": "Folgt auf",
   "extensions.spec.after.help": "Dieses Beispiel läuft nach dem genannten weiter.",

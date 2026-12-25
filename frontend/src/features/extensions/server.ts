@@ -1,3 +1,4 @@
+import { formatMeasurement } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { t } from '@/i18n';
 import { ApiError, describeError } from '@/lib/api';
@@ -90,7 +91,7 @@ export function answerText(form: Form, result: Result | null | undefined): strin
   if (result.status !== 'valid') return form.text.unavailable || t('extensions.none');
   return form.text.diagnosis.replace(/\{([a-z0-9_]+)\}/g, (_, key: string) => shownValue(result[key], Date.now()));
 }
-const UNIT_WORDS: Record<string, string> = { s: 'ux.ai.unit.seconds', min: 'ux.ai.unit.minutes', h: 'ux.ai.unit.hours', lx: 'ux.ai.unit.lux' };
+const UNIT_WORDS: Record<string, string> = { s: 'ux.ai.unit.seconds', min: 'ux.ai.unit.minutes', h: 'ux.ai.unit.hours' };
 /** A stored value as a person says it: "Ja", "15 Minuten", "18 °C". */
 export function valueText(value: unknown, unit?: string | null): string {
   if (typeof value === 'boolean') return t(value ? 'ux.decide.yes' : 'ux.decide.no');
@@ -102,6 +103,7 @@ const INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d/;
 /** Any value in words: moments as a clock shows them, big ones by their size. */
 export function shownValue(value: unknown, now: number, unit?: string | null): string {
   if (typeof value === 'string' && INSTANT.test(value)) return whenLabel(value, now);
+  if (typeof value === 'number' && !(unit && UNIT_WORDS[unit])) return formatMeasurement(value, unit ?? undefined);
   if (Array.isArray(value)) return entryCount(value.length);
   if (typeof value === 'object' && value !== null) {
     const fields = value as Record<string, unknown>;

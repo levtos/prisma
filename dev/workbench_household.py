@@ -61,7 +61,7 @@ PERSON = {
     "example.phone.gps_icloud": "home",
     "example.phone.gps_app": "home",
     "example.phone.parents_router": False,
-    "example.phone.wifi_name": "SYNTHETIC_HOME_A",
+    "example.phone.wifi_name": "Heimnetz",
     "example.phone.home_distance": 12.0,
     "example.phone.home_direction": "stationary",
     "synthetic.connectivity": True,
@@ -152,6 +152,9 @@ def registry() -> Data:
             _, _, number, part = row["source_id"].split(".")
             row["display_name"] = f"{CONTACTS[int(number)]} · {parts[part]}"
         row["display_name"] = row.get("display_name") or "Erreichbarkeit"
+    networks = {"home_wifi_1": "Heimnetz", "home_wifi_2": "Gastnetz", "parents_wifi": "Elternnetz"}
+    for row in package["contracts"]:
+        row["parameters"] |= {k: v for k, v in networks.items() if k in row["parameters"]}
     names = iter(PACKAGE)
     for row in package["contracts"]:
         row["display_name"] = row.get("display_name") or next(names)
