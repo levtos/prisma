@@ -43,7 +43,10 @@ def remember_address(host: str, port: int, address: str | None) -> None:
 
 async def addresses(host: str, port: int) -> list[str]:
     """Every address of the name, the one that worked before first."""
-    found = await asyncio.get_running_loop().getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    try:
+        found = await asyncio.get_running_loop().getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except socket.gaierror:
+        return [host]  # asyncpg asks once more and says itself why the name leads nowhere
     unique = list(dict.fromkeys(str(entry[4][0]) for entry in found))
     known = known_address(host, port)
     return sorted(unique, key=lambda address: address != known)

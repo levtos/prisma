@@ -194,10 +194,29 @@ async def report(runtime, adapter, binding, measured, value, *, retained=False):
     await runtime.queue.join()
 
 
+def before_b2(monkeypatch):
+    """Turns off the two wanted changes of #344 and #346, so the recordings stay byte-exact.
+
+    Both have their own tests: title and artist of one report are evaluated together, and an
+    answer keeps its beginning over a restart (test_song_report, test_since_restart).
+    """
+    ingest = Runtime.ingest
+
+    def apart(runtime, observation):
+        for reading in observation.readings:
+            ingest(runtime, reading)
+
+    monkeypatch.setattr(Runtime, "ingest", apart)
+    monkeypatch.setattr(
+        "core_contracts.field_since.resume_fields", lambda fields, *_args, **_options: (fields, {})
+    )
+
+
 async def trajectory(store, config, monkeypatch, *, seconds=0, restart=None):
     ids = count(1000)
     monkeypatch.setattr("core_contracts.runtime.uuid4", lambda: UUID(int=next(ids)))
     monkeypatch.setattr("core_contracts.notifications.uuid4", lambda: UUID(int=next(ids)))
+    before_b2(monkeypatch)
     # #323 words notices with everyday names on purpose (test_alpha9_notifications). The
     # recording predates that; keep the old names here so everything else stays byte-exact.
     monkeypatch.setattr("core_contracts.notifications._shipped_names", lambda _config: {})

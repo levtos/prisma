@@ -60,6 +60,83 @@ def differences(left, right, path: str = "") -> list[str]:
     return [] if left == right else [f"{path}: {left!r} != {right!r}"]
 
 
+ANSWERED = ("valid", "not_applicable")
+
+
+def without(envelope: dict | None, *names: str) -> str:
+    """An envelope as text without its number and, if named, without parts of its fields."""
+    plain = {k: v for k, v in (envelope or {}).items() if k != "publication_seq"}
+    plain["fields"] = {
+        name: {k: v for k, v in field.items() if k not in names}
+        for name, field in plain.get("fields", {}).items()
+    }
+    return json.dumps(plain)
+
+
+def counted(number: int, gone: list[int]) -> int:
+    for missing in gone:
+        number += number >= missing
+    return number
+
+
+def checked_since(steps: list[dict], before: list, after: list) -> list:
+    """Checks the wanted difference of #346, an answer keeps its beginning over a restart.
+
+    Only then the beginning of v1.3.0 is put in its place. Wanted means: there was a restart,
+    the answer has not been another one since, and today's beginning is the one it had before.
+    v1.3.0 had no beginning at first and published the answer once more only to add one. That
+    publication is gone, so the numbers after it are counted on.
+    """
+    standing: dict[tuple[str, str], dict] = {}
+    gone: list[int] = []
+    for index, (old, new) in enumerate(zip(before, after, strict=True)):
+        if index and steps[index - 1]["do"] == "restart":
+            for answer in standing.values():
+                answer["waiting"] = True
+        for key, envelope in new["current"].items():
+            for name, field in (envelope or {}).get("fields", {}).items():
+                place = (key, name)
+                known = standing.get(place)
+                if field["status"] not in ANSWERED:
+                    # Without a restart in between, a gap ends the answer as it always did.
+                    if known and not known["waiting"]:
+                        del standing[place]
+                    continue
+                since = field["since_at"]
+                text = (type(field["value"]), field["value"], field["status"])
+                if known is None or known["text"] != text or known["since"] != since:
+                    standing[place] = dict(text=text, since=since, waiting=False, kept=False)
+                    continue
+                known["kept"] |= known["waiting"]
+                known["waiting"] = False
+                other = ((old["current"][key] or {}).get("fields", {})).get(name)
+                if known["kept"] and since and other and (other["since_at"] or since) >= since:
+                    field["since_at"] = other["since_at"]
+        if index:
+            earlier = before[index - 1]["current"]
+            gone += sorted(
+                row["publication_seq"]
+                for key, row in old["current"].items()
+                if row
+                and earlier[key]
+                and row["publication_seq"] > earlier[key]["publication_seq"]
+                and row["publication_seq"] not in gone
+                and new["current"][key]
+                and counted(new["current"][key]["publication_seq"], gone) < row["publication_seq"]
+                and without(row) != without(earlier[key])
+                and without(row, "since_at") == without(earlier[key], "since_at")
+                and any(known["kept"] for place, known in standing.items() if place[0] == key)
+            )
+        for row in [*filter(None, new["current"].values()), *new["history"]]:
+            row["publication_seq"] = counted(row["publication_seq"], gone)
+        for key, row in new["current"].items():
+            published = (old["current"][key] or {}).get("publication_seq")
+            if row and published in gone:
+                row["publication_seq"] = max(row["publication_seq"], published)
+        new["sequence"] = max([counted(new["sequence"], gone), *gone])
+    return after
+
+
 def named(trace: list, types: dict[str, dict]) -> list:
     """Checks the one thing that must differ, the name of the type, and only then drops it."""
     for step in trace:

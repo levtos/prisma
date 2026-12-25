@@ -175,6 +175,10 @@ async def test_restart_preserves_compatible_literal_but_not_unproven_external_va
         restarted.clock.advance(5)
         await restarted.submit("bridge_state", ("connected", "connected"))
         await restarted.submit("observation", observation(restarted, True))
+        # The source confirms the answer from before the restart, so it never ended (#346).
+        assert fields(restarted)["value"]["since_at"] == before["value"]["since_at"]
+        restarted.clock.advance(5)
+        await restarted.submit("observation", observation(restarted, False))
         changed_now(restarted)
     finally:
         await restarted.stop()

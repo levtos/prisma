@@ -6,7 +6,16 @@ import pytest
 
 from core_contracts import replacement
 from tests.equivalence import cases
-from tests.equivalence.harness import ROOT, differences, later, named, original, run, types
+from tests.equivalence.harness import (
+    ROOT,
+    checked_since,
+    differences,
+    later,
+    named,
+    original,
+    run,
+    types,
+)
 
 IDS = ["activity.work", "activity.work_bridged"]
 
@@ -43,8 +52,10 @@ def runs():
 
     stay = jobs(fixed, [fixed, later(fixed, "zwei"), later(fixed, "drei")])
     move = jobs(moved, [fixed, later(moved, "zwei"), later(back, "drei")])
-    before = [named(trace, types(fixed)) for trace in run(original(), stay)]
-    *after, changed = run(ROOT / "src", move)
+    before = run(original(), stay)
+    rows = zip([*lists, changing], before, run(ROOT / "src", move), strict=True)
+    *after, changed = [checked_since(*row) for row in rows]
+    before = [named(trace, types(fixed)) for trace in before]
     start = len(parts[0]) + 1
     end = start + 1 + len(parts[1])
     checked = named(changed[:start], types(fixed)) + named(changed[start:end], types(moved))
