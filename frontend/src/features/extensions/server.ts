@@ -65,6 +65,8 @@ export const EXTENSIONS_KEY = ['extensions'] as const;
 export const useOverview = (enabled = true) => useQuery({ queryKey: ['extensions', 'list'], queryFn: () => extensions<Overview>('list'), retry: false, enabled });
 
 /** Keys are fixed by the server; people never see their technical names. */
+/** Prepared by an AI access and not by yourself. */
+export const byAccess = (name: string): boolean => name === 'cli' || name === 'mcp';
 export function accessName(name: string): string {
   return name === 'cli' ? t('ux.access.name.cli') : name === 'mcp' ? t('ux.access.name.mcp') : t('ux.access.name.you');
 }

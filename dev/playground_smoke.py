@@ -11,7 +11,7 @@ import json
 import subprocess
 import sys
 import tempfile
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -66,7 +66,7 @@ class Image:
         self.person: subprocess.Popen[str] | None = None
 
     def now(self) -> datetime:
-        return datetime.now(UTC)
+        return self.clock.now_utc()
 
     async def wait(self, seconds: float) -> None:
         await self.clock.sleep(seconds)

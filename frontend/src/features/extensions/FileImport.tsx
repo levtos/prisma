@@ -42,7 +42,7 @@ export function FileImport({ children }: { children: (choose: () => void, busy: 
   });
   return <>
     {children(() => input.current?.click(), busy)}
-    <input ref={input} type="file" className="sr-only" tabIndex={-1} accept=".yaml,.yml,.json" aria-label={t('ux.tools.file.choose')} onChange={event => { const file = event.target.files?.[0]; if (file) void read(file); event.target.value = ''; }} />
+    <input ref={input} type="file" className="sr-only" tabIndex={-1} accept=".yaml,.yml,.py,.json" aria-label={t('ux.tools.file.choose')} onChange={event => { const file = event.target.files?.[0]; if (file) void read(file); event.target.value = ''; }} />
     {error && <Notice tone="bad">{error}</Notice>}
     <Dialog open={!!found} onOpenChange={open => !open && setFound(undefined)} title={t('ux.tools.file.title')}>
       {found && <>

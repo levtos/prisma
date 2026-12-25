@@ -8,16 +8,17 @@ One JSON line in, one JSON line out.
 import asyncio
 import json
 import sys
-from datetime import UTC, datetime
 
 from aiohttp import ClientError, ClientSession, web
 from fake_ha import FakeHA
+
+from core_contracts.clock import SystemClock
 
 HEADERS = {"X-Authoring-Protocol": "2", "X-Prisma-Features": "extensions.v1"}
 
 
 async def report(ha: FakeHA, entity: str, state: str, attributes: dict) -> None:
-    now = datetime.now(UTC).isoformat()
+    now = SystemClock().now_utc().isoformat()
     stamps = dict.fromkeys(("last_changed", "last_updated", "last_reported"), now)
     new = {"state": state, "attributes": attributes, **stamps}
     old, ha.states[entity] = ha.states.get(entity), new

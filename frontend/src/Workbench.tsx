@@ -118,6 +118,7 @@ export function workbenchRoutes(onSetup: () => void): RouteObject[] {
         { path: 'tools', element: lazyPage(() => import('@/features/extensions/ToolsPage')) },
         { path: 'tools/new', element: lazyPage(() => import('@/features/extensions/ToolNewPage')) },
         { path: 'tools/usable', element: lazyPage(() => import('@/features/extensions/UsablePage')) },
+        { path: 'tools/changes/:requestId?/:part?', element: lazyPage(() => import('@/features/extensions/OwnChangesPage')) },
         { path: 'tools/limits', element: lazyPage(() => import('@/features/extensions/LimitsPage')) },
         { path: 'tools/:kind/:fileKey/:part?', element: lazyPage(() => import('@/features/extensions/ToolFilePage')) },
         { path: 'settings/operations', element: lazyPage(() => import('@/features/expert/OperatingPage')) },

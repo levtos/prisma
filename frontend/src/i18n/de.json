@@ -8436,5 +8436,11 @@
   "codes.unit_mismatch": "Die Einheiten passen nicht zusammen",
   "codes.unknown_option": "Diese Auswahl gibt es nicht",
   "codes.value_missing": "Der Wert fehlt",
-  "codes.wrong_version": "Die Fassung passt nicht"
+  "codes.wrong_version": "Die Fassung passt nicht",
+  "ux.ai.own.title": "Deine Wechsel",
+  "ux.ai.own.intro": "Was du aktiviert hast – und der Weg zurück",
+  "ux.ai.own.by": "Von dir aktiviert",
+  "ux.ai.own.row": "{time} · „{name}“ · Fassung {version}",
+  "ux.ai.own.none": "In diesen Einträgen ist nichts von dir.",
+  "ux.ai.own.sub": "Ansehen und zurücknehmen"
 }

@@ -12,7 +12,7 @@ import { uuid } from '@/lib/uuid';
 import { clockOf, whenText } from '@/lib/when';
 import { CARD_ICON, cardLine, intent } from './cards';
 import { EffectsView, gapLines, protectionLines } from './EffectsView';
-import { accessName, cardKind, refusalText, useOverview, type Card as Waiting, type Overview } from './server';
+import { accessName, byAccess, cardKind, refusalText, useOverview, type Card as Waiting, type Overview } from './server';
 
 function List({ overview }: { overview: Overview }) {
   return <>
@@ -58,7 +58,7 @@ function Decision({ card, overview }: { card: Waiting; overview: Overview }) {
     await extensions('reject', { pending_id: card.pending_id, display_revision: card.display_revision });
     setClosed('rejected');
   });
-  if (closed) return <Closed outcome={closed} />;
+  if (closed) return <Closed outcome={closed} mine={!byAccess(card.origin)} />;
   const known = card.target && overview.versions.some(row => row.id === card.target.split('@')[0]?.replace('tool:', ''));
   return <>
     <BackLink to="/changes/waiting">{t('ux.decide.waiting')}</BackLink>
@@ -93,7 +93,7 @@ function Decision({ card, overview }: { card: Waiting; overview: Overview }) {
         <Rows>
           {kind !== 'failed' && <Row title={t('ux.decide.effects')} to={`/changes/waiting/${card.pending_id}/effects`} />}
           {!blocked && <Row title={t('ux.decide.try')} onClick={() => void tryOut()} />}
-          <Row title={t('ux.decide.restrict')} to={`/settings/keys/${card.origin}`} />
+          {byAccess(card.origin) && <Row title={t('ux.decide.restrict')} to={`/settings/keys/${card.origin}`} />}
         </Rows>
       </Stack>
     </Grid>
@@ -101,11 +101,11 @@ function Decision({ card, overview }: { card: Waiting; overview: Overview }) {
   </>;
 }
 
-function Closed({ outcome }: { outcome: 'accepted' | 'rejected' | 'gone' }) {
+function Closed({ outcome, mine = false }: { outcome: 'accepted' | 'rejected' | 'gone'; mine?: boolean }) {
   return <>
     <BackLink to="/changes/waiting">{t('ux.decide.waiting')}</BackLink>
     <StateCard title={t(`ux.decide.closed.${outcome}`)} text={t(`ux.decide.closed.${outcome}Text`)}>
-      <ButtonLink primary to="/changes/waiting">{t('ux.decide.more')}</ButtonLink>{outcome === 'accepted' && <ButtonLink to="/changes/ai">{t('ux.decide.history')}</ButtonLink>}
+      <ButtonLink primary to="/changes/waiting">{t('ux.decide.more')}</ButtonLink>{outcome === 'accepted' && <ButtonLink to={mine ? '/tools/changes' : '/changes/ai'}>{t(mine ? 'ux.ai.own.title' : 'ux.decide.history')}</ButtonLink>}
     </StateCard>
   </>;
 }

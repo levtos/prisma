@@ -2,7 +2,7 @@
 
 [Design §6 und §7](../design-prisma-2.0.md) · [Python-Ausführer](python-worker.md)
 
-Paket 5 (#311). Die App-Oberfläche dafür folgt in Paket 6.
+Paket 5 (#311), erweitert um die Spielwiese (#346).
 
 ## Datei
 
@@ -18,12 +18,87 @@ reserviert: Gleiche Kennung mit anderem Inhalt ergibt `version_conflict`.
 
 | Einbau | Arten |
 |---|---|
-| Schritt in `compute.steps` | accumulator, aggregate, calculation, calendar, data_list, formula, lookup, manual_input, pattern, plausibility, selection, state_machine, timer, transform, window |
+| Schritt in `compute.steps` | accumulator, aggregate, calculation, calendar, composite, data_list, formula, lookup, manual_input, pattern, plausibility, selection, state_machine, timer, transform, window |
 | Anschluss in `attach` | device_profile, migration, output_profile, problem, setup_check, view |
 | Vorbelegung neuer Verträge (`bindings[].template`) | template |
 
 Ein Schritt nennt `use: <id>@<Fassung>`, `take: <Ausgabe>` und `with:`. Zustandsbehaftete
 Arten behalten ihren Stand im Vertrag. Eine Lücke zählt nie als Zeit.
+
+## Was ein Bauplan nimmt und liefert
+
+| Typ | Beispiel | Bemerkung |
+|---|---|---|
+| `number`, `integer` | Temperatur, Anzahl | mit Grenzen und Einheit |
+| `boolean`, `text`, `instant` | offen, Titel, Beginn | |
+| `list` | Termine, Mitglieder, Phasen | höchstens 256 KiB als Eingang, 64 KiB als Antwort |
+| `object` | alle Angaben einer Lampe | Angaben liest `field(lampe, "brightness")` |
+| `event` | Tastendruck | `{id, at, value}` |
+
+Jede Quelle und jede Antwort eines Vertrags lässt sich wählen. Kataloge erreichst du über die
+Verträge, die sie benutzen. Ein **Ereignis** erhält seine Kennung aus Quelle, Zeitpunkt und
+Wert. Zwei gleiche Tastendrücke haben deshalb verschiedene Kennungen. Derselbe Druck zählt nach
+einem Neustart oder Ausfall nicht noch einmal. Ein erreichbarer, noch nie gedrückter Taster
+liefert „noch nichts“. Meldet sich der Taster nicht, ist die Antwort unbekannt. Ein Taster über
+MQTT muss die Zeit des Drucks mitschicken.
+
+Ausdrücke kennen dafür `field`, `item`, `count`, `has`, `moment`, `known`, `either`, `later`,
+`part` und `lower`. Schleifen und eigene Funktionen gibt es im Ausdruck nicht; dafür ist
+Python da.
+
+## Werkzeuge aus Werkzeugen
+
+`category: composite` rechnet mit Schritten wie ein Bauplan. Ein Schritt darf ein anderes
+Werkzeug benutzen, auch wieder ein zusammengesetztes:
+
+```yaml
+requires: {tool: 1}
+spec:
+  steps:
+    inside: {use: shovel@1, take: middle, with: {one: one, two: two}}
+    warmer: {expr: "inside - outside"}
+```
+
+- `with` füllt Eingänge **und Einstellungen** des Werkzeugs, mit einem Namen oder einem
+  Ausdruck. Fehlt ein so übergebener Wert, ist die Antwort unbekannt. Der Vorgabewert springt
+  nicht still ein. Dieselbe Einstellung in `with` und `settings` lehnt Prisma ab.
+- Jede Stufe nennt eine feste Fassung. Der Vertrag hält die ganze Kette in `lock`.
+- Kreise (`tool_cycle`) und mehr als 8 Stufen lehnt Prisma beim Prüfen ab. Eine Kette umfasst höchstens
+  32 Werkzeuge.
+- Die Vorschau einer neuen Fassung nennt alle Werkzeuge und Verträge darüber. Du wählst, welche
+  mitgehen. Die Dateien dazwischen ändert Prisma dafür nicht.
+- Python-Werkzeuge rufen selbst keine anderen auf. Sie sind ein Schritt in der Kette.
+
+## Eigenes Gedächtnis
+
+`spec.keep` nennt bis zu 16 Angaben mit Typ und Anfangswert, `spec.remember` sagt, welcher
+Schritt sie danach setzt. Alles zusammen darf 16 KiB groß sein. Das Gedächtnis gehört zum
+Vertrag und zur Stelle in der Kette, übersteht Neustart und Ausfall und beginnt neu, wenn sich
+Regel oder Quellen der Stelle ändern. `wake` nennt den Schritt mit dem nächsten Rechentermin.
+
+## Neu anlegen, ausprobieren, benutzen
+
+| Aufruf | Wirkung |
+|---|---|
+| `create` mit `start` oder `copy` | Entwurf aus einer erklärten Startdatei oder aus Vorhandenem. Eine Kopie erhält eine freie Kennung |
+| `trial` | rechnet mit aktuellen Werten oder bis zu 7 vergangenen Tagen, höchstens 5.000 Schritte und 20 Sekunden. Schreibt nichts |
+| `usable` | alle Quellen, Antworten und Werkzeuge mit Typ und jetzigem Wert |
+
+Ein unfertiger Text darf im Entwurf bleiben. Fehler nennen die Stelle, zum Beispiel
+`port_mismatch:<Schritt>` oder `bounds_required:<Ausgabe>`. `incomplete_requires` heißt: Unter
+`requires` fehlt `formula: 1` oder `tool: 1`. Geänderte Dateien schreibt Prisma als lesbares
+YAML. Ist eine Fassungsnummer schon vergeben, nimmt der Entwurf die nächste freie.
+
+## Mitgelieferte Regeln als Vorlage
+
+`day_phase`, `day_kind` und `room_dark` liegen als Bauplan bei, ihre Rechnung als lesbare
+Werkzeuge. Sie werden nie von selbst aktiv. Die festen Zweige bleiben, bis du umstellst.
+
+Die Seite „Tagesphase“ erkennt jeden Bauplan, der eine Liste `phases` liefert. Jeder Eintrag
+braucht `name` und `start`; `end`, `main` (morning, day, evening, night) und `date` sind
+freiwillig.
+
+Fünf Beispiele, die nur aus Dateien bestehen: [docs/playground](../playground/README.md).
 
 ## Rechentakt
 
@@ -83,13 +158,18 @@ Der Rückkanal zum Plugin gehört zu Kaleido #24.
 
 ## Python-Schritte im laufenden Vertrag
 
-Eine Auswertung wartet nie auf den Rechenprozess. Sie vermerkt Eingaben und Digest, der Vertrag
-meldet kurz `unknown` mit `calculation_pending`, `tool_runs` rechnet außerhalb des Schreibers
-und schreibt genau für diese Eingaben zurück. Überholte Antworten werden verworfen. Schlägt
+Eine Auswertung wartet nie auf den Rechenprozess. Sie vermerkt Eingaben und Digest, `tool_runs`
+rechnet außerhalb des Schreibers und schreibt genau für diese Eingaben zurück. Bis dahin gilt die
+letzte gültige Antwort unverändert mit ihrer echten Zeit weiter, höchstens 30 Sekunden. Danach und
+bei einem Vertrag ohne frühere Antwort meldet er `unknown` mit `calculation_pending`. Fällt eine
+Quelle aus, ist die Antwort sofort unbekannt. Überholte Antworten werden verworfen. Schlägt
 die Rechnung fehl, folgt frühestens nach einer Minute ein neuer Versuch. Ohne verfügbaren
 Ausführer lässt sich ein solcher Vertrag nicht aktivieren.
 
 ## Nachweise
+
+`dev/playground_smoke.py` spielt die fünf Abnahmefälle aus #346 in CI auf dem fertigen Image,
+`tests/test_playground_cases.py` dieselben Fälle ohne Container.
 
 `tests/test_toolbox_matrix.py` führt 22 Arten und den Bauplan durch N1 bis N7 (161 Nachweise).
 `test_readers.py`, `test_tool_runs.py`, `test_extension_moving.py` und

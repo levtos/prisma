@@ -31,8 +31,9 @@ requires: {formula: 1}
 cost: small
 
 # Die Rechnung. Ein Schritt darf die Namen von oben und andere Schritte benutzen.
-# Ein Werkzeug benutzt du so:
+# Ein Werkzeug benutzt du so. Dann muss oben „requires: {formula: 1, tool: 1}“ stehen:
 #   heute: {use: today@1, take: date, with: {calendars: [kalender]}}
+# Unter „with“ dürfen auch die Einstellungen des Werkzeugs stehen.
 compute:
   missing: {status: unknown, reason: input_unavailable}
   guards: []

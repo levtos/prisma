@@ -1,4 +1,4 @@
-import { Cable, Calculator, Clock, FileUp, PencilLine, Play, Plus, ShieldCheck } from 'lucide-react';
+import { Cable, Calculator, Clock, FileUp, History, PencilLine, Play, Plus, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { ButtonLink, Card, Grid, PageHead, Row, Rows, SearchField, Section, Stack } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
@@ -40,6 +40,7 @@ export default function ToolsPage() {
       <Stack>
         <Rows>
           <Row icon={Cable} title={t('ux.tools.usable.title')} sub={t('ux.tools.usable.row')} to="/tools/usable" />
+          <Row icon={History} title={t('ux.ai.own.title')} sub={t('ux.ai.own.sub')} to="/tools/changes" />
           <Row icon={ShieldCheck} title={t('ux.tools.limits.title')} sub={t('ux.tools.limits.row')} to="/tools/limits" />
         </Rows>
         {found.tools.length > 0 && <Section title={t('ux.tools.helpers')}>

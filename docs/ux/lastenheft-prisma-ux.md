@@ -505,7 +505,7 @@ Die [Freigabe M9.2](https://github.com/Levtos/prisma/issues/266#issuecomment-774
 
 **Verteilen.** „Du verteilst Zeit in Teilen. Gibst du einer Phase mehr Teile, bleibt für die anderen im selben Abschnitt weniger Zeit.“ Je Form sind beide Abschnitte erreichbar, vom Aufgang zum Untergang und vom Untergang zum nächsten Aufgang. Alle zwölf Gewichte je Form sind als „Teile“ änderbar, auch mit Komma. Jeder Wert muss größer als null sein. Die Summe ist frei. Die Prozentanteile liest du nur ab, zum Beispiel rund 19 Prozent der Winternacht für die drei Morgenphasen zusammen. Grundlage sind die exakten Gewichte der [freigegebenen Standardwerte](https://github.com/Levtos/prisma/issues/266#issuecomment-7740724795).
 
-Reihenfolge, Gruppen, Sonnenanker und Mischung sind fest. Es gibt keinen pauschalen Zeitversatz und keine zweite Einstellung beim Schlafen. Ein früher Wecktermin verschiebt keine Phase. Die Tagesphase misst keine Helligkeit. Licht und Helligkeit steuert Luma.
+Bei der mitgelieferten Tagesphase sind Reihenfolge, Gruppen, Sonnenanker und Mischung fest. Wer andere Zeiten möchte, nimmt den Bauplan „Tagesphase“ aus den Werkzeugen: Dort beginnt jede Phase automatisch, zur Sonne oder zu einer festen Uhrzeit. Diese Seite zeigt immer die Zeiten des Vertrags, der gerade gilt (#346). Es gibt keinen pauschalen Zeitversatz und keine zweite Einstellung beim Schlafen. Ein früher Wecktermin verschiebt keine Phase. Die Tagesphase misst keine Helligkeit. Licht und Helligkeit steuert Luma.
 
 **Abnahme.** Alle 36 Gewichte sind ohne Hilfe erreichbar. Erhöhst du im Sommer die Teile des Frühmorgens von 110 auf 120, dauert er am 21. Juni länger. Die Zeit bis zum Sonnenuntergang bleibt gleich. Ein Prozentwert lässt sich nicht überschreiben. Null führt am Feld zu „Diese Phase braucht Zeit – gib eine Zahl größer als null ein.“ Die bisherige Verteilung gilt weiter.
 
@@ -727,13 +727,21 @@ Die drei Prüfergebnisse aus [Prisma 2.0](../lastenheft-prisma-2.0-werkzeugkaste
 
 | Aufgabe | Handy und Tablet von oben nach unten | Desktop links | Desktop rechts |
 | --- | --- | --- | --- |
-| Werkzeuge | Suche · Datei wählen · Baupläne · Hilfen · Beispiele | Frage und Beispielantwort | Hilfe und Zahl der Verwendungen |
+| Werkzeuge | Suche · Neu anlegen · Datei wählen · Baupläne · Hilfen · Beispiele | Frage und Beispielantwort | Hilfe und Zahl der Verwendungen |
 | Editor | Bisheriger Vertrag bleibt · Eingänge · Regel · Tests · Entwurf | Wenn-dann-Schritte mit Erklärungen | Beispielantwort · selbst ausprobieren · Auswirkungen |
 | Automatische Eingabemaske | „Nur eine Probe“ · Beginn · Ende · Genauigkeit · Probezeit | Passende Felder mit Einheit und Grenzen | Antwort · nächster Wechsel · „Warum?“ |
 | Auswirkungen zeigen | Neu oder Wechsel · Jetzt · bisheriger Verlauf · wer nutzt das? | Eigene Auswahl und Unterschiede | Folgen bis zum letzten betroffenen Vertrag |
 | Warum? | Verwendete Zeiten · Regel · Ergebnis · nächste Änderung | Rechenweg in Sätzen | Genaue Fassungen von Vertrag, Bauplan und Werkzeug |
 
 „Ein Bauplan legt fest, wie Prisma eine Frage beantwortet.“ Eingänge, Fragen, Reihenfolge, Wiederholungen, freiwillige und abhängige Angaben, Rechenschritte, Ausgaben, Grenzen und Proben lassen sich einzeln prüfen. Eine Zahl hat Einheit und Bereich. Ja und Nein sind eigene Antworten. Zeit, Dauer, Datum und passende Quellen sind auswählbar. Ein eigenes Rechenverfahren bleibt ein benannter Schritt. Eine Änderung daneben lässt es unberührt. Unbekannte Eingaben blockieren die Übernahme mit Erklärung am Feld.
+
+**Spielwiese** (ergänzt mit [#346](https://github.com/Levtos/prisma/issues/346)). Unter „Werkzeuge“ legst du Baupläne und Werkzeuge selbst an, ohne auf eine neue Version zu warten:
+
+- **Neu anlegen:** mit einer erklärten Startdatei oder als Kopie von Vorhandenem. Bearbeiten geht in Feldern oder direkt im Text.
+- **Mit echten Werten ausprobieren:** mit dem, was gerade gemeldet wird, oder mit bis zu sieben vergangenen Tagen. Dabei ändert sich nichts. Erst „Aktivieren“ macht daraus eine Wahrheit.
+- **Was du benutzen kannst:** alle Quellen und Antworten mit ihrem jetzigen Wert.
+- **Deine Wechsel:** was du aktiviert hast, mit dem Weg zurück.
+- **Was ein Update braucht:** neue Verbindungswege, neue Arten von Seiten, neue Python-Bibliotheken und Sicherheitskorrekturen.
 
 **Abnahme.** Eine Testperson findet beide Arten von Tagesphase und kann sie unterscheiden. „Nur eine Probe“ bleibt bis zum Ergebnis sichtbar. 12:30 Uhr ergibt Abschnitt 13, 13:00 Uhr Abschnitt 14. Bei einer neuen Art steht „0 Verträge betroffen“. Beim Wechsel sind alle Folgen samt Lücken zu sehen. Keine Vorauswahl erteilt eine Freigabe. Ein fehlender Eingang führt zum Korrigieren oder zum Beispiel. Ein ungültiges Ende löscht den Beginn nicht.
 

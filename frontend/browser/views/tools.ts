@@ -62,6 +62,7 @@ function server(preview: Json = plan()): Scenario {
   return {
     api: (name, body) => {
       if (name === 'management/extensions/v1/list') return body?.only === 'pending' ? { revision: 12, waiting: 0 } : list;
+      if (name === 'management/extensions/v1/activity') return { items: [{ request_id: 'mine', at: '2027-12-21T07:05:00Z', ai: false, by: 'human', prepared_by: 'human', reason: '', name: 'Tagesphase', version: 3, contracts: [{ id: 'day.part', name: 'Tagesphase im Haus', before: 2, after: 3, difference: { values: [{ label: 'Nacht beginnt um', unit: 'Uhr', before: 21, after: 22 }], parts: [] } }], undo: 'possible' }], next_offset: null, budget: { used: 0, limit: 20, next_at: null } };
       if (name === 'management/extensions/v1/usable') return { rows: USABLE };
       if (name === 'management/extensions/v1/trial') return body?.days ? TRIAL : { ...TRIAL, past: null };
       if (name === 'management/extensions/v1/show' && !body?.outline) return { source: TEXT, tools: {}, name: 'Tagesphase' };
@@ -90,6 +91,8 @@ export const toolViews: View[] = [
   view('echt', `${FILE}/real`, 'Jetzt käme heraus', { act: tryReal('Nur jetzt'), light: true }),
   view('echttage', `${FILE}/real`, 'So wäre es gewesen', { act: tryReal('Letzte 3 Tage') }),
   view('benutzbar', '/tools/usable', 'Antworten deiner Verträge', { light: true }),
+  view('wechsel', '/tools/changes', '„Tagesphase“ · Fassung 3'),
+  view('zurueck', '/tools/changes/mine', 'Prisma stellt den Stand davor wieder her.', { act: click('Zurücknehmen') }),
   view('updates', '/tools/limits', 'Das braucht eine neue Version', { light: true }),
   view('kettenteile', `${FILE}/effects`, 'Passt noch nicht zur neuen Fassung und bleibt bei der bisherigen.', { scenario: server(TOOLS) }),
   view('werkzeuge', '/tools', 'Baupläne', { light: true }),
