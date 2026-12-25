@@ -91,7 +91,7 @@ export default function ImportExportPage() {
   const unchangedCount = preview ? asArray(preview.package.config.sources).filter(isObject).filter(source => source.origin !== 'manual').length - assignmentSources.length : 0;
   const editorialRows = preview?.package.editorial.filter(row => preview.editorial_changed[`${row.object.kind}:${row.object.id}`]) ?? [];
   const unchangedEditorial = preview ? preview.package.editorial.length - editorialRows.length : 0;
-  const firstConflictIndex = preview?.conflicts.indexOf(preview.unresolved[0] ?? '') ?? -1;
+  const undecided = preview?.unresolved.filter(key => !resolutions[key]) ?? []; const firstConflictIndex = preview?.conflicts.indexOf(undecided[0] ?? '') ?? -1;
   const blockedReason = busy ? t('b12.staging') : checking || previewOutdated ? t('b10.previewUpdating') : error || (targetUnavailable ? t('alpha10.transfer.targetSave') : preview?.configuration_issues?.length ? t('b20.export.compatibility') : '');
   const save = async () => {
     if (!preview || previewOutdated || checking || error || targetUnavailable || preview.unresolved.length) return;
@@ -182,7 +182,7 @@ export default function ImportExportPage() {
             <Button variant={rows && !draftTarget ? 'primary' : 'secondary'} disabled={busy || checking || targetUnavailable} onClick={() => void check()}>{t(checking ? 'b12.checking' : rows && !draftTarget ? 'ux.changes.read.check' : 'b12.recheck')}</Button>
             {(!rows || draftTarget) && <Button variant="primary" aria-describedby="import-stage-reason" disabled={busy || checking || previewOutdated || !!error || targetUnavailable || preview.unresolved.length > 0} onClick={() => void save()}>{t(rows ? 'b39.preview.save' : 'alpha10.transfer.stage')}</Button>}
             <div id="import-stage-reason" className="text-sm">
-              {error ? <Notice tone="bad">{error}<p>{t('b10.previewFailed')}</p></Notice> : blockedReason ? <p role="status">{blockedReason}</p> : preview.unresolved.length > 0 && <a className="underline" href={`#import-conflict-${firstConflictIndex}`} onClick={event => { event.preventDefault(); const first = document.getElementById(`import-conflict-${firstConflictIndex}`); first?.scrollIntoView({ block: 'center' }); first?.focus(); }}>{t('b12.unresolved', { count: preview.unresolved.length })}</a>}
+              {error ? <Notice tone="bad">{error}<p>{t('b10.previewFailed')}</p></Notice> : <>{blockedReason && <p role="status">{blockedReason}</p>}{/* Stays while the preview refreshes, so a click on it always arrives. */}{!busy && undecided.length > 0 && <a className="underline" href={`#import-conflict-${firstConflictIndex}`} onClick={event => { event.preventDefault(); const first = document.getElementById(`import-conflict-${firstConflictIndex}`); first?.scrollIntoView({ block: 'center' }); first?.focus(); }}>{t(undecided.length === 1 ? 'b12.unresolvedOne' : 'b12.unresolved', { count: undecided.length })}</a>}</>}
             </div>
           </div>
           <details className="ux-small"><summary>{t('ux.changes.read.more')}</summary>

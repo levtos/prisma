@@ -344,21 +344,23 @@ async def load_catalog_snapshot(
 ) -> dict[str, dict[str, Any]]:
     """Populate the truth path's managed catalog cache once at startup."""
     rows = await connection.fetch(
-        """SELECT h.key,h.payload,
-                  COALESCE((
-                      SELECT json_object_agg(e.key,e.payload)
-                      FROM cc_object_catalog_entry AS e WHERE e.catalog_key=h.key
-                  ), '{}'::json) AS entries
-           FROM cc_object_catalog_state AS h"""
+        """SELECT h.key,h.payload,e.key AS entry,e.payload AS content
+           FROM cc_object_catalog_state AS h
+           LEFT JOIN cc_object_catalog_entry AS e ON e.catalog_key=h.key"""
     )
     return await asyncio.to_thread(_decode_catalog_snapshot, rows)
 
 
 def _decode_catalog_snapshot(rows: list[asyncpg.Record]) -> dict[str, dict[str, Any]]:
-    return {
-        row["key"]: {**json.loads(row["payload"]), "entries": json.loads(row["entries"])}
-        for row in rows
-    }
+    """One entry at a time: a single large document would hold up every other thread."""
+    result: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        head = result.get(row["key"])
+        if head is None:
+            head = result[row["key"]] = {**json.loads(row["payload"]), "entries": {}}
+        if row["entry"] is not None:
+            head["entries"][row["entry"]] = json.loads(row["content"])
+    return result
 
 
 async def _write_objects(

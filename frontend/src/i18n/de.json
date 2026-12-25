@@ -7824,5 +7824,6 @@
   "ux.logs.olderNone": "Zurzeit ist kein Eintrag so alt.",
   "ux.logs.counting": "Prisma zählt die älteren Einträge …",
   "ux.logs.save": "Übernehmen",
-  "ux.logs.always": "Lücken im Verlauf, Schlaf und Abläufe sowie alle früheren Stände deiner Einstellungen bleiben immer."
+  "ux.logs.always": "Lücken im Verlauf, Schlaf und Abläufe sowie alle früheren Stände deiner Einstellungen bleiben immer.",
+  "b12.unresolvedOne": "Ein Konflikt noch nicht entschieden"
 }

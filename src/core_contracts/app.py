@@ -35,6 +35,7 @@ from .retention_work import PreparedRetention
 from .runtime import Runtime
 from .security import Tokens
 from .setup import Connection, Setup, probe
+from .supervisor_options import forget_retired_options
 from .wiring import (
     Credentials,
     PreparedCatalogCleanup,
@@ -564,7 +565,7 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
                     supervisor_token,
                 )
                 async with asyncio.TaskGroup() as group:
-                    tasks = [
+                    tasks: list[asyncio.Task[Any]] = [
                         group.create_task(bridge.run(), name="ha_adapter"),
                         group.create_task(bridge.refresh_worker(), name="ha_refresh"),
                         group.create_task(bridge.service_worker(), name="ha_services"),
@@ -572,6 +573,10 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
                         group.create_task(mqtt.run(), name="mqtt_adapter"),
                         group.create_task(clock.run(), name="clock"),
                         group.create_task(health(), name="health"),
+                        group.create_task(
+                            forget_retired_options(session, supervisor_token),
+                            name="supervisor_options",
+                        ),
                     ]
                     await stopped.wait()
                     for task in tasks:

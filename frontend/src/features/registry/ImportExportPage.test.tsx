@@ -200,6 +200,21 @@ it('puts compact conflicts first, explains the blocked action with a working jum
   expect(fake.activations).toHaveLength(0);
 });
 
+it('keeps the way to the open conflicts while the preview refreshes', async () => {
+  const keys = ['bindings:binding.synthetic', 'contracts:day.synthetic']; let count = 0;
+  const { user } = await openImport(() => ++count === 1 ? reply(200, { ...preview('first'), conflicts: keys, unresolved: keys }) : new Promise(() => {}));
+  const link = screen.getByRole('link', { name: '2 Konflikte noch nicht entschieden' });
+  await user.click(screen.getByRole('button', { name: 'Erneut prüfen' }));
+  expect(screen.getByText('Auswahl geändert – Vorschau wird aktualisiert')).toBeVisible();
+  expect(screen.getByRole('link', { name: '2 Konflikte noch nicht entschieden' })).toBe(link);
+  const first = document.getElementById('import-conflict-0')!; first.scrollIntoView = vi.fn();
+  await user.click(link);
+  expect(first).toHaveFocus();
+  // What is decided is no longer counted, before the server has answered.
+  await user.selectOptions(screen.getAllByLabelText('Was soll gelten?')[0]!, 'file');
+  expect(screen.getByRole('link', { name: 'Ein Konflikt noch nicht entschieden' })).toHaveAttribute('href', '#import-conflict-1');
+});
+
 it('shows only changed or new organization rows among forty unchanged objects and distinguishes contract from template', async () => {
   const unchanged = Array.from({ length: 40 }, (_, i) => ({ object: { kind: 'contract', id: `same.${i}` }, category: 'other', room: { name: '' } }));
   const rows = [...unchanged, { object: { kind: 'contract', id: 'shared.name' }, category: 'time', room: { name: '' } }, { object: { kind: 'template', id: 'shared.name' }, category: 'time', room: { name: '' } }];

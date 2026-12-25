@@ -1,5 +1,6 @@
 """Transaction-local append-only catalog maintenance and evidence-preserving lookup."""
 
+import asyncio
 import copy
 from typing import TYPE_CHECKING, Any
 
@@ -706,7 +707,8 @@ def page(
 
 
 async def restore_heads(runtime: Runtime, state: State, context: Any) -> None:
-    validate_heads(runtime.state, runtime.config)
+    # Reads thousands of entries and changes none, so the loop stays free meanwhile.
+    await asyncio.to_thread(validate_heads, runtime.state, runtime.config)
     await verify_stored_heads(runtime.store, runtime.state, runtime.config)
 
 

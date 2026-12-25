@@ -724,6 +724,10 @@ class Store(Protocol):
     async def evidence(self, reference: str) -> dict[str, Any] | None: ...
 
 
+def decoded(rows: list[asyncpg.Record]) -> dict[str, dict[str, Any]]:
+    return {row["key"]: json.loads(row["payload"]) for row in rows}
+
+
 HISTORY_INSERT = "INSERT INTO contract_state_history VALUES ($1,$2::jsonb)"
 CONFIRMATION_KEY = "publication_seq::text || ':' || contract_id AS key"
 PROJECTED_TABLES = frozenset({"registry_revision", "catalog_head"})
@@ -1314,7 +1318,7 @@ class PostgresStore:
                     state.tables[table][str(state.active_revision)] = {
                         "revision": state.active_revision,
                         "config": document,
-                        "checksum": checksum(document),
+                        "checksum": await asyncio.to_thread(checksum, document),
                         **await adoption_of(connection, state.active_revision),
                     }
                 continue
@@ -1334,8 +1338,9 @@ class PostgresStore:
                 continue
             else:
                 rows = await connection.fetch(f"SELECT key,payload FROM {table}")
-            state.tables[table] = {row["key"]: json.loads(row["payload"]) for row in rows}
-        state.clean()
+            state.tables[table] = await asyncio.to_thread(decoded, rows)
+        # Nobody else knows this state yet; beside the loop, the app keeps answering.
+        await asyncio.to_thread(state.clean)
         return state
 
     async def load(self) -> State:
@@ -1344,8 +1349,9 @@ class PostgresStore:
             connection = self._writer()
             async with connection.transaction(isolation="repeatable_read", readonly=True):
                 state = await self.load_read_state(connection, object_storage=self.object_storage)
-        self._committed = state.clone()
-        self._committed.clean()
+        committed = state.clone()
+        await asyncio.to_thread(committed.clean)
+        self._committed = committed
         return state
 
     async def commit(
