@@ -47,11 +47,12 @@ export default function SourceView({ sourceId }: { sourceId: string }) {
     <Grid>
       <Stack>
         <Card className="space-y-3">
-          <Hero sub={item.at !== null ? <p>{t('ux.sources.lastReport', { time: clockOf(item.at) })} · {deadline}</p> : <p>{t('ux.sources.neverReported')}</p>}>{item.calendar ? item.problem ?? t('ux.sources.calendarAnswers') : item.value ?? t('ux.sources.noValue')}</Hero>
-          {item.problem && !item.calendar && item.assumed !== 'refused' && <p className="text-warn">{item.problem}</p>}
+          <Hero sub={item.at !== null ? <p>{t('ux.sources.lastReport', { time: clockOf(item.at) })} · {deadline}</p> : <p>{t('ux.sources.neverReported')}</p>}>{item.calendar ? item.problem ?? t('ux.sources.calendarAnswers') : item.resting ?? item.value ?? t('ux.sources.noValue')}</Hero>
+          {/* One statement: what is wrong with the value, or that the device answers. Never both side by side (#345). */}
+          {item.problem && !item.calendar && item.assumed !== 'refused' && <p role="status" className="text-warn">{item.problem}{item.entityId && checkedAt > 0 && !ha.isError && ` ${t('ux.sources.checkedAt', { when: agoText(checkedAt, Math.max(now, checkedAt)) })}`}</p>}
           {item.assumed === 'refused' && <p className="text-warn">{t('ux.assumed.refused')} <TextLink to={assumedHref(sourceId)}>{t('ux.assumed.decide')}</TextLink></p>}
           {item.assumed === 'accepted' && <p className="ux-small">{t('ux.assumed.accepted')}</p>}
-          {item.entityId && checkedAt > 0 && !ha.isError && <p role="status" className={reachable ? 'text-ok' : 'text-warn'}>{t(reachable ? 'ux.sources.reachable' : 'ux.sources.unreachable')} · {t('ux.sources.checked', { when: agoText(checkedAt, Math.max(now, checkedAt)) })}</p>}
+          {item.entityId && checkedAt > 0 && !ha.isError && (!item.problem || item.calendar || item.assumed === 'refused') && <p role="status" className={reachable ? 'text-ok' : 'text-warn'}>{t(reachable ? 'ux.sources.reachable' : 'ux.sources.unreachable')} · {t('ux.sources.checked', { when: agoText(checkedAt, Math.max(now, checkedAt)) })}</p>}
           {item.entityId && ha.isError && <p role="alert" className="text-warn">{t('ux.sources.checkFailed')}</p>}
           {item.manual
             ? <ButtonLink primary to={path('manual')}>{t('ux.sources.enter')}</ButtonLink>

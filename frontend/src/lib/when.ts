@@ -6,6 +6,8 @@ const dayAndMonth = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin'
 
 type Moment = string | number;
 const at = (value: Moment) => typeof value === 'number' ? value : Date.parse(value);
+/** "18. Dezember" */
+export const dayText = (value: Moment): string => dayAndMonth.format(at(value));
 export const localDay = (value: Moment): string => parts.format(at(value)).slice(0, 10);
 export const clockOf = (value: Moment): string => parts.format(at(value)).slice(-5);
 /** Midnight in local (Berlin) time, also on days when the clocks change. */

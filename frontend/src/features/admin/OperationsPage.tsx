@@ -7,7 +7,10 @@ import { Notice, PageHeader, Panel, Spinner } from '@/components/ui/layout';
 import { api, ApiError, describeError } from '@/lib/api';
 import { EffectStrip } from '@/features/authoring/DraftEditor';
 import { useEditorGuard } from '@/features/authoring/EditorGuard';
-import type { OperationSettings } from './operations';
+import type { OperationSetting, OperationSettings } from './operations';
+
+/** Here 0 is no number of workers: Prisma chooses. */
+const automatic = (field: OperationSetting, value: number) => field.key === 'work_max_workers' && value === 0;
 
 export default function OperationsPage() {
   const client = useQueryClient();
@@ -43,12 +46,12 @@ export default function OperationsPage() {
         {query.data.settings.map(field => {
           const value = values[field.key];
           const wrong = !Number.isFinite(value) || value! < field.minimum || value! > field.maximum || field.integer && !Number.isInteger(value);
-          const range = t('b26.operations.range', { min: field.minimum, max: field.maximum, unit: field.unit, standard: field.default });
+          const range = t(automatic(field, field.default) ? 'b26.operations.rangeAutomatic' : 'b26.operations.range', { min: field.minimum, max: field.maximum, unit: field.unit, standard: field.default });
           return <Panel key={field.key} className="space-y-3 p-4">
             <Field label={field.name} hint={t('b26.operations.hint', { explanation: field.explanation, range })} errors={wrong ? [{ code: 'range', message: t(field.integer ? 'b26.operations.integerRange' : 'b26.operations.validRange', { min: field.minimum, max: field.maximum, unit: field.unit }) }] : []}>
               {props => <Input {...props} type="number" min={field.minimum} max={field.maximum} step={field.integer ? 1 : 'any'} value={Number.isFinite(value) ? value : ''} onChange={event => change(field.key, event.target.valueAsNumber)} />}
             </Field>
-            <p className="text-xs text-muted">{t('b26.operations.active', { value: field.active_value, unit: field.unit })}</p>
+            <p className="text-xs text-muted">{automatic(field, field.active_value) ? t('b26.operations.activeAutomatic') : t('b26.operations.active', { value: field.active_value, unit: field.unit })}</p>
             {field.restart_required && <p className="text-xs text-muted">{t('b26.operations.restart')}</p>}
             {field.pending_restart && <Notice tone="warn">{t('b26.operations.pending')}</Notice>}
             <Button onClick={() => change(field.key, field.default)}>{t('b26.operations.reset')}</Button>

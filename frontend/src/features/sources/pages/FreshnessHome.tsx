@@ -13,7 +13,7 @@ import { useSources } from './useSources';
 
 export const groupLine = (group: KindGroup) => [
   t(group.sources.length === 1 ? 'b4.sourceOne' : 'b4.sourceCount', { count: group.sources.length }),
-  !group.template ? t('ux.freshness.allOwn') : group.own.length ? t(group.own.length === 1 ? 'ux.freshness.oneException' : 'ux.freshness.exceptions', { count: group.own.length }) : null,
+  !group.template ? t(group.sources.length === 1 ? 'ux.freshness.ownOne' : 'ux.freshness.allOwn') : group.own.length ? t(group.own.length === 1 ? 'ux.freshness.oneException' : 'ux.freshness.exceptions', { count: group.own.length }) : null,
 ].filter(Boolean).join(' · ');
 
 /** "Wie lange gilt eine Meldung?" – kinds first, the chosen one's time beside them. */

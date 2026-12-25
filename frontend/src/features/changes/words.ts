@@ -1,3 +1,4 @@
+import { readableName } from '@/features/ask/shipped';
 import { hasTranslation, t } from '@/i18n';
 import { typeKey, type TypeEntry } from '@/features/authoring/catalog';
 import { asArray, asObject, str } from '@/features/authoring/model';
@@ -7,6 +8,7 @@ import { contractTitle } from '@/features/contracts/presentation';
 import { fieldLabel } from '@/i18n/codes';
 import { deepEqual, isObject, type Json, type JsonObject } from '@/lib/json';
 import type { RevisionRow } from '@/lib/types';
+import { durationText } from '@/lib/duration';
 import { clockOf, daysAgo } from '@/lib/when';
 import { sourceHref } from '@/features/authoring/ObjectReadLinks';
 
@@ -19,7 +21,7 @@ const contractPage = (id: string) => `/contracts/view/${encodeURIComponent(id)}`
 /** The name a person gave a source; never its ID. */
 export function sourceName(config: JsonObject, id: string): string {
   const source = byId(config, 'sources', 'source_id').get(id);
-  return str(source?.display_name) || str(byId(config, 'bindings', 'source_id').get(id)?.display_name) || t('ux.changes.source');
+  return readableName(str(source?.display_name) || str(byId(config, 'bindings', 'source_id').get(id)?.display_name)) || t('ux.changes.source');
 }
 export const contractName = (config: JsonObject | null | undefined, id: string): string => contractTitle(byId(config ?? {}, 'contracts', 'contract_id').get(id), t('ux.changes.contract'));
 function refName(config: JsonObject, ref: string): string {
@@ -49,7 +51,11 @@ function contractSentences(old: JsonObject, next: JsonObject, before: JsonObject
       : b === undefined ? t('ux.changes.disconnected', { label, name: refName(before, a) })
         : t('ux.changes.reconnected', { label, before: refName(before, a), after: refName(after, b) }));
   }
-  const known = ['display_name', 'enabled', 'parameters', 'inputs'];
+  if (!deepEqual(old.hold_s ?? null, next.hold_s ?? null)) {
+    const span = (value: unknown) => typeof value === 'number' ? durationText(value) : t('ux.hold.none');
+    parts.push(t('ux.changes.hold', { before: span(old.hold_s), after: span(next.hold_s) }));
+  }
+  const known = ['display_name', 'enabled', 'parameters', 'inputs', 'hold_s'];
   if (!parts.length || [...new Set([...Object.keys(old), ...Object.keys(next)])].some(key => !known.includes(key) && !deepEqual(old[key], next[key]))) parts.push(t('ux.changes.other'));
   return parts;
 }

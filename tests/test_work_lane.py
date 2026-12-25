@@ -477,6 +477,8 @@ def test_registered_operations_have_a_closed_classification():
         "manual_restart_preview",
         # #309: a figure or picture of one person, a small row like an editorial write.
         "person_look_put",
+        # #346: own filters, a short list like an editorial write.
+        "household_list_put",
         "registry_metadata_save",
         "registry_object_save",
         "registry_identity_save",

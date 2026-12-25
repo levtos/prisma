@@ -1,3 +1,4 @@
+import { readableName } from '@/features/ask/shipped';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -54,7 +55,7 @@ export function ContractSummary({ envelope, stale, fields, config, machine, cont
   const reasons = Object.values(envelope.fields).flatMap(field => field.reasons);
   const current = useCurrentSources();
   const affected = problems.find(source => source.kind === 'source');
-  const affectedName = affected ? str(asArray(config?.sources).filter(isObject)[affected.sourceIndex]?.display_name) || affected.name : '';
+  const affectedName = affected ? readableName(str(asArray(config?.sources).filter(isObject)[affected.sourceIndex]?.display_name)) || affected.name : '';
   const evidence = useQuery({ queryKey: ['evidence', 'source', affected?.id, envelope.registry_revision], queryFn: () => api<JsonObject[]>(`evidence/${encodeURIComponent(affected!.id)}`), enabled: !!affected, refetchInterval: POLL_MS, retry: false });
   const measured = (evidence.isPlaceholderData ? [] : evidence.data ?? []).map(observationTime).filter((at): at is string => !!at).sort().at(-1);
   const age = measured && Date.parse(measured) <= Date.now() ? formatDuration((Date.now() - Date.parse(measured)) / 1000) : null;

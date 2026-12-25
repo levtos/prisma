@@ -121,12 +121,41 @@ UNITS = {
 }
 
 
+# What a device calls its reading in its own MQTT report. Home Assistant describes only entities.
+READINGS = {
+    "contact": "contact",
+    "window_open": "contact",
+    "door_open": "contact",
+    "occupancy": "motion",
+    "motion": "motion",
+    "presence": "motion",
+    "temperature": "temperature",
+    "humidity": "humidity",
+    "power": "power",
+    "energy": "counter",
+    "illuminance": "illuminance",
+    "illuminance_lux": "illuminance",
+}
+
+
 def propose_sensor_kinds(config: Any, entities: list[dict[str, Any]]) -> dict[str, Any]:
     metadata = {row["entity_id"]: row for row in entities}
     bindings = {
         binding.source_id: metadata.get(binding.adapter.ha_entity_id, {})
         for binding in config.bindings
         if binding.adapter.kind == "ha_state"
+    }
+    readings = {
+        binding.source_id: str(binding.adapter.mqtt_value_path or "").split(".")[-1].casefold()
+        for binding in config.bindings
+        if binding.adapter.kind == "mqtt"
+    }
+    # A window or door contract reads nothing but contacts.
+    contacts = {
+        item.ref
+        for contract in config.contracts
+        if contract.type_id.startswith("opening.")
+        for item in contract.inputs
     }
     kinds = {item.sensor_kind for item in config.sensor_kinds}
     proposals = {}
@@ -147,6 +176,12 @@ def propose_sensor_kinds(config: Any, entities: list[dict[str, Any]]) -> dict[st
         if kind is None and len(unit_kinds) == 1:
             kind = next(iter(unit_kinds))
             basis = "unit"
+        if kind is None and source.source_id in readings:
+            kind = READINGS.get(readings[source.source_id])
+            basis = "reading"
+        if kind is None and source.source_id in contacts:
+            kind = "contact"
+            basis = "use"
         if (
             kind is None
             and not any(units)

@@ -52,5 +52,5 @@ export function SaveFrame({ state, title, sub, lines, affected = [], affectedCou
     {lines.length > 0 && children}
     {note && <Notice tone="bad">{note}</Notice>}
     {state === 'saving' && since !== undefined && <StateCard live kind="wait" title={t('ux.save.waiting')} text={t('ux.save.waiting.text', { time: clockOf(since) })} note={t('ux.save.waiting.note')}>{job && <ButtonLink primary to="/jobs">{t('ux.save.waiting.open')}</ButtonLink>}</StateCard>}
-  </>, <>{back}<Button variant={danger ? 'danger' : 'primary'} disabled={state !== 'ready'} onClick={onSave}>{state === 'saving' ? t('ux.save.saving') : action ?? t('ux.save.now')}</Button></>);
+  </>, <>{back}<Button variant={danger ? 'danger' : 'primary'} disabled={state !== 'ready'} onClick={onSave}>{state === 'saving' ? t('ux.save.saving') : state === 'checking' ? t('ux.save.checkingAction') : action ?? t('ux.save.now')}</Button></>);
 }

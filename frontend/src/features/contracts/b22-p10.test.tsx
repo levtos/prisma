@@ -57,7 +57,10 @@ it('puts the catalog explanation beside the German class and does not translate 
   render(<CurrentValues envelope={envelope({ value: field('private') })} fields={{ value: enumSchema }} config={null} attribution={false} />);
   expect(screen.getByTestId('value-value')).toHaveTextContent('Persönlich');
   expect(screen.getByText('Synthetische Erklärung der Klasse.')).toBeVisible();
-  expect(contractFieldValue('synthetic', 'value', field('autumn'), schema('text'))).toBe('autumn');
+  // #345: a known code is a word in every contract; a title and unknown words stay untouched.
+  expect(contractFieldValue('synthetic', 'value', field('autumn'), schema('text'))).toBe('Herbst');
+  expect(contractFieldValue('synthetic', 'media_title', field('autumn'), schema('text'))).toBe('autumn');
+  expect(contractFieldValue('synthetic', 'value', field('autumn leaves'), schema('text'))).toBe('autumn leaves');
   expect(contractFieldValue('synthetic', 'value', field('2032-01-05'), schema('text'))).toBe('05.01.2032');
   expect(valueText('undeclared_synthetic', schema('enum', { value_catalog: ['undeclared_synthetic'] }))).toBe('Deutscher Anzeigename fehlt');
 });

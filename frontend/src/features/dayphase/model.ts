@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { formatNumber, parseNumber, type FieldModel } from '@/components/field/model';
 import { t } from '@/i18n';
+import { phaseName } from './names';
 
 /** Day phases of M9.2: twelve phases, three forms, 36 weights ("Teile"). */
 export const FORMS = ['summer', 'transition', 'winter'] as const;
@@ -35,7 +36,7 @@ export function weightFields(form: Form, standard: Weights): FieldModel[] {
   const positive = t('dayphase.part.positive');
   return Array.from({ length: 12 }, (_, index) => {
     const name = weightName(form, index);
-    const phase = t(`dayphase.phase.${phaseOf(form, index).phase}`);
+    const phase = phaseName(phaseOf(form, index).phase);
     return { name, kind: 'number' as const, label: t('dayphase.part', { phase }), help: t('dayphase.part.help', { standard: standard[name] ?? '' }), unit: t('dayphase.part.unit'), required: true, exclusiveMinimum: 0, default: standard[name], messages: { required: positive, number: positive, exclusiveMinimum: positive } };
   });
 }

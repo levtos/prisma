@@ -1,8 +1,10 @@
-import { AlarmClock, Moon } from 'lucide-react';
+import { AlarmClock, Moon, Music } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { StateCard } from '@/components/StateCard';
 import { Actions, ButtonLink, Card, Grid, Hero, Row, Rows, Stack, TextLink } from '@/components/ui/blocks';
 import { problemSources } from '@/features/overview/overviewModel';
+import { mediaDetail } from '@/features/ask/media';
+import { catalogHref, newTitle, waitsForTitle } from '@/features/attention/attention';
 import { useNeeds } from '@/features/attention/useNeeds';
 import { str } from '@/features/authoring/model';
 import { sentence } from '@/features/ask/words';
@@ -30,6 +32,7 @@ export function StateView({ detail, onMore }: { detail: Detail; onMore: () => vo
     </Stack>
     <Stack>
       {sleep ? <SleepLinks detail={detail} /> : many ? null : <WhenceBlock detail={detail} />}
+      {waitsForTitle(detail.envelope) && <Rows><Row icon={Music} title={newTitle(detail.contract, mediaDetail(detail.contract, detail.envelope, { config: detail.config, live: detail.live }))} sub={t(detail.asked.known ? 'ux.need.newTitle.standard' : 'ux.need.newTitle.text')} to={catalogHref(detail.contract, detail.config)} /></Rows>}
       {detail.asked.typeId === 'opening_zone.facts' && <MembersBlock detail={detail} />}
       <UsersBlock detail={detail} />
       <MoreBlock detail={detail} onMore={onMore} />

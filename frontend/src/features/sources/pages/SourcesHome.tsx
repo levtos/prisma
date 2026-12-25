@@ -8,6 +8,7 @@ import { ReadOnlyNotice } from '@/features/authoring/DraftBar';
 import { sourceHref } from '@/features/authoring/ObjectReadLinks';
 import { isObject } from '@/lib/json';
 import { asArray, asObject } from '@/features/authoring/model';
+import { useNeeds } from '@/features/attention/useNeeds';
 import { useRouteFilters } from '@/lib/route-filters';
 import { t } from '@/i18n';
 import type { SourceItem } from './model';
@@ -30,11 +31,12 @@ export default function SourcesHome({ add }: { add?: 'calendar' }) {
   };
   const needle = search.trim().toLocaleLowerCase('de');
   const shown = items.filter(item => inFilter(item) && (!needle || `${item.name} ${item.room ?? ''} ${item.kind}`.toLocaleLowerCase('de').includes(needle)));
-  const urgent = shown.filter(item => item.problem);
+  const { needs } = useNeeds(); const needed = new Set(needs.flatMap(need => need.source?.id ?? []));
+  const urgent = shown.filter(item => needed.has(item.id));
   const open = shown.filter(item => item.openKind);
-  const answering = shown.filter(item => !item.problem);
+  const answering = shown.filter(item => !needed.has(item.id));
   const blocks = byPlace(answering, item => item.room ?? '', item => item.kind, { all: t('ux.sources.answering'), rest: t('ux.contracts.elsewhere') });
-  const row = (item: SourceItem) => <Row key={item.id} icon={item.icon} title={item.name} sub={item.line} to={sourceHref(item.id)} />;
+  const row = (item: SourceItem) => <Row key={item.id} icon={item.icon} title={item.name} sub={needed.has(item.id) ? item.problem ?? needs.find(need => need.source?.id === item.id)!.source!.reason : item.line} to={sourceHref(item.id)} />;
   const needsYou = (urgent.length > 0 || open.length > 0) && <Section title={t('ux.sources.needsYou')}>
     <Rows>
       {urgent.map(row)}

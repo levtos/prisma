@@ -1,3 +1,4 @@
+import { readableName } from '@/features/ask/shipped';
 import { useQuery } from '@tanstack/react-query';
 import { asArray, asObject, str } from '@/features/authoring/model';
 import { useCalendarStatus, type CalendarStatus } from '@/features/sources/CalendarSourceStatus';
@@ -38,7 +39,7 @@ export function useCalendars() {
   const calendars = bindings.map(binding => {
     const id = str(binding.source_id);
     const source = asArray(config?.sources).filter(isObject).find(row => row.source_id === id);
-    return { id, name: str(source?.display_name) || id, source, binding, status: status.data?.find(row => row.binding_id === binding.binding_id) };
+    return { id, name: readableName(str(source?.display_name)) || t('ux.need.aCalendar'), source, binding, status: status.data?.find(row => row.binding_id === binding.binding_id) };
   });
   return { active, config, calendars, status };
 }

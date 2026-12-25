@@ -5,7 +5,7 @@ import { sourceName } from '@/features/changes/words';
 import { sentence } from '@/features/ask/words';
 import { hasTranslation, t } from '@/i18n';
 import type { FieldValue } from '@/lib/types';
-import { clockOf, sinceText, daysAgo, whenLabel } from '@/lib/when';
+import { clockOf, dayText, daysAgo, whenLabel } from '@/lib/when';
 import { seriesPoints, useHistoryChanges, type Cause, type HistoryChanges } from '../historyChanges';
 import { historyIntervals, usable, windowPoints } from '../historyModel';
 import { coreFields, technicalValue } from '../outputPresentation';
@@ -116,4 +116,5 @@ export function causeOf(part: Stretch, detail: Pick<Detail, 'config'>): { text: 
 export const gapText = (part: Stretch): string => t(hasTranslation(`ux.history.gapReason.${part.reason}`) ? `ux.history.gapReason.${part.reason}` : 'ux.history.gapReason.other');
 /** "08:02 Uhr" today, otherwise with the day. */
 export const momentLabel = (at: number, now: number) => whenLabel(at, now);
-export const windowStart = (since: number, now: number) => t('ux.history.since', { when: sinceText(since, now) });
+/** "Von gestern 10:31 Uhr bis jetzt" */
+export const windowText = (since: number, now: number) => { const days = daysAgo(since, now); return t(`ux.history.window.${days === 0 ? 'today' : days === 1 ? 'yesterday' : 'date'}`, { time: clockOf(since), day: dayText(since) }); };

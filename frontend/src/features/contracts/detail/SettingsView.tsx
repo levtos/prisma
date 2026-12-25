@@ -23,6 +23,7 @@ import { deepEqual, isObject, type JsonObject } from '@/lib/json';
 import { durationText } from '@/lib/duration';
 import type { Registry } from '@/lib/types';
 import { definitionOf } from '@/features/ask/why';
+import { HoldField, suggestedHold } from './HoldField';
 import { detailHref, type Detail } from './useDetail';
 
 /** Every source behind an answer, also those behind other contracts. */
@@ -78,18 +79,22 @@ export function SettingsView({ detail, onMore, onExact }: { detail: Detail; onMo
   </Grid>;
 }
 
+/** A held yes needs an answer that is yes or no and does not already run on times of its own. */
+const holds = (detail: Detail) => detail.fields.value?.type === 'bool' && !detail.entry?.machine && !isObject(definitionOf(detail.config, detail.contract).machine);
 const roomText = (room: Room) => room.mode === 'none' ? t('alpha9.room.none') : room.name;
 function SettingsForm({ detail, base, row, waiting }: { detail: Detail; base: Registry; row: EditorialRow; waiting: Waiting }) {
   const navigate = useNavigate(); const back = detailHref(detail.id);
   const saved = str(detail.contract.display_name) || detail.id; const before = waiting.kind === 'shared' || waiting.kind === 'own' ? waiting.seconds : null;
   const [name, setName] = useState(saved); const [category, setCategory] = useState<Category>(row.category); const [room, setRoom] = useState(row.room);
+  const kept = typeof detail.contract.hold_s === 'number' ? detail.contract.hold_s : null; const [hold, setHold] = useState(kept);
   const [seconds, setSeconds] = useState(before); const [tried, setTried] = useState(false);
-  const roomChanged = roomKey(room) !== roomKey(row.room); const dirty = name !== saved || category !== row.category || roomChanged || seconds !== before;
+  const roomChanged = roomKey(room) !== roomKey(row.room); const dirty = name !== saved || category !== row.category || roomChanged || seconds !== before || hold !== kept;
   const guard = useEditorGuard(dirty, () => void navigate(back), false, () => undefined);
   const { review, dialog } = useSave(() => guard.finish());
   const check = () => {
     setTried(true); if (!name.trim() || invalidDurations.size) return;
-    let config = name.trim() === saved ? base : patchObject(base, 'contracts', 'contract_id', detail.id, { display_name: name.trim() });
+    const patch = { ...name.trim() !== saved ? { display_name: name.trim() } : {}, ...hold !== kept ? { hold_s: hold } : {} };
+    let config = Object.keys(patch).length ? patchObject(base, 'contracts', 'contract_id', detail.id, patch) : base;
     if (seconds !== null && seconds !== before) config = withWaiting(config, waiting, seconds);
     const extra: ChangeLine[] = [
       ...roomChanged ? [{ label: t('alpha9.room.label'), text: t('ux.diff.fromTo', { before: roomText(row.room), after: roomText(room) }) }] : [],
@@ -104,6 +109,7 @@ function SettingsForm({ detail, base, row, waiting }: { detail: Detail; base: Re
     {seconds !== null ? <div className="grid gap-1.5"><DurationField label={t('ux.set.wait')} value={seconds} min={1} onChange={setSeconds} />
       <p className="ux-small">{waiting.kind === 'shared' ? t('ux.set.wait.shared', { count: waiting.count, name: waiting.name }) : waiting.kind === 'own' ? t('ux.set.wait.own', { names: waiting.sources.map(source => str(source.display_name) || str(source.source_id)).join(', ') }) : ''}</p></div>
       : <p className="ux-small">{t(waiting.kind === 'mixed' ? 'ux.set.wait.mixed' : 'ux.set.wait.none')}</p>}
+    {(holds(detail) || kept !== null) && <HoldField value={hold} onChange={setHold} suggested={suggestedHold(detail.asked.typeId, `${name} ${saved}`)} />}
     <Actions><Button onClick={() => guard.requestClose()}>{t('ux.set.cancel')}</Button><Button variant="primary" onClick={check}>{t('ux.set.check')}</Button></Actions>
     {dialog}{guard.confirmation}
   </Card>;

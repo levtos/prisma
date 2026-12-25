@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -71,6 +72,27 @@ it('shows the failure reason and lets you dismiss the finished failure', async (
   await user.click(await screen.findByRole('button', { name: 'Ausblenden' }));
   expect(await screen.findByText('Es gibt keine Aufträge.')).toBeVisible();
   expect(fake.calls.some(call => call.path === `work/jobs/${jobId}` && call.method === 'DELETE')).toBe(true);
+});
+
+it('sums up equal failures, names the day and keeps codes under the details (#345)', async () => {
+  const fake = installFakeApi(); const now = Date.now(); const hour = 3_600_000;
+  const gone = new Set<string>();
+  const failed = (id: string, path: string, ago: number, reason: string) => ({ id, path, phase: 'failed', cancellable: false, created_at: new Date(now - ago - 5_000).toISOString(), updated_at: new Date(now - ago).toISOString(), error: 'work_worker_failed', status: null, failure_reason: reason });
+  const list = [...Array.from({ length: 50 }, (_, index) => failed(`check-${index}`, 'history/changes', 24 * hour + index * 60_000, `exit_${index}`)), failed('other', 'portable/export', 72 * hour, 'exit_1')];
+  fake.routes.push({ match: /^system\/state$/, respond: () => reply(200, { work: { available: true, jobs: list.filter(job => !gone.has(job.id)) } }) },
+    { match: /^work\/jobs\/[^/]+$/, method: 'DELETE', respond: path => { gone.add(String(path).split('/').at(-1)!); return new Response(null, { status: 204 }); } });
+  wrap(jobs()); const user = userEvent.setup();
+  const row = await screen.findByRole('link', { name: /Nicht geklappt: Verlauf/ });
+  expect(row).toHaveTextContent(/50-mal, zuletzt gestern um \d\d:\d\d Uhr · Der Verarbeiter ist ausgefallen\./);
+  expect(screen.getAllByRole('link', { name: /Nicht geklappt/ })).toHaveLength(2);
+  expect(screen.getByRole('link', { name: new RegExp(`Nicht geklappt: ${t('work.export')}`) })).toHaveTextContent(/\d+\. \S+ · \d\d:\d\d Uhr/);
+  expect(document.body).not.toHaveTextContent(/exit_|Fehlercode/);
+  await user.click(row);
+  expect(await screen.findByText(/Fehlercode exit_0\./)).not.toBeVisible();
+  await user.click(screen.getByText('Technische Details')); expect(screen.getByText(/Fehlercode exit_0\./)).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Alle 50 ausblenden' }));
+  await waitFor(() => expect(gone.size).toBe(50));
+  expect(await screen.findAllByRole('link', { name: /Nicht geklappt/ })).toHaveLength(1);
 });
 
 it('shows elapsed time for queued and running work', async () => {

@@ -262,6 +262,34 @@ def test_presence_device_classes_propose_motion(config):
         assert proposals["source.a"] == {"sensor_kind": "motion", "basis": "device_class"}
 
 
+def test_contacts_read_straight_from_mqtt_get_a_proposal(config):
+    """Nobody describes a reading without Home Assistant: its own name and its use do (#345)."""
+    from core_contracts.contract_types import type_registry
+    from core_contracts.freshness_templates import READINGS
+
+    types = type_registry(include_test_types=True)
+    document = upgrade_document(config, version=5)
+    first = document["bindings"][0]
+    first["adapter"] = {
+        "kind": "mqtt",
+        "mqtt_topic": "zigbee/example",
+        "mqtt_value_path": "contact",
+        "mqtt_time_path": "last_seen",
+    }
+    document["sources"][0]["source_type"] = "boolean"
+    proposals = propose_sensor_kinds(validate_document(document, types), [])
+    assert proposals[first["source_id"]] == {"sensor_kind": "contact", "basis": "reading"}
+    assert set(READINGS.values()) <= {row["sensor_kind"] for row in document["sensor_kinds"]}
+
+    first["adapter"]["mqtt_value_path"] = "state"
+    registry = validate_document(document, types)
+    assert propose_sensor_kinds(registry, [])[first["source_id"]]["sensor_kind"] is None
+    reader = registry.contracts[0].model_copy(update={"type_id": "opening.single_contact"})
+    used = registry.model_copy(update={"contracts": [reader]})
+    ref = reader.inputs[0].ref
+    assert propose_sensor_kinds(used, [])[ref] == {"sensor_kind": "contact", "basis": "use"}
+
+
 async def test_publish_new_class_in_selected_contract_and_ha_projection(
     runtime, config, aiohttp_client, tmp_path
 ):

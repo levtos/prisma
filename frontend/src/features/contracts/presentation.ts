@@ -3,10 +3,11 @@ import { fieldLabel } from '@/i18n/codes';
 import { asArray, asObject, str, type FieldSchema } from '@/features/authoring/model';
 import type { TypeEntry } from '@/features/authoring/catalog';
 import { resolveRef } from '@/features/authoring/usage';
-import { typeName } from '@/features/ask/shipped';
+import { readableName, typeName } from '@/features/ask/shipped';
 import { contractHref, sourceHref } from '@/features/authoring/ObjectReadLinks';
 import { isObject, type JsonObject } from '@/lib/json';
 import { displayValue, FIELD_STATUS } from '@/lib/status';
+import { stateWord } from '@/lib/valueText';
 import type { ContractDiagnosis, Envelope, FieldValue, HaEntity, Reason, Registry } from '@/lib/types';
 import type { Tone } from '@/components/ui/badge';
 import { outputFields, technicalValue } from './outputPresentation';
@@ -75,8 +76,13 @@ export function contractFieldValue(typeId: string | undefined, name: string, fie
     const key = `codes.${namespace}.${field.value}`;
     if (codeField && hasTranslation(key)) return t(key);
   }
+  // Home Assistant and older templates answer with codes such as "off" or "day_off". A title keeps its own words.
+  if (typeof field.value === 'string' && ['valid', 'held'].includes(field.status) && schema?.type !== 'enum' && !OWN_WORDS.test(name)) {
+    const word = stateWord(field.value); if (word) return word;
+  }
   return displayValue(field, str(schema?.unit), schema);
 }
+const OWN_WORDS = /(^|_)(title|artist|name|app|uri|text|source|summary)$/;
 
 export function contractValue(envelope: Envelope | null, fields: Record<string, FieldSchema>): string {
   if (!envelope) return t('alpha7.contract.noValue');
@@ -150,7 +156,8 @@ export function contractSources(contractId: string, config: Registry | null, ent
     const sourceIndex = sources.findIndex(item => item.source_id === target.id); const source = sources[sourceIndex];
     const binding = bindings.find(item => item.source_id === target.id);
     const entityId = str(asObject(binding?.adapter).ha_entity_id) || undefined;
-    const name = entities.find(item => item.entity_id === entityId)?.display_name || str(binding?.display_name) || str(source?.display_name) || entityId || target.id;
+    // The name somebody gave the source comes first; the one from Home Assistant only fills in (#345).
+    const own = str(source?.display_name) || str(binding?.display_name); const name = own ? readableName(own) : entities.find(item => item.entity_id === entityId)?.display_name || entityId || target.id;
     return [{ id: target.id, name, entityId, sourceIndex, kind: 'source' as const, inputName, ref, role,
       href: sourceHref(target.id) }];
   });

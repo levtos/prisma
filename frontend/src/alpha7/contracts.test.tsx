@@ -32,8 +32,8 @@ async function createWithEverySetting(user: ReturnType<typeof userEvent.setup>) 
   await user.click((await screen.findAllByRole('link', { name: 'Neuer Vertrag' }))[0]!);
   await user.click(await screen.findByRole('button', { name: /^Alles selbst einstellen/ }));
 }
-function fake() {
-  const api = installFakeApi({ revisions: [{ revision: 1, config, checksum: 'sum', created_at: at }] });
+function fake(stored = config) {
+  const api = installFakeApi({ revisions: [{ revision: 1, config: stored, checksum: 'sum', created_at: at }] });
   api.routes.push({ match: /^ha\/entities/, respond: () => reply(200, { items: entities, next_cursor: null, read_only: true }) });
   return api;
 }
@@ -46,11 +46,13 @@ it('formats values in German without treating unknown as false', () => {
   expect(contractState(envelope, false).tone).toBe('neutral');
 });
 
-it('shows direct contracts and keeps upstream HA names only in protected technical paths', () => {
+it('shows direct contracts and names a source as its owner named it', () => {
   const chained = { ...config, contracts: [...config.contracts as [], { contract_id: 'downstream', inputs: [{ ref: 'zimmer.value' }, { ref: 'downstream' }] }] };
   expect(contractSources('downstream', chained, entities)).toMatchObject([{ id: 'zimmer', kind: 'contract', name: 'Temperatur im Zimmer', href: '/contracts/view/zimmer' }]);
-  expect(contractSourcePaths('downstream', chained, entities)).toMatchObject([{ source: { id: 'source.heat', name: 'Zimmerthermometer' }, ids: ['downstream', 'zimmer', 'source.heat'] }]);
-  expect(contractSources('zimmer', config, [])[0]?.name).toBe('Gespeicherter Sensorname');
+  expect(contractSourcePaths('downstream', chained, entities)).toMatchObject([{ source: { id: 'source.heat', name: 'Gespeicherter Sensorname' }, ids: ['downstream', 'zimmer', 'source.heat'] }]);
+  expect(contractSources('zimmer', config, entities)[0]?.name).toBe('Gespeicherter Sensorname');
+  const unnamed = { ...config, sources: [{ ...(config.sources as { source_id: string }[])[0]!, display_name: '' }] };
+  expect(contractSources('zimmer', unnamed, entities)[0]?.name).toBe('Zimmerthermometer');
 });
 
 it('takes units from the supplied active configuration without mutating template fields', () => {
@@ -59,13 +61,13 @@ it('takes units from the supplied active configuration without mutating template
   expect(types[0]!.fields.value?.unit).toBeUndefined();
 });
 
-it('shows the value and the HA name and filters by category, room and state', async () => {
+it('shows the value and the given name and filters by category, room and state', async () => {
   fake(); app('#/contracts/list/all');
   // #322: the list is a list of questions; the columns moved into the row, the answer card and the filter.
   const row = await screen.findByRole('link', { name: /Temperatur im Zimmer/ });
   await waitFor(() => expect(row).toHaveTextContent('21,5 °C'));
   expect(row).toHaveAttribute('href', '#/contracts/view/zimmer');
-  expect(await screen.findByText(/Zimmerthermometer/)).toBeVisible();
+  expect(await screen.findByText(/Gespeicherter Sensorname/)).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Filter' }));
   const filter = within(await screen.findByRole('dialog', { name: 'Verträge filtern' }));
   for (const name of ['Bereich', 'Gruppe', 'Vorlage']) expect(filter.getByRole('combobox', { name })).toBeVisible();
@@ -73,11 +75,11 @@ it('shows the value and the HA name and filters by category, room and state', as
 });
 
 it('shows the HA identifier only once when it is also the available name', async () => {
-  const api = fake();
+  const api = fake({ ...config, sources: [{ ...(config.sources as { source_id: string }[])[0]!, display_name: '' }] });
   api.routes.unshift({ match: /^ha\/entities/, respond: () => reply(200, { items: [{ ...entities[0], display_name: 'sensor.zimmer' }], next_cursor: null, read_only: true }) });
   app('#/contracts/view/zimmer/details');
-  await screen.findByRole('link', { name: 'sensor.zimmer' });
-  expect(screen.getAllByText('sensor.zimmer')).toHaveLength(1);
+  const origin = await screen.findByRole('link', { name: 'sensor.zimmer' });
+  expect(within(origin.closest('li')!).getAllByText('sensor.zimmer')).toHaveLength(1);
 });
 
 it('formats a timestamp contract value in the list instead of exposing its wire format', async () => {
@@ -102,7 +104,7 @@ it('shows now, a sentence for why, named origin and history with gaps', async ()
   // #97 P10 combines the cause and origin in one panel.
   expect(screen.getByRole('heading', { name: 'Woher kommt der Wert?' })).toBeVisible();
   expect(screen.getByText("Alle benötigten Angaben sind vorhanden und verwendbar.")).toBeVisible();
-  expect(await screen.findByRole('link', { name: 'Zimmerthermometer' })).toBeVisible();
+  expect(await screen.findByRole('link', { name: 'Gespeicherter Sensorname' })).toBeVisible();
   // #97 P9 loads this field's history only after explicit expansion.
   await userEvent.click(screen.getByRole('button', { name: 'Verlauf: Wert' }));
   const chart = await screen.findByRole('img', { name: 'Verlauf: Wert' });

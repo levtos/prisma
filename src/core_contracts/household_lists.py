@@ -1,0 +1,89 @@
+"""Small lists the household keeps for itself, the same on every device (#346).
+
+A display choice like a room name: it never changes a contract or an answer. A
+list is written as a whole on top of the version the device has seen, so adding,
+renaming, moving and deleting an entry are all the same step.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import TYPE_CHECKING, Annotated, Any, Literal
+
+from pydantic import Field, StringConstraints, model_validator
+
+from . import slots
+from .model import Model
+
+if TYPE_CHECKING:
+    from .persistence import State
+    from .registry import RegistryConfig
+    from .runtime import Runtime
+
+LIST_LIMIT = 30
+ItemId = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+FilterField = Literal["q", "room", "category", "type", "health", "enabled", "area"]
+
+
+class SavedFilter(Model):
+    """A choice from the filter dialog of the contracts, by its own fields."""
+
+    id: ItemId
+    name: Name
+    filter: dict[FilterField, Annotated[str, Field(min_length=1, max_length=200)]] = Field(
+        min_length=1
+    )
+
+
+class Write(Model):
+    kind: Literal["contract_filters"]
+    expected_version: int = Field(ge=0, strict=True)
+    items: list[SavedFilter] = Field(max_length=LIST_LIMIT)
+
+    @model_validator(mode="after")
+    def distinct(self) -> Write:
+        if len({item.id for item in self.items}) != len(self.items):
+            raise ValueError("household_list_duplicate")
+        names = {item.name.casefold() for item in self.items}
+        if len(names) != len(self.items):
+            raise ValueError("household_list_name_taken")
+        if any(ord(letter) < 32 for item in self.items for letter in item.name):
+            raise ValueError("household_list_name")
+        return self
+
+
+LISTS = frozenset({"contract_filters"})
+
+
+def read(state: State, name: str) -> dict[str, Any]:
+    if name not in LISTS:
+        raise ValueError("unknown_household_list")
+    return state.tables["household_list"].get(name) or {"kind": name, "version": 0, "items": []}
+
+
+async def operation_household_list_put(
+    runtime: Runtime,
+    state: State,
+    operation: str,
+    payload: Any,
+    now: datetime,
+    config: RegistryConfig | None,
+) -> Any:
+    request = Write.model_validate(payload["request"])
+    if request.expected_version != read(state, request.kind)["version"]:
+        raise ValueError("household_list_conflict")
+    result = {
+        "kind": request.kind,
+        "version": request.expected_version + 1,
+        "items": [item.model_dump(mode="json", exclude_none=True) for item in request.items],
+    }
+    state.tables["household_list"][request.kind] = result
+    runtime._audit(state, "household_list_saved", {"_actor": payload["_actor"]}, list=request.kind)
+    await runtime._commit(state)
+    return result
+
+
+slots.OPERATIONS["household_list_put"] = slots.Operation(
+    operation_household_list_put, state="full", early=False
+)

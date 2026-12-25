@@ -1,3 +1,4 @@
+import { readableName } from '@/features/ask/shipped';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '@/i18n';
@@ -80,7 +81,7 @@ export function ManualSourcePanel({ sourceId, heading = true }: { sourceId: stri
     catch (error) { const missing = error instanceof ApiError && error.status === 404; setRetryAvailable(missing); setResult(t(missing ? 'alpha9.manual.notRecorded' : 'alpha9.manual.unknownResult')); }
     finally { setBusy(false); }
   };
-  const name = str(source.display_name);
+  const name = readableName(str(source.display_name));
   const unit = typeof schema.unit === 'string' ? schema.unit : '';
   const label = !name ? t('alpha9.manual.value') : unit ? t('ux.manual.valueUnit', { name, unit }) : name;
   const locked = busy || !!pending || !affected.length;

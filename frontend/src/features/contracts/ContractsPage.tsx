@@ -2,7 +2,7 @@ import { ListFilter, Plus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { StateCard } from '@/components/StateCard';
-import { Actions, ButtonLink, Card, Grid, Hero, PageHead, Pill, Rows, SearchField, Section, Stack, TextLink } from '@/components/ui/blocks';
+import { Actions, ButtonLink, Card, Grid, Hero, PageHead, Pill, Rows, SearchField, Section, Stack, TextButton, TextLink } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Select } from '@/components/ui/form';
@@ -26,6 +26,7 @@ import { useRouteFilters } from '@/lib/route-filters';
 import { cn } from '@/lib/utils';
 import { sinceSentence } from '@/lib/when';
 import { ORDERS, useListOrder, type ListOrder } from './listOrder';
+import { ArrangeFilters, choiceOf, KeepFilter, sameChoice, useSavedFilters } from './savedFilters';
 import { CONTRACT_CATEGORIES, contractSources, contractState, type ContractCategory } from './presentation';
 
 interface Entry { item: Asked; state: ContractCategory; room: string; roomName: string; category: Category; type: string; template: string; background: boolean; words: [string, string][] }
@@ -46,7 +47,7 @@ export default function ContractsPage() {
   const [state, setState] = field<'all' | ContractCategory>('health', CONTRACT_CATEGORIES.includes(preset as ContractCategory) ? preset as ContractCategory : 'all');
   const [area, setArea] = field<'all' | 'home'>('area', 'all');
   const [order, setOrder] = useListOrder();
-  const [filtering, setFiltering] = useState(false);
+  const [filtering, setFiltering] = useState(false); const [arranging, setArranging] = useState(false); const own = useSavedFilters();
   const [picked, setPicked] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
   useEffect(() => { if (params.get('new') === '1') void navigate('/contracts/new', { replace: true }); }, [params, navigate]);
@@ -83,6 +84,7 @@ export default function ContractsPage() {
     ['home', area === 'home', () => { showAll(); setArea('home'); }],
     ['sleep', category === 'sleep_wake', () => { showAll(); setCategory('sleep_wake'); }],
   ];
+  const choice = choiceOf({ q: query.trim(), room, category, type, health: state, enabled, area });
   const active = [room, category, type, state !== 'all', enabled !== 'all'].filter(Boolean).length;
   const create = (className: string) => <ButtonLink to="/contracts/new" primary icon={Plus} className={className}>{t('ux.contracts.new')}</ButtonLink>;
   const roomOptions = [...new Map(entries.filter(entry => entry.roomName).map(entry => [entry.room, entry.roomName])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'de'));
@@ -95,7 +97,7 @@ export default function ContractsPage() {
       <Button aria-haspopup="dialog" onClick={() => setFiltering(true)}><ListFilter size={18} strokeWidth={1.75} aria-hidden="true" />{active ? t('ux.contracts.filterActive', { count: active }) : t('ux.contracts.filter')}</Button>
     </div>
     {create(cn('mt-3 w-full sm:hidden'))}
-    <Actions className="ux-wide mt-3"><span role="group" aria-label={t('ux.contracts.quick')} className="contents">{quick.map(([key, pressed, select]) => <Pill key={key} pressed={pressed} onClick={select}>{t(`ux.contracts.${key}`)}</Pill>)}</span></Actions>
+    <Actions className="ux-wide mt-3"><span role="group" aria-label={t('ux.contracts.quick')} className="contents">{quick.map(([key, pressed, select]) => <Pill key={key} pressed={pressed} onClick={select}>{t(`ux.contracts.${key}`)}</Pill>)}{own.items.map(item => <Pill key={item.id} pressed={sameChoice(item.filter, choice)} onClick={() => { showAll(); update(item.filter); }}>{item.name}</Pill>)}</span>{own.items.length > 0 && <TextButton onClick={() => setArranging(true)}>{t('ux.filters.arrange')}</TextButton>}</Actions>
     <div className="mt-6 max-[900px]:mt-4">
       {pending || authoring.loading && !entries.length ? <Card><Spinner /></Card>
         : !entries.length ? <StateCard title={t('ux.state.empty.title')} text={t('ux.state.empty.text')} note={t('ux.state.empty.note')}><ButtonLink to="/contracts/new" primary>{t('ux.contracts.new')}</ButtonLink></StateCard>
@@ -117,8 +119,10 @@ export default function ContractsPage() {
         <Field label={t('ux.contracts.group')}>{props => <Select {...props} value={category} onChange={event => setCategory(event.target.value as Category | '')}><option value="">{t('ux.contracts.groupAll')}</option>{CATEGORIES.map(key => <option key={key} value={key}>{t(`alpha9.category.${categoryKeys[key]}`)}</option>)}</Select>}</Field>
         <Field label={t('ux.contracts.template')}>{props => <Select {...props} value={type} onChange={event => setType(event.target.value)}><option value="">{t('ux.contracts.templateAll')}</option>{templates.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</Select>}</Field>
         <Field label={t('ux.contracts.order')}>{props => <Select {...props} value={order} onChange={event => setOrder(event.target.value as ListOrder)}>{ORDERS.map(key => <option key={key} value={key}>{t(`ux.contracts.order.${key}`)}</option>)}</Select>}</Field>
+        <KeepFilter choice={choice} onSaved={() => setFiltering(false)} />
       </div>
     </Dialog>
+    {arranging && <ArrangeFilters onClose={() => setArranging(false)} />}
   </>;
 }
 

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import ValidationError
 
 from . import slots
+from .answer_hold import HELD_FIELD
 from .declarative import all_rules
 from .errors import RegistryValidationError as RegistryValidationError
 from .ha_context import MANUAL_CHANGE_TYPE
@@ -632,6 +633,12 @@ def validate_document(
                     "scalar primary field required",
                     key,
                 )
+        if contract.hold_s is not None and (
+            declaration.producer == "state_machine"
+            or (answer := declaration.schema.fields.get(HELD_FIELD)) is None
+            or answer.type != "bool"
+        ):
+            add("hold_yes_no_required", path + "/hold_s", "only a yes or no can be held", key)
         if declared_definition and contract.enabled and declaration.definition is not None:
             evaluation_cost += 2 * len(all_rules(declared_definition))
         try:

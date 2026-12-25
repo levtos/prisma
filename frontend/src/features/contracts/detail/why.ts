@@ -7,9 +7,10 @@ import { problemAdvice } from '@/features/overview/overviewModel';
 import { assumedHref } from '@/features/sources/pages/assumed';
 import { t } from '@/i18n';
 import { typeName } from '@/features/ask/shipped';
+import { durationText } from '@/lib/duration';
 import { clockOf, whenText } from '@/lib/when';
-import { contractFieldValue, groupedInputs, type ContractSource } from '../presentation';
-import { inputSchema } from '../inputPresentation';
+import { groupedInputs, type ContractSource } from '../presentation';
+import { inputText } from '../inputPresentation';
 import { detailHref, type Detail } from './useDetail';
 
 export interface Step { icon: LucideIcon; title: string; sub?: string; to?: string }
@@ -23,7 +24,7 @@ export function reportOf(input: ContractSource, detail: Detail): Step {
   const field = detail.inputs[input.inputName]; const sub = moment(field?.since_at ?? field?.measured_at, detail.now);
   if (input.kind === 'source' && detail.refused.has(input.id)) return { icon: Radio, title: sentence(t('ux.assumed.only', { name: theThing(input.name) })), sub: t('ux.assumed.decide'), to: assumedHref(input.id) };
   if (!field || !['valid', 'held'].includes(field.status) || field.value === null) return { icon: Radio, title: sentence(t('ux.contract.silent', { name: input.kind === 'source' ? theThing(input.name) : `„${input.name}“` })), to: input.href, sub };
-  const value = contractFieldValue(undefined, input.inputName, field, detail.envelope ? inputSchema(input.inputName, detail.envelope, detail.config) : undefined);
+  const value = inputText(input, field, detail.envelope, detail.config);
   return { icon: Radio, to: input.href, sub, title: input.kind === 'source' ? sentence(t('ux.why.reports', { name: theThing(input.name), value })) : t('ux.contract.says', { name: input.name, value }) };
 }
 
@@ -49,14 +50,15 @@ export function whySteps(detail: Detail): Step[] {
     if (typeId === 'opening.single_contact') steps.push({ icon: ListChecks, title: t('ux.contract.rule.contact'), sub: t('ux.contract.rule.sub'), to: rules });
     else if (text || name) steps.push({ icon: ListChecks, title: text || t('ux.contract.rule.template', { name }), sub: t('ux.contract.rule.sub'), to: rules });
   }
+  if (typeof contract.hold_s === 'number') steps.push({ icon: ListChecks, title: t('ux.hold.why', { span: durationText(contract.hold_s) }), sub: t('ux.contract.rule.sub'), to: rules });
   const reasons = Object.values(envelope?.fields ?? {}).flatMap(field => field.reasons);
-  if (!asked.known && reasons.length) { const advice = problemAdvice(reasons, config, detail.id, detail.refused); if (advice && !steps.some(step => step.to === advice.to)) steps.push({ icon: ListChecks, title: advice.text, to: advice.to, sub: advice.action }); }
-  steps.push({ icon: Check, title: asked.known ? t('ux.contract.so', { answer: shortAnswer(asked.answer) }) : t('ux.contract.soUnknown') });
+  if (!asked.known && asked.applies && reasons.length) { const advice = problemAdvice(reasons, config, detail.id, detail.refused); if (advice && !steps.some(step => step.to === advice.to)) steps.push({ icon: ListChecks, title: advice.text, to: advice.to, sub: advice.action }); }
+  steps.push({ icon: Check, title: asked.known || !asked.applies ? t('ux.contract.so', { answer: shortAnswer(asked.answer) }) : t('ux.contract.soUnknown') });
   return steps;
 }
 export function whyTitle(detail: Detail): string {
   const { asked } = detail;
-  if (!asked.known) return t('ux.contract.why.unknown');
+  if (!asked.known && asked.applies) return t('ux.contract.why.unknown');
   if (asked.typeId === 'opening_zone.facts' && zoneKind(detail) === 'window' && detail.envelope?.fields.any_open?.value === true) return t('ux.contract.why.open');
   return t('ux.contract.why.answer', { answer: asked.answer });
 }

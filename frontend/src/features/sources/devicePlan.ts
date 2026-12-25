@@ -1,3 +1,4 @@
+import { readableName } from '@/features/ask/shipped';
 import { t } from '@/i18n';
 import { asArray, asObject, str } from '@/features/authoring/model';
 import { clone, deepEqual, isObject, type JsonObject } from '@/lib/json';
@@ -53,7 +54,7 @@ export function planDevice(config: Registry, entity: HaEntity, options: DeviceOp
   if (options.repairSourceId && bindings.some(binding => binding !== existing && asObject(binding.adapter).ha_entity_id === entity.entity_id)) throw new DevicePlanError(t('alpha7.device.duplicateSource'));
   let source = sources.find(item => item.source_id === existing?.source_id);
   if (existing && !source) throw new DevicePlanError(t('alpha7.device.missingConfiguredSource'));
-  const proposedLabel = options.name?.trim() || entity.display_name;
+  const proposedLabel = options.name?.trim() || readableName(entity.display_name);
   const label = proposedLabel && proposedLabel !== entity.entity_id ? proposedLabel : t('alpha7.device.name');
   const type = options.fieldType ?? fieldTypeFor(entity);
   const schema = { type, required: true, physical_state: false, ...(type === 'number' && entity.unit ? { unit: entity.unit } : {}) };

@@ -1,3 +1,4 @@
+import { readableName } from '@/features/ask/shipped';
 import { useMemo, useState, type ReactNode } from 'react';
 import { hasTranslation, t } from '@/i18n';
 import { codeLabel } from '@/i18n/codes';
@@ -59,7 +60,7 @@ function DeviceEditor({ onOpenChange, title, contract, expectedSchema, onAdded, 
     try { return planDevice(base, selected, { contract, name, freshness }); } catch { return null; }
   }, [selected, base, contract, name, freshness]);
   const pick = (entity: HaEntity) => {
-    setSelected(entity); setName(entity.display_name); const next = presetFor(entity); setPreset(next);
+    setSelected(entity); setName(readableName(entity.display_name)); const next = presetFor(entity); setPreset(next);
     const binding = asArray(base.bindings).filter(isObject).find(binding => asObject(binding.adapter).kind === 'ha_state' && asObject(binding.adapter).ha_entity_id === entity.entity_id);
     const source = asArray(base.sources).filter(isObject).find(source => source.source_id === binding?.source_id);
     if (source) setName(str(source.display_name) || entity.display_name);
@@ -69,7 +70,7 @@ function DeviceEditor({ onOpenChange, title, contract, expectedSchema, onAdded, 
     setFieldType(['number', 'bool', 'text'].includes(String(sourceType)) ? sourceType as 'number' | 'bool' | 'text' : fieldTypeFor(entity));
     setSourceId(''); setContractId('');
   };
-  const liveness = asArray(base.sources).filter(isObject).filter(source => source.source_type === 'boolean' || asObject(source.value_schema).type === 'bool').map(source => ({ id: str(source.source_id), name: str(source.display_name) || str(source.source_id) }));
+  const liveness = asArray(base.sources).filter(isObject).filter(source => source.source_type === 'boolean' || asObject(source.value_schema).type === 'bool').map(source => ({ id: str(source.source_id), name: readableName(str(source.display_name)) || str(source.source_id) }));
   const incompatible = selected && expectedSchema && (expectedSchema.type !== 'object' && fieldType !== expectedSchema.type || (expectedSchema.unit ?? '') !== (fieldType === 'number' ? selected.unit ?? '' : ''));
   const disabledReason = !selected ? t('alpha7.device.selectFirst') : incompatible ? t('alpha7.device.incompatible') : sourceId && (!validIdentifier(sourceId) || !sourceId.startsWith('source.')) || contractId && !validIdentifier(contractId) ? t('alpha7.device.badIdentifier') : !freshness.mode || invalidDurations.size ? t('alpha7.device.badFreshness') : freshness.mode !== 'event_stateful' && (!(Number(freshness.interval_s) > 0) || freshness.mode === 'liveness_source' && !freshness.liveness_source) ? t('alpha7.device.badFreshness') : '';
   const plannedDevice = () => {

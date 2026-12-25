@@ -5,6 +5,7 @@ import { t } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { hourTicks, placeLabels, placeOn, sunMarks } from './barModel';
 import { clockOf, type Plan, type PlanPhase } from './model';
+import { phaseName } from './names';
 import { personText, type DayPerson, type PersonState } from './people';
 
 /**
@@ -72,7 +73,7 @@ export function DayBar({ plan, now, live, people = [], peopleTo, selected, onSel
   const crowdStart = line === null ? 0 : Math.max(-4, Math.min(width - crowdWidth + 4, line - crowdWidth / 2));
   const figures = crowd.map(person => <PersonFigure key={person.id} person={person} />);
   const clock = now === undefined ? '' : new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(now);
-  const name = (row: PlanPhase) => t('ux.day.segment', { phase: t(`dayphase.phase.${row.phase}`), start: clockOf(row.start), end: clockOf(row.end) });
+  const name = (row: PlanPhase) => t('ux.day.segment', { phase: phaseName(row.phase), start: clockOf(row.start), end: clockOf(row.end) });
   return <div ref={ref} className="ux-daybar">
     {line !== null && <div className="ux-now">
       <time className="ux-now-time" style={{ left: Math.max(18, Math.min(width - 18, line)) }}>{clock}</time>
@@ -122,7 +123,7 @@ export function DayLegend() {
 /** Arrows reach even the shortest phase on a phone; the text always names phase and time. */
 export function PhasePicker({ plan, selected, live, onSelect }: { plan: Plan; selected: number; live?: number; onSelect: (index: number) => void }) {
   const row = plan.phases[selected] ?? plan.phases[0]!;
-  const phase = t(`dayphase.phase.${row.phase}`);
+  const phase = phaseName(row.phase);
   const step = (by: number) => onSelect((selected + by + plan.phases.length) % plan.phases.length);
   return <div className="ux-pick">
     <button type="button" className="ux-icon-button" aria-label={t('ux.day.previous')} onClick={() => step(-1)}><ChevronLeft size={18} aria-hidden="true" /></button>

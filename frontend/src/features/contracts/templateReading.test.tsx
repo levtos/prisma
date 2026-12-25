@@ -27,7 +27,7 @@ it('adds the 1.3 templates in one draft without changing existing contracts', as
   const user = userEvent.setup();
   await import('./DefinitionsPage');
   app('/templates/all'); // #323: the full list moved here
-  const label = 'Vorlagen für 1.3.0 hinzufügen';
+  const label = 'Mitgelieferte Vorlagen ergänzen';
   const add = await screen.findByRole('button', { name: label });
   await waitFor(() => expect(add).toBeEnabled());
   await user.click(add);
@@ -103,7 +103,7 @@ it('shows state deadlines, ordered guards and restart information before the sle
   installFakeApi({ revisions: [{ revision: 1, created_at: '2026-01-01T00:00:00Z', checksum: 'synthetic', config: sampleConfig({ definitions: [definition] }) }] });
   app('/templates/details/sleep.flow/1?tab=machine');
   const transitions = within(await screen.findByRole('table', { name: 'Übergänge zwischen Zuständen' }));
-  expect(transitions.getByText(/Wert von „signal“/)).toBeVisible();
+  expect(transitions.getByText(/Wert von „Signal“/)).toBeVisible();
   expect(transitions.getByText('45 min')).toBeVisible();
   expect(transitions.getByText('Beendet den Schlafdurchlauf.')).toBeVisible();
   expect(screen.getByRole('heading', { name: 'Was passiert nach einem Neustart?' })).toBeVisible();

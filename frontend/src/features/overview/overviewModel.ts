@@ -1,3 +1,4 @@
+import { readableName } from '@/features/ask/shipped';
 import { t } from '@/i18n';
 import { asArray, asObject, str } from '@/features/authoring/model';
 import { isObject, type JsonObject } from '@/lib/json';
@@ -124,6 +125,6 @@ export function overviewEvents(activations: HistoryItem[], history: HistoryItem[
 
 export function eventText(event: OverviewEvent, config: JsonObject | null | undefined) {
   const source = asArray(config?.sources).filter(isObject).find(item => item.source_id === event.sourceId);
-  const name = event.contractId ? contractName(config, event.contractId) : str(source?.display_name) || event.sourceId || '';
+  const name = event.contractId ? contractName(config, event.contractId) : readableName(str(source?.display_name)) || t('ux.need.aSource');
   return t(`alpha7.event.${event.kind}`, { name, version: event.revision });
 }

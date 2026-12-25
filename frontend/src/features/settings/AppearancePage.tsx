@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { Field, Select } from '@/components/ui/form';
 import { clockOf } from '@/features/dayphase/model';
+import { phaseName } from '@/features/dayphase/names';
 import { useToday } from '@/features/dayphase/useDay';
 import { t } from '@/i18n';
 import { setAppearance, useAppearance, type Mode, type Palette } from '@/lib/appearance';
@@ -18,7 +19,7 @@ function Preview() {
   const next = plan && index !== undefined ? plan.phases[index + 1] : undefined;
   return <Section title={t('ux.look.preview')}>
     <Card>
-      <Hero sub={next ? t('ux.look.next', { time: clockOf(next.start), phase: t(`dayphase.phase.${next.phase}`) }) : t('ux.look.sample')}>{phase ? t(`dayphase.phase.${phase}`) : t('ux.look.answer')}</Hero>
+      <Hero sub={next ? t('ux.look.next', { time: clockOf(next.start), phase: phaseName(next.phase) }) : t('ux.look.sample')}>{phase ? phaseName(phase) : t('ux.look.answer')}</Hero>
       <p className="text-warn">{t('ux.look.warning')}</p>
       <div><Button variant="primary" onClick={() => void navigate('/settings')}>{t('ux.look.done')}</Button></div>
     </Card>

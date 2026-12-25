@@ -15,6 +15,7 @@ from aiohttp import WSMsgType, web
 from pydantic import ValidationError
 
 from . import __version__, slots
+from .answer_hold import hold_due
 from .authoring import AuthoringError
 from .capabilities import capabilities, configuration_schema, describe_types, reasons
 from .database_address import DatabaseAddressRefused
@@ -466,6 +467,7 @@ class API:
                         "invalid_history_care",
                         "invalid_history_limit",
                         "copies_not_proven",
+                        "household_list_conflict",
                         "person_look_conflict",
                         "person_look_limit",
                         "person_look_name",
@@ -1057,6 +1059,19 @@ class API:
             result = await runtime.submit(
                 "person_look_put", {"request": await request.json(), "_actor": request["actor"]}
             )
+        elif path.startswith("household/lists/") and method in {"GET", "PUT"}:
+            from . import household_lists
+
+            name = path.removeprefix("household/lists/")
+            result = household_lists.read(state, name)
+            if method == "PUT":
+                result = await runtime.submit(
+                    "household_list_put",
+                    {
+                        "request": {**await self.object_body(request), "kind": name},
+                        "_actor": request["actor"],
+                    },
+                )
         elif path == "ha/contexts" and method == "GET":
             result = {
                 "ha_epoch_id": runtime.context_index.epoch if runtime.context_index else None,
@@ -1258,6 +1273,7 @@ class API:
                 if declaration.next_due
                 else None
             )
+            times = [at for at in (due, hold_due(node)) if at]
             result = {
                 "contract_id": key,
                 "registry_revision": state.active_revision,
@@ -1265,7 +1281,7 @@ class API:
                 "fingerprint": node.get("fingerprint"),
                 "expected_fingerprint": expected,
                 "fingerprint_compatible": node.get("fingerprint") == expected,
-                "next_due": due.isoformat() if due else None,
+                "next_due": min(times).isoformat() if times else None,
                 "temporal": temporal,
                 "trace": node.get("trace"),
                 **(

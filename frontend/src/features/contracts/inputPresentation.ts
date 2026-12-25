@@ -1,8 +1,10 @@
-import { t } from '@/i18n';
+import { hasTranslation, t } from '@/i18n';
+import { isCalendarCache } from '@/components/CalendarReading';
+import { phaseName } from '@/features/dayphase/names';
 import { asArray, asObject, str, type FieldSchema } from '@/features/authoring/model';
 import { isObject, type JsonObject } from '@/lib/json';
 import type { Envelope, FieldValue, Registry } from '@/lib/types';
-import { contractFieldValue, contractSources } from './presentation';
+import { contractFieldValue, contractSources, type ContractSource } from './presentation';
 import { resolveRef } from '@/features/authoring/usage';
 
 export function contractDefinition(envelope: Envelope, config: Registry | null): JsonObject {
@@ -18,6 +20,27 @@ export function inputSchema(name: string, envelope: Envelope, config: Registry |
   const target = resolveRef(ref, config);
   if (target?.kind === 'source') return asArray(config?.sources).filter(isObject).find(item => item.source_id === target.id)?.value_schema as FieldSchema | undefined;
   return undefined;
+}
+/** What an input reported, in the words of the contract or source it comes from. No key, no code, no whole calendar. */
+export function inputText(input: Pick<ContractSource, 'kind' | 'id' | 'ref' | 'inputName'>, field: FieldValue, envelope: Envelope | null, config: Registry | null): string {
+  const schema = envelope ? inputSchema(input.inputName, envelope, config) : undefined; const value = field.value;
+  if (!known(field) || value === null || value === undefined) return contractFieldValue(undefined, input.inputName, field, schema);
+  if (isCalendarCache(value)) { const count = (value.events as unknown[]).length; return t(count === 1 ? 'ux.value.eventOne' : count ? 'ux.value.events' : 'ux.value.noEvents', { count }); }
+  if (typeof value === 'object') return t('ux.value.several');
+  const source = asArray(config?.bindings).filter(isObject).find(item => item.source_id === input.id);
+  const projection = str(asObject(asObject(source?.adapter).calendar).projection) || (/(?:^|\.)(minute_of_day|weekday)$/.exec(input.ref)?.[1] ?? input.inputName);
+  if (typeof value === 'number' && value >= 0 && value < 1440 && (/^minute(_of_day)?$/.test(projection) || schema?.unit === 'minute_of_day'))
+    return t('a2.read.clockTime', { time: `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(Math.floor(value % 60)).padStart(2, '0')}` });
+  // Monday is 1, as in ISO 8601; the first Monday of the calendar era names the days.
+  if (typeof value === 'number' && projection === 'weekday' && Number.isInteger(value) && value >= 1 && value <= 7) return new Intl.DateTimeFormat('de-DE', { weekday: 'long', timeZone: 'UTC' }).format(Date.UTC(2024, 0, value));
+  const target = input.kind === 'contract' ? resolveRef(input.ref, config) : null;
+  if (target) {
+    const type = str(asArray(config?.contracts).filter(isObject).find(item => item.contract_id === target.id)?.type_id); const name = target.field ?? 'value';
+    if (type === 'day.phase' && name === 'value') return phaseName(str(value));
+    if (type.startsWith('opening.') && name === 'value' && hasTranslation(`ux.ask.opening.state.${String(value)}`)) return t(`ux.ask.opening.state.${String(value)}`).toLocaleLowerCase('de');
+    return contractFieldValue(type, name, field, schema);
+  }
+  return contractFieldValue(undefined, input.inputName, field, schema);
 }
 const known = (field?: FieldValue) => field && ['valid', 'held'].includes(field.status);
 function guard(rule: JsonObject, inputs: Record<string, FieldValue>): { matches: boolean; name: string } | null {
@@ -55,5 +78,5 @@ export function notApplicableValue(envelope: Envelope, name: string, config: Reg
   }
   if (!trigger || !inputs[trigger]) return t('b22.na.noProof');
   const input = contractSources(envelope.contract_id, config, []).find(item => item.inputName === trigger);
-  return t('b22.na.input', { name: names[trigger] || input?.name || trigger, value: contractFieldValue(undefined, trigger, inputs[trigger]!, inputSchema(trigger, envelope, config)) });
+  return t('b22.na.input', { name: names[trigger] || input?.name || trigger, value: input ? inputText(input, inputs[trigger]!, envelope, config) : contractFieldValue(undefined, trigger, inputs[trigger]!, inputSchema(trigger, envelope, config)) });
 }

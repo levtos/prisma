@@ -1,3 +1,4 @@
+import { readableName } from '@/features/ask/shipped';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { StateCard } from '@/components/StateCard';
@@ -63,7 +64,7 @@ export default function MailboxCalendar() {
           const source = asArray(config?.sources).filter(isObject).find(s => s.source_id === id);
           return <article key={id}>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-semibold">{str(source?.display_name) || id}</h2>
+              <h2 className="font-semibold">{readableName(str(source?.display_name)) || t('ux.need.aCalendar')}</h2>
               <Button size="sm" onClick={() => navigate(sourceHref(id))}>{t('somnus.edit')}</Button>
             </div>
             <CalendarSourceStatus sourceId={id} config={config} />
