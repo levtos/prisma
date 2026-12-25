@@ -11,7 +11,7 @@ import { useToolFile } from './useToolFile';
 function File({ kind, fileKey, part }: { kind: 'file' | 'draft'; fileKey: string; part?: string }) {
   const file = useToolFile(kind, fileKey);
   if (file.query.isError || file.overview.isError) return <>
-    <BackLink to="/settings/extensions">{t('ux.tools.title')}</BackLink>
+    <BackLink to="/tools">{t('ux.tools.title')}</BackLink>
     <Notice tone="bad">{refusalText(file.query.error ?? file.overview.error)}</Notice>
   </>;
   if (!file.document || !file.schema || !file.overview.data) return <Spinner />;

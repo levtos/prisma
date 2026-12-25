@@ -70,6 +70,7 @@ export default function SourceView({ sourceId }: { sourceId: string }) {
       </Stack>
       <Section title={t('ux.sources.change')}>
         <Rows>
+          <Row title={t('ux.rooms.row')} sub={item.room ?? t('alpha9.room.none')} to={`/sources/rooms?id=${encodeURIComponent(sourceId)}`} />
           {item.entityId && !!config && <Row title={t('ux.sources.reconnect')} sub={t('ux.sources.reconnect.sub')} to={path('device')} />}
           {!item.manual && !item.calendar && <Row title={t('ux.sources.otherKind')} sub={t('ux.sources.otherKind.sub')} to={move} />}
           {item.entityId && !item.calendar && !!config && <Row title={t('ux.assumed.title')} sub={t(acceptsAssumed(config, sourceId) ? 'ux.assumed.row.on' : 'ux.assumed.row.off')} to={assumedHref(sourceId)} />}

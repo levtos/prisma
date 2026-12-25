@@ -15,6 +15,7 @@ import type { CalendarStatus } from '../CalendarSourceStatus';
 import { effectiveRule, sensorTypeName } from '../freshness';
 import { deviceStates, restOf, restText } from './resting';
 import { readableName } from '@/features/ask/shipped';
+import { roomName, sourceRoom, type EditorialRow } from '@/features/editorial/model';
 
 export interface CurrentSource {
   source_id: string;
@@ -93,7 +94,7 @@ export function agoText(at: number, now: number): string {
   return passed < 120_000 ? t('ux.sources.oneMinuteAgo') : t('ux.sources.ago', { span: spanOf(passed) });
 }
 
-export function sourceItems(config: Registry | null | undefined, current: CurrentSource[] | undefined, entities: HaEntity[], calendars: CalendarStatus[] | undefined, now: number): SourceItem[] {
+export function sourceItems(config: Registry | null | undefined, current: CurrentSource[] | undefined, entities: HaEntity[], calendars: CalendarStatus[] | undefined, now: number, rooms?: (id: string) => EditorialRow): SourceItem[] {
   if (!config) return [];
   const bindings = asArray(config.bindings).filter(isObject);
   const contractRows = asArray(config.contracts).filter(isObject);
@@ -138,7 +139,7 @@ export function sourceItems(config: Registry | null | undefined, current: Curren
       id,
       name: readableName(str(source.display_name) || entity?.display_name || '') || t(manual ? 'ux.sources.aManual' : calendar ? 'ux.need.aCalendar' : 'ux.need.aSource'),
       kind: calendar ? t('ux.sources.kind.calendar') : manual ? t('ux.sources.kind.manual') : sensorKind ? sensorTypeName(config, sensorKind) : t('ux.sources.kind.open'),
-      room: entity?.area_name ?? undefined,
+      room: roomName(sourceRoom(rooms?.(id), entity)) || undefined,
       icon: calendar ? problem ? CalendarX2 : Calendar : manual ? Pencil : openKind ? CircleHelp : sensorKind === 'contact' ? Grid2x2 : sensorKind === 'door' ? DoorClosed : Radio,
       manual, calendar, openKind, entityId,
       bindingId: str(own[0]?.binding_id) || undefined,

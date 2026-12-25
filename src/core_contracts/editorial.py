@@ -58,7 +58,7 @@ CATEGORIES = {
 
 
 class ObjectRef(Model):
-    kind: Literal["contract", "template"]
+    kind: Literal["contract", "template", "source"]
     id: str = Field(pattern=r"^[a-zA-Z][a-zA-Z0-9_.-]{0,127}$")
 
     @property
@@ -104,11 +104,31 @@ class EditorialWrite(Model):
         return self
 
 
+class RoomTarget(Model):
+    object: ObjectRef
+    expected_editorial_version: int = Field(ge=0, strict=True)
+    room: Room
+
+
+class RoomsWrite(Model):
+    """The rooms of several objects at once (#346); all of them or none."""
+
+    items: list[RoomTarget] = Field(min_length=1, max_length=1000)
+
+    @model_validator(mode="after")
+    def distinct(self) -> Self:
+        if len({item.object.key for item in self.items}) != len(self.items):
+            raise ValueError("invalid_room")
+        return self
+
+
 def contains(document: dict[str, Any] | None, ref: ObjectRef, runtime: Runtime) -> bool:
     if ref.kind == "contract":
         return any(
             item.get("contract_id") == ref.id for item in (document or {}).get("contracts", ())
         )
+    if ref.kind == "source":
+        return any(item.get("source_id") == ref.id for item in (document or {}).get("sources", ()))
     return any(
         item.get("type_id") == ref.id for item in (document or {}).get("definitions", ())
     ) or any(key[0] == ref.id for key in runtime.types.types)
@@ -297,6 +317,39 @@ async def operation_editorial_put(
 
 slots.OPERATIONS["editorial_put"] = slots.Operation(
     operation_editorial_put, state="full", early=False
+)
+
+
+async def operation_editorial_rooms_put(
+    runtime: Runtime,
+    state: State,
+    operation: str,
+    payload: Any,
+    now: datetime,
+    config: RegistryConfig | None,
+) -> Any:
+    request = RoomsWrite.model_validate(payload["request"])
+    rows = state.tables["editorial_current"]
+    saved = [
+        put(
+            runtime,
+            state,
+            EditorialWrite(
+                object=item.object,
+                expected_editorial_version=item.expected_editorial_version,
+                category=(rows.get(item.object.key) or {}).get("category", "other"),
+                room=item.room,
+            ),
+            payload["_actor"],
+        )
+        for item in request.items
+    ]
+    await runtime._commit(state)
+    return {"items": saved}
+
+
+slots.OPERATIONS["editorial_rooms_put"] = slots.Operation(
+    operation_editorial_rooms_put, state="full", early=False
 )
 
 

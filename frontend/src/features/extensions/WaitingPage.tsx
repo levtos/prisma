@@ -81,7 +81,7 @@ function Decision({ card, overview }: { card: Waiting; overview: Overview }) {
           <Actions>
             <ButtonLink to="/changes/waiting">{t('ux.decide.later')}</ButtonLink>
             <Button variant={kind === 'failed' ? 'secondary' : 'primary'} disabled={busy || blocked} onClick={() => void accept()}>{t('ux.decide.activate')}</Button>
-            {kind === 'failed' && known && <ButtonLink primary to="/settings/extensions">{t('ux.decide.fix')}</ButtonLink>}
+            {kind === 'failed' && known && <ButtonLink primary to="/tools">{t('ux.decide.fix')}</ButtonLink>}
           </Actions>
           <div className="space-y-1">
             <Button variant="ghost" disabled={busy} onClick={() => setRejecting(true)}>{t('ux.decide.reject')}</Button>

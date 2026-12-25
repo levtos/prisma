@@ -73,3 +73,42 @@ async def test_a_list_that_cannot_be_shown_is_refused(
     assert runtime.state.tables["household_list"] == {}
     unknown = await client.get("/api/v1/household/lists/other", headers=admin)
     assert 400 <= unknown.status < 500
+
+
+SHADES = dict.fromkeys(
+    ("background", "surface", "text", "accent", "good", "warn", "bad"), "#4f46e5"
+)
+
+
+def world(key: str, name: str, **shades: str) -> dict[str, object]:
+    return {"id": key, "name": name, "light": {**SHADES, **shades}, "dark": SHADES}
+
+
+async def test_own_colour_worlds_stand_beside_the_filters(
+    runtime, config, aiohttp_client, tmp_path
+):
+    await activate(runtime, config)
+    _, client, admin = await api_client(runtime, aiohttp_client, tmp_path)
+    colours = "/api/v1/household/lists/colour_worlds"
+
+    async def put(version: int, *items: object) -> int:
+        body = {"expected_version": version, "items": list(items)}
+        return (await client.put(colours, headers=admin, json=body)).status
+
+    assert await put(0, world("a", "Wald"), world("b", "Meer", accent="#0055AA")) == 200
+    assert await put(0, world("a", "Wald")) == 409
+    for wrong in (
+        [world("a", "Wald", text="red")],
+        [world("a", "Wald", text="#12345")],
+        [world("a", "Wald", other="#123456")],
+        [world("a", "Wald"), world("b", "WALD")],
+        [saved("a", "Nachts")],
+    ):
+        assert await put(1, *wrong) == 400
+    stored = runtime.state.tables["household_list"]
+    assert list(stored) == ["colour_worlds"]
+    assert [row["name"] for row in stored["colour_worlds"]["items"]] == ["Wald", "Meer"]
+    refused = await client.put(
+        PATH, headers=admin, json={"expected_version": 0, "items": [world("a", "Wald")]}
+    )
+    assert refused.status == 400

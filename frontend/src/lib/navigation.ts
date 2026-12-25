@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 
 /**
- * Navigation of Prisma 2.0 (UX-Lastenheft §3.1): the seven areas are tabs above
+ * Navigation of Prisma 2.0 (UX-Lastenheft §3.1, tools since #346): the areas are tabs above
  * the page, the rail on the left holds Kaleido modules only.
  * Existing page addresses stay valid; only their grouping changed.
  */
@@ -31,7 +31,6 @@ export const EXPERT_TOOLS: ExpertTool[] = [
   { id: 'catalog-care', to: '/catalog-care', label: t('alpha10.catalog.navigation'), description: t('expert.catalogCare.description') },
   { id: 'operations', to: '/settings/operations', label: t('b26.operations.title'), description: t('expert.operations.description') },
   { id: 'access', to: '/settings/keys', label: t('expert.access.label'), description: t('expert.access.description'), ownBack: true },
-  { id: 'extensions', to: '/settings/extensions', label: t('extensions.title'), description: t('expert.extensions.description'), ownBack: true },
 ];
 
 const expertPaths = EXPERT_TOOLS.flatMap(tool => [tool.to, ...(tool.also ?? [])]);
@@ -48,10 +47,10 @@ export function expertBack(pathname: string): { to: string; label: string } {
 export const NAVIGATION: NavModule[] = [
   { id: 'overview', label: t('alpha7.nav.overview'), to: '/', sections: [] },
   { id: 'contracts', label: t('alpha7.nav.contracts'), to: '/contracts/list/all', sections: [
-    { id: 'list', to: '/contracts/list/all', label: t('alpha7.nav.mine'), also: ['/contracts/view', '/contracts/new', '/contracts/select'] },
+    { id: 'list', to: '/contracts/list/all', label: t('alpha7.nav.mine'), also: ['/contracts/view', '/contracts/new', '/contracts/select', '/contracts/rooms'] },
   ] },
   { id: 'sources', label: t('alpha7.nav.sources'), to: '/sources/devices', sections: [
-    { id: 'devices', to: '/sources/devices', label: t('alpha7.nav.devices'), also: ['/sources/technical', '/sources/link', '/sources/needs', '/sources/edit', '/sources/move', '/sources/manual', '/sources/device', '/sources/assumed'] },
+    { id: 'devices', to: '/sources/devices', label: t('alpha7.nav.devices'), also: ['/sources/technical', '/sources/link', '/sources/needs', '/sources/edit', '/sources/move', '/sources/manual', '/sources/device', '/sources/assumed', '/sources/rooms'] },
     { id: 'freshness', to: '/sources/freshness', label: t('b4.title') },
     { id: 'catalogs', to: '/sources/catalogs', label: t('nav.catalogsAndLists') },
     { id: 'bindings', to: '/sources/bindings', label: t('alpha7.nav.bindings') },
@@ -64,6 +63,9 @@ export const NAVIGATION: NavModule[] = [
     { id: 'today', to: '/day-phase', label: t('nav.today') },
     { id: 'edit', to: '/day-phase/edit', label: t('nav.editTimes') },
     { id: 'year', to: '/day-phase/year', label: t('nav.yearPreview') },
+  ] },
+  { id: 'tools', label: t('ux.tools.title'), to: '/tools', sections: [
+    { id: 'files', to: '/tools', label: t('ux.tools.title') },
   ] },
   { id: 'changes', label: t('nav.changes'), to: '/changes/drafts', sections: [
     { id: 'drafts', to: '/changes/drafts', label: t('alpha7.nav.drafts'), also: ['/changes/drafts', '/changes/all/drafts', '/changes/waiting', '/changes/ai'] },
@@ -116,6 +118,8 @@ export function legacyTarget(path: string, search = ''): string {
   else if (path.startsWith('/registry/drafts/')) target = path.replace('/registry/drafts/', '/changes/drafts/');
   else if (path === '/graph') target = '/contracts/relations/graph';
   else if (path === '/diagnostics') target = '/settings/diagnostics';
+  // The tools have an area of their own since 2.0.0b2.
+  else if (path === '/settings/extensions' || path.startsWith('/settings/extensions/')) target = path.replace('/settings/extensions', '/tools');
   else if (path === '/admin') target = '/settings/system';
   return target + search;
 }

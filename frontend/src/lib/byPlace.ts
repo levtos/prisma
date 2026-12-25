@@ -23,3 +23,10 @@ export function collect<T>(items: T[], name: (item: T) => string): [string, T[]]
   for (const item of items) found.set(name(item), [...found.get(name(item)) ?? [], item]);
   return [...found.entries()].sort((a, b) => a[0].localeCompare(b[0], 'de'));
 }
+
+/** Two columns of about the same length. Every block goes to the shorter one, in reading order; a new value in a row changes nothing. */
+export function inColumns<T>(blocks: [string, T[]][]): [[string, T[]][], [string, T[]][]] {
+  const columns: [[string, T[]][], [string, T[]][]] = [[], []]; const height = [0, 0];
+  for (const block of blocks) { const at = height[1]! < height[0]! ? 1 : 0; columns[at].push(block); height[at]! += block[1].length + 1; }
+  return columns;
+}

@@ -105,6 +105,14 @@ function parameterRange(parameter: Parameter): string {
   return t('a2.parameters.noRange');
 }
 
+/** What a person may enter here, with its unit; nothing where every value is fine. */
+function allowedText(parameter: Parameter): string {
+  const { maximum, unit, display } = parameter; const minimum = display === 'duration' && (parameter.minimum ?? 0) < 1 ? undefined : parameter.minimum;
+  if (minimum === undefined && maximum === undefined || Array.isArray(parameter.spec.enum)) return '';
+  const text = parameterRange({ ...parameter, minimum }); const range = text.charAt(0).toLocaleLowerCase('de') + text.slice(1);
+  return t('ux.values.allowed', { range: unit && display === 'plain' ? `${range} ${unit}` : range });
+}
+
 function ParameterControl({ parameter, root, value, pointer, change }: {
   parameter: Parameter;
   root: JsonObject;
@@ -141,13 +149,15 @@ function ParameterControl({ parameter, root, value, pointer, change }: {
   return <SchemaForm root={root} node={spec} label={caption} required={required} value={value} pointer={pointer} onChange={change} />;
 }
 
-export function ContractParameters({ entry, value, pointer, onChange, plain = false }: {
+export function ContractParameters({ entry, value, pointer, onChange, plain = false, hints = {} }: {
   entry?: TypeEntry;
   value: JsonObject;
   pointer: string;
   onChange?: (value: JsonObject) => void;
   /** Everyday pages: the controls alone, without units, defaults and ranges. */
   plain?: boolean;
+  /** What a value means together with its neighbour, by name. */
+  hints?: Record<string, string>;
 }) {
   const root = entry?.parameterSchema ?? {}; const rowsMode = useObjectStorage();
   const items = parameters(root);
@@ -186,6 +196,8 @@ export function ContractParameters({ entry, value, pointer, onChange, plain = fa
             {solar && (Number(current) > 0 && total > 0
               ? <p>{t('solar.share', { value: formatNumber(Number(current) * 100 / total) })}</p>
               : <p role="alert">{t('solar.positive')}</p>)}
+            {plain && !solar && allowedText(row) && <p className="ux-small">{allowedText(row)}</p>}
+            {hints[row.name] && <p className="ux-small" role="status">{hints[row.name]}</p>}
             {!plain && <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
               {unit && <div><dt className="inline">{t('a2.parameters.unit')}</dt>{' '}<dd className="inline">{unit}</dd></div>}
               <div><dt className="inline">{t('a2.parameters.default')}</dt>{' '}<dd className="inline">{row.standard === undefined ? t('a2.parameters.noDefault') : parameterValue(row, row.standard)}</dd></div>

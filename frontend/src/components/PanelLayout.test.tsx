@@ -151,7 +151,7 @@ it('keeps navigation accessible and marks the module active while collapsed; sid
   expect(modules.getAllByRole('link')).toHaveLength(2);
   const nav = within(screen.getByRole('navigation', { name: 'Bereiche von Prisma' }));
   expect(nav.getByRole('link', { name: 'Einstellungen' })).toHaveAttribute('aria-current', 'page');
-  expect(nav.getAllByRole('link')).toHaveLength(7);
+  expect(nav.getAllByRole('link')).toHaveLength(8);
   expect(nav.queryAllByRole('button')).toHaveLength(0);
   expect(nav.getByRole('link', { name: 'Mailbox' })).toHaveAttribute('href', '/mailbox/calendar');
   view.unmount();

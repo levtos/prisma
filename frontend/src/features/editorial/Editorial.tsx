@@ -5,7 +5,7 @@ import { api, describeError } from '@/lib/api';
 import { useActiveRevision, useCapabilities } from '@/lib/queries';
 import { asArray } from '@/features/authoring/model';
 import { isObject, type JsonObject } from '@/lib/json';
-import type { Registry } from '@/lib/types';
+import type { HaEntity, Registry } from '@/lib/types';
 import { useAuthoringSource } from '@/features/authoring/useAuthoringSource';
 import { useWorkingDocument } from '@/features/authoring/WorkingDocument';
 import { useHaCatalog } from '@/features/sources/useHaCatalog';
@@ -43,17 +43,44 @@ export function EditorialPanel({ object }: { object: ObjectRef }) {
     </details>
   </section>;
 }
-/** The room of a contract: the rooms of Home Assistant, an own name or none, with the suggestion that follows from its sources. */
-export function RoomField({ room, onChange: setRoom, config, contract, disabled }: { room: Room; onChange: (room: Room) => void; config: Registry | null; contract?: JsonObject; disabled?: boolean }) {
-  const ha = useHaCatalog(true, true);
-  const suggestion = suggestedRoom(config, contract, ha.entities);
-  const areas = ha.areas?.map(area => ({ mode: 'manual' as const, area_id: area.area_id, name: area.area_name, icon: safeIcon(area.area_icon), missing: false })) ?? [...new Map(ha.entities.flatMap(entity => { const room = areaRoom(entity); return room ? [[room.area_id!, room] as const] : []; })).values()];
+/** The one list of rooms, for contracts and sources alike: those of Home Assistant and every name somebody gave. */
+export function useRooms(): { areas: Room[]; own: string[]; failed: boolean; entities: HaEntity[] } {
+  const ha = useHaCatalog(true, true); const { data } = useEditorial();
+  const areas = ha.areas?.map(area => ({ mode: 'manual' as const, area_id: area.area_id, name: area.area_name, icon: safeIcon(area.area_icon), missing: false })) ?? [...new Map(ha.entities.flatMap(entity => { const room = areaRoom(entity); return room ? [[room.area_id!, { ...room, mode: 'manual' as const }] as const] : []; })).values()];
+  const own = [...new Set([...data?.items ?? [], ...data?.draft_items ?? []].filter(row => row.room.mode === 'manual' && !row.room.area_id).map(row => row.room.name))];
+  return { areas, own: own.sort((a, b) => a.localeCompare(b, 'de')), failed: ha.isError, entities: ha.entities };
+}
+/** Choosing a room. `home` is the way back to what Home Assistant says. */
+export function RoomSelect({ room, onChange, home }: { room: Room | null; onChange: (room: Room | null) => void; home?: { label: string; chosen: boolean; onChoose: () => void } }) {
+  const { areas, own, failed } = useRooms(); const [typing, setTyping] = useState(room?.mode === 'manual' && !room.area_id && !room.name);
+  const value = home?.chosen ? 'home' : !room ? '' : room.mode === 'none' ? 'none' : room.area_id ? `area:${room.area_id}` : typing || !own.includes(room.name) ? 'custom' : `name:${room.name}`;
+  const choose = (next: string) => {
+    setTyping(next === 'custom');
+    if (next === 'home') home!.onChoose(); else if (next === '') onChange(null); else if (next === 'none') onChange(NO_ROOM);
+    else if (next === 'custom') onChange({ ...NO_ROOM, mode: 'manual' });
+    else onChange(next.startsWith('name:') ? { ...NO_ROOM, mode: 'manual', name: next.slice(5) } : areas.find(item => `area:${item.area_id}` === next) ?? room);
+  };
   return <>
-        <Field label={t('alpha9.room.label')}>{props => <Select {...props} value={room.mode === 'none' ? 'none' : room.mode === 'manual' && !room.area_id ? 'custom' : `area:${room.area_id}`} onChange={event => { const area = areas.find(item => `area:${item.area_id}` === event.target.value); setRoom(event.target.value === 'none' ? NO_ROOM : event.target.value === 'custom' ? { ...NO_ROOM, mode: 'manual' } : area ? { ...area, mode: 'manual' } : room); }}><option value="none">{t('alpha9.room.none')}</option><option value="custom">{t('alpha9.room.custom')}</option>{room.area_id && !areas.some(item => item.area_id === room.area_id) && <option value={`area:${room.area_id}`}>{room.name}</option>}{areas.map(area => <option key={area.area_id} value={`area:${area.area_id}`}>{area.name}</option>)}</Select>}</Field>
-        {room.mode === 'manual' && !room.area_id && <Field label={t('alpha9.room.custom')}>{props => <Input {...props} value={room.name} maxLength={128} onChange={event => { setRoom({ ...room, name: event.target.value }); }} />}</Field>}
-    {ha.isError && <p className="ux-small">{t('alpha9.editorial.haUnavailable')}</p>}
+    <Field label={t('alpha9.room.label')}>{props => <Select {...props} value={value} onChange={event => choose(event.target.value)}>
+      {value === '' && <option value="">{t('b4.choose')}</option>}
+      {home && <option value="home">{home.label}</option>}
+      <option value="none">{t('alpha9.room.none')}</option>
+      {room?.area_id && !areas.some(item => item.area_id === room.area_id) && <option value={`area:${room.area_id}`}>{room.name}</option>}
+      {areas.map(area => <option key={area.area_id} value={`area:${area.area_id}`}>{area.name}</option>)}
+      {own.map(name => <option key={name} value={`name:${name}`}>{name}</option>)}
+      <option value="custom">{t('alpha9.room.custom')}</option>
+    </Select>}</Field>
+    {value === 'custom' && room && <Field label={t('ux.rooms.own')} hint={t('ux.rooms.own.hint')}>{props => <Input {...props} value={room.name} maxLength={128} onChange={event => { setTyping(true); onChange({ ...room, name: event.target.value }); }} />}</Field>}
+    {failed && <p className="ux-small">{t('alpha9.editorial.haUnavailable')}</p>}
+  </>;
+}
+/** The room of a contract, with the suggestion that follows from its sources. */
+export function RoomField({ room, onChange: setRoom, config, contract, disabled }: { room: Room; onChange: (room: Room) => void; config: Registry | null; contract?: JsonObject; disabled?: boolean }) {
+  const suggestion = suggestedRoom(config, contract, useRooms().entities);
+  return <>
+    <RoomSelect room={room} onChange={next => next && setRoom(next)} />
     {suggestion.multiple && <p className="ux-small">{t('alpha9.room.multiple')}</p>}
-      {suggestion.room && roomKey(suggestion.room) !== roomKey(room) && <div className="flex flex-wrap items-center gap-3"><p className="ux-small">{t('alpha9.room.suggestion', { room: suggestion.room.name })}</p><Button disabled={disabled} onClick={() => { setRoom(suggestion.room!); }}>{t('alpha9.room.accept')}</Button></div>}
+    {suggestion.room && roomKey(suggestion.room) !== roomKey(room) && <div className="flex flex-wrap items-center gap-3"><p className="ux-small">{t('alpha9.room.suggestion', { room: suggestion.room.name })}</p><Button disabled={disabled} onClick={() => { setRoom(suggestion.room!); }}>{t('alpha9.room.accept')}</Button></div>}
   </>;
 }
 function EditorialForm({ row }: { row: EditorialRow }) {

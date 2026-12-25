@@ -1,4 +1,4 @@
-import { Accessibility, ChevronLeft, ChevronRight, CircleHelp, House, Moon, PersonStanding, Sunrise, Sunset, User, UserRound, type LucideIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CircleHelp, House, Moon, Sunrise, Sunset, type LucideIcon } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { t } from '@/i18n';
@@ -34,16 +34,16 @@ function useWidth<T extends HTMLElement>() {
   return { ref, width: width || 600 };
 }
 
-export const FIGURES: LucideIcon[] = [PersonStanding, UserRound, Accessibility, User];
 const STATE_ICON: Partial<Record<PersonState, LucideIcon>> = { asleep: Moon, away: House, unknown: CircleHelp };
 export const OUTLINE = ['var(--primary)', 'var(--success)', 'var(--phase-morning)'];
 
-/** A person: figure and outline colour tell people apart, outline style and symbol tell the state. */
+/** The first letter of the name, "D" for the one nameless person. */
+export const initialOf = (person: DayPerson) => [...(person.name.trim() || t('ux.looks.you'))][0]!.toLocaleUpperCase('de');
+/** A person: picture or first letter and the outline colour tell people apart, outline style and symbol tell the state. */
 export function PersonFigure({ person }: { person: DayPerson }) {
-  const Figure = FIGURES[person.figure % FIGURES.length]!;
   const State = STATE_ICON[person.state];
   return <span role="img" aria-label={personText(person)} title={personText(person)} data-state={person.state} className="ux-person" style={{ '--person': OUTLINE[person.colour % OUTLINE.length] } as CSSProperties}>
-    {person.image ? <img src={person.image} alt="" className="ux-person-image" /> : <Figure size={18} strokeWidth={1.75} aria-hidden="true" />}
+    {person.image ? <img src={person.image} alt="" className="ux-person-image" /> : <span className="ux-person-initial" aria-hidden="true">{initialOf(person)}</span>}
     {State && <span className="ux-person-state"><State size={14} strokeWidth={2} aria-hidden="true" /></span>}
   </span>;
 }

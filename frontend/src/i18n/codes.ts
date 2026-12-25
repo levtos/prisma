@@ -21,7 +21,7 @@ export function fieldLabel(name: string): string {
 
 /** The name of one setting. The same setting is called the same everywhere, whatever a template calls it. */
 export const parameterLabel = (name: string, declared: unknown): string =>
-  name === 'grace_s' || typeof declared !== 'string' || !declared ? fieldLabel(name) : fieldLabel(declared);
+  hasTranslation(`ux.parameter.${name}`) ? t(`ux.parameter.${name}`) : name === 'grace_s' || typeof declared !== 'string' || !declared ? fieldLabel(name) : fieldLabel(declared);
 
 export function validationLabel(issue: Issue): string {
   const key = `validation.${issue.code}`;

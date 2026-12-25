@@ -11,7 +11,7 @@ viewChecks(storageViews);
 for (const size of SIZES) test(`the pace of a blueprint can be set at ${size.width} px (#332)`, async ({ page }) => {
   await page.setViewportSize(size);
   await openHousehold(page, paceScenario);
-  await page.goto('/#/settings/extensions/file/day_part%403/steps');
+  await page.goto('/#/tools/file/day_part%403/steps');
   await expect(page.getByRole('heading', { name: 'Rechentakt' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Mindestabstand' })).toHaveValue('60');
   await expect(page.getByRole('textbox', { name: 'Längste Wartezeit' })).toHaveValue('900');

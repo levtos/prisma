@@ -204,3 +204,41 @@ def test_fixed_categories_and_room_validation(category):
     data["room"] = {"mode": "manual", "name": "Zimmer", "icon": "https://example.org/icon.svg"}
     with pytest.raises(ValueError):
         EditorialWrite.model_validate(data)
+
+
+async def test_sources_and_contracts_share_a_room_all_at_once_or_not_at_all(
+    runtime, config, aiohttp_client, tmp_path
+):
+    """Every source has a room that can be chosen, several with one step (#346)."""
+    await activate(runtime, config)
+    _, client, admin = await api_client(runtime, aiohttp_client, tmp_path)
+    before = copy.deepcopy(runtime.snapshot())
+    await save(runtime, request())
+    source = config["sources"][0]["source_id"]
+    targets = [
+        {"object": {"kind": "source", "id": source}, "expected_editorial_version": 0},
+        {"object": {"kind": "contract", "id": "fixture.echo"}, "expected_editorial_version": 1},
+    ]
+    room = {"mode": "manual", "name": "System", "icon": "mdi:home"}
+
+    async def put(items):
+        items = [{**item, "room": room} for item in items]
+        response = await client.put("/api/v1/editorial/rooms", headers=admin, json={"items": items})
+        return response.status, await response.json()
+
+    stale = [targets[0], {**targets[1], "expected_editorial_version": 0}]
+    status, answer = await put(stale)
+    assert status == 409 and answer["error"] == "editorial_version_conflict"
+    assert f"source:{source}" not in runtime.state.tables["editorial_current"]
+    gone = {"object": {"kind": "source", "id": "source.gone"}, "expected_editorial_version": 0}
+    assert (await put([targets[0], gone]))[0] >= 400
+    assert (await put([targets[0], targets[0]]))[0] == 400
+    assert f"source:{source}" not in runtime.state.tables["editorial_current"]
+
+    status, answer = await put(targets)
+    assert status == 200 and [row["room"]["name"] for row in answer["items"]] == ["System"] * 2
+    # The topic of the contract stays what it was.
+    assert [row["category"] for row in answer["items"]] == ["other", "climate"]
+    listed = await (await client.get("/api/v1/editorial", headers=admin)).json()
+    assert {row["object"]["kind"] for row in listed["items"]} == {"source", "contract"}
+    assert runtime.snapshot() == before

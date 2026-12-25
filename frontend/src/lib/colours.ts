@@ -1,0 +1,85 @@
+/**
+ * Own colour worlds (#346). A person picks seven colours for light and for dark;
+ * every other token follows from them, so that borders, quiet text and buttons
+ * stay readable whatever was picked.
+ */
+export const SHADES = ['background', 'surface', 'text', 'accent', 'good', 'warn', 'bad'] as const;
+export type Shade = typeof SHADES[number];
+export type Shades = Record<Shade, string>;
+export type Mode = 'light' | 'dark';
+export interface ColourWorld { id: string; name: string; light: Shades; dark: Shades }
+
+/** The seven colours of the shipped worlds, as a start for an own one. The same values stand in tokens.css. */
+const shadesOf = (...colours: string[]) => Object.fromEntries(SHADES.map((shade, index) => [shade, colours[index]!])) as Shades;
+const LIGHT = shadesOf('#fcfcfd', '#ffffff', '#191a22', '#4f46e5', '#13704f', '#925000', '#b52c38');
+const DARK = shadesOf('#111419', '#1a212b', '#f2f3f7', '#a5b4fc', '#5ee1ba', '#ffcc77', '#ff9eab');
+export const SHIPPED: Record<'poppy' | 'graphit', { light: Shades; dark: Shades }> = {
+  poppy: { light: LIGHT, dark: DARK },
+  graphit: { light: { ...LIGHT, accent: '#465369' }, dark: { ...DARK, accent: '#ced8e7' } },
+};
+
+export const isColour = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+const parts = (hex: string) => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16)) as [number, number, number];
+export function mix(from: string, to: string, share: number): string {
+  const [a, b] = [parts(from), parts(to)];
+  return `#${a.map((value, index) => Math.round(value + (b[index]! - value) * share).toString(16).padStart(2, '0')).join('')}`;
+}
+export function luminance(hex: string): number {
+  const [r, g, b] = parts(hex).map(value => value / 255).map(value => value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+export function contrast(a: string, b: string): number {
+  const [low, high] = [luminance(a), luminance(b)].sort((p, q) => p - q) as [number, number];
+  return (high + 0.05) / (low + 0.05);
+}
+
+/** Good to read from here on (WCAG AA). Below the second value text can hardly be made out at all. */
+export const READABLE = 4.5;
+export const LOST = 3;
+const onBoth = (colour: string, shades: Shades) => Math.min(contrast(colour, shades.background), contrast(colour, shades.surface));
+const steps = Array.from({ length: 21 }, (_, index) => index / 20);
+
+/** Every token of tokens.css that carries a colour. */
+export function tokensOf(shades: Shades, mode: Mode): Record<string, string> {
+  const { background, surface, text, accent, good, warn, bad } = shades;
+  const quiet = [...steps].reverse().map(share => mix(text, surface, share * 0.32)).find(colour => onBoth(colour, shades) >= READABLE) ?? text;
+  const strong = steps.map(share => mix(surface, text, share)).find(colour => contrast(colour, surface) >= LOST) ?? text;
+  const onAccent = contrast('#ffffff', accent) >= contrast('#0b0d14', accent) ? '#ffffff' : '#0b0d14';
+  return {
+    background, sunken: background, side: mix(background, text, 0.035), foreground: text, surface, popover: surface,
+    raised: mix(surface, text, 0.06), bar: mix(surface, text, 0.18), 'muted-foreground': quiet, faint: quiet,
+    border: mix(surface, text, 0.14), 'border-strong': strong, primary: accent, button: accent, 'primary-strong': mix(accent, text, 0.15),
+    'primary-foreground': onAccent, 'primary-soft': mix(surface, accent, 0.12), success: good, warning: warn, error: bad, info: accent, ring: accent,
+    'shadow-popover': [`0 12px 40px -8px rgb(0 0 0 / ${mode === 'dark' ? 0.65 : 0.25}),`, '0 0 0 1px', mix(surface, text, 0.14)].join(' '),
+  };
+}
+/** Tailwind resolves its names once at the root, so a preview inside the page has to set both. */
+const VARIABLES: Record<string, string> = { canvas: 'background', panel: 'surface', raised: 'raised', popover: 'popover', sunken: 'sunken', line: 'border', 'line-strong': 'border-strong', fg: 'foreground', muted: 'muted-foreground', faint: 'faint', accent: 'primary', 'accent-strong': 'primary-strong', 'accent-deep': 'primary-soft', soft: 'primary-soft', side: 'side', button: 'button', 'accent-fg': 'primary-foreground', ok: 'success', warn: 'warning', bad: 'error', info: 'info' };
+export function previewStyle(shades: Shades, mode: Mode): Record<string, string> {
+  const tokens = tokensOf(shades, mode);
+  return { ...Object.fromEntries(Object.entries(tokens).map(([name, value]) => [`--${name}`, value])), ...Object.fromEntries(Object.entries(VARIABLES).map(([name, token]) => [`--color-${name}`, tokens[token]!])), colorScheme: mode, background: tokens.background!, color: tokens.foreground! };
+}
+
+export interface Unreadable { shade: Shade; on: 'background' | 'surface'; ratio: number; /** The colour has to become darker, not lighter. */ darker: boolean; lost: boolean }
+/** Which of the chosen colours cannot be read, and in which direction the way out lies. */
+export function unreadable(shades: Shades): Unreadable[] {
+  return (['text', 'accent', 'good', 'warn', 'bad'] as const).flatMap(shade => {
+    const on = contrast(shades[shade], shades.background) <= contrast(shades[shade], shades.surface) ? 'background' : 'surface';
+    const ratio = contrast(shades[shade], shades[on]);
+    return ratio >= READABLE ? [] : [{ shade, on, ratio, darker: luminance(shades[on]) > 0.18, lost: shade === 'text' && ratio < LOST }];
+  });
+}
+/** The nearest readable colours. Background and surface stay, unless no text can be read on both. */
+export function madeReadable(chosen: Shades): Shades {
+  const best = (shades: Shades) => (['#000000', '#ffffff'] as const).map(end => ({ end, ratio: onBoth(end, shades) })).sort((a, b) => b.ratio - a.ratio)[0]!;
+  const shades = best(chosen).ratio >= READABLE ? { ...chosen } : { ...chosen, surface: chosen.background };
+  const { end } = best(shades);
+  for (const shade of ['text', 'accent', 'good', 'warn', 'bad'] as const) shades[shade] = steps.map(share => mix(chosen[shade], end, share)).find(colour => onBoth(colour, shades) >= READABLE) ?? end;
+  return shades;
+}
+
+export function parseWorld(value: unknown): ColourWorld | null {
+  const world = value as Partial<ColourWorld> | null;
+  const whole = (shades: unknown) => SHADES.every(shade => isColour((shades as Partial<Shades> | undefined)?.[shade]));
+  return world && typeof world.id === 'string' && typeof world.name === 'string' && whole(world.light) && whole(world.dark) ? world as ColourWorld : null;
+}

@@ -1,4 +1,4 @@
-import { Bell, History, KeyRound, Link2, ListChecks, Palette, Settings, Users, Wrench } from 'lucide-react';
+import { Bell, History, KeyRound, Link2, ListChecks, Palette, Settings, Users } from 'lucide-react';
 import { ButtonLink, Card, Grid, Hero, PageHead, Row, Rows, Section, Stack } from '@/components/ui/blocks';
 import { useNeeds } from '@/features/attention/useNeeds';
 import { t } from '@/i18n';
@@ -35,7 +35,6 @@ export default function SettingsHome() {
         </Section>
         <Section title={t('ux.settings.more')}>
           <Rows>
-            <Row icon={Wrench} title={t('ux.settings.tools')} sub={t('ux.settings.tools.sub')} to="/settings/extensions" />
             <Row icon={KeyRound} title={t('ux.settings.access')} sub={t('ux.settings.access.sub')} to="/settings/keys" />
             <Row icon={Settings} title={t('expert.title')} sub={t('ux.settings.expert.sub')} to="/settings/expert" />
           </Rows>

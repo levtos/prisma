@@ -35,7 +35,7 @@ it('takes people only from presence contracts and never guesses a state', () => 
   const config = { contracts: [contract('presence.mika.location', 'presence.location'), contract('presence.mila.location', 'presence.location'), contract('sleep.mila.state', 'sleep.state_view')] } as never;
   const people = peopleOf(config, { 'presence.mika.location': field('parents'), 'presence.mila.location': field('home'), 'sleep.mila.state': field('sleep') });
   expect(people.map(personText)).toEqual(['Mika ist unterwegs', 'Mila schläft']);
-  expect(new Set(people.map(person => person.figure)).size).toBe(2);
+  expect(new Set(people.map(person => person.colour)).size).toBe(2);
   expect(peopleOf(config, { 'presence.mika.location': field('home', 'unknown') }).map(person => person.state)).toEqual(['unknown', 'unknown']);
   expect(peopleOf(config, null, true).every(person => person.state === 'unknown')).toBe(true);
   expect(peopleOf({ contracts: [contract('a', 'presence.location'), contract('b', 'presence.location')] } as never, {})).toEqual([]);

@@ -7,6 +7,7 @@ renaming, moving and deleting an entry are all the same step.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 
@@ -23,6 +24,7 @@ if TYPE_CHECKING:
 LIST_LIMIT = 30
 ItemId = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+Colour = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
 FilterField = Literal["q", "room", "category", "type", "health", "enabled", "area"]
 
 
@@ -36,10 +38,30 @@ class SavedFilter(Model):
     )
 
 
+class Shades(Model):
+    """The colours a person picks; every other tone of the page follows from them."""
+
+    background: Colour
+    surface: Colour
+    text: Colour
+    accent: Colour
+    good: Colour
+    warn: Colour
+    bad: Colour
+
+
+class ColourWorld(Model):
+    """Own colours beside the shipped ones. Which of them applies is chosen on each device."""
+
+    id: ItemId
+    name: Name
+    light: Shades
+    dark: Shades
+
+
 class Write(Model):
-    kind: Literal["contract_filters"]
     expected_version: int = Field(ge=0, strict=True)
-    items: list[SavedFilter] = Field(max_length=LIST_LIMIT)
+    items: Sequence[SavedFilter | ColourWorld]
 
     @model_validator(mode="after")
     def distinct(self) -> Write:
@@ -53,7 +75,20 @@ class Write(Model):
         return self
 
 
-LISTS = frozenset({"contract_filters"})
+class FiltersWrite(Write):
+    kind: Literal["contract_filters"]
+    items: list[SavedFilter] = Field(max_length=LIST_LIMIT)
+
+
+class ColoursWrite(Write):
+    kind: Literal["colour_worlds"]
+    items: list[ColourWorld] = Field(max_length=LIST_LIMIT)
+
+
+LISTS: dict[str, type[FiltersWrite | ColoursWrite]] = {
+    "contract_filters": FiltersWrite,
+    "colour_worlds": ColoursWrite,
+}
 
 
 def read(state: State, name: str) -> dict[str, Any]:
@@ -70,7 +105,8 @@ async def operation_household_list_put(
     now: datetime,
     config: RegistryConfig | None,
 ) -> Any:
-    request = Write.model_validate(payload["request"])
+    # The name was checked with the address; a list without one never gets here.
+    request = LISTS[payload["request"]["kind"]].model_validate(payload["request"])
     if request.expected_version != read(state, request.kind)["version"]:
         raise ValueError("household_list_conflict")
     result = {

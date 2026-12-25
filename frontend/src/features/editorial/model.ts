@@ -7,7 +7,7 @@ export const CATEGORIES = ['climate', 'light_cover', 'presence', 'sleep_wake', '
 export type Category = typeof CATEGORIES[number];
 export const categoryKeys: Record<Category, string> = { climate: 'climate', light_cover: 'lightCover', presence: 'presence', sleep_wake: 'sleepWake', media: 'media', other: 'other', openings: 'openings', time: 'time', devices: 'devices', system: 'system' };
 export const categoryIcons: Record<Category, string> = { climate: 'mdi:thermometer', light_cover: 'mdi:lightbulb', presence: 'mdi:account-check', sleep_wake: 'mdi:sleep', media: 'mdi:play-circle', other: 'mdi:shape', openings: 'mdi:window-open-variant', time: 'mdi:weather-sunset', devices: 'mdi:devices', system: 'mdi:cog' };
-export interface ObjectRef { kind: 'contract' | 'template'; id: string }
+export interface ObjectRef { kind: 'contract' | 'template' | 'source'; id: string }
 export interface Room { mode: 'suggested' | 'manual' | 'none'; area_id: string | null; name: string; icon: string; missing: boolean }
 export interface EditorialEntry { object: ObjectRef; expected_editorial_version: number; category: Category; room: Room }
 export interface EditorialRow { object: ObjectRef; editorial_version: number; category: Category; room: Room }
@@ -18,6 +18,12 @@ export const roomKey = (room: Room) => room.mode === 'none' ? 'none' : room.area
 export function findMetadata(data: EditorialResponse | undefined, object: ObjectRef): EditorialRow {
   return [...(data?.draft_items ?? []), ...(data?.items ?? [])].find(row => objectKey(row.object) === objectKey(object)) ?? { object, editorial_version: 0, category: 'other', room: NO_ROOM };
 }
+/** The room of a source: what somebody chose, else the one Home Assistant names. "As in Home Assistant" follows it when it changes. */
+export function sourceRoom(row: EditorialRow | undefined, entity: HaEntity | undefined): Room {
+  const home = entity && areaRoom(entity);
+  return !row || row.editorial_version === 0 ? home ?? NO_ROOM : row.room.mode === 'suggested' ? home ?? row.room : row.room;
+}
+export const roomName = (room: Room) => room.mode === 'none' ? '' : room.name;
 export function safeIcon(icon: unknown): string { return typeof icon === 'string' && /^mdi:[a-z0-9-]{1,64}$/.test(icon) ? icon : 'mdi:home'; }
 export function areaRoom(entity: HaEntity): Room | null {
   return entity.area_id && entity.area_name ? { mode: 'suggested', area_id: entity.area_id, name: entity.area_name, icon: safeIcon(entity.area_icon), missing: false } : null;

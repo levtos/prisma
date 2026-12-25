@@ -35,14 +35,14 @@ function server(more: Record<string, unknown> = {}) {
 function open(path: string) {
   const router = createMemoryRouter([{ element: <EditorNavigationGuard><Outlet /></EditorNavigationGuard>, children: [
     { path: '/settings', element: <p>Einstellungsseite</p> },
-    { path: '/settings/extensions', element: <ToolsPage /> },
-    { path: '/settings/extensions/:kind/:fileKey/:part?', element: <ToolFilePage /> },
+    { path: '/tools', element: <ToolsPage /> },
+    { path: '/tools/:kind/:fileKey/:part?', element: <ToolFilePage /> },
     { path: '/changes/waiting/:id', element: <p>Entscheidungsseite</p> },
   ] }], { initialEntries: [path] });
   render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router} /></QueryClientProvider>);
   return router;
 }
-const FILE = '/settings/extensions/file/brightness%401';
+const FILE = '/tools/file/brightness%401';
 
 beforeEach(() => { vi.mocked(api).mockReset(); });
 
@@ -50,7 +50,7 @@ describe('tool pages', () => {
   it('separates opening, looking at the effects and deciding', async () => {
     const user = userEvent.setup();
     const calls = server();
-    open('/settings/extensions');
+    open('/tools');
     await user.click(await screen.findByRole('link', { name: /Dunkelheit/ }));
     await user.click(await screen.findByRole('button', { name: 'Auswirkungen zeigen' }));
     expect(await screen.findByText('0 Vertr\u00e4ge betroffen')).toBeInTheDocument();
@@ -115,7 +115,7 @@ describe('tool pages', () => {
     const dialog = await screen.findByRole('alertdialog');
     expect(calls.map(call => call.action)).not.toContain('create');
     await user.click(within(dialog).getByRole('button', { name: 'Änderungen verwerfen' }));
-    expect(router.state.location.pathname).toBe('/settings/extensions');
+    expect(router.state.location.pathname).toBe('/tools');
   });
 
   it('explains a step in words and keeps the formula for experts', async () => {

@@ -12,6 +12,7 @@ import { clockOf, daysAgo, localDay, midnight, sinceText, spanOf, whenText } fro
 import { groupedInputs } from '../presentation';
 import { changeCount, seriesNames, stretches, useRecorded } from './changes';
 import { HistoryStatus } from './HistoryView';
+import { valuesOf } from './LimitsPage';
 import { detailHref, usersOf, type Detail } from './useDetail';
 import { reportOf, whySteps, zoneKind } from './why';
 
@@ -45,11 +46,11 @@ export const WhyBlock = ({ detail }: { detail: Detail }) => <Section title={t('u
 /** Source, rule and limits of an answer that has only one report. */
 export function WhenceBlock({ detail }: { detail: Detail }) {
   const input = groupedInputs(detail.sources)[0]; const type = str(detail.contract.type_id); const version = Number(detail.contract.type_version);
-  const limits = limitsContract(detail);
+  const limits = limitsContract(detail) ?? (valuesOf(detail).length ? detail.id : null);
   return <Section title={t('ux.contract.whence')}><Rows>
     {input && <Row icon={detail.asked.icon} title={t('ux.contract.sourceLink')} sub={reportOf(input, detail).title} to={input.href} />}
     <Row title={t('ux.contract.ruleLink')} to={definitionHref(type, version)} />
-    {limits && <Row title={t('ux.contract.limitsLink')} to={detailHref(limits, 'limits')} />}
+    {limits && <Row title={t(limitsContract(detail) ? 'ux.contract.limitsLink' : 'ux.values.link')} to={detailHref(limits, 'limits')} />}
   </Rows></Section>;
 }
 /** The distance contract whose limits decide about being at home, found through the declared inputs or as the only one. */

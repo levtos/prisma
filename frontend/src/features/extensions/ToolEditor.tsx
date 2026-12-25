@@ -109,7 +109,7 @@ export function ToolEditor({ file }: { file: ToolFile }) {
   };
 
   return <>
-    <BackLink to="/settings/extensions">{t('ux.tools.title')}</BackLink>
+    <BackLink to="/tools">{t('ux.tools.title')}</BackLink>
     <PageHead title={form.text.name} sub={t(file.kind === 'draft' ? 'ux.tools.edit.draftSub' : 'ux.tools.edit.sub')} />
     <Grid>
       <Stack>
