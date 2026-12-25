@@ -76,6 +76,9 @@ FIELDS: dict[str, dict[str, Any]] = {
     "choices": {"type": "object"},
     "offset": _COUNT,
     "days": {"type": "integer", "minimum": 0, "maximum": 7},
+    "start": {**_TEXT, "description": "Leerer Anfang: blueprint, tool oder python"},
+    "copy": {**_TEXT, "maxLength": 80, "description": "Name für einen eigenen neuen Entwurf"},
+    "renumber": {"type": "boolean", "description": "Eine belegte Nummer wird die nächste freie"},
     "outline": {"type": "boolean", "description": "Auch die Felder und ihr Schema liefern"},
 }
 _CONTENT = ("target", "source", "tools", "document", "draft_id", "edit_no")
@@ -90,8 +93,8 @@ USED: dict[str, tuple[str, ...]] = {
     "receipt": ("request_id",),
     "activity": ("offset",),
     "suggest": ("target", "choices"),
-    "create": _CONTENT,
-    "edit": _CONTENT,
+    "create": (*_CONTENT, "start", "copy", "renumber"),
+    "edit": (*_CONTENT, "renumber"),
     "import": ("bundle",),
     "withdraw": ("pending_id", "display_revision"),
     "activate": _SWITCH,
@@ -202,6 +205,7 @@ MESSAGES = {
     "unknown_category": "Diese Werkzeugart kennt Prisma nicht – prüfe die Datei.",
     "unsupported_interface": "Diese Datei braucht eine andere Prisma-Fassung – prüfe die Datei.",
     "unknown_state": "Eine Regel nennt einen unbekannten Zustand – wähle einen aus der Liste.",
+    "name_required": "Es fehlt ein Name – nimm ein bis achtzig Zeichen.",
     "unknown_name": "Eine Rechnung nennt etwas Unbekanntes – nutze die Namen aus der Hilfe.",
     "unknown_option": "Diese Auswahl gibt es hier nicht – wähle eine aus der Liste.",
     "unknown_zone": "Diese Zeitzone kennt Prisma nicht – nimm zum Beispiel Europe/Berlin.",
@@ -226,10 +230,55 @@ MESSAGES = {
     "plan_limit": "Das ist zu viel auf einmal – wähle weniger Verträge.",
     "key_required": "Dieser Zugang hat keinen Schlüssel – erstelle zuerst einen neuen.",
     "registry_required": "Es gibt noch keine Konfiguration – richte zuerst Prisma ein.",
+    "invalid_yaml": "Der Text lässt sich nicht lesen – prüfe Klammern, Anführungszeichen und "
+    "Einrückung.",
+    "single_document": "Der Text beschreibt keine Datei – beginne mit einer Zeile wie kind: tool.",
+    "ambiguous_scalar": "Ein Wert ist mehrdeutig – setze ihn in Anführungszeichen.",
+    "empty_scalar": "Hinter einem Namen fehlt der Wert – trage ihn ein oder nimm die Zeile heraus.",
+    "invalid_key": "Ein Name steht doppelt oder ist keiner – prüfe die markierte Stelle.",
+    "unsafe_yaml": "Verweise und besondere Arten sind im Text nicht erlaubt – schreibe den "
+    "Wert aus.",
+    "structure_limit": "Der Text ist zu groß oder zu tief verschachtelt – teile ihn auf.",
+    "list_limit": "Eine Liste hat mehr als 1024 Einträge – kürze sie.",
+    "missing_header": "Der Datei fehlt der Kopf – beginne mit einer Zeile # --- prisma.",
+    "invalid_header_line": "Im Kopf fehlt am Zeilenanfang ein # – ergänze es.",
+    "unfinished_header": "Der Kopf hat kein Ende – ergänze die Zeile # --- end.",
+    "reserved_output": "Eine Ausgabe trägt einen Namen, den Prisma selbst braucht – benenne "
+    "sie um.",
+    "name_collision": "Ein Name steht für zwei Dinge – benenne eines um.",
+    "state_collision": "Ein gemerkter Wert heißt wie etwas anderes – benenne ihn um.",
+    "missing_test_case": "Es fehlen Beispiele – nimm mindestens eines auf.",
+    "sequence_incomplete": "Eine Folge von Beispielen ist unvollständig – prüfe ihre Namen.",
+    "argument_count": "Eine Funktion hat zu viele oder zu wenige Angaben – sieh in der Hilfe nach.",
+    "operation_unknown": "Diese Funktion gibt es nicht – sieh in der Hilfe nach.",
+    "expression_size": "Eine Rechnung ist zu lang – teile sie in zwei Schritte.",
+    "expression_depth": "Eine Rechnung ist zu tief verschachtelt – teile sie in zwei Schritte.",
+    "expression_token": "Eine Rechnung enthält ein unbekanntes Zeichen – prüfe sie.",
+    "expression_end": "Eine Rechnung hört mittendrin auf – ergänze sie.",
+    "expression_group": "In einer Rechnung fehlt eine Klammer – ergänze sie.",
+    "expression_atom": "In einer Rechnung fehlt ein Wert – ergänze ihn.",
+    "expression_trailing": "In einer Rechnung fehlt ein Rechenzeichen – ergänze es.",
+    "literal_size": "Ein Text in einer Rechnung ist zu lang – kürze ihn.",
+    "comparison_chain": "Vergleiche nur zwei Werte auf einmal – verbinde sie mit and.",
+    "blueprint_required": "Das ist kein Bauplan – beginne mit kind: contract_blueprint.",
+    "not_attachable": "Dieses Werkzeug lässt sich nicht anhängen – nimm es als Schritt.",
+    "unknown_role": "Eine Zuordnung nennt einen Eingang, den es nicht gibt – prüfe die Namen.",
+    "unknown_input": "Es ist ein Eingang genannt, den es nicht gibt – prüfe die Namen.",
+    "unknown_output": "Es ist eine Ausgabe genannt, die es nicht gibt – prüfe die Namen.",
+    "unknown_field": "Es ist eine Angabe genannt, die es nicht gibt – prüfe die Namen.",
+    "incomplete_outputs": "Nicht jede Ausgabe wird berechnet – ergänze die fehlende.",
+    "binding_mismatch": "Eine Quelle gehört zu keinem Eingang – ordne sie neu zu.",
+    "invalid_next_due": "Der nächste Zeitpunkt liegt nicht in der Zukunft – prüfe die Rechnung.",
+    "invalid_placeholder": "Ein Satz nennt in Klammern etwas Unbekanntes – nimm den Namen "
+    "einer Ausgabe.",
+    "invalid_dry_run": "Hier gibt es keine reine Prüfung – lass die Angabe weg.",
+    "missing_entry": "An der genannten Stelle fehlt eine Angabe – ergänze sie.",
+    "unknown_entry": "Die genannte Stelle kennt Prisma nicht – prüfe die Schreibweise.",
     "invalid_definition": "Die Angaben sind unvollständig oder ungültig – prüfe deine Eingaben.",
 }
 _CODE = re.compile(r"[a-z_]{1,60}")
 _DETAIL = re.compile(r"[a-z0-9_@.,]{1,80}")
+_SHAPE = {"missing": "missing_entry", "extra_forbidden": "unknown_entry"}
 
 
 def refusal(error: Exception) -> dict[str, str]:
@@ -237,6 +286,16 @@ def refusal(error: Exception) -> dict[str, str]:
     code, _, detail = str(error).partition(":") if type(error) is ValueError else ("", "", "")
     if not _CODE.fullmatch(code):
         code, detail = "invalid_definition", ""
+    # A file with a wrong shape: the first place in it that is missing, unknown or invalid.
+    places = getattr(error, "errors", None)
+    if callable(places) and (found := places()):
+        shape = found[0]
+        detail = ".".join(str(part) for part in shape["loc"])
+        return {
+            "code": code,
+            "path": detail if _DETAIL.fullmatch(detail) else "",
+            "message": MESSAGES[_SHAPE.get(shape["type"], "invalid_definition")],
+        }
     message = MESSAGES.get(code) or (
         "Das eigene Rechenverfahren ist gescheitert – prüfe die Datei."
         if code.startswith("python_")

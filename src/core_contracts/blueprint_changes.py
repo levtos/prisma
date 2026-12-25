@@ -3,7 +3,9 @@
 import asyncio
 import json
 import secrets
+from contextlib import suppress
 from datetime import datetime, timedelta
+from itertools import count
 from typing import Any, cast
 from uuid import uuid4
 
@@ -29,6 +31,9 @@ from .extension_documents import (
     next_version,
     outline,
     render,
+    revised,
+    shipped_ids,
+    slug,
 )
 from .extension_tools import (
     above,
@@ -261,6 +266,47 @@ def edited(state: State, body: Data, actor: str, config: RegistryConfig | None) 
         text = render({**document, "version": number, **({"swap": swap} if swap else {})}, base)
     rest = {k: v for k, v in rest.items() if k not in ("target", "source", "tools")}
     return {**rest, "source": text, **({"tools": tools} if tools else {})}
+
+
+def begun(state: State, body: Data, actor: str, config: RegistryConfig | None) -> Data:
+    """A new file of your own: a small beginning or a copy, under a free id and your name."""
+    name, start = body["copy"], body.get("start")
+    require(isinstance(name, str) and 1 <= len(name.strip()) <= 80, "name_required")
+    if start is None:
+        source = source_for(state, body, actor, config)
+        tools = {**head_of(source).get("lock", {}), **offered(state, body, actor, config)}
+    else:
+        require(start in library.starts(), "unknown_option")
+        source, tools = library.starts()[start], {}
+    taken = set(shipped_ids(True)) | set(shipped_ids(False))
+    taken |= {row["id"] for row in dict.values(state.tables["extension_version"])}
+    if config:
+        taken |= {item.type_id.split(".")[1] for item in config.definitions if item.blueprint}
+    for draft in dict.values(state.tables["extension_draft"]):
+        with suppress(ValueError, KeyError, TypeError, StopIteration):
+            taken.add(head_of(draft["source"])["id"])
+    base = slug(name) or "eigenes"
+    free = (f"{base}_{number}" if number > 1 else base for number in count(1))
+    tool_id = next(candidate for candidate in free if candidate not in taken)
+    text = revised(source, version=1, tool_id=tool_id, name=name.strip())
+    return {"source": text, **({"tools": tools} if tools else {})}
+
+
+def renumbered(state: State, body: Data, config: RegistryConfig | None) -> Data:
+    """Your text under the next free number, so it never collides with a stored version."""
+    source = source_for(state, {"source": body["source"]}, HUMAN)
+    rest = {k: v for k, v in body.items() if k != "renumber"}
+    try:
+        head = head_of(source)
+        stored = shipped(state, key := f"{head['id']}@{head['version']}")
+        stored = stored or state.peek("extension_version", key)
+        number = next_version(state, config, head, is_tool(source))
+        if number != head["version"] and not (stored and stored["source"] == source):
+            rest["source"] = revised(source, version=number)
+    except ValueError, KeyError, TypeError, StopIteration:
+        # A half-finished text is kept as it is; the check names what is missing.
+        pass
+    return rest
 
 
 def candidate(
@@ -1366,6 +1412,10 @@ async def execute(runtime: Runtime, action: str, body: Data, actor: str) -> Data
         body = {"source": entry["source"], **({"tools": tools} if tools else {})}
         await preview(runtime, {**body, "bindings": []}, actor)
         action = "create"
+    if action == "create" and "copy" in body:
+        body = await asyncio.to_thread(begun, runtime.state, body, actor, runtime.config)
+    if action in ("create", "edit") and body.get("renumber") is True:
+        body = await asyncio.to_thread(renumbered, runtime.state, body, runtime.config)
     if action in ("create", "edit") and "document" in body:
         body = await asyncio.to_thread(edited, runtime.state, body, actor, runtime.config)
     if body.get("dry_run") is True or action in (

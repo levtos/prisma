@@ -26,3 +26,9 @@ def tools() -> dict[str, str]:
 @lru_cache(maxsize=1)
 def recipes() -> list[str]:
     return _sources("recipes")
+
+
+@lru_cache(maxsize=1)
+def starts() -> dict[str, str]:
+    """A small working file to begin with, by kind: ``blueprint``, ``python``, ``tool``."""
+    return dict(zip(("blueprint", "python", "tool"), _sources("start"), strict=True))

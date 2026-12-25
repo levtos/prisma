@@ -1,0 +1,52 @@
+# Ein Bauplan ist eine Regel. Er nimmt Quellen oder Antworten anderer Verträge
+# und macht daraus eine eigene Antwort. Zeilen mit # sind nur Erklärung.
+kind: contract_blueprint
+id: my_rule
+version: 1
+interface: 1
+origin: local
+
+# So heißt die Regel auf den Seiten. {value} setzt die Antwort ein.
+text:
+  name: "Neue Regel"
+  description: "Sagt, ob ein Wert über deiner Grenze liegt."
+  help: "Wähle eine Quelle mit einer Zahl und stelle die Grenze ein."
+  diagnosis: "Über der Grenze: {value}."
+  unavailable: "Die Quelle meldet gerade nichts."
+
+# Was die Regel braucht. Mögliche Arten: number, integer, boolean, text, instant,
+# list (Liste), object (Angaben mit Namen) und event (Tastendruck).
+inputs:
+  measured: {type: number, minimum: -1000000, maximum: 1000000, required: true, quality: valid, label: "Wert", help: "Die Zahl, die du vergleichen willst."}
+
+# Was sich später je Vertrag einstellen lässt.
+settings:
+  limit: {type: number, minimum: -1000000, maximum: 1000000, default: 10, label: "Grenze", help: "Darüber lautet die Antwort Ja."}
+
+# Was die Regel antwortet. Zu jeder Antwort gehört unten ein Schritt mit gleichem Namen.
+outputs:
+  value: {type: boolean, label: "Über der Grenze", help: "Ja, solange der Wert über der Grenze liegt."}
+
+requires: {formula: 1}
+cost: small
+
+# Die Rechnung. Ein Schritt darf die Namen von oben und andere Schritte benutzen.
+# Ein Werkzeug benutzt du so:
+#   heute: {use: today@1, take: date, with: {calendars: [kalender]}}
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    value: {expr: "measured > limit"}
+  return: [value]
+
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+
+# Beispiele, die immer stimmen müssen: zwei mit Antwort und eines ohne.
+tests:
+  defaults: {measured: 12}
+  cases:
+    - {case: above, now: "2030-01-01T12:00:00Z", expect: {status: valid, value: true}}
+    - {case: below, now: "2030-01-01T12:00:00Z", input: {measured: 8}, expect: {status: valid, value: false}}
+    - {case: missing, now: "2030-01-01T12:00:00Z", input: {measured: null}, expect: {status: unknown, reason: input_unavailable}}

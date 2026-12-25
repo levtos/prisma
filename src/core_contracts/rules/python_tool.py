@@ -105,7 +105,7 @@ def parse_tool(source: str) -> PythonTool:
         header.append(line[2:])
     else:
         raise ValueError("unfinished_header")
-    tool = ToolHeader.model_validate(parse_blueprint("\n".join(header)))
+    tool = ToolHeader.model_validate(parse_blueprint("\n" + "\n".join(header)))
     if tool.requires.get("python") != 1 or any(major < 0 for major in tool.requires.values()):
         raise ValueError("unsupported_interface")
     if tool.schedule.min_interval_s or tool.schedule.max_wait_s:

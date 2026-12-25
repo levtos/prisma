@@ -86,7 +86,8 @@ def parse_blueprint(source: str) -> Data:
         canonical(obj)
         return obj
     except (yaml.YAMLError, RecursionError) as exc:
-        raise ValueError("invalid_yaml") from exc
+        mark = getattr(exc, "problem_mark", None)
+        raise ValueError(f"invalid_yaml:line.{mark.line + 1}" if mark else "invalid_yaml") from exc
 
 
 class Strict(BaseModel):
