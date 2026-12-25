@@ -9,6 +9,7 @@ import { SecondsField } from '@/components/SecondsField';
 import { DraftEditor } from '@/features/authoring/DraftEditor';
 import { useEditorGuard } from '@/features/authoring/EditorGuard';
 import { useAuthoringSource } from '@/features/authoring/useAuthoringSource';
+import { LogLimits } from './LogLimits';
 import { asObject, emptyRegistry } from '@/features/authoring/model';
 import { t } from '@/i18n';
 import { deepEqual, type JsonObject } from '@/lib/json';
@@ -62,6 +63,7 @@ export default function RetentionPage() {
       <div><Button variant="primary" disabled={!dirty || invalid} disabledReason={t(dirty ? 'ux.retention.invalid' : 'ux.looks.unchanged')} onClick={() => { if (shorter.length) setAsking(true); else save(); }}>{t(shorter.length ? 'ux.retention.checkShorter' : 'ux.settings.check')}</Button></div>
       {saved && <p role="status" className="text-ok">{t('alpha9.retention.pending')}</p>}
     </Card>}
+    <LogLimits />
     <p className="mt-4"><TextLink to="/settings/diagnostics/storage">{t('ux.storage.link')}</TextLink></p>
     {guard.confirmation}
     <Dialog open={asking} onOpenChange={setAsking} title={t('ux.retention.lose.title')} footer={<>

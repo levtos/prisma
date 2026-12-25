@@ -49,6 +49,19 @@ CHECK_S = 3600.0
 # Space for the new tables and the log written along the way.
 RESERVE = 1.25
 KINDS = ("duplicates", "copies")
+# Logs the owner may shorten, each with the span Prisma suggests. Without a choice they stay.
+LIMITS = {"publication": 365, "command_log": 365, "deadline": 90, "diagnostic_event": 90}
+LIMIT_DAYS = (30, 3650)
+COUNTED = 100_001  # enough to say "many"
+# What the running app or a reader still refers to stays, however old it is.
+STILL_NEEDED = {
+    # The last publication of a run tells when it ended if the app crashed.
+    "publication": "EXISTS (SELECT 1 FROM publication AS later WHERE later.seq>t.seq"
+    " AND later.payload->>'epoch_id' IS NOT DISTINCT FROM t.payload->>'epoch_id'"
+    " ORDER BY later.seq LIMIT 1)",
+    "deadline": "NOT EXISTS (SELECT 1 FROM sm_instance AS s"
+    " WHERE s.payload->'deadline'->>'deadline_id'=t.key)",
+}
 # Written once and never changed, so the copy and the stock must be equal.
 PROVEN = (
     "contract_state_history",
@@ -447,9 +460,19 @@ async def copies(connection: Any) -> list[str]:
     return [row["name"].removeprefix(SNAPSHOT_PREFIX) for row in rows]
 
 
+def _shortened(table: str) -> str:
+    """Up to when the owner had this log shortened."""
+    return (
+        f"coalesce((SELECT (payload->'{table}'->>'before')::timestamptz"
+        " FROM cc_history_care WHERE key='limits'),'-infinity')"
+    )
+
+
 def _unproven(table: str) -> str:
     """Rows of the copy that neither the stock holds nor a rule replaced."""
     missing = "t.key IS NULL"
+    if table in LIMITS:
+        missing += f" AND NOT public.cc_history_time(c.payload)<{_shortened(table)}"
     if table in PRESENT:
         return missing
     if table == "source_observation_history":
@@ -502,8 +525,9 @@ async def prove_copies(connection: Any, pause: Pause, report: Callable[[float], 
             await pause()
     if "publication" in present:
         found = await connection.fetchrow(
-            "SELECT count(*) AS rows,count(*) FILTER (WHERE t.seq IS NULL OR"
-            " t.payload IS DISTINCT FROM c.payload) AS open"
+            "SELECT count(*) AS rows,count(*) FILTER (WHERE"
+            f" (t.seq IS NULL AND NOT c.created_at<{_shortened('publication')}) OR"
+            " t.seq IS NOT NULL AND t.payload IS DISTINCT FROM c.payload) AS open"
             f" FROM {SNAPSHOT_PREFIX}publication AS c LEFT JOIN publication AS t USING (seq)",
             timeout=STATEMENT_TIMEOUT,
         )
@@ -558,6 +582,7 @@ class HistoryCare:
     asked: asyncio.Event = field(default_factory=asyncio.Event)
     stopping: bool = False
     condensed_on: Any = None
+    shortened_on: Any = None
 
     async def _save(self, key: str, entry: Data) -> None:
         self.entries[key] = entry
@@ -579,8 +604,44 @@ class HistoryCare:
             **({} if self.active else {"waiting_for": self.waiting_for}),
             "progress": self.progress,
             "condense": {"enabled": False, **self.entries.get("condense", {})},
+            "limits": {
+                table: {
+                    "days": None,
+                    "suggested": days,
+                    **self.entries.get("limits", {}).get(table, {}),
+                }
+                for table, days in LIMITS.items()
+            },
             **{kind: self.entries.get(kind, idle) for kind in KINDS},
         }
+
+    async def _limit(self, action: str, body: Data) -> Data | None:
+        table, days = body.get("table"), body.get("days")
+        if table not in LIMITS or not (
+            days is None
+            or isinstance(days, int)
+            and not isinstance(days, bool)
+            and LIMIT_DAYS[0] <= days <= LIMIT_DAYS[1]
+        ):
+            raise ValueError("invalid_history_limit")
+        if action == "preview":
+            older = 0
+            if days is not None:
+                before = self._time() - timedelta(days=days)
+                older = await count_older(self.pool(), table, before)
+            return {"table": table, "days": days, "rows": older}
+        limits = self.entries.get("limits", {})
+        known = limits.get(table, {})
+        old = known.get("days")
+        if (
+            days is not None
+            and (old is None or days < old)
+            and body.get("backup_confirmed") is not True
+        ):
+            raise ValueError("history_care_confirmation_required")
+        await self._save("limits", {**limits, table: {**known, "days": days}})
+        self.shortened_on = None
+        return None
 
     async def request(self, kind: str, action: str, body: Data) -> Data:
         """Accept a decision. Everything that takes time follows in the background."""
@@ -592,6 +653,9 @@ class HistoryCare:
             entry = self.entries.get("condense", {})
             await self._save("condense", {**entry, "enabled": action == "on"})
             self.condensed_on = None
+        elif kind == "limits" and action in {"preview", "set"}:
+            if (older := await self._limit(action, body)) is not None:
+                return older
         elif kind not in KINDS or action not in {"preview", "start", "stop"}:
             raise ValueError("invalid_history_care")
         elif action == "stop":
@@ -692,6 +756,25 @@ class HistoryCare:
             )
             LOGGER.info("history_condensed", extra={"rows": removed})
 
+    async def _shorten(self, connection: Any, pause: Pause) -> None:
+        """Once a day, and only the logs the owner gave a span."""
+        now = self._time()
+        if self.shortened_on == now.date():
+            return
+        self.shortened_on = now.date()
+        for table in LIMITS:
+            limits = self.entries.get("limits", {})
+            entry = limits.get(table, {})
+            if entry.get("days") is None:
+                continue
+            before = now - timedelta(days=entry["days"])
+            # Said before it happens: a comparison with older copies must not miss these rows.
+            known = entry.get("before")
+            latest = before if known is None else max(before, datetime.fromisoformat(known))
+            await self._save("limits", {**limits, table: {**entry, "before": latest.isoformat()}})
+            removed = await remove_older(connection, table, before, pause)
+            LOGGER.info("history_log_shortened", extra={"table": table, "rows": removed})
+
     async def run(
         self,
         connect: Connect,
@@ -733,6 +816,7 @@ class HistoryCare:
                         if self.entries.get(kind, {}).get("state") in {"checking", "running"}:
                             await self._work(connection, kind, pause)
                     await self._condense(connection, pause)
+                    await self._shorten(connection, pause)
                     if not self.asked.is_set():
                         waiting = asyncio.ensure_future(sleep(CHECK_S))
                         asked = asyncio.ensure_future(self.asked.wait())
@@ -755,6 +839,61 @@ class HistoryCare:
                 self.active = False
                 if connection is not None:
                     connection.terminate()
+
+
+async def _border(connection: Any, before: datetime) -> int:
+    """First publication that is not older; numbers follow the time, so halving is enough."""
+    low, high = await connection.fetchrow(
+        "SELECT coalesce(min(seq),0),coalesce(max(seq),0)+1 FROM publication"
+    )
+    while low < high:
+        middle = (low + high) // 2
+        found = await connection.fetchrow(
+            "SELECT seq,created_at FROM publication WHERE seq>=$1 ORDER BY seq LIMIT 1", middle
+        )
+        if found is not None and found["created_at"] < before:
+            low = found["seq"] + 1
+        else:
+            high = middle
+    return int(low)
+
+
+async def _older(connection: Any, table: str, before: datetime) -> tuple[str, str, Any]:
+    """Key column, condition and value that select the rows older than ``before``."""
+    needed = f" AND {STILL_NEEDED[table]}" if table in STILL_NEEDED else ""
+    if table == "publication":
+        return "seq", f"t.seq<$1{needed}", await _border(connection, before)
+    return "key", f"t.at<$1{needed}", before
+
+
+async def count_older(connection: Any, table: str, before: datetime) -> int:
+    _, condition, value = await _older(connection, table, before)
+    return int(
+        await connection.fetchval(
+            f"SELECT count(*) FROM (SELECT 1 FROM {table} AS t WHERE {condition}"
+            f" LIMIT {COUNTED}) AS old",
+            value,
+            timeout=STATEMENT_TIMEOUT,
+        )
+    )
+
+
+async def remove_older(connection: Any, table: str, before: datetime, pause: Pause) -> int:
+    key, condition, value = await _older(connection, table, before)
+    order = "t.seq" if key == "seq" else "t.at"
+    removed = 0
+    while True:
+        status = await connection.execute(
+            f"DELETE FROM {table} WHERE {key} IN (SELECT t.{key} FROM {table} AS t"
+            f" WHERE {condition} ORDER BY {order} LIMIT {CHUNK})",
+            value,
+            timeout=STATEMENT_TIMEOUT,
+        )
+        count = int(status.rsplit(" ", 1)[-1])
+        removed += count
+        await pause()
+        if count < CHUNK:
+            return removed
 
 
 async def _wait() -> None:

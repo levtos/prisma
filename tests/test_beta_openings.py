@@ -342,7 +342,10 @@ async def test_B1_07_08_09_restore_proof_no_new_grace_or_continuity():
     try:
         assert field(rt)["value"] == "closed"
         assert field(rt)["evidence"] == old_ref
-        assert field(rt, "test.zone.windows", "all_closed")["since_at"] != old_since
+        # Shown is the beginning of the same answer (#346); measured from is only what is proven.
+        assert field(rt, "test.zone.windows", "all_closed")["since_at"] == old_since
+        resumed = rt.state.tables["contract_lifecycle"]["test.zone.windows"]["resumed"]
+        assert resumed["all_closed"]["proven"] > old_since
         assert not rt.state.tables["node_state"]["test.opening0"]["temporal"]["grace_armed"]
         rt.clock.advance(8400)
         await rt.submit("tick")

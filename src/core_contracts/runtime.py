@@ -1994,6 +1994,11 @@ class Runtime:
                     if envelope
                     else unknown(ReasonCode.DEPENDENCY_UNAVAILABLE, ref, now)
                 )
+                if resumed := (state.peek("contract_lifecycle", ref) or {}).get("resumed"):
+                    if field in resumed:
+                        result[item.name] = result[item.name].model_copy(
+                            update={"since_at": datetime.fromisoformat(resumed[field]["proven"])}
+                        )
             else:
                 value = source_value(ref, set())
                 if records and value.status == "valid":
@@ -2312,20 +2317,33 @@ class Runtime:
                     for name in declaration.schema.fields
                 }
             self.evaluation_copies["latches"] += producer_latches.copied
-            from .field_since import track_fields
+            from .field_since import resume_fields, track_fields
 
             previous_envelope = state.peek("contract_state_current", key)
+            previous_fields = (previous_envelope or {}).get("fields", {})
+            comparable = case == "valid" or same_answer(
+                (previous_envelope or {}).get("type"),
+                (contract.type_id, contract.type_version),
+            )
             fields = track_fields(
                 fields,
-                (previous_envelope or {}).get("fields", {}),
+                previous_fields,
                 now,
-                compatible=case == "valid"
-                or same_answer(
-                    (previous_envelope or {}).get("type"),
-                    (contract.type_id, contract.type_version),
-                ),
+                compatible=comparable,
                 restoring=origin == "restore",
             )
+            interrupted: dict[str, Any] = {}
+            if machine_state is None and (
+                origin == "restore" or lifecycle and lifecycle.keys() & {"resume", "resumed"}
+            ):
+                # An episode of a machine survives a restart by itself.
+                fields, interrupted = resume_fields(
+                    fields,
+                    previous_fields,
+                    lifecycle or {},
+                    compatible=comparable,
+                    restoring=origin == "restore",
+                )
             required = [fields[k] for k, v in declaration.schema.fields.items() if v.required]
             self._hooks(
                 slots.AFTER_EVALUATE, "contract", state, key, fields, contract_origin, input_event
@@ -2350,7 +2368,12 @@ class Runtime:
             )
             if state.peek("node_state", key) != node:
                 state.tables["node_state"][key] = node
-            lifecycle_data = {"ever_active": True, "enabled": True, "start_case": case}
+            lifecycle_data = {
+                "ever_active": True,
+                "enabled": True,
+                "start_case": case,
+                **interrupted,
+            }
             if lifecycle != lifecycle_data:
                 state.tables["contract_lifecycle"][key] = lifecycle_data
             data_envelope = envelope.model_dump(mode="json")

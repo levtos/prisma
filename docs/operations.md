@@ -378,16 +378,17 @@ Aufteilung nach Zeit, etwa mit TimescaleDB, bleibt damit möglich.
 
 ### Vorschlag für die übrigen Tabellen
 
-Diese Tabellen wachsen weiter. Prisma löscht dort nichts; der Vorschlag wartet auf
-eine Entscheidung.
+Unter **Einstellungen → Aufbewahrung → Weitere Daten** legst du je Tabelle eine Frist
+fest. Ohne deine Wahl bleibt alles; Prisma löscht hier nichts von selbst. Vor einer
+kürzeren Frist zählt Prisma, was wegfällt, und fragt nach einer frischen Sicherung.
 
 | Tabelle | Vorschlag |
 |---|---|
-| `publication` | 365 Tage. Älteres braucht nur, wer einen alten Stand wörtlich nachlesen will. |
-| `sm_transition`, `sm_episode` | Dauerhaft. Wenige Zeilen, und sie erklären Schlaf und Abläufe. |
-| `deadline` | Erledigte Fristen 90 Tage, offene immer. |
+| `publication` | 365 Tage. Älteres braucht nur, wer einen alten Stand wörtlich nachlesen will. Der letzte Eintrag je Lauf bleibt immer. |
 | `command_log` | 365 Tage. |
+| `deadline` | 90 Tage. Fristen, auf die ein Ablauf noch wartet, bleiben immer. |
 | `diagnostic_event` | 90 Tage. |
+| `sm_transition`, `sm_episode` | Dauerhaft. Wenige Zeilen, und sie erklären Schlaf und Abläufe. |
 | `history_gap` | Dauerhaft. Sonst sähe eine Lücke wie ein Wert aus. |
 
 ## Messläufe und Störfälle

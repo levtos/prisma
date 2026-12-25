@@ -464,6 +464,7 @@ class API:
                         "history_care_preview_required",
                         "history_care_confirmation_required",
                         "invalid_history_care",
+                        "invalid_history_limit",
                         "copies_not_proven",
                         "person_look_conflict",
                         "person_look_limit",
@@ -1319,15 +1320,24 @@ class API:
             kind, _, action = path.removeprefix("history/care/").partition("/")
             if care is None:
                 raise web.HTTPNotFound()
-            result = await care.request(kind, action, await self.object_body(request))
-            await runtime.submit(
-                "audit",
-                {
-                    "operation": "history_care",
-                    "_actor": request["actor"],
-                    "details": {"kind": kind, "action": action},
-                },
-            )
+            choice = await self.object_body(request)
+            limit = kind == "limits"
+            result = await care.request(kind, action, choice)
+            if not (limit and action == "preview"):
+                await runtime.submit(
+                    "audit",
+                    {
+                        "operation": "history_care",
+                        "_actor": request["actor"],
+                        "details": {
+                            "kind": kind,
+                            "action": action,
+                            **(
+                                {key: choice.get(key) for key in ("table", "days")} if limit else {}
+                            ),
+                        },
+                    },
+                )
         elif path == "history/days" and method == "GET":
             days = getattr(runtime.store, "history_days", None)
             wanted = DaysQuery.model_validate(dict(request.query))
