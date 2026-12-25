@@ -551,12 +551,15 @@ async def read_events(connection: Any, query: EventsQuery, *, timed: set[str]) -
         f"key,{CONTRACT_SQL} AS owner,{time} AS at,{SEQUENCE_SQL} AS seq,"
         " payload->>'contract_health' AS health,payload->'fields'->'value'->'status' AS status,"
         " payload->'fields'->'value'->'value' AS value,"
+        # A number that moves is no event; hundreds of them would push out what is one.
+        " CASE jsonb_typeof(payload->'fields'->'value'->'value') WHEN 'number'"
+        " THEN 'true' ELSE payload->'fields'->'value'->'value' END AS word,"
         f" payload->'fields'->'value'->>'since_at' AS since_at,{codes} AS codes,"
         " jsonb_path_query_array(payload->'fields','$.*.reasons[*]') AS reasons"
     )
     changed = " OR ".join(
         f"lag({name}) OVER w IS DISTINCT FROM {name}"
-        for name in ("health", "status", "value", "codes")
+        for name in ("health", "status", "word", "codes")
     )
     contracts = await connection.fetch(
         f"WITH inside AS MATERIALIZED (SELECT {columns} FROM contract_state_history"
@@ -621,23 +624,35 @@ async def read_events(connection: Any, query: EventsQuery, *, timed: set[str]) -
             )
             for row in sources
         ],
+        await connection.fetchval(
+            f"SELECT EXISTS(SELECT 1 FROM contract_state_history WHERE {time}<$1)", query.since
+        ),
     )
 
 
 def _events(
-    query: EventsQuery, contracts: list[tuple[bool, Row]], sources: list[tuple[bool, Row]]
+    query: EventsQuery,
+    contracts: list[tuple[bool, Row]],
+    sources: list[tuple[bool, Row]],
+    earlier: bool,
 ) -> Row:
     inside = [[row for edge, row in rows if not edge] for rows in (contracts, sources)]
+    # Too many for one answer: it covers less time, but that time completely.
+    since = max(
+        (timestamp(rows[query.limit - 1]) for rows in inside if len(rows) > query.limit),
+        default=query.since,
+    )
+    inside = [[row for row in rows if timestamp(row) >= since] for rows in inside]
     return {
-        "since": query.since.isoformat(),
+        "since": since.isoformat(),
         "until": query.until.isoformat(),
         "edge": {
             "contracts": [row for edge, row in contracts if edge],
             "sources": [row for edge, row in sources if edge],
         },
-        "contracts": inside[0][: query.limit],
-        "sources": inside[1][: query.limit],
-        "complete": max(map(len, inside)) <= query.limit,
+        "contracts": inside[0],
+        "sources": inside[1],
+        "earlier": earlier or since > query.since,
     }
 
 
@@ -753,11 +768,12 @@ def events_in_memory(tables: Mapping[str, Mapping[str, Row]], query: EventsQuery
             continue
         value = row["fields"].get("value", {})
         reasons = [reason for item in row["fields"].values() for reason in item["reasons"]]
+        word = value.get("value")
         said = canonical(
             [
                 row["contract_health"],
                 value.get("status"),
-                value.get("value"),
+                True if type(word) in {int, float} else word,
                 [reason["code"] for reason in reasons],
             ]
         )
@@ -807,4 +823,5 @@ def events_in_memory(tables: Mapping[str, Mapping[str, Row]], query: EventsQuery
             if trouble != disturbed.get(owner, False):
                 sources.append((False, document))
         disturbed[owner] = trouble
-    return _events(query, contracts[::-1], sources[::-1])
+    earlier = any(timestamp(row) < query.since for row in tables["contract_state_history"].values())
+    return _events(query, contracts[::-1], sources[::-1], earlier)

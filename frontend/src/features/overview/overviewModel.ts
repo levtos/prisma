@@ -91,7 +91,8 @@ export function overviewEvents(activations: HistoryItem[], history: HistoryItem[
     const codes = reasons.map(reason => str(reason.code));
     const kind = codes.includes('input_stale') ? 'contract_stale' : item.contract_health === 'degraded' || codes.some(code => ['evaluation_error', 'invalid_value', 'config_incomplete'].includes(code)) ? 'contract_error' : null;
     const prior = previous.get(item.contract_id);
-    if (kind && prior !== kind) {
+    if (item.edge) { /* What was true before the shown time is no event in it. */ }
+    else if (kind && prior !== kind) {
       const onset = reasons.filter(reason => kind === 'contract_stale' ? reason.code === 'input_stale' : reason.code !== 'input_stale')
         .map(reason => str(reason.since)).filter(at => Number.isFinite(Date.parse(at))).sort()[0];
       events.push({ id: `contract-${item.id}`, at: onset ?? item.published_at, kind, contractId: item.contract_id });
@@ -109,7 +110,7 @@ export function overviewEvents(activations: HistoryItem[], history: HistoryItem[
     const at = item.received_at;
     const event = { id: `source-${item.id}`, at, sourceId: item.source_id };
     if (['unavailable', 'unknown', 'absent'].includes(str(item.availability)) || typeof item.transform_error === 'string' || item.invalid_timestamp === true) {
-      if (!bindings.size) events.push({ ...event, kind: 'source_error' });
+      if (!bindings.size && !item.edge) events.push({ ...event, kind: 'source_error' });
       bindings.add(item.binding_id);
       disturbed.set(item.source_id, bindings);
     } else if (item.availability === 'available' && bindings.delete(item.binding_id) && !bindings.size) {

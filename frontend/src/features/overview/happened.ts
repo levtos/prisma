@@ -35,6 +35,7 @@ export function changes(history: HistoryItem[], config: JsonObject | null | unde
     const moment = str(field.since_at) || str(row.published_at); const at = contract.type_id === 'day.phase' ? wholeMinute(moment) : moment; const first = !before.has(id);
     const fresh = first ? !!field.since_at && Math.abs(Date.parse(str(field.since_at)) - Date.parse(str(row.published_at))) < 60_000 : before.get(id) !== field.value;
     before.set(id, field.value);
+    if (row.edge) continue;
     const text = fresh ? changeText(contract, field.value) : null;
     if (text && Number.isFinite(Date.parse(at))) result.push({ id: `change-${row.id}`, at, text, to: `/contracts/view/${encodeURIComponent(id)}?view=history` });
   }

@@ -213,6 +213,7 @@ export function installFakeApi(initial: { revisions?: FakeRevision[]; drafts?: F
       try { return json(200, changesFrom(await stored('contracts'), await stored('gaps'), wanted.get('contract_id')!, since, until, api.causeOf)); }
       catch (error) { if (error instanceof Response) return error; throw error; }
     }
+    if (path.startsWith('history/events?')) { const wanted = new URLSearchParams(path.split('?')[1]); return json(200, { since: wanted.get('since'), until: wanted.get('until'), contracts: [], sources: [], edge: { contracts: [], sources: [] }, earlier: false }); }
     if (path.startsWith('history/query/activations')) return json(200, { items: api.activations.map((a) => ({ id: String(a.revision), ...a })), next_cursor: null, limit: 200, order: 'time_desc_key_desc' });
     if (path.startsWith('history/query/')) return json(200, { items: [], next_cursor: null, limit: 100, order: 'time_desc_key_desc' });
     if (path === 'diagnostics/problems') return json(200, { service: { ready: true, publication_confirmed: true, persistence: 'available', ha: 'connected', bridge: 'connected', mqtt: 'disabled', reasons: [] }, problems: [] });

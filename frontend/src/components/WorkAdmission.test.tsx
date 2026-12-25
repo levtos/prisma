@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { expect, it } from 'vitest';
-import { ActionCancelled } from '@/lib/api';
+import { ActionCancelled, api } from '@/lib/api';
 import { Route, Routes } from 'react-router';
 import JobsPage from '@/features/jobs/JobsPage';
 import { validateConfig } from '@/lib/queries';
@@ -100,4 +100,29 @@ it('ends the request on server cancellation without sending the action again', a
   await userEvent.setup().click(screen.getByRole('button', { name: 'Prüfen' }));
   expect(await screen.findByText('Abgebrochen')).toBeVisible();
   expect(fake.calls.filter(call => call.path === 'registry/validate')).toHaveLength(1);
+});
+
+const accepted = () => new Response(JSON.stringify({ id: jobId, phase: 'waiting' }), { status: 202, headers: { Location: `work/jobs/${jobId}`, 'Preference-Applied': 'respond-async' } });
+const pending = (applied: string) => new Response(JSON.stringify({ phase: 'running' }), { status: 202, headers: { 'Preference-Applied': applied } });
+
+it('asks again at once when the server already waited, and never sooner than a second otherwise', async () => {
+  const fake = installFakeApi(); let polls = 0;
+  fake.routes.push({ match: /^history\/changes/, respond: accepted }, { match: result, respond: () => ++polls < 4 ? pending('respond-async, wait=5') : reply(200, { ok: true }) });
+  const begun = performance.now();
+  await expect(api('history/changes?contract_id=synthetic')).resolves.toEqual({ ok: true });
+  expect(performance.now() - begun).toBeLessThan(900);
+  const wish = fake.fetch.mock.calls.filter(([url]) => String(url).endsWith('/result')).map(([, init]) => (init as RequestInit & { headers: Record<string, string> }).headers.Prefer);
+  expect(new Set(wish)).toEqual(new Set(['respond-async, wait=5']));
+});
+
+it('ends the job of a read nobody waits for, but never a change', async () => {
+  for (const method of ['GET', 'POST']) {
+    const fake = installFakeApi(); const stop = new AbortController();
+    fake.routes.push({ match: /^synthetic$/, respond: accepted }, { match: result, respond: () => pending('respond-async') }, { match: new RegExp(`^work/jobs/${jobId}$`), method: 'DELETE', respond: () => new Response(null, { status: 204 }) });
+    const call = api('synthetic', { method, signal: stop.signal }); const ended = expect(call).rejects.toThrow();
+    await waitFor(() => expect(fake.calls.some(item => item.path.endsWith('/result'))).toBe(true));
+    stop.abort(); await ended;
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(fake.calls.filter(item => item.method === 'DELETE')).toHaveLength(method === 'GET' ? 1 : 0);
+  }
 });

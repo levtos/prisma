@@ -126,7 +126,7 @@ it('offers a way out of a long wait instead of loading forever', async () => {
   let release = () => {};
   const slow = installFakeApi(); slow.routes.push({ match: /^history\/changes/, respond: () => new Promise(resolve => { release = () => resolve(reply(200, evening)); }) });
   // A real request ends when it is aborted.
-  const send = slow.fetch.getMockImplementation()!;
+  const send = slow.fetch.getMockImplementation() as unknown as (url: string, init?: RequestInit) => Promise<Response>;
   slow.fetch.mockImplementation((url: string, init?: RequestInit) => Promise.race([send(url, init), new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('', 'AbortError'))))]));
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><ChangeList detail={fake.detail} /></MemoryRouter></QueryClientProvider>);
   expect(await screen.findByText(/Das dauert gerade etwas länger/, undefined, { timeout: 4000 })).toBeVisible();

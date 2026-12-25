@@ -170,3 +170,69 @@ async def test_a_week_of_eleven_thousand_rows_keeps_its_extremes(lived, capsys):
     assert {-900, 900} <= set(values)
     assert [point["status"] for point in item["points"]].count("unknown") == 2
     assert values[-1] == json.loads(rows[-1][1])["fields"]["result"]["value"]
+
+
+async def test_a_door_in_the_morning_is_found_behind_a_day_of_measurements(lived, capsys):
+    """#345: only the newest 200 rows of all contracts were read, and the door was gone."""
+    runtime, store, clock = lived
+    template = json.loads(
+        await store.writer.fetchval(
+            f"SELECT payload FROM {FULL} WHERE payload->>'contract_id'=$1 ORDER BY at DESC LIMIT 1",
+            ONE,
+        )
+    )
+    day = START + timedelta(days=20)
+    field = {**template["fields"]["result"], "reasons": [], "status": "valid"}
+
+    def row(contract, seq, minutes, value, health="healthy"):
+        at = (day + timedelta(minutes=minutes)).isoformat()
+        document = {
+            **template,
+            "contract_id": contract,
+            "publication_seq": seq,
+            "published_at": at,
+            "computed_at": at,
+            "contract_health": health,
+            "fields": {"value": {**field, "value": value, "since_at": at}},
+        }
+        return f"{seq}:{contract}", canonical(document)
+
+    rows = [
+        row("synthetic.door", 1, -600, "closed"),
+        row("synthetic.door", 2_000_000, 60, "open"),
+        row("synthetic.door", 2_000_001, 61, "closed"),
+        row("synthetic.fault", 3, -30, 1, "degraded"),
+        row("synthetic.fault", 2_000_002, 90, 1),
+    ]
+    rows += [
+        row(f"synthetic.meter{index % 60}", 3_000_000 + index, 120 + index / 20, index)
+        for index in range(20_000)
+    ]
+    await store.writer.executemany(f"INSERT INTO {FULL}(key,payload) VALUES($1,$2::jsonb)", rows)
+    query = EventsQuery(since=day, until=day + timedelta(days=1))
+    begun = perf_counter()
+    answer = await store.history_events(query)
+    with capsys.disabled():
+        print(f"\nevents of one day, 20000 rows: {perf_counter() - begun:.2f} s")
+    told = [
+        (item["contract_id"], item["fields"]["value"]["value"])
+        for item in answer["contracts"]
+        if "meter" not in item["contract_id"]
+    ]
+    assert told == [
+        ("synthetic.fault", 1),
+        ("synthetic.door", "closed"),
+        ("synthetic.door", "open"),
+    ]
+    assert len(answer["contracts"]) == 60 + 3
+    edge = {
+        item["contract_id"]: (item["contract_health"], item["fields"]["value"]["value"])
+        for item in answer["edge"]["contracts"]
+    }
+    assert edge == {"synthetic.door": ("healthy", "closed"), "synthetic.fault": ("degraded", 1)}
+    assert answer["earlier"] is True
+
+    short = await store.history_events(query.model_copy(update={"limit": 61}))
+    # Too much for one answer: it covers less time and says so.
+    assert len(short["contracts"]) == 61 and short["earlier"]
+    assert short["since"] == short["contracts"][-1]["published_at"] > day.isoformat()

@@ -9,7 +9,7 @@ import { asArray, str } from '@/features/authoring/model';
 import { t } from '@/i18n';
 import { isObject } from '@/lib/json';
 import { cn } from '@/lib/utils';
-import { clockOf, daysAgo, localDay, sinceText, spanOf, whenText } from '@/lib/when';
+import { clockOf, daysAgo, localDay, midnight, sinceText, spanOf, whenText } from '@/lib/when';
 import { groupedInputs } from '../presentation';
 import { changeCount, seriesNames, stretches, useRecorded } from './changes';
 import { detailHref, usersOf, type Detail } from './useDetail';
@@ -76,12 +76,6 @@ export function TodayBlock({ detail }: { detail: Detail }) {
     </>}
   </Card></Section>;
 }
-/** Midnight in local (Berlin) time, also on days when the clocks change. */
-export function midnight(now: number): number {
-  const day = localDay(now); const guess = Date.parse(`${day}T00:00:00Z`);
-  return [guess - 7_200_000, guess - 3_600_000].find(at => localDay(at) === day && clockOf(at) === '00:00') ?? guess - 3_600_000;
-}
-
 /** "Deine Fenster": every member of a zone with its state. */
 export function MembersBlock({ detail }: { detail: Detail }) {
   const members = openMembers(detail.contract, { config: detail.config, live: detail.live });
