@@ -15,10 +15,12 @@ from .rules.blueprint import (
     Program,
     compile_blueprint,
     python_inputs,
+    swaps,
     tool_refs,
 )
 from .rules.composite import ROUNDS, Composite, bind, gather, prove, uses
-from .rules.python_tool import PythonTool, build_call, run_examples
+from .rules.python_tool import PythonTool, build_call, missing_input, run_examples
+from .rules.steps import MISSING
 from .rules.readers import Report
 from .rules.toolbox import AnyTool, Tool, category, load_tool, tool_key
 
@@ -101,6 +103,13 @@ async def verify(program: Program, now: datetime) -> None:
 async def evaluated(
     program: Program, inputs: Data, settings: Data, now: datetime, memory: Data | None = None
 ) -> Data:
+    return (await continued(program, inputs, settings, now, memory))[0]
+
+
+async def continued(
+    program: Program, inputs: Data, settings: Data, now: datetime, memory: Data | None = None
+) -> tuple[Data, Data]:
+    """An answer together with what the tools remember for the next one."""
     run = _caller(now)
     try:
         for _ in range(ROUNDS):
@@ -108,7 +117,7 @@ async def evaluated(
             state = json.loads(canonical(memory or {}))
             result = program.evaluate(inputs, settings, now, state)
             if not program.missing:
-                return result
+                return result, state
             for key, (tool, values, chosen) in list(program.missing.items()):
                 program.computed[key] = await run(tool, values, chosen)
         raise ValueError("operation_budget")
@@ -123,10 +132,11 @@ async def used_tool(
 ) -> Data:
     """One calculation of a tool alone. ``state`` in the answer continues it."""
     if isinstance(tool, PythonTool):
-        slot = memory or {}
-        call = build_call(
-            tool, python_inputs(tool, inputs, now), settings, slot, now=now, run_id="simulate"
-        )
+        slot, values = memory or {}, python_inputs(tool, inputs, now)
+        if missing_input(tool, values) is not None:
+            gap = {"status": "unknown", "reason": MISSING, "next_due": None}
+            return {**gap, "outputs": {}, "path": "python", "state": slot}
+        call = build_call(tool, values, settings, slot, now=now, run_id="simulate")
         answer = await calculate(tool, call, now)
         return {**answer, "state": answer.get("state") or slot}
     if not isinstance(tool, Composite) or not tool.external:

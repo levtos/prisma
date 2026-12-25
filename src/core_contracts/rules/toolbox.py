@@ -265,7 +265,8 @@ def _pattern(f: Frame) -> Data:
     if started and started + seconds(spec.within_s) <= f.now:
         progress, started = 0, None
     matched, event = False, f.inputs.get("event")
-    if event is not None:
+    # An event without an id only says that nothing has happened yet.
+    if event is not None and event["id"] != "":
         key, name = str(event["id"]), event.get("name", event.get("value"))
         at = instant(event.get("at") or f.now)
         if key in seen:
@@ -436,10 +437,19 @@ def moved(rule: MovingDay, day: date) -> bool:
     )
 
 
+class CalendarWord(Strict):
+    """Appointments whose title contains the word count under this name."""
+
+    contains: str = Field(min_length=1, max_length=128)
+    name: str = Field(min_length=1, max_length=64)
+
+
 class CalendarSpec(Strict):
     fixed: list[FixedDay] = Field(default_factory=list, max_length=128)
     moving: list[MovingDay] = Field(default_factory=list, max_length=64)
     calendars: list[Name] = Field(default_factory=list, max_length=16)
+    # Without words every appointment counts under its own title.
+    words: list[CalendarWord] = Field(default_factory=list, max_length=64)
     day_start_hour: int = Field(default=0, ge=0, le=23)
     zone: str = "Europe/Berlin"
 
@@ -452,19 +462,57 @@ def _calendar(f: Frame) -> Data:
     else:
         day = local_day(f.now, spec.zone, spec.day_start_hour)
         f.due.append(day_boundary(day + timedelta(days=1), spec.zone, spec.day_start_hour))
-    supplied = {row["id"]: row.get("events", []) for row in f.rows("calendars")}
+    begin = day_boundary(day, spec.zone, spec.day_start_hour)
+    end = day_boundary(day + timedelta(days=1), spec.zone, spec.day_start_hour)
+    supplied: dict[str, list[Data]] = {}
+    for row in f.rows("calendars"):
+        if row.get("value", row) is not None:
+            supplied[row["id"]] = _appointments(row, day, begin, end)
     # An absent calendar is not an empty day.
     if missing := sorted(set(spec.calendars) - set(supplied)):
         raise Reject("calendar_missing:" + missing[0])
+    found = [
+        {**event, "calendar": key}
+        for key in spec.calendars or sorted(supplied)
+        for event in supplied[key]
+    ]
     names = {fixed.name for fixed in spec.fixed if (fixed.month, fixed.day) == (day.month, day.day)}
     names |= {rule.name for rule in spec.moving if moved(rule, day)}
     names |= {
-        event["name"]
-        for key in spec.calendars
-        for event in supplied[key]
-        if event.get("date") == day.isoformat()
+        name
+        for event in found
+        if event["calendar"] in spec.calendars
+        for name in _names(spec.words, event["name"])
     }
-    return {"occasions": ", ".join(sorted(names)), "count": len(names), "date": day.isoformat()}
+    return {
+        "occasions": ", ".join(sorted(names)),
+        "count": len(names),
+        "date": day.isoformat(),
+        "events": found,
+    }
+
+
+def _names(words: list[CalendarWord], title: str) -> list[str]:
+    if not words:
+        return [title]
+    return [word.name for word in words if word.contains.casefold() in title.casefold()]
+
+
+def _appointments(row: Data, day: date, begin: datetime, end: datetime) -> list[Data]:
+    """Appointments of one day: a plain list of dates or a calendar as Home Assistant has it."""
+    calendar = row.get("value", row)
+    if "window_start" not in calendar:
+        return [e for e in calendar.get("events", []) if e.get("date") == day.isoformat()]
+    if instant(calendar["window_start"]) > begin or instant(calendar["window_end"]) < end:
+        raise Reject("calendar_not_covered")
+    return [
+        {
+            "name": e["summary"],
+            **{key: e[key] for key in ("start", "end", "all_day", "location") if key in e},
+        }
+        for e in calendar["events"]
+        if instant(e["start"]) < end and instant(e["end"]) > begin
+    ]
 
 
 class Move(Strict):
@@ -973,8 +1021,8 @@ CATEGORIES: dict[str, Category] = {
         CalendarSpec,
         _calendar,
         _ports("calendars", "date"),
-        _ports("occasions", "count", "date"),
-        _ports("date"),
+        _ports("occasions", "count", "date", "events"),
+        _ports("date", "events"),
     ),
     "problem": Category(
         ProblemSpec,
@@ -1322,7 +1370,7 @@ def is_tool(source: str) -> bool:
 
 
 # Categories with a class of their own register it here.
-CLASSES: dict[str, type[Tool]] = {}
+CLASSES: dict[str, Callable[[ToolHeader, str], Tool]] = {}
 
 
 @lru_cache(maxsize=256)

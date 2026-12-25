@@ -12,11 +12,15 @@ from .model import canonical, checksum
 from .quality import FieldValue, ReasonCode, derive, unknown
 from .rules import blueprint_evidence
 from .rules.blueprint import Data, Port, Program, compile_blueprint, instant, wire
+from .rules.python_tool import EPOCH
 from .rules.steps import PENDING
 from .schema import FieldSchema
 
 # How long the last answer still counts while its successor is being calculated.
 WAITING = timedelta(seconds=30)
+
+# Characters of a list or record that travel with an explanation.
+EXPLAINED = 4096
 
 type Lookup = Callable[[Iterable[str]], list[Observation]]
 
@@ -159,13 +163,15 @@ def carried(program: Program, settings: Data, lineage: Data, memory: Data) -> Da
 
 def happening(
     memory: Data, name: str, ref: str, value: Any, mark: str | None, at: str | None, live: bool
-) -> Data | None:
+) -> Data:
     """One event with an identity of its own: the same button twice is two events.
 
     A rule sees what happens from its start on. What was already there, a repeated report
     after a restart and a value that merely comes back after an outage are no new events.
-    ``mark`` is the moment this value began.
+    ``mark`` is the moment this value began. Until something happens the event has no id:
+    a button that works but was not pressed yet is no missing source.
     """
+    quiet: Data = {"id": "", "at": mark or at or EPOCH, "value": None}
     known = memory.setdefault("events", {})
     old = known.get(name)
     if old is not None and old["ref"] != ref:
@@ -177,7 +183,7 @@ def happening(
         and (old["mark"] == mark or old["gap"] or not live)
     ):
         known[name] = {**old, "mark": mark, "gap": False}
-        return event
+        return event or quiet
     if old is None or not live or (moment := at or mark) is None:
         event = None
     elif isinstance(value, dict) and {"id", "at"} <= value.keys():
@@ -185,11 +191,11 @@ def happening(
     else:
         event = {"id": checksum([ref, moment, value])[:16], "at": moment, "value": value}
     known[name] = {"ref": ref, "mark": mark, "value": value, "gap": False, "event": event}
-    return event
+    return event or quiet
 
 
 def given(
-    program: Program,
+    ports: Mapping[str, Any],
     refs: Mapping[str, str],
     values: Mapping[str, FieldValue],
     lookup: Lookup,
@@ -198,7 +204,7 @@ def given(
 ) -> Data:
     """What the rule gets to see. Only current observations, events with their identity."""
     found: Data = {}
-    for name, port in program.spec.inputs.items():
+    for name, port in ports.items():
         field, ref = values.get(name), refs.get(name, name)
         if field is None or not field.fresh_evidence(now):
             if port.type == "event":
@@ -215,8 +221,6 @@ def given(
             else:
                 times, live = (wire(field.since_at or field.measured_at), None), True
             value = happening(memory, name, ref, value, *times, live)
-            if value is None:
-                continue
         found[name] = value
     return found
 
@@ -235,6 +239,13 @@ def lasting(program: Program, previous: Data, now: datetime) -> dict[str, FieldV
     )
 
 
+def brief(value: Any) -> Any:
+    """The explanation names a large record; the record itself stays with its source."""
+    if isinstance(value, (list, dict)) and len(canonical(value)) > EXPLAINED:
+        return {"entries": len(value)}
+    return value
+
+
 def compute(ev: Any) -> dict[str, FieldValue]:
     program = compile_blueprint(ev.definition.blueprint)
     spec = program.spec
@@ -250,7 +261,7 @@ def compute(ev: Any) -> dict[str, FieldValue]:
         remembered = carried(program, ev.parameters, lineage, kept)
     memory_now = json.loads(canonical(remembered))
     inputs = given(
-        program,
+        program.spec.inputs,
         {i.name: i.ref for i in ev.context.contract.inputs} if ev.context else {},
         ev.inputs,
         ev.context.evidence_observations if ev.context else lambda _: [],
@@ -303,7 +314,7 @@ def compute(ev: Any) -> dict[str, FieldValue]:
         node["rules"]["blueprint"] = {
             "version": spec.version,
             "evaluated_at": wire(ev.now),
-            "inputs": inputs,
+            "inputs": {name: brief(value) for name, value in inputs.items()},
             "previous": {
                 k: v["previous"]
                 for k, v in zip(spec.state, memory.values(), strict=False)

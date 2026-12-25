@@ -29,8 +29,6 @@ class Branch:
             value = values[item.ref]
             if self.program.spec.inputs[item.name].type == "event":
                 value = happening(self.memory, item.name, item.ref, value, *marks[item.ref])
-                if value is None:
-                    continue
             found[item.name] = value
         return found
 

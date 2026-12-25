@@ -11,6 +11,7 @@ from . import library, slots
 from .authoring import finish_activation
 from .blueprint_replay import replay
 from .blueprint_runtime import carried, definition, given
+from .blueprint_trial import trial, usable
 from .extension_actions import (
     ACTIONS,
     HOUR,
@@ -442,7 +443,7 @@ async def compare(
             old_values = runtime.inspect_inputs(prev, config, state)
             old_memory = carried(prior, prev.parameters, lineage, json.loads(canonical(remembered)))
             old_refs = {i.name: i.ref for i in prev.inputs}
-            seen = given(prior, old_refs, old_values, lookup, now, old_memory)
+            seen = given(prior.spec.inputs, old_refs, old_values, lookup, now, old_memory)
             before = await evaluated(prior, seen, prev.parameters, now, old_memory)
             if prior.external or program.external:
                 history = {"complete": False, "reason": "python_replay"}
@@ -451,7 +452,9 @@ async def compare(
             if not history["complete"]:
                 missing.append({"contract": name, "code": "history_context_missing"})
         memory = carried(program, c.parameters, lineage, json.loads(canonical(remembered)))
-        observed = given(program, {i.name: i.ref for i in c.inputs}, values, lookup, now, memory)
+        observed = given(
+            program.spec.inputs, {i.name: i.ref for i in c.inputs}, values, lookup, now, memory
+        )
         after = await evaluated(program, observed, c.parameters, now, memory)
         check_profiles(program, after, now)
         entry = {"contract_id": name, "inputs": {i.name: i.ref for i in c.inputs}}
@@ -624,10 +627,15 @@ async def preview_tool(
     ref = tool_key(tool)
     known = stored_tool(state, ref)
     require(known is None or known == source, "version_conflict")
-    found = {
-        contract.contract_id: (contract, program, old)
-        for contract, program, old in await asyncio.to_thread(tool_users, config, tool.header.id)
-    }
+    found = {}
+    several = set()
+    for contract, program, old in await asyncio.to_thread(tool_users, config, tool.header.id):
+        # A chain may use two versions. The newest other one moves; the rest stays as it is.
+        if contract.contract_id in found:
+            several.add(contract.contract_id)
+            if old == ref:
+                continue
+        found[contract.contract_id] = contract, program, old
     users = [
         {
             "contract_id": key,
@@ -652,7 +660,8 @@ async def preview_tool(
             program = await asyncio.to_thread(compile_blueprint, text)
         await verify(program, now)
         programs[key] = program
-        before[key] = old
+        if key not in several:
+            before[key] = old
         bindings.append(
             {
                 "contract_id": key,
@@ -1315,6 +1324,14 @@ async def execute(runtime: Runtime, action: str, body: Data, actor: str) -> Data
         return show_view(runtime, body, actor)
     if action == "suggest":
         return suggest(runtime, body)
+    if action == "usable":
+        return {"rows": await asyncio.to_thread(usable, runtime, runtime.state)}
+    if action == "trial":
+        state, config = runtime.state, runtime.config
+        if "document" in body:
+            body = await asyncio.to_thread(edited, state, body, actor, config)
+        source = source_for(state, body, actor, config)
+        return await trial(runtime, source, offered(state, body, actor, config), body)
     if action == "equivalence":
         from .replacement_check import check
 

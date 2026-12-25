@@ -1,0 +1,32 @@
+kind: contract_blueprint
+id: host_composite
+version: 1
+interface: 1
+origin: local
+text:
+  name: "Prüfbauplan Umschalter"
+  description: "Ein Taster schaltet um."
+  help: "Wähle den Taster."
+  diagnosis: "Ergebnis: {result}."
+  unavailable: "Der Taster fehlt."
+inputs:
+  press: {type: event, required: true, quality: valid, label: "Taster", help: "Wähle den Taster."}
+settings: {}
+outputs:
+  result: {type: boolean, label: "An", help: "Ob eingeschaltet ist."}
+requires: {formula: 1, tool: 1}
+cost: small
+compute:
+  missing: {status: unknown, reason: input_unavailable}
+  guards: []
+  steps:
+    result: {use: press_switch@1, take: "on", with: {press: press}}
+  return: [result]
+state: {}
+schedule: {"on": [input_change, settings_change, start_up]}
+tests:
+  defaults: {press: {id: "", at: "2030-01-01T08:00:00Z", value: null}}
+  cases:
+    - {case: pressed, now: "2030-01-01T08:01:00Z", input: {press: {id: a, at: "2030-01-01T08:01:00Z", value: single}}, expect: {status: valid, result: true}}
+    - {case: untouched, now: "2030-01-01T08:01:00Z", input: {press: {id: "", at: "2030-01-01T08:00:00Z", value: null}}, expect: {status: valid, result: false}}
+    - {case: missing, now: "2030-01-01T08:01:00Z", input: {press: null}, expect: {status: unknown, reason: input_unavailable}}

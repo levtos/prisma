@@ -165,7 +165,7 @@ def refs(node: Tree) -> set[str]:
 
 def needed(node: Tree) -> set[str]:
     """Names without which there is no result. ``known`` and ``either`` cope with a gap."""
-    if node[0] in ("known", "either") and node[1][0] == "ref":
+    if node[0] in ("known", "either"):
         return {ref for child in node[2:] for ref in needed(child)}
     if node[0] in ("ref", "literal"):
         return refs(node)
@@ -183,8 +183,10 @@ def run(node: Tree, values: dict[str, Any]) -> Any:
         return values[node[1]]
     if op == "literal":
         return node[1]
-    args = [run(n, values) for n in node[1:]]
-    a = args[0]
+    # Asking whether something is there must not fail because it is missing.
+    gap = op in ("known", "either") and any(values[name] is None for name in needed(node[1]))
+    args: list[Any] = [None if gap and n is node[1] else run(n, values) for n in node[1:]]
+    a: Any = args[0]
     b: Any = args[1] if len(args) > 1 else None
     if op in ("and", "or", "not", "select"):
         if type(a) is not bool or (op in ("and", "or") and type(b) is not bool):

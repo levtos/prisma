@@ -167,7 +167,13 @@ def _port(kind: Any) -> Port:
     return Port(type=kind, label="-", help="-")
 
 
-CLASSES["composite"] = Composite
+def _load(header: ToolHeader, source: str) -> Composite:
+    """A tool that names no others is complete at once; the rest waits for ``bind``."""
+    tool = Composite(header, source)
+    return tool if tool.uses else tool.link({})
+
+
+CLASSES["composite"] = _load
 
 
 def uses(source: str) -> list[str]:

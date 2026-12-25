@@ -1,0 +1,37 @@
+kind: tool
+category: composite
+id: press_switch
+interface: 1
+version: 1
+origin: local
+text:
+  name: "Umschalter für einen Taster"
+  description: "Jeder Druck schaltet um: aus, an, aus, an."
+  help: "Wähle deinen Taster. Mit einem Wort zählt nur diese Art von Druck."
+  diagnosis: "Der Schalter steht auf {on}."
+  unavailable: "Der Taster meldet sich nicht."
+inputs:
+  press: {type: event, label: "Taster", help: "Jeder Druck zählt einzeln, auch zweimal derselbe."}
+settings:
+  only: {type: text, default: "", label: "Nur dieser Druck", help: "Zum Beispiel single. Leer: jeder Druck zählt."}
+outputs:
+  on: {type: boolean, label: "An", help: "Ja, wenn der letzte Druck eingeschaltet hat."}
+requires: {tool: 1}
+cost: small
+spec:
+  keep:
+    was_on: {type: boolean, initial: false, label: "Stand"}
+    last: {type: text, initial: "", label: "Letzter Druck"}
+  steps:
+    id: {expr: 'field(press, "id")'}
+    counts: {expr: 'id != "" and id != last and (only == "" or either(field(press, "value"), "") == only)'}
+    on: {expr: 'select(counts, not was_on, was_on)'}
+  remember: {was_on: on, last: id}
+tests:
+  cases:
+    - {case: nothing_yet, input: {press: {id: "", at: "2030-01-01T08:00:00Z", value: null}}, expect: {status: valid, on: false}}
+    - {case: first, after: nothing_yet, now: "2030-01-01T08:01:00Z", input: {press: {id: a, at: "2030-01-01T08:01:00Z", value: single}}, expect: {status: valid, on: true}}
+    - {case: same_press_again, after: first, now: "2030-01-01T08:01:05Z", input: {press: {id: a, at: "2030-01-01T08:01:00Z", value: single}}, expect: {status: valid, on: true}}
+    - {case: second, after: same_press_again, now: "2030-01-01T08:02:00Z", input: {press: {id: b, at: "2030-01-01T08:02:00Z", value: single}}, expect: {status: valid, on: false}}
+    - {case: other_kind, after: second, now: "2030-01-01T08:03:00Z", input: {press: {id: c, at: "2030-01-01T08:03:00Z", value: long}}, settings: {only: single}, expect: {status: valid, on: false}}
+    - {case: missing, input: {press: null}, expect: {status: unknown, reason: input_unavailable}}
