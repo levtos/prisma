@@ -1,8 +1,9 @@
 """Why nine branches of 1.3.0 stay built in: shown, not claimed.
 
-A blueprint gets values, their status, its settings, its memory and the time. A branch that
-answers differently although all of this is the same cannot be a blueprint. Neither can one
-that takes or gives an object. A failing test here means: look at that branch again.
+Since 2.0.0b2 a blueprint reads and gives lists, objects and events, so the same rules can
+be written as files; readable templates are shipped. Moving a contract without changing one
+byte of its answer is more: an exact successor tracks the evidence of every value, and that
+exists for plain values only. A failing test here means: look at that branch again.
 """
 
 import pytest
@@ -40,10 +41,10 @@ def test_these_branches_take_or_give_objects(branch):
 
 
 @pytest.mark.parametrize("side", ["inputs:\n  signal: {type: ", "outputs:\n  value: {type: "])
-def test_a_blueprint_cannot_take_or_give_an_object(side):
+def test_an_exact_successor_cannot_take_or_give_an_object(side):
     source = next(s for s in library.recipes() if "id: activity_homeoffice" in s)
     assert source.count(side + "boolean") == 1
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="evidence_unsupported"):
         compile_blueprint(source.replace(side + "boolean", side + "object"))
 
 

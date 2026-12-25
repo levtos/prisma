@@ -3,6 +3,8 @@
 from functools import lru_cache
 from importlib.resources import files
 
+# Importing it is what teaches ``load_tool`` to read tools made of tools.
+from ..rules import composite as composite
 from ..rules.toolbox import load_tool, tool_key
 
 

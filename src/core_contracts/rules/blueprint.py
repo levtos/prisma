@@ -171,7 +171,9 @@ class Program(Steps, Desk):
         self.spec = b
         c = b.compute
         needed = {"formula": 1, **({"tool": 1} if sources else {})}
-        if b.requires != needed or c.missing != {
+        # A file may name the toolbox before its first tool step exists.
+        offered = {"formula": 1, "tool": 1}
+        if not needed.items() <= b.requires.items() <= offered.items() or c.missing != {
             "status": "unknown",
             "reason": "input_unavailable",
         }:
