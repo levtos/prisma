@@ -11,7 +11,7 @@ import { t } from '@/i18n';
 import { whenText } from '@/lib/when';
 import { FieldGroup, focusFirstProblem } from './FieldGroups';
 import { answerText, refusalText, type Form, type Plan, type Result } from './server';
-import { findProblems, readFormula, scope, spoken, trial as trialGroups, usedNames, type Data, type Port } from './structure';
+import { findProblems, readFormula, reasonText, scope, spoken, trial as trialGroups, usedNames, type Data, type Port } from './structure';
 import { stepsOf, type ToolFile } from './useToolFile';
 
 interface Outcome { plan: Plan; result: Result }
@@ -63,7 +63,7 @@ export function ToolTry({ file, full }: { file: ToolFile; full?: boolean }) {
       </Stack>
       <Stack>
         {outcome && <Card aria-live="polite">
-          <Hero as="h2" sub={outcome.result.status !== 'valid' ? t('ux.tools.try.noAnswer', { reason: spoken(String(outcome.result.reason ?? 'unknown')) }) : typeof next === 'string' ? t('ux.tools.try.next', { when: whenText(next, Date.now()) }) : t('ux.tools.try.sample')}>{answerText(outcome.plan.form, outcome.result)}</Hero>
+          <Hero as="h2" sub={outcome.result.status !== 'valid' ? t('ux.tools.try.noAnswer', { reason: reasonText(outcome.result.reason) }) : typeof next === 'string' ? t('ux.tools.try.next', { when: whenText(next, Date.now()) }) : t('ux.tools.try.sample')}>{answerText(outcome.plan.form, outcome.result)}</Hero>
           <TextLink to={`${file.route}/why`}>{t('ux.tools.try.why')}</TextLink>
         </Card>}
         {!full && <Rows>

@@ -36,6 +36,11 @@ export function spoken(token: string): string {
   const text = token.replaceAll('_', ' ');
   return text.charAt(0).toLocaleUpperCase('de') + text.slice(1);
 }
+/** Why there is no answer: the words of the contract pages, else the reason your own file gives. */
+export function reasonText(code: unknown): string {
+  const word = String(code ?? 'unknown');
+  return hasTranslation(`codes.${word}`) ? t(`codes.${word}`) : spoken(word);
+}
 export function slug(text: string): string {
   return text.trim().toLocaleLowerCase('de').replaceAll('ä', 'ae').replaceAll('ö', 'oe').replaceAll('ü', 'ue').replaceAll('ß', 'ss').replace(/[^a-z0-9]+/g, '_').replace(/^[^a-z]+|_+$/g, '').slice(0, 64);
 }

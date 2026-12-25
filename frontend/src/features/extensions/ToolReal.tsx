@@ -9,7 +9,7 @@ import { extensions } from '@/features/changes/library';
 import { t } from '@/i18n';
 import { whenLabel } from '@/lib/when';
 import { answerText, refusalText, shownValue, type Form } from './server';
-import { scope, spoken } from './structure';
+import { reasonText, scope, spoken } from './structure';
 import { useUsable, usableChoices } from './usable';
 import type { ToolFile } from './useToolFile';
 
@@ -56,7 +56,7 @@ export function ToolReal({ file }: { file: ToolFile }) {
 
   const nameOf = (ref: string) => fields.flatMap(field => field.choices ?? []).find(choice => choice.value === ref)?.label ?? rows.find(row => row.ref === ref)?.name ?? t('extensions.source');
   const answer = (row: Shown) => answerText(form, { status: row.status, ...row.outputs });
-  const why = (row: Shown) => row.status === 'valid' ? undefined : t('ux.tools.try.noAnswer', { reason: spoken(String(row.reason ?? 'unknown')) });
+  const why = (row: Shown) => row.status === 'valid' ? undefined : t('ux.tools.try.noAnswer', { reason: reasonText(row.reason) });
   const names = scope(document);
   const steps = Object.entries(found?.now.steps ?? {});
   const past = found?.past; const changes = [...past?.changes ?? []].reverse();
