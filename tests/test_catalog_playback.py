@@ -398,10 +398,10 @@ async def test_catalog_frame_pause_repeat_seek_and_new_start(runtime, config, en
         assert sum(counts(runtime).values()) == 3
 
 
-async def test_multiattribute_events_keep_b19_intermediate_contract_values(
+async def test_multiattribute_events_answer_once_for_the_complete_song(
     runtime, config, monkeypatch
 ):
-    """A per-event resolver batch would remove the asserted intermediate value."""
+    """One report names title and artist. No answer mixes it with the song before (#344)."""
     await activate(runtime, player_document(config))
     await observe(runtime, "applicable", True)
     from core_contracts.extensions.catalog.managed_catalog import identity
@@ -457,8 +457,9 @@ async def test_multiattribute_events_keep_b19_intermediate_contract_values(
         trace.clear()
         await player_event(runtime, adapter, "Synthetic Artist B", "Synthetic Title B")
         at = runtime.clock.now_utc().isoformat().replace("+00:00", "Z")
-    assert [value for value, _, _ in trace] == ["boost", "stumm"]
-    assert [since for _, since, _ in trace] == [at, at]
+    # "boost" would be the new title with the previous artist.
+    assert [value for value, _, _ in trace] == ["stumm"]
+    assert [since for _, since, _ in trace] == [at]
     assert all("machine" not in node for _, _, node in trace)
     assert checksum(runtime.state.tables["contract_state_current"])
 

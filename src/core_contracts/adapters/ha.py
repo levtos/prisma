@@ -23,6 +23,7 @@ from ..source_values import normalize as normalize_origin
 from ..source_values import transform as transform
 
 LOGGER = logging.getLogger(__name__)
+SONG = frozenset({"media_title", "media_artist"})
 
 
 class BridgeRequestError(ConnectionError):
@@ -433,10 +434,7 @@ class BridgeAdapter:
         context = None
         attribution = None
         catalog_frame = None
-        if (
-            binding.adapter.ha_attribute in {"media_title", "media_artist", "app_id"}
-            or binding.adapter.catalog_profile
-        ):
+        if binding.adapter.ha_attribute in {*SONG, "app_id"} or binding.adapter.catalog_profile:
 
             def finite_metadata(name: str) -> int | float | None:
                 number = attributes.get(name)
@@ -564,17 +562,29 @@ class BridgeAdapter:
                 **(self.states[entity] or {}),
                 "last_reported": event["last_reported"],
             }
+        song: Observation | None = None
         for binding in self.runtime._structure(config).ha_by_entity.get(entity, ()):
-            self.runtime.ingest(
-                self.observation(
-                    binding,
-                    self.states.get(entity),
-                    "report" if kind == "reported" else "live_change",
-                    event,
-                    config,
-                    revision,
-                )
+            observation = self.observation(
+                binding,
+                self.states.get(entity),
+                "report" if kind == "reported" else "live_change",
+                event,
+                config,
+                revision,
             )
+            if binding.adapter.ha_attribute not in SONG:
+                self.runtime.ingest(observation)
+            elif song is None:
+                song = observation
+            elif song.partner is None:
+                # One report names the new song completely. Evaluated apart, there would be
+                # a moment with the new title and the previous artist.
+                song = song.with_partner(observation)
+            else:
+                self.runtime.ingest(song)
+                song = observation
+        if song is not None:
+            self.runtime.ingest(song)
 
     async def _response(
         self,

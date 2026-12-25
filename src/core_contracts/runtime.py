@@ -749,10 +749,11 @@ class Runtime:
         return result
 
     def _buffer_outage(self, observation: Observation) -> None:
-        if self.config and observation.source_id in self._structure(self.config).protected:
-            self._outage_events.append(observation)
-        else:
-            self.latest[observation.binding_id] = observation
+        for reading in observation.readings:
+            if self.config and reading.source_id in self._structure(self.config).protected:
+                self._outage_events.append(reading)
+            else:
+                self.latest[reading.binding_id] = reading
 
     @staticmethod
     def _config(state: State) -> RegistryConfig | None:
@@ -1088,6 +1089,15 @@ class Runtime:
             self._buffer_outage(observation)
             return
         config = self.config
+        if observation.partner is not None and any(
+            reading.binding_id in self.latest
+            or config
+            and reading.source_id in self._structure(config).protected
+            for reading in observation.readings
+        ):
+            for reading in observation.readings:
+                self.ingest(reading)
+            return
         if config and observation.source_id in self._structure(config).protected:
             from .observation_block import IngestQueue
 
@@ -1107,7 +1117,7 @@ class Runtime:
         try:
             self.queue.put_nowait(Work("observation", observation))
         except asyncio.QueueFull:
-            self.latest[observation.binding_id] = observation
+            self.latest.update({reading.binding_id: reading for reading in observation.readings})
             self.overflow = True
             self.overflow_serial += 1
 
@@ -1123,7 +1133,12 @@ class Runtime:
             == observation_fingerprints(after, source_id=observation.source_id)
         ):
             # A compatible queued HA event carries the same evidence across activation.
-            return observation.model_copy(update={"registry_revision": revision})
+            moved = observation.model_copy(update={"registry_revision": revision})
+            if (partner := observation.partner) is not None:
+                moved = moved.with_partner(
+                    partner.model_copy(update={"registry_revision": revision})
+                )
+            return moved
         return observation
 
     def tick(self) -> None:
@@ -1500,88 +1515,16 @@ class Runtime:
                     changed_sources.add(bindings[obs.binding_id].source_id)
             await self._record_observations(state, accepted)
         elif operation == "observation":
-            obs = payload
             if config is None:
                 return None
-            structure = self._structure(config)
-            if obs.binding_id not in structure.bindings:
+            readings = []
+            for reading in payload.readings:
+                if await self._accept(state, config, reading, now):
+                    readings.append(reading)
+                    changed_sources.add(reading.source_id)
+            if not readings:
                 return None
-            stored = state.tables["source_observation_current"].get(obs.binding_id)
-            previous = self._observation(stored) if stored else None
-            with phase("hook_filter"):
-                lineage = (
-                    self._evaluation_plan(state, config).fingerprints
-                    if obs.adapter == "mqtt"
-                    else {}
-                )
-                if any(
-                    slots.OBSERVATION[order].handler(obs, previous, structure, lineage, now)
-                    for order in sorted(slots.OBSERVATION)
-                    if slots.OBSERVATION[order].phase == "filter"
-                ):
-                    return None
-            # Overflow drains the newest coalesced observation before older queue
-            # entries. Quality changes must obey measurement order too. Without
-            # comparable source times, keep the conservative negative-evidence
-            # path below; receipt time must never manufacture a measurement.
-            if is_older(obs, previous):
-                return None
-            if (
-                not is_new(obs, previous)
-                and previous is not None
-                and obs.observation_kind != "snapshot"
-                and not (
-                    (
-                        obs.availability != "available"
-                        or obs.ha_restored
-                        or obs.mqtt_retained
-                        or obs.assumed_state
-                        or obs.invalid_timestamp
-                        or obs.transform_error
-                    )
-                    and (
-                        obs.availability,
-                        obs.ha_restored,
-                        obs.mqtt_retained,
-                        obs.assumed_state,
-                        obs.invalid_timestamp,
-                        obs.transform_error,
-                    )
-                    != (
-                        previous.availability,
-                        previous.ha_restored,
-                        previous.mqtt_retained,
-                        previous.assumed_state,
-                        previous.invalid_timestamp,
-                        previous.transform_error,
-                    )
-                )
-            ):
-                return None
-            # A retransmission can arrive after an intervening change with the
-            # same device time. Check the durable identity before staging effects.
-            extensions = state.tables["extension_binding"]
-            ordered = bool(extensions) and any(
-                owner in extensions for owner in structure.affected({obs.source_id})
-            )
-            if ordered and (
-                obs.reference in state.tables["source_observation_history"]
-                or await self.store.get("source_observation_history", obs.reference) is not None
-            ):
-                return None
-            with phase("hook_remember"):
-                for order in sorted(slots.OBSERVATION):
-                    hook = slots.OBSERVATION[order]
-                    if hook.phase == "remember":
-                        obs = hook.handler(obs, structure, lineage, self.clock.now_utc())
-            with phase("hook_frame"):
-                self._hooks(slots.OBSERVATION, "frame", state, obs)
-            self._remember_observation(state, obs)
-            if ordered:
-                state.tables["source_observation_history"][obs.reference] = obs.storage_document()
-            else:
-                await self._record_observation(state, obs)
-            changed_sources.add(structure.bindings[obs.binding_id].source_id)
+            payload = readings[0]
         elif operation != "tick":
             raise ValueError("unknown runtime operation")
         if config:
@@ -1723,6 +1666,88 @@ class Runtime:
                 return {"status": "rejected", "reason": "context_epoch_conflict"}
             index.engine_proofs[request.context_id] = proof
         return {"status": "accepted", "expires_at": proof.expires_at.isoformat()}
+
+    async def _accept(
+        self, state: State, config: RegistryConfig, obs: Observation, now: datetime
+    ) -> bool:
+        """Keep a reading, but only if it says something new."""
+        structure = self._structure(config)
+        if obs.binding_id not in structure.bindings:
+            return False
+        stored = state.tables["source_observation_current"].get(obs.binding_id)
+        previous = self._observation(stored) if stored else None
+        with phase("hook_filter"):
+            lineage = (
+                self._evaluation_plan(state, config).fingerprints if obs.adapter == "mqtt" else {}
+            )
+            if any(
+                slots.OBSERVATION[order].handler(obs, previous, structure, lineage, now)
+                for order in sorted(slots.OBSERVATION)
+                if slots.OBSERVATION[order].phase == "filter"
+            ):
+                return False
+        # Overflow drains the newest coalesced observation before older queue
+        # entries. Quality changes must obey measurement order too. Without
+        # comparable source times, keep the conservative negative-evidence
+        # path below; receipt time must never manufacture a measurement.
+        if is_older(obs, previous):
+            return False
+        if (
+            not is_new(obs, previous)
+            and previous is not None
+            and obs.observation_kind != "snapshot"
+            and not (
+                (
+                    obs.availability != "available"
+                    or obs.ha_restored
+                    or obs.mqtt_retained
+                    or obs.assumed_state
+                    or obs.invalid_timestamp
+                    or obs.transform_error
+                )
+                and (
+                    obs.availability,
+                    obs.ha_restored,
+                    obs.mqtt_retained,
+                    obs.assumed_state,
+                    obs.invalid_timestamp,
+                    obs.transform_error,
+                )
+                != (
+                    previous.availability,
+                    previous.ha_restored,
+                    previous.mqtt_retained,
+                    previous.assumed_state,
+                    previous.invalid_timestamp,
+                    previous.transform_error,
+                )
+            )
+        ):
+            return False
+        # A retransmission can arrive after an intervening change with the
+        # same device time. Check the durable identity before staging effects.
+        extensions = state.tables["extension_binding"]
+        ordered = bool(extensions) and any(
+            owner in extensions for owner in structure.affected({obs.source_id})
+        )
+        if ordered and (
+            obs.reference in state.tables["source_observation_history"]
+            or await self.store.get("source_observation_history", obs.reference) is not None
+        ):
+            return False
+        with phase("hook_remember"):
+            for order in sorted(slots.OBSERVATION):
+                hook = slots.OBSERVATION[order]
+                if hook.phase == "remember":
+                    obs = hook.handler(obs, structure, lineage, self.clock.now_utc())
+        with phase("hook_frame"):
+            self._hooks(slots.OBSERVATION, "frame", state, obs)
+        self._remember_observation(state, obs)
+        if ordered:
+            state.tables["source_observation_history"][obs.reference] = obs.storage_document()
+        else:
+            await self._record_observation(state, obs)
+        return True
 
     def _older_than_stored(self, state: State, observation: Observation) -> bool:
         stored = state.tables["source_observation_current"].get(observation.binding_id)
