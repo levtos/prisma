@@ -10,8 +10,9 @@ export type Mode = 'light' | 'dark';
 export interface ColourWorld { id: string; name: string; light: Shades; dark: Shades }
 
 /** The seven colours of the shipped worlds, as a start for an own one. The same values stand in tokens.css. */
-const LIGHT: Shades = { background: '#fcfcfd', surface: '#ffffff', text: '#191a22', accent: '#4f46e5', good: '#13704f', warn: '#925000', bad: '#b52c38' };
-const DARK: Shades = { background: '#111419', surface: '#1a212b', text: '#f2f3f7', accent: '#a5b4fc', good: '#5ee1ba', warn: '#ffcc77', bad: '#ff9eab' };
+const shadesOf = (...colours: string[]) => Object.fromEntries(SHADES.map((shade, index) => [shade, colours[index]!])) as Shades;
+const LIGHT = shadesOf('#fcfcfd', '#ffffff', '#191a22', '#4f46e5', '#13704f', '#925000', '#b52c38');
+const DARK = shadesOf('#111419', '#1a212b', '#f2f3f7', '#a5b4fc', '#5ee1ba', '#ffcc77', '#ff9eab');
 export const SHIPPED: Record<'poppy' | 'graphit', { light: Shades; dark: Shades }> = {
   poppy: { light: LIGHT, dark: DARK },
   graphit: { light: { ...LIGHT, accent: '#465369' }, dark: { ...DARK, accent: '#ced8e7' } },
@@ -49,14 +50,14 @@ export function tokensOf(shades: Shades, mode: Mode): Record<string, string> {
     raised: mix(surface, text, 0.06), bar: mix(surface, text, 0.18), 'muted-foreground': quiet, faint: quiet,
     border: mix(surface, text, 0.14), 'border-strong': strong, primary: accent, button: accent, 'primary-strong': mix(accent, text, 0.15),
     'primary-foreground': onAccent, 'primary-soft': mix(surface, accent, 0.12), success: good, warning: warn, error: bad, info: accent, ring: accent,
-    'shadow-popover': `0 12px 40px -8px rgb(0 0 0 / ${mode === 'dark' ? 0.65 : 0.25}), 0 0 0 1px ${mix(surface, text, 0.14)}`,
+    'shadow-popover': [`0 12px 40px -8px rgb(0 0 0 / ${mode === 'dark' ? 0.65 : 0.25}),`, '0 0 0 1px', mix(surface, text, 0.14)].join(' '),
   };
 }
 /** Tailwind resolves its names once at the root, so a preview inside the page has to set both. */
-const NAMES: Record<string, string> = { canvas: 'background', panel: 'surface', raised: 'raised', popover: 'popover', sunken: 'sunken', line: 'border', 'line-strong': 'border-strong', fg: 'foreground', muted: 'muted-foreground', faint: 'faint', accent: 'primary', 'accent-strong': 'primary-strong', 'accent-deep': 'primary-soft', soft: 'primary-soft', side: 'side', button: 'button', 'accent-fg': 'primary-foreground', ok: 'success', warn: 'warning', bad: 'error', info: 'info' };
+const VARIABLES: Record<string, string> = { canvas: 'background', panel: 'surface', raised: 'raised', popover: 'popover', sunken: 'sunken', line: 'border', 'line-strong': 'border-strong', fg: 'foreground', muted: 'muted-foreground', faint: 'faint', accent: 'primary', 'accent-strong': 'primary-strong', 'accent-deep': 'primary-soft', soft: 'primary-soft', side: 'side', button: 'button', 'accent-fg': 'primary-foreground', ok: 'success', warn: 'warning', bad: 'error', info: 'info' };
 export function previewStyle(shades: Shades, mode: Mode): Record<string, string> {
   const tokens = tokensOf(shades, mode);
-  return { ...Object.fromEntries(Object.entries(tokens).map(([name, value]) => [`--${name}`, value])), ...Object.fromEntries(Object.entries(NAMES).map(([name, token]) => [`--color-${name}`, tokens[token]!])), colorScheme: mode, background: tokens.background!, color: tokens.foreground! };
+  return { ...Object.fromEntries(Object.entries(tokens).map(([name, value]) => [`--${name}`, value])), ...Object.fromEntries(Object.entries(VARIABLES).map(([name, token]) => [`--color-${name}`, tokens[token]!])), colorScheme: mode, background: tokens.background!, color: tokens.foreground! };
 }
 
 export interface Unreadable { shade: Shade; on: 'background' | 'surface'; ratio: number; /** The colour has to become darker, not lighter. */ darker: boolean; lost: boolean }
