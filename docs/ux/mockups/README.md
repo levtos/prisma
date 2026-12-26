@@ -1,5 +1,7 @@
 # Prisma · Bilder zur Freigabe
 
+**Neuentwurf vom 26.12.2026 zur Freigabe:** [Mediathek und Werkzeuge, Firefox in drei Breiten](mediathek-und-werkzeuge/README.md). Die früheren Einstiege in Kataloge und Werkzeuge dienen in diesen beiden Bereichen als Vergleich; die übrigen Vorlagen bleiben unverändert.
+
 Entwurf vom 22.12.2026 für [#303](https://github.com/Levtos/prisma/issues/303). Benni gibt die Bilder vor dem Bau frei. Es gibt noch keine Freigabe.
 
 [**Klickmodell**](index.html) über „Download raw file“ speichern und im Browser öffnen. Alles steckt in dieser einen Datei. Unten öffnet „Alle Vorlagen“ die Auswahl. Das Sonnensymbol wechselt Hell und Dunkel. Ein Link mit Raute wählt in der lokal geöffneten Datei eine bestimmte Ansicht. Im GitHub-Dateibetrachter siehst du den Quelltext. Keine Verbindung zu einem echten System. Alle Personen und Fälle sind erfunden. Der Beispieltag folgt dem Rechenbeispiel aus [#266](https://github.com/Levtos/prisma/issues/266). Die Bilder zeigen links 1280, in der Mitte 768 und rechts 360 px in Originalbreite. Zum Vergrößern das Bild öffnen.

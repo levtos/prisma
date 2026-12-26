@@ -4,6 +4,8 @@ Stand 22.12.2026 · Entwurf zur Prüfung · Grundentscheidung von Benni am 19.12
 
 [Bestand](#2-bestandsaufnahme) · [Navigation und Bedienung](#3-so-bedienst-du-prisma) · [Übersicht](#4-übersicht) · [Verträge](#5-verträge) · [Quellen](#6-quellen) · [Kalender und Tagesphase](#7-kalender-und-tagesphase) · [Änderungen](#8-änderungen) · [Einstellungen](#9-einstellungen) · [Expertenbereich](#10-expertenbereich) · [Spiegelung](#11-was-kaleido-für-die-spiegelung-können-muss) · [Abnahme](#12-gemeinsame-abnahme) · [Geklärte Kalenderfrage](#13-bisherige-kalenderwörter)
 
+**Gezielte Neuentwürfe vom 26.12.2026 (#340, #259):** [Mediathek und Werkzeuge – Klickmodell, Bilder und Abnahme](mockups/mediathek-und-werkzeuge/README.md). Dieser Entwurf zur Freigabe ersetzt nach Bennis Zustimmung die bisherigen Katalogbilder (§ 6.2) und den Einstieg in den Werkzeugkasten (§ 9.1); alle übrigen Festlegungen einschließlich § 7.2a bleiben erhalten.
+
 **Bildprüfung vor dem Bau** · [Vorlagen und Abnahme je Ansicht](mockups/README.md) · [Klickmodell](mockups/index.html) · [Bauauftrag #303](https://github.com/Levtos/prisma/issues/303)
 
 Die Bilder stehen zur Freigabe durch Benni. Erst danach dienen sie als Vergleich für Claude Code. Ein Farbwechsel allein erfüllt keine Abnahme.
@@ -111,7 +113,8 @@ Wiederkehrende Schritte sind einmal für alle Aufruforte aufgeführt. Die letzte
 | --- | --- |
 | Übersicht | Jetzt, offene Punkte, Ereignisse |
 | Verträge | Liste, Zustand, Verlauf, Einstellungen, Weckplanung |
-| Quellen | Meine Quellen, Aktualität, Kataloge und Wertelisten |
+| Quellen | Meine Quellen, Aktualität; Wertelisten ohne Titel im Expertenbereich |
+| Mediathek (Neuentwurf #340) | Titel nach Art, offene Titel, Apps und Geräte, gemeinsame Pflege |
 | Mailbox | Kalender |
 | Tagesphase | Heute, Zeiten ändern, Jahresvorschau |
 | Werkzeuge | Baupläne, Hilfen, Beispiele, Entwürfe |
@@ -126,7 +129,7 @@ Die Grundrisse lesen sich spaltenweise von oben nach unten. Eckige Klammern mark
 
 Gestaltung nach [Kaleido UX-01](https://github.com/Levtos/kaleido/issues/8), [PR #9](https://github.com/Levtos/kaleido/pull/9) und den [fünf Referenzbildern](https://github.com/Levtos/kaleido/blob/main/docs/ux/README.md#visuelle-referenz). Eine Hauptüberschrift, ein kurzer Satz zur Aufgabe, eine hervorgehobene Hauptaktion, ruhige Gruppen mit feinen Linien. Glas nur in der Navigation. Systemschrift, einfarbige Symbole mit Text, gut sichtbarer Fokus, ausreichender Kontrast, reduzierte Bewegung. Poppy One und Graphit, System, Hell und Dunkel wie in Kaleido. Daneben legst du eigene Farbwelten an: Hintergrund, Flächen, Schrift, Akzent und Hinweise, je hell und dunkel, mit sofortiger Vorschau. Sie liegen in Prisma, welche gilt, wählst du je Gerät. Schlecht lesbare Farben erklärt die Seite, kaum erkennbare Schrift lässt sich nicht speichern ([#346](https://github.com/Levtos/prisma/issues/346)). Eigene Farben verändern keine fachliche Bedeutung.
 
-**Logos und Personen · Entscheidung vom 19.12.2026.** Logos reichen aus. Maskottchen und Einhörner entfallen überall, auch als Modulbild, Seitenfigur, Platzhalter und in Dialogen, beim Laden und bei Fehlern. Die Personen an der Tagesleiste bleiben. Sie zeigen, wer wo ist (§ 7.2a). Links stehen ausschließlich Kaleido-Module und der Systemzugang. Die acht Prisma-Bereiche stehen oben.
+**Logos und Personen · Entscheidung vom 19.12.2026.** Logos reichen aus. Maskottchen und Einhörner entfallen überall, auch als Modulbild, Seitenfigur, Platzhalter und in Dialogen, beim Laden und bei Fehlern. Die Personen an der Tagesleiste bleiben. Sie zeigen, wer wo ist (§ 7.2a). Links stehen ausschließlich Kaleido-Module und der Systemzugang. Die Prisma-Bereiche stehen oben (mit der Mediathek im Neuentwurf neun).
 
 **Alle Dialoge** zeigen oben die Aufgabe und den betroffenen Namen, darunter Eingaben, Folgen und Fehler, am Ende „Abbrechen“ und die genaue Aktion. Am Handy bekommen lange Formulare die ganze verfügbare Fläche. Der Inhalt lässt sich senkrecht bewegen. Bildschirmtastatur und Fußleiste verdecken weder Eingabe noch Abschluss. Am Desktop bleibt der Hintergrund bis zum Schließen inaktiv. Tabulator bleibt im Dialog, Escape folgt demselben Abbruchweg wie Schließen. Danach steht der Fokus wieder am Auslöser. Tippflächen mindestens 44 × 44 px. Jede Hilfe funktioniert durch Tippen und Tastatur.
 
@@ -397,6 +400,8 @@ Die automatische Untergrenze im [Somnus-Zielbild](https://github.com/Levtos/somn
 **Abnahme.** Jeder Typ öffnet genau seine Quellen oder „Bisher keine Quelle“. Ein ungeklärter Typ wird nicht still zugeordnet. Wechselst du von einer gemeinsamen Regel zu einer Ausnahme, ändert sich nur diese Quelle. Der Weg Vertrag → Quelle → Verknüpfung → Vertrag erhält die Auswahl. Eine ungültige Umstellung lässt den alten Weg bestehen.
 
 ### 6.2 Kataloge und Wertelisten
+
+**Neuentwurf #340 – zur Bildfreigabe:** [Mediathek](mockups/mediathek-und-werkzeuge/README.md#bild--und-klickregister) · [Klickmodell](mockups/mediathek-und-werkzeuge/index.html#mediathek). Die flache Liste und Einzelfeldpflege unten sind der frühere Entwurf, nicht mehr Ziel für die Alltagspflege nach Freigabe. Lichtwahl, Lautstärke, Dämpfen, Soundmodus und Spielart, Geräte-/App-Vorgaben und sichtbare Vererbung richten sich nach #340 und dem letzten Beschluss in #259. Technische Wertelisten bleiben im Expertenbereich.
 
 [Abnahme je Ansicht](mockups/README.md#kataloge) · [Kataloge](mockups/bilder/katalog.webp) · [HTML](mockups/index.html#katalog)
 
@@ -704,6 +709,8 @@ Die drei Prüfergebnisse aus [Prisma 2.0](../lastenheft-prisma-2.0-werkzeugkaste
 **Abnahme.** Ein Ausfall einer einzelnen Verbindung lässt die übrigen Angaben lesbar. Ein neuer Aufruf der Einrichtung bewahrt vorhandene Werte. Eine ungültige Kombination der Aufbewahrungszeiten markiert beide Felder. Weder die Vorschau noch der Abbruch verkürzt den Verlauf.
 
 ### 9.1 Werkzeuge und Baupläne
+
+**Neuentwurf – zur Bildfreigabe:** [Werkzeuge und vollständige Ordnerzuordnung](mockups/mediathek-und-werkzeuge/README.md) · [Klickmodell](mockups/mediathek-und-werkzeuge/index.html#werkzeuge). Thematische Ordner, eigene Werkzeuge zuerst, Suche und Vorschau ersetzen den flachen Einstieg. Bestehende Funktionswege und die nachfolgenden fachlichen Abnahmeregeln bleiben erhalten.
 
 [Abnahme je Ansicht](mockups/README.md#werkzeuge) · [Werkzeuge](mockups/bilder/werkzeuge.webp) · [HTML](mockups/index.html#werkzeuge)
 
