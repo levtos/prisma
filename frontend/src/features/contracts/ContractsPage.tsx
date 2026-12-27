@@ -16,6 +16,7 @@ import { asArray, asObject, str } from '@/features/authoring/model';
 import { useAuthoringSource } from '@/features/authoring/useAuthoringSource';
 import { useEditorial } from '@/features/editorial/Editorial';
 import { CATEGORIES, categoryKeys, roomKey, type Category } from '@/features/editorial/model';
+import { usePluginIds } from './pluginIds';
 import { AskRow } from '@/features/overview/blocks';
 import { useHaCatalog } from '@/features/sources/useHaCatalog';
 import { t } from '@/i18n';
@@ -29,11 +30,12 @@ import { ORDERS, useListOrder, type ListOrder } from './listOrder';
 import { ArrangeFilters, choiceOf, KeepFilter, sameChoice, useSavedFilters } from './savedFilters';
 import { CONTRACT_CATEGORIES, contractSources, contractState, type ContractCategory } from './presentation';
 
-interface Entry { item: Asked; state: ContractCategory; room: string; roomName: string; category: Category; type: string; template: string; background: boolean; words: [string, string][] }
+interface Entry { item: Asked; saved: boolean; state: ContractCategory; room: string; roomName: string; category: Category; type: string; template: string; background: boolean; words: [string, string][] }
 type Shown = Entry & { where: string };
 
 /** All contracts as questions with their answers (UX §5.1). */
 export default function ContractsPage() {
+  const pluginId = usePluginIds();
   const { asked, internal, contracts, config, live, now, pending } = useAsked();
   const authoring = useAuthoringSource(); const rows = useObjectStorage(); const editorial = useEditorial(); const navigate = useNavigate();
   const ha = useHaCatalog(asArray(config?.bindings).filter(isObject).some(binding => str(asObject(binding.adapter).kind).startsWith('ha_')));
@@ -62,9 +64,9 @@ export default function ContractsPage() {
       const metadata = editorial.item({ kind: 'contract', id: item.id });
       const template = typeName(item.typeId, authoring.types.find(entry => entry.type_id === contract.type_id && entry.type_version === contract.type_version)?.displayName ?? '') || item.name;
       const sources = contractSources(item.id, config, ha.entities).map(source => source.name).join(', ');
-      return { item, template, type: item.typeId, category: metadata.category, room: roomKey(metadata.room), roomName: metadata.room.mode === 'none' ? '' : metadata.room.name, background: isInternal(contract),
+      return { item, saved: known.has(item.id), template, type: item.typeId, category: metadata.category, room: roomKey(metadata.room), roomName: metadata.room.mode === 'none' ? '' : metadata.room.name, background: isInternal(contract),
         state: contractState(live.contracts?.[item.id] ?? null, item.enabled, planned.some(plan => plan.id === item.id)).category,
-        words: [['', item.title], ['', item.name], [t('ux.contracts.template'), `${template} ${item.typeId}`], [t('alpha7.contract.source'), sources], [t('ux.contracts.area'), metadata.room.name], [t('b39.contracts.identifier'), item.id]] };
+        words: [['', item.title], ['', item.name], [t('ux.contracts.template'), `${template} ${item.typeId}`], [t('alpha7.contract.source'), sources], [t('ux.contracts.area'), metadata.room.name]] };
     }).sort((a, b) => askOrder(a.item, b.item));
   }, [asked, internal, contracts, authoring.source, authoring.config, authoring.types, rows, now, editorial.data, config, ha.entities, live.contracts]);
 
@@ -72,8 +74,10 @@ export default function ContractsPage() {
   const narrowed = !!(term || room || category || type || state !== 'all' || enabled !== 'all' || area !== 'all');
   const hits: Shown[] = entries.flatMap(entry => {
     const found = entry.words.find(([, word]) => word.toLocaleLowerCase('de').includes(term));
-    const fits = (!term || found) && (!room || entry.room === room) && (!category || entry.category === category) && (!type || entry.type === type) && (state === 'all' || entry.state === state) && (enabled === 'all' || (enabled === 'on') === entry.item.enabled) && (area === 'all' || entry.item.group === 'home') && (!entry.background || !!term || !!type);
-    return fits ? [{ ...entry, where: term && found ? found[0] : '' }] : [];
+    const id = entry.saved ? pluginId(entry.item.id) : undefined;
+    const matchedId = term && id && [id, entry.item.id].some(value => value.toLocaleLowerCase('de').includes(term));
+    const fits = (!term || found || matchedId) && (!room || entry.room === room) && (!category || entry.category === category) && (!type || entry.type === type) && (state === 'all' || entry.state === state) && (enabled === 'all' || (enabled === 'on') === entry.item.enabled) && (area === 'all' || entry.item.group === 'home') && (!entry.background || !!term || !!type);
+    return fits ? [{ ...entry, where: matchedId ? t('ux.pluginId.hit', { id }) : term && found ? found[0] : '' }] : [];
   });
   const showAll = () => { update({ q: undefined, room: undefined, category: undefined, type: undefined, health: undefined, enabled: undefined, area: undefined, filter: undefined }); setFiltering(false); };
   const groups = sections(hits, order);
