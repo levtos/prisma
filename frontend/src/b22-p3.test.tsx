@@ -141,6 +141,7 @@ it('previews an entity repair through EntityPicker without changing logical IDs 
   const request = fake.calls.find(call => call.path === 'registry/validate' && asArray(asObject(call.body as Json).bindings).some(row => asObject(asObject(row).adapter).ha_entity_id === 'sensor.synthetic_new'));
   expect(request).toBeDefined();
   const planned = planEntityChange(current, source.source_id, binding.binding_id, 'sensor.synthetic_new');
+  expect(asObject(asArray(planned.contracts)[0]).contract_id).toBe('synthetic.one');
   expect(planned.contracts).toEqual(current.contracts); expect(planned.sources).toEqual(current.sources);
   expect(asArray(planned.bindings)[0]).toEqual({ ...binding, adapter: { ...binding.adapter, ha_entity_id: 'sensor.synthetic_new' } });
   await userEvent.click(screen.getByRole('button', { name: t('a2.edit.save') }));
