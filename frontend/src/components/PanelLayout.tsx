@@ -19,15 +19,6 @@ function write(key: string | null, value: unknown) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* optional, current layout still works */ }
 }
 
-/** Also used by the fixed sidebar; no global preference is inherited by another installation. */
-export function useCollapsedNavigation(installation: string | null) {
-  const key = layoutKey(installation, 'navigation');
-  const initial = useMemo(() => { const value = read(key); return typeof value === 'boolean' ? value : window.innerWidth < 900; }, [key]);
-  const [state, set] = useState<{ key: string | null; value: boolean } | null>(null);
-  const value = state?.key === key ? state.value : initial;
-  return [value, (next: boolean) => { set({ key, value: next }); write(key, next); }] as const;
-}
-
 type Span = 1 | 2 | 3;
 interface SlotProps { id: string; title: string; span?: Span; children: ReactNode }
 interface Metadata { order: string[]; spans: Record<string, Span> }
