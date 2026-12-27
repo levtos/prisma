@@ -35,7 +35,7 @@ async def read_care_page(
         r"""
         WITH definitions AS (
             SELECT * FROM jsonb_to_recordset($1::jsonb) AS d(
-                scope text, catalog_id text, version integer, defaults jsonb,
+                scope text, catalog_id text, version integer, defaults jsonb, light_looks jsonb,
                 dimension text, audio boolean, legacy jsonb, unassigned text
             )
         ), identities AS (
@@ -45,13 +45,16 @@ async def read_care_page(
             SELECT s.payload->>'catalog', s.payload->>'identity' FROM catalog_sighting s
                 JOIN definitions d ON d.scope=s.payload->>'catalog'
         ), visible AS (
-            SELECT ids.scope, ids.key, d.catalog_id, d.version, d.defaults,
+            SELECT ids.scope, ids.key, d.catalog_id, d.version, d.defaults, d.light_looks,
                    d.dimension, d.audio, d.legacy, d.unassigned,
                    COALESCE(e.payload, '{}'::jsonb) AS stored,
                    COALESCE(s.payload, '{}'::jsonb) AS sighting,
                    CASE WHEN e.payload->>'tombstone' IS DISTINCT FROM 'true'
-                        THEN COALESCE(e.payload->>'master_identity', s.payload->>'master_identity')
+                        THEN CASE WHEN e.payload ? 'master_key' THEN e.payload->>'master_identity'
+                                  ELSE s.payload->>'master_identity' END
                    END AS master,
+                   h.payload->'scope_defaults'->COALESCE(e.payload->>'scope',s.payload->>'scope')
+                       AS scope_defaults,
                    COALESCE(e.payload->>'hidden_at','') AS hidden_at,
                    COALESCE(e.payload->>'reviewed_at','') AS reviewed_at,
                    COALESCE((h.payload->>'revision')::int,0) AS revision,
@@ -66,16 +69,40 @@ async def read_care_page(
                     OR s.payload->>'after_removal'='true')
               AND e.payload#>>'{tc_metadata,is_alias}' IS DISTINCT FROM 'true'
         ), labeled AS (
-            SELECT r.*, r.defaults || picked.values AS effective_values,
-                   picked.values AS explicit_values,
+            SELECT r.*, r.defaults || picked.device || picked.app || picked.parent || picked.own
+                       AS effective_values,
+                   picked.own AS own_values, picked.parent AS parent_values,
+                   picked.app AS app_values, picked.device AS device_values,
                    CASE WHEN r.hidden_at<>'' THEN 'hidden'
                         WHEN r.reviewed_at<>'' OR m.reviewed_at<>'' OR m.hidden_at<>''
                           THEN 'reviewed'
                         ELSE 'open' END AS review_status,
                    CASE WHEN r.defaults<>'{}'::jsonb THEN
-                        picked.values ?& ARRAY(SELECT jsonb_object_keys(r.defaults))
+                        (picked.device || picked.app || picked.parent || picked.own)
+                        ?& ARRAY(SELECT jsonb_object_keys(r.defaults))
                         ELSE picked.entry->>'classification' IS NOT NULL END AS complete,
                    COALESCE(r.sighting->'catalog_metadata', r.stored->'catalog_metadata') AS metadata,
+                   m.display_name AS parent_name,
+                   COALESCE(r.stored->>'media_kind_override', m.stored->>'media_kind_override',
+                            r.sighting#>>'{catalog_metadata,media_kind}',
+                            r.stored#>>'{catalog_metadata,media_kind}',
+                            m.sighting#>>'{catalog_metadata,media_kind}',
+                            m.stored#>>'{catalog_metadata,media_kind}',
+                            CASE WHEN COALESCE(r.stored->>'signal_type',r.sighting->>'signal_type')='title'
+                                    AND COALESCE(r.stored->>'media_type',r.sighting->>'media_type')
+                                            IN ('music','music_video','radio','game')
+                                 THEN COALESCE(r.stored->>'media_type',r.sighting->>'media_type')
+                            END,'unknown') AS media_kind,
+                   CASE WHEN r.stored ? 'media_kind_override' THEN 'explicit'
+                        WHEN m.stored ? 'media_kind_override' THEN 'inherited'
+                        WHEN COALESCE(r.sighting#>>'{catalog_metadata,media_kind}',
+                                      r.stored#>>'{catalog_metadata,media_kind}') IS NOT NULL THEN 'source'
+                        WHEN COALESCE(m.sighting#>>'{catalog_metadata,media_kind}',
+                                      m.stored#>>'{catalog_metadata,media_kind}') IS NOT NULL THEN 'inherited'
+                        WHEN COALESCE(r.stored->>'signal_type',r.sighting->>'signal_type')='title'
+                             AND COALESCE(r.stored->>'media_type',r.sighting->>'media_type')
+                                     IN ('music','music_video','radio','game') THEN 'source'
+                        ELSE 'unknown' END AS media_kind_origin,
                    COALESCE(r.sighting->>'last_seen', r.stored#>>'{tc_metadata,telemetry,last_seen}') AS last_seen,
                    COALESCE(r.sighting->>'first_seen', r.stored#>>'{tc_metadata,telemetry,first_seen}') AS first_seen,
                    COALESCE((r.sighting->>'seen_count')::bigint,
@@ -84,9 +111,28 @@ async def read_care_page(
             FROM visible r
             LEFT JOIN visible m ON m.scope=r.scope AND m.key=r.master
             CROSS JOIN LATERAL (
+                SELECT COALESCE(r.stored->'class_values','{}'::jsonb) AS own,
+                       COALESCE(m.stored->'class_values','{}'::jsonb) AS parent,
+                       COALESCE(r.scope_defaults->'device','{}'::jsonb) AS device,
+                       COALESCE(r.scope_defaults->'apps'->COALESCE(
+                           r.sighting#>>'{catalog_metadata,app_id}',
+                           r.stored#>>'{catalog_metadata,app_id}',
+                           m.sighting#>>'{catalog_metadata,app_id}',
+                           m.stored#>>'{catalog_metadata,app_id}',
+                           CASE WHEN COALESCE(r.stored->>'signal_type',r.sighting->>'signal_type')='app'
+                                THEN COALESCE(r.stored->>'key',r.sighting->>'key') END
+                       ),'{}'::jsonb) AS app
+            ) raw
+            CROSS JOIN LATERAL (
                 SELECT CASE WHEN r.master IS NULL THEN r.stored ELSE m.stored END AS entry,
-                       COALESCE(CASE WHEN r.master IS NULL THEN r.stored->'class_values'
-                                     ELSE m.stored->'class_values' END, '{}'::jsonb) AS values
+                       CASE WHEN r.light_looks ? (raw.own->>'light_look') THEN raw.own
+                            ELSE raw.own-'light_look' END AS own,
+                       CASE WHEN r.light_looks ? (raw.parent->>'light_look') THEN raw.parent
+                            ELSE raw.parent-'light_look' END AS parent,
+                       CASE WHEN r.light_looks ? (raw.device->>'light_look') THEN raw.device
+                            ELSE raw.device-'light_look' END AS device,
+                       CASE WHEN r.light_looks ? (raw.app->>'light_look') THEN raw.app
+                            ELSE raw.app-'light_look' END AS app
             ) picked
         ), rows AS (
             SELECT r.*,
@@ -138,13 +184,16 @@ async def read_care_page(
             FROM decorated d
             CROSS JOIN (SELECT $2::jsonb AS f) filter
             WHERE ($3='' OR strpos(public.cc_b38_catalog_search(d.stored || d.sighting ||
-                       jsonb_build_object('key',d.raw_key,'display_name',d.display_name)), $3)>0)
+                       jsonb_build_object('key',d.raw_key,'display_name',d.display_name)), $3)>0
+                       OR strpos(public.cc_b38_catalog_search(jsonb_build_object('display_name',
+                           COALESCE(d.metadata->>'media_series_title',d.parent_name,''))), $3)>0)
                 AND ($4 NOT IN ('open','reviewed','hidden') OR review_status=$4)
                 AND ($4<>'unassigned' OR NOT complete)
                 AND ($4<>'masters' OR master IS NOT NULL OR variants>0)
                 AND ($11='' OR master=$11)
                 AND (COALESCE(f->>'scope','')='' OR entry_scope=f->>'scope')
                 AND (COALESCE(f->>'media_type','')='' OR media_type=f->>'media_type')
+                AND (COALESCE(f->>'media_kind','')='' OR media_kind=f->>'media_kind')
                 AND (COALESCE(f->>'signal_type','')='' OR signal_type=f->>'signal_type')
                 AND (COALESCE(f->>'app','')='' OR metadata->>'app_id'=f->>'app')
                 AND (COALESCE(f->>'sender','')='' OR metadata->>'sender'=f->>'sender')
@@ -205,12 +254,18 @@ async def read_care_page(
                     'first_seen',d.sighting->>'first_seen','last_seen',d.sighting->>'last_seen',
                     'seen_count',d.sighting->'seen_count')),'{}'::jsonb),
                 'catalog_metadata',d.metadata,
+                'media_kind',d.media_kind,'media_kind_origin',d.media_kind_origin,
                 'display_metadata',COALESCE(d.sighting->'display_metadata',d.stored->'display_metadata'),
                 'effective_classification',d.classification,'complete',d.complete,
                 'effective_class_values',d.effective_values,
-                'class_origins',COALESCE((SELECT jsonb_object_agg(name,CASE WHEN NOT d.explicit_values ? name
-                    THEN 'default' WHEN d.master IS NULL THEN 'explicit' ELSE 'inherited' END)
+                'class_origins',COALESCE((SELECT jsonb_object_agg(name,CASE
+                    WHEN d.own_values ? name THEN 'explicit' WHEN d.parent_values ? name THEN 'inherited'
+                    WHEN d.app_values ? name THEN 'app' WHEN d.device_values ? name THEN 'device'
+                    ELSE 'default' END)
                     FROM jsonb_object_keys(d.defaults) AS class(name)),'{}'::jsonb),
+                'unavailable_class_values',CASE WHEN d.stored->'class_values' ? 'light_look'
+                    AND NOT d.own_values ? 'light_look' THEN jsonb_build_object(
+                        'light_look',d.stored#>'{class_values,light_look}') ELSE '{}'::jsonb END,
                 'candidate',d.candidate,'cluster_key',d.cluster,'review_status',d.review_status,
                 'variant_count',d.variants,'family_seen_count',d.family_seen,'family_last_seen',d.family_latest,
                 'matches_filter',returned.root_matches,'matching_variant_count',returned.matching_variants

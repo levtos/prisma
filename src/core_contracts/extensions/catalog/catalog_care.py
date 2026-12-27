@@ -22,6 +22,7 @@ from core_contracts.extensions.catalog.managed_catalog import (
     identity,
     semantic,
 )
+from core_contracts.extensions.catalog.media_metadata import media_view, observed_metadata
 from core_contracts.model import Model, canonical, checksum
 from core_contracts.rules.catalog_models import (
     CatalogWrite,
@@ -186,6 +187,8 @@ def all_rows(
                 "seen_count": previous["seen_count"] + local["seen_count"],
             }
         row["local_sightings"] = local
+        if metadata := sighting.get("catalog_metadata"):
+            row["catalog_metadata"] = observed_metadata(row.get("catalog_metadata", {}), metadata)
         if not row.get("display_name"):
             row["display_name"] = sighting.get("display_name", "")
         if not row.get("tc_metadata"):
@@ -199,9 +202,15 @@ def all_rows(
         ):
             children[row["master_identity"]] += 1
     clusters: dict[str, list[str]] = defaultdict(list)
+    preferences = head(state, catalog).get("scope_defaults")
     for key, row in rows.items():
-        value, complete, master = effective(entries, key, catalog)
-        dimensions = class_view(entries, key, catalog)
+        row.update(media_view(row, rows.get(row.get("master_identity") or "", {})))
+        app = (row.get("catalog_metadata") or {}).get("app_id", "")
+        if row.get("signal_type") == "app" and not app:
+            app = row["key"]
+        lookup = {"preferences": preferences, "scope": row["scope"], "app": app}
+        value, complete, master = effective(entries, key, catalog, **lookup)
+        dimensions = class_view(entries, key, catalog, **lookup)
         row.update(dimensions)
         if dimensions:
             complete = all(origin != "default" for origin in dimensions["class_origins"].values())
@@ -211,7 +220,7 @@ def all_rows(
             master_identity=master,
             review_status=status(row, entries),
             variant_count=children.get(key, 0),
-            semantic_digest=semantic(entries, key, catalog),
+            semantic_digest=semantic(entries, key, catalog, **lookup),
         )
         telemetry = (row.get("tc_metadata") or {}).get("telemetry")
         if not row.get("display_name"):
@@ -328,10 +337,22 @@ def filtered(
     rows: dict[str, dict[str, Any]], query: str, view: str, filters: dict[str, str]
 ) -> list[dict[str, Any]]:
     result = []
+    needle = normalize_key(query)
     for row in rows.values():
-        if query and normalize_key(query) not in normalize_key(
-            row.get("display_name") or row["key"]
-        ):
+        meta = row.get("catalog_metadata") or {}
+        display = row.get("display_metadata") or {}
+        transfer = row.get("tc_metadata") or {}
+        parent = rows.get(row.get("master_identity") or "", {})
+        names = (
+            row.get("display_name") or row["key"],
+            display.get("title"),
+            display.get("artist"),
+            transfer.get("title"),
+            transfer.get("artist"),
+            meta.get("media_series_title"),
+            parent.get("display_name"),
+        )
+        if needle and not any(needle in normalize_key(name) for name in names if name):
             continue
         if view in {"open", "reviewed", "hidden"} and row["review_status"] != view:
             continue
@@ -345,7 +366,7 @@ def filtered(
         if any(
             value and row.get(key) != value
             for key, value in filters.items()
-            if key in {"scope", "media_type", "signal_type"}
+            if key in {"scope", "media_type", "media_kind", "signal_type"}
         ):
             continue
         metadata = row.get("catalog_metadata") or {}
@@ -414,6 +435,7 @@ def validate_page(query: str, view: str, filters: dict[str, str], sort: str, lim
         - {
             "scope",
             "media_type",
+            "media_kind",
             "signal_type",
             "context",
             "structure",
@@ -615,6 +637,7 @@ def queue(
                             "classification",
                             "scope",
                             "media_type",
+                            "media_kind",
                             "signal_type",
                             "master_identity",
                             "master_key",

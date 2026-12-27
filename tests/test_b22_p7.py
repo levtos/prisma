@@ -111,6 +111,7 @@ async def send(
     content_id="",
     state="playing",
     kind="live_change",
+    metadata=None,
 ):
     runtime.clock.advance(0.01)
     stamp = runtime.clock.now_utc().isoformat()
@@ -124,6 +125,7 @@ async def send(
             "media_content_id": content_id,
             "app_id": app_id,
             "app_name": app_name,
+            **(metadata or {}),
         },
         "last_changed": stamp,
         "last_updated": stamp,
@@ -142,6 +144,64 @@ def items(runtime):
         for row in runtime.state.tables["catalog_sighting"].values()
         if not row.get("hierarchy_master")
     ]
+
+
+async def test_resolver_media_metadata_is_adopted_without_changing_title_identity(runtime, config):
+    await activate(runtime, configuration(config, settings()))
+    await send(runtime, "Synthetic film", metadata={"media_kind": "movie", "tmdb_id": 41})
+    await advance(runtime, 3)
+    await send(
+        runtime,
+        "Synthetic series",
+        metadata={"media_kind": "tvshow", "media_series_title": "Synthetic series", "tmdb_id": 52},
+    )
+    await advance(runtime, 3)
+    await send(runtime, "Synthetic unknown", metadata={"tmdb_id": 63})
+    await advance(runtime, 3)
+
+    cat = runtime.config.catalogs[0]
+    rows = {row["display_name"]: row for row in all_rows(runtime.state, cat).values()}
+    film, series = rows["Synthetic film"], rows["Synthetic series"]
+    assert (film["media_kind"], series["media_kind"]) == ("movie", "series")
+    assert film["catalog_metadata"]["tmdb_id"] == "41"
+    assert series["catalog_metadata"]["tmdb_kind"] == "series"
+    assert {row["catalog_metadata"]["app_id"] for row in rows.values()} == {"synthetic.app"}
+    unknown = rows["Synthetic unknown"]
+    assert unknown["media_kind"] == "unknown"
+    assert "tmdb_id" not in unknown["catalog_metadata"]
+    await classify(runtime, film["identity"])
+    row = all_rows(runtime.state, cat)[film["identity"]]
+    assert row["media_kind"] == "movie"
+    assert row["seen_count"] == 1
+
+
+async def test_resolver_series_groups_new_episodes_and_keeps_discovered_standalone_titles(
+    runtime, config
+):
+    await activate(runtime, configuration(config, settings()))
+    await send(runtime, "Synthetic existing")
+    await advance(runtime, 3)
+    original = items(runtime)[0]["identity"]
+    metadata = {
+        "media_kind": "tvshow",
+        "media_series_title": "Synthetic series",
+        "media_episode": 1,
+    }
+    await send(runtime, "Synthetic existing", metadata={**metadata, "media_season": 1})
+    for season in (1, 2):
+        await send(
+            runtime, f"Synthetic episode {season}", metadata={**metadata, "media_season": season}
+        )
+        await advance(runtime, 11)
+    rows = all_rows(runtime.state, runtime.config.catalogs[0])
+    assert rows[original]["master_identity"] is None
+    episodes = [row for row in rows.values() if row.get("master_identity")]
+    assert len(episodes) == 2
+    assert {row["catalog_metadata"]["media_season"] for row in episodes} == {1, 2}
+    assert len({row["master_identity"] for row in episodes}) == 1
+    master = rows[episodes[0]["master_identity"]]
+    assert master["display_name"] == "Synthetic series"
+    assert "media_season" not in master["catalog_metadata"]
 
 
 def value(runtime):

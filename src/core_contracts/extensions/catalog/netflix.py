@@ -9,6 +9,7 @@ from core_contracts.value_origin import ValueOrigin
 
 from .catalog_playback import live_input, record_title
 from .managed_catalog import definition, head, head_key, identity
+from .media_metadata import source_metadata
 
 
 def stamp(value: Any) -> datetime | None:
@@ -65,6 +66,8 @@ def resolver_frame(frame: dict[str, Any], attrs: Any, adapter: Any, state: Any) 
         "media_season",
         "media_episode",
         "media_content_type",
+        "media_kind",
+        "tmdb_id",
         "history_date",
         "candidate_decision",
         "session_phase",
@@ -206,14 +209,7 @@ def select_title(
         }
     elif not cursor or cursor["key"] != key or cursor["session"] != session or previous != observed:
         return missing
-    metadata = {
-        k: data[k]
-        for k in ("media_season", "media_episode")
-        if type(data.get(k)) is int and data[k] >= 0
-    }
-    for k in ("media_series_title", "media_content_type"):
-        if isinstance(data.get(k), str) and 0 < len(data[k]) <= 128:
-            metadata[k] = data[k]
+    metadata = source_metadata(data, netflix=True)
     hierarchy = {
         "profile": "netflix",
         "key": key,

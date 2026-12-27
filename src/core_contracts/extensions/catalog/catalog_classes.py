@@ -165,7 +165,13 @@ def plan_change(config: RegistryConfig, request: ClassRequest) -> ClassPlan:
         catalog
         for catalog in config.catalogs
         if isinstance(catalog, ManagedCatalog)
-        and any(item.class_key == key for item in catalog.class_assignments)
+        and (
+            key in catalog.assigned_classes
+            or key == "light_look"
+            and catalog.catalog_id == "media.appletv_titles"
+            and catalog.class_assignments
+            and new is not None
+        )
     ]
     templates = [
         definition
@@ -401,7 +407,20 @@ def compile_findings(runtime: Runtime, plan: ClassPlan) -> list[dict[str, Any]]:
 
 async def range_findings(runtime: Runtime, plan: ClassPlan) -> list[dict[str, Any]]:
     """A narrowed integer range may not strand stored entry values."""
-    from .managed_catalog import head_key
+    from .managed_catalog import head, head_key
+    from .scope_defaults import validate_scope_defaults
+
+    for catalog in plan.catalogs:
+        try:
+            validate_scope_defaults(catalog, head(runtime.state, catalog).get("scope_defaults", {}))
+        except ValueError:
+            return [
+                {
+                    "code": "catalog_class_value_in_use",
+                    "kind": "catalog",
+                    "object_id": catalog.catalog_id,
+                }
+            ]
 
     old, new = plan.old, plan.new
     if old is None or new is None or old.kind != "integer" or new.kind != "integer":
@@ -428,9 +447,16 @@ async def cascade_keys(runtime: Runtime, plan: ClassPlan) -> set[tuple[str, str]
         )
     if not plan.cascade or plan.new is None:
         return set()
+    values = [
+        value
+        for value, rename in plan.cascade.items()
+        if plan.class_key != "light_look" or rename is not None
+    ]
+    if not values:
+        return set()
     return cast(
         set[tuple[str, str]],
-        await runtime.store.class_value_entries(keys, plan.class_key, list(plan.cascade)),
+        await runtime.store.class_value_entries(keys, plan.class_key, values),
     )
 
 

@@ -90,6 +90,21 @@ statt über einzelne Varianten. Treffer auf Varianten zeigen ihren Master als
 Kontext; die eingerückte Unterliste beachtet Suche und Filter. Die Einzelzähler
 werden dadurch weder summiert noch verändert.
 
+Mediathek ([#340](https://github.com/Levtos/prisma/issues/340), 2.0.0b3):
+Benannte Klassen werden pro Feld aufgelöst. Die Reihenfolge ist eigener Titelwert,
+Haupttitel, App, Gerät und Katalogstandard. Der Elternlink behält eine Ebene.
+Staffelnummern sind Anzeigeangaben. Die bisherigen einfachen Klassifikationen
+behalten ihre Vererbung. Der gespeicherte Licht-Look bleibt bei Wegfall des Werts
+sichtbar, während die Auswertung den nächsten verfügbaren Wert nutzt.
+
+App- und Gerätevorgaben sind optionale Angaben im gespeicherten Katalogkopf.
+Die Zeilenvorschau prüft Vorgaben und Titelfelder gemeinsam. Beim Speichern
+werden Katalogkopf, Zeilen, betroffene Vertragswerte und Beleg in derselben
+Transaktion übernommen. Medienart und eine belegte TMDB-Kennung stammen aus
+der Sichtung. Die manuelle Medienart gehört zum gepflegten Eintrag. Bestehende
+Kataloge starten mit leeren Vorgaben. Die Formate der Datenbanktabellen bleiben
+gleich.
+
 ## A-06: genaue Regel nur für betroffene Schlüssel
 
 Korrektur b21 (#92): Die ausdrücklich bestätigte Bereichskorrektur nutzt denselben

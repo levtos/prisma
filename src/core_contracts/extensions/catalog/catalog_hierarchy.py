@@ -44,18 +44,41 @@ def lookup(
     )
     selected = key if key in current["entries"] else parent
     class_key = getattr(rule, "class_key", None)
-    value, complete, master = effective(current["entries"], selected, catalog, class_key)
+    app = (hierarchy.get("catalog_metadata") or {}).get("app_id", "")
+    preferences = current.get("scope_defaults")
+    value, complete, master = effective(
+        current["entries"],
+        selected,
+        catalog,
+        class_key,
+        preferences=preferences,
+        scope=scope,
+        app=app,
+    )
     result = derive(value, args, ctx.now)
     tokens = []
     for dependency in dict.fromkeys([key, selected]):
         # An unsaved child already uses the parent's effective truth. Persisting
         # that same relation must not manufacture a later basis change.
-        digest = semantic(current["entries"], selected, catalog, class_key)
+        digest = semantic(
+            current["entries"],
+            selected,
+            catalog,
+            class_key,
+            preferences=preferences,
+            scope=scope,
+            app=app,
+        )
         trace = trace_key(dependency, class_key)
         tokens.append(token(catalog, trace, digest))
         ctx.node.setdefault("catalog_lookups", {})[head_key(catalog) + ":" + trace] = {
             "catalog": head_key(catalog),
             "key": dependency,
+            **(
+                {"scope": scope, "app": app, "selected": selected}
+                if catalog.class_assignments
+                else {}
+            ),
             **({"class_key": class_key} if class_key else {}),
             "content_revision": current["revision"],
             "master": master,

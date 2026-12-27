@@ -92,13 +92,14 @@ async def dispatch(
                 limit=1,
             )
             counts = counts_page["catalog_counts"]
-        from .managed_catalog import head_key
+        from .managed_catalog import head, head_key
 
         result = (
             [
                 {
                     **c.model_dump(mode="json"),
                     "device_scope": device_scope(config, c.catalog_id, c.version),
+                    "scope_defaults": head(state, c).get("scope_defaults", {}),
                     "active_entry_count": (
                         len(await cache.rows(state, c))
                         if counts is None
@@ -188,6 +189,7 @@ async def dispatch(
             for key in (
                 "scope",
                 "media_type",
+                "media_kind",
                 "signal_type",
                 "context",
                 "structure",

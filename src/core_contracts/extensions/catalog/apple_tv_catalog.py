@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from core_contracts.extensions.catalog.media_metadata import source_metadata
 from core_contracts.extensions.catalog.stash_catalog import text
 from core_contracts.model import checksum
 from core_contracts.quality import FieldValue
@@ -48,16 +49,40 @@ def parse(attributes: dict[str, Any], settings: AppleTitleConfig) -> dict[str, A
     # App identity is part of both keys. Labels never collide with episode keys.
     namespace = app_id
     key = "item:" + checksum([namespace, normalize_key(parent), normalize_key(child)])
+    observed = source_metadata(attributes)
+    series = str(observed.get("media_series_title") or "")
+    supplied_series = (
+        not parent
+        and not live
+        and observed.get("media_kind") == "series"
+        and series
+        and normalize_key(series) != normalize_key(child)
+    )
+    if supplied_series:
+        parent = series
     parent_key = "master:" + checksum([namespace, normalize_key(parent)]) if parent else None
     stability = (rule.stability_s if rule else None) or settings.stability_s
     if live:
         stability = (rule.live_stability_s if rule else None) or settings.live_stability_s
-    metadata = {"app_id": app_id, "app_name": app_name, "live_tv": live, "sender": sender}
+    metadata = {
+        "app_id": app_id,
+        "app_name": app_name,
+        "live_tv": live,
+        "sender": sender,
+        **observed,
+    }
     candidate = {
         "key": key,
         "master_key": parent_key,
         "master_display_name": parent,
-        "display_metadata": {"title": child},
+        "display_metadata": {
+            "title": child,
+            **(
+                {"artist": second}
+                if observed.get("media_kind") == "music" and second and not parent
+                else {}
+            ),
+        },
         "catalog_metadata": metadata,
         "profile": "apple_tv_title",
         "stability_s": stability,
@@ -65,6 +90,8 @@ def parse(attributes: dict[str, Any], settings: AppleTitleConfig) -> dict[str, A
         if parent
         else None,
     }
+    if supplied_series:
+        candidate["source_series_master"] = True
     candidate["fingerprint"] = checksum([key, parent_key, live, sender, stability])
     result["title_candidate"] = candidate
     return result
@@ -97,4 +124,17 @@ def lookup(ctx: Any, rule: Any, args: list[FieldValue]) -> FieldValue:
     candidate = frame.get("title_candidate")
     if not candidate or frame.get("title") != str(args[-1].value):
         return unknown(ReasonCode.INPUT_UNKNOWN, "apple_tv_title", ctx.now)
+    if candidate.get("source_series_master"):
+        from .managed_catalog import definition, head_key, identity
+
+        catalog = definition(ctx.registry, rule.catalog_id, rule.definition_version)
+        scope, media, signal = (str(value.value) for value in args[:3])
+        key = identity(scope, media, signal, candidate["key"])
+        sighting = ctx.state.peek("catalog_sighting", f"{head_key(catalog)}:{key}")
+        if sighting and sighting.get("master_key") != candidate["master_key"]:
+            candidate = {
+                **candidate,
+                "master_key": sighting.get("master_key"),
+                "transition_pair": None,
+            }
     return hierarchy_lookup(ctx, rule, args, candidate["key"], candidate)
