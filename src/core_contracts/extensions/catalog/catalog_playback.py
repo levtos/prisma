@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 import json
 
 from core_contracts.extensions.catalog.managed_catalog import head_key, identity
+from core_contracts.extensions.catalog.media_metadata import observed_metadata, series_metadata
 
 PREFIX = "catalog_playback:"
 STABLE_SECONDS = 2
@@ -215,7 +216,11 @@ def offer(
                 "display_metadata": hierarchy["display_metadata"],
                 "display_name": hierarchy["display_metadata"].get("title", ""),
                 **(
-                    {"catalog_metadata": hierarchy["catalog_metadata"]}
+                    {
+                        "catalog_metadata": observed_metadata(
+                            existing.get("catalog_metadata", {}), hierarchy["catalog_metadata"]
+                        )
+                    }
                     if "catalog_metadata" in hierarchy
                     else {}
                 ),
@@ -405,7 +410,7 @@ def record_title(state: Any, pending: dict[str, Any], report: Any, *, count: boo
                 "seen_count": 0,
                 "hierarchy_master": True,
                 **(
-                    {"catalog_metadata": hierarchy["catalog_metadata"]}
+                    {"catalog_metadata": series_metadata(hierarchy["catalog_metadata"])}
                     if "catalog_metadata" in hierarchy
                     else {}
                 ),
@@ -431,7 +436,11 @@ def record_title(state: Any, pending: dict[str, Any], report: Any, *, count: boo
             {
                 "display_metadata": hierarchy["display_metadata"],
                 **(
-                    {"catalog_metadata": hierarchy["catalog_metadata"]}
+                    {
+                        "catalog_metadata": observed_metadata(
+                            previous.get("catalog_metadata", {}), hierarchy["catalog_metadata"]
+                        )
+                    }
                     if "catalog_metadata" in hierarchy
                     else {}
                 ),

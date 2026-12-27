@@ -40,6 +40,7 @@ OPTIONAL_FIELDS = (
     "tc_metadata",
     "display_metadata",
     "catalog_metadata",
+    "media_kind_override",
 )
 
 

@@ -341,6 +341,7 @@ def prepare(
             "tc_metadata",
             "display_metadata",
             "catalog_metadata",
+            "media_kind_override",
         ):
             if optional not in change.model_fields_set and optional in entries.get(key, {}):
                 row[optional] = entries[key][optional]

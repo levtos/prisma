@@ -234,6 +234,11 @@ class TitleMetadata(Model):
     contexts: tuple[TitleContext, ...] = Field(default=(), max_length=64)
 
 
+type MediaKind = Literal[
+    "movie", "series", "music", "music_video", "radio", "game", "other", "unknown"
+]
+
+
 class CatalogMediaMetadata(Model):
     app_id: str = Field(max_length=1024)
     app_name: str = Field(default="", max_length=1024)
@@ -251,6 +256,19 @@ class CatalogMediaMetadata(Model):
     media_episode: int | None = Field(
         default=None, ge=0, strict=True, exclude_if=lambda v: v is None
     )
+    media_kind: MediaKind | None = Field(default=None, exclude_if=lambda v: v is None)
+    tmdb_id: str | None = Field(
+        default=None, pattern=r"^[1-9][0-9]{0,31}$", exclude_if=lambda v: v is None
+    )
+    tmdb_kind: Literal["movie", "series"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+
+    @model_validator(mode="after")
+    def paired_external_identity(self) -> Self:
+        if (self.tmdb_id is None) != (self.tmdb_kind is None):
+            raise ValueError("catalog_tmdb_identity_incomplete")
+        return self
 
 
 class EntryChange(Model):
@@ -269,6 +287,9 @@ class EntryChange(Model):
         dict[Literal["title", "artist"], Annotated[str, Field(max_length=1024)]] | None
     ) = Field(default=None, max_length=2, exclude_if=lambda value: value is None)
     catalog_metadata: CatalogMediaMetadata | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    media_kind_override: MediaKind | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
     note: str = Field(default="", max_length=1024)

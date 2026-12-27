@@ -22,6 +22,7 @@ from core_contracts.extensions.catalog.managed_catalog import (
     identity,
     semantic,
 )
+from core_contracts.extensions.catalog.media_metadata import media_view, observed_metadata
 from core_contracts.model import Model, canonical, checksum
 from core_contracts.rules.catalog_models import (
     CatalogWrite,
@@ -186,6 +187,8 @@ def all_rows(
                 "seen_count": previous["seen_count"] + local["seen_count"],
             }
         row["local_sightings"] = local
+        if metadata := sighting.get("catalog_metadata"):
+            row["catalog_metadata"] = observed_metadata(row.get("catalog_metadata", {}), metadata)
         if not row.get("display_name"):
             row["display_name"] = sighting.get("display_name", "")
         if not row.get("tc_metadata"):
@@ -200,6 +203,7 @@ def all_rows(
             children[row["master_identity"]] += 1
     clusters: dict[str, list[str]] = defaultdict(list)
     for key, row in rows.items():
+        row.update(media_view(row, rows.get(row.get("master_identity") or "", {})))
         value, complete, master = effective(entries, key, catalog)
         dimensions = class_view(entries, key, catalog)
         row.update(dimensions)

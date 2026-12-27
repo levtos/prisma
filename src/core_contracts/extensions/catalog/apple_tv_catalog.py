@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from core_contracts.extensions.catalog.media_metadata import source_metadata
 from core_contracts.extensions.catalog.stash_catalog import text
 from core_contracts.model import checksum
 from core_contracts.quality import FieldValue
@@ -52,7 +53,13 @@ def parse(attributes: dict[str, Any], settings: AppleTitleConfig) -> dict[str, A
     stability = (rule.stability_s if rule else None) or settings.stability_s
     if live:
         stability = (rule.live_stability_s if rule else None) or settings.live_stability_s
-    metadata = {"app_id": app_id, "app_name": app_name, "live_tv": live, "sender": sender}
+    metadata = {
+        "app_id": app_id,
+        "app_name": app_name,
+        "live_tv": live,
+        "sender": sender,
+        **source_metadata(attributes),
+    }
     candidate = {
         "key": key,
         "master_key": parent_key,

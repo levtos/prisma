@@ -76,6 +76,26 @@ async def read_care_page(
                         picked.values ?& ARRAY(SELECT jsonb_object_keys(r.defaults))
                         ELSE picked.entry->>'classification' IS NOT NULL END AS complete,
                    COALESCE(r.sighting->'catalog_metadata', r.stored->'catalog_metadata') AS metadata,
+                   COALESCE(r.stored->>'media_kind_override', m.stored->>'media_kind_override',
+                            r.sighting#>>'{catalog_metadata,media_kind}',
+                            r.stored#>>'{catalog_metadata,media_kind}',
+                            m.sighting#>>'{catalog_metadata,media_kind}',
+                            m.stored#>>'{catalog_metadata,media_kind}',
+                            CASE WHEN COALESCE(r.stored->>'signal_type',r.sighting->>'signal_type')='title'
+                                    AND COALESCE(r.stored->>'media_type',r.sighting->>'media_type')
+                                            IN ('music','music_video','radio','game')
+                                 THEN COALESCE(r.stored->>'media_type',r.sighting->>'media_type')
+                            END,'unknown') AS media_kind,
+                   CASE WHEN r.stored ? 'media_kind_override' THEN 'explicit'
+                        WHEN m.stored ? 'media_kind_override' THEN 'inherited'
+                        WHEN COALESCE(r.sighting#>>'{catalog_metadata,media_kind}',
+                                      r.stored#>>'{catalog_metadata,media_kind}') IS NOT NULL THEN 'source'
+                        WHEN COALESCE(m.sighting#>>'{catalog_metadata,media_kind}',
+                                      m.stored#>>'{catalog_metadata,media_kind}') IS NOT NULL THEN 'inherited'
+                        WHEN COALESCE(r.stored->>'signal_type',r.sighting->>'signal_type')='title'
+                             AND COALESCE(r.stored->>'media_type',r.sighting->>'media_type')
+                                     IN ('music','music_video','radio','game') THEN 'source'
+                        ELSE 'unknown' END AS media_kind_origin,
                    COALESCE(r.sighting->>'last_seen', r.stored#>>'{tc_metadata,telemetry,last_seen}') AS last_seen,
                    COALESCE(r.sighting->>'first_seen', r.stored#>>'{tc_metadata,telemetry,first_seen}') AS first_seen,
                    COALESCE((r.sighting->>'seen_count')::bigint,
@@ -205,6 +225,7 @@ async def read_care_page(
                     'first_seen',d.sighting->>'first_seen','last_seen',d.sighting->>'last_seen',
                     'seen_count',d.sighting->'seen_count')),'{}'::jsonb),
                 'catalog_metadata',d.metadata,
+                'media_kind',d.media_kind,'media_kind_origin',d.media_kind_origin,
                 'display_metadata',COALESCE(d.sighting->'display_metadata',d.stored->'display_metadata'),
                 'effective_classification',d.classification,'complete',d.complete,
                 'effective_class_values',d.effective_values,
