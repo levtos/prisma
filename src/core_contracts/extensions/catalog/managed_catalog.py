@@ -367,8 +367,7 @@ def lookup(ctx: Any, rule: Any, args: list[FieldValue]) -> FieldValue:
     ctx.node.setdefault("catalog_lookups", {})[head_key(catalog) + ":" + dependency] = {
         "catalog": head_key(catalog),
         "key": key,
-        "scope": scope,
-        "app": app,
+        **({"scope": scope, "app": app} if catalog.class_assignments else {}),
         **({"class_key": class_key} if class_key else {}),
         "content_revision": current["revision"],
         "master": master,

@@ -74,9 +74,11 @@ def lookup(
         ctx.node.setdefault("catalog_lookups", {})[head_key(catalog) + ":" + trace] = {
             "catalog": head_key(catalog),
             "key": dependency,
-            "scope": scope,
-            "app": app,
-            "selected": selected,
+            **(
+                {"scope": scope, "app": app, "selected": selected}
+                if catalog.class_assignments
+                else {}
+            ),
             **({"class_key": class_key} if class_key else {}),
             "content_revision": current["revision"],
             "master": master,
