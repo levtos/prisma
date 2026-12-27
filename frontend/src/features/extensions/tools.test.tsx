@@ -38,7 +38,7 @@ function server(more: Record<string, unknown> = {}) {
     const body = (options?.body ?? {}) as Record<string, unknown>;
     calls.push({ action, body });
     if (action === 'show') return (more.show ?? outline(body.target as keyof typeof outlines.files)) as never;
-    return ({ list, usable: USABLE, preview: plan, check: plan, stage: { pending_id: 'p1' }, create: { draft_id: 'draft-1' }, ...more } as Record<string, unknown>)[action] as never;
+    return ({ list, tool_folders: { version: 0, items: [] }, usable: USABLE, preview: plan, check: plan, stage: { pending_id: 'p1' }, create: { draft_id: 'draft-1' }, ...more } as Record<string, unknown>)[action] as never;
   });
   return calls;
 }

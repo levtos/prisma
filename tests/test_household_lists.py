@@ -80,6 +80,31 @@ SHADES = dict.fromkeys(
 )
 
 
+async def test_tool_folders_keep_links_separate_from_files(
+    runtime, config, aiohttp_client, tmp_path
+):
+    await activate(runtime, config)
+    _, client, admin = await api_client(runtime, aiohttp_client, tmp_path)
+    path = "/api/v1/household/lists/tool_folders"
+    previous = runtime.snapshot()
+    versions = dict(runtime.state.tables["extension_version"])
+    folder = {"id": "test-folder", "name": "Küstenwetter", "files": ["tool:plain_day", "day_phase"]}
+
+    async def put(version, items):
+        return await client.put(
+            path, headers=admin, json={"expected_version": version, "items": items}
+        )
+
+    assert (await put(0, [folder])).status == 200
+    assert (await put(0, [])).status == 409
+    assert (await put(1, [{**folder, "files": ["tool:plain_day", "tool:plain_day"]}])).status == 400
+    assert (await put(1, [{**folder, "files": ["tool:plain_day@1"]}])).status == 400
+    restored = await runtime.store.load()
+    assert restored.tables["household_list"]["tool_folders"]["items"] == [folder]
+    assert dict(restored.tables["extension_version"]) == versions
+    assert runtime.snapshot() == previous
+
+
 def world(key: str, name: str, **shades: str) -> dict[str, object]:
     return {"id": key, "name": name, "light": {**SHADES, **shades}, "dark": SHADES}
 

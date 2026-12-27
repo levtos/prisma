@@ -46,6 +46,8 @@ export function ToolTry({ file, full }: { file: ToolFile; full?: boolean }) {
   };
 
   const next = outcome?.result.next_due;
+  const toolOutputs = file.isTool ? outcome?.result.outputs as Result | undefined : undefined;
+  const answer = outcome && { ...outcome.result, ...toolOutputs, status: outcome.result.status };
   return <>
     <BackLink to={full ? `${file.route}/try` : file.route}>{full ? t('ux.tools.try.title', { name: form.text.name }) : form.text.name}</BackLink>
     <PageHead title={full ? t('ux.tools.more.title') : t('ux.tools.try.title', { name: form.text.name })} sub={full ? t('ux.tools.more.sub') : t('ux.tools.try.sub')} />
@@ -63,7 +65,7 @@ export function ToolTry({ file, full }: { file: ToolFile; full?: boolean }) {
       </Stack>
       <Stack>
         {outcome && <Card aria-live="polite">
-          <Hero as="h2" sub={outcome.result.status !== 'valid' ? t('ux.tools.try.noAnswer', { reason: reasonText(outcome.result.reason) }) : typeof next === 'string' ? t('ux.tools.try.next', { when: whenText(next, Date.now()) }) : t('ux.tools.try.sample')}>{answerText(outcome.plan.form, outcome.result)}</Hero>
+          <Hero as="h2" sub={outcome.result.status !== 'valid' ? t('ux.tools.try.noAnswer', { reason: reasonText(outcome.result.reason) }) : typeof next === 'string' ? t('ux.tools.try.next', { when: whenText(next, Date.now()) }) : t('ux.tools.try.sample')}>{answerText(outcome.plan.form, answer)}</Hero>
           <TextLink to={`${file.route}/why`}>{t('ux.tools.try.why')}</TextLink>
         </Card>}
         {!full && <Rows>
