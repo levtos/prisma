@@ -35,7 +35,7 @@ from .retention_work import PreparedRetention
 from .runtime import Runtime
 from .security import Tokens
 from .setup import Connection, Setup, probe
-from .supervisor_options import forget_retired_options
+from .supervisor_options import forget_retired_options, learn_ingress_path
 from .wiring import (
     Credentials,
     PreparedCatalogCleanup,
@@ -365,6 +365,19 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
     loop_meter = asyncio.create_task(runtime.measure_event_loop(), name="event_loop_meter")
     tool_loop = asyncio.create_task(tool_runs.serve(runtime), name="extension_tools")
     stop_waiter = asyncio.create_task(stopped.wait())
+
+    def publish_ui_path(path: str) -> None:
+        api.ui_path = path
+
+    ui_path_lookup = asyncio.create_task(
+        learn_ingress_path(
+            os.environ.get("SUPERVISOR_TOKEN", ""),
+            publish_ui_path,
+            clock.sleep,
+            operations.http_timeout_s,
+        ),
+        name="ui_path",
+    )
     shutdown_file = data / "last_shutdown.json"
 
     async def initialize_once() -> str:
@@ -590,11 +603,10 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
             if beside:
                 beside.cancel()
                 await asyncio.gather(beside, return_exceptions=True)
-        for background in (ticker, loop_meter, tool_loop, stop_waiter, initialization):
+        backgrounds = (ticker, loop_meter, tool_loop, stop_waiter, initialization, ui_path_lookup)
+        for background in backgrounds:
             background.cancel()
-        await asyncio.gather(
-            ticker, loop_meter, tool_loop, stop_waiter, initialization, return_exceptions=True
-        )
+        await asyncio.gather(*backgrounds, return_exceptions=True)
         try:
             async with asyncio.timeout(operations.shutdown_timeout_s):
                 await api.close_sockets(consumer.app)

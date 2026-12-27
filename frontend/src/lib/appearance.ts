@@ -71,10 +71,17 @@ export function followWorlds(stored: ColourWorld[]) {
   else if (JSON.stringify(found) !== JSON.stringify(world)) { world = found; keep(WORLD_KEY, JSON.stringify(found)); changed(); }
 }
 
+/** Another window of the same origin (Kaleido uses the same two keys) changed the look. */
+function stored(event: StorageEvent) {
+  if (event.key !== null && event.key !== APPEARANCE_KEY && event.key !== WORLD_KEY) return;
+  current = load(); world = loadWorld(); changed();
+}
+
 /** Called once before the first render so the page never flashes the wrong mode. */
 export function initAppearance() {
   current = load(); world = loadWorld();
   applyAppearance(current);
+  window.addEventListener('storage', stored);
   if (typeof window.matchMedia === 'function') {
     const query = window.matchMedia('(prefers-color-scheme: dark)');
     query.addEventListener?.('change', () => { if (current.mode === 'system') changed(); });

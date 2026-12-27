@@ -46,12 +46,7 @@ test('Back restores filters and the main scroll position in Firefox', async ({ p
   const name = rowOf(page, longName).getByText(longName).first();
   await expect(name).toHaveCSS('white-space', 'normal');
   await expect(name).toHaveCSS('overflow-wrap', 'anywhere');
-  const modules = page.getByRole('button', { name: 'Modulleiste umschalten' });
-  await expect(modules).toHaveAttribute('aria-expanded', 'true');
-  await modules.click();
-  await expect(modules).toHaveAttribute('aria-expanded', 'false');
-  await modules.click();
-  await expect(modules).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('navigation', { name: 'Module und System' })).toHaveCount(0);
   await expect(rowOf(page, 'Synthetic entry 030')).toBeAttached();
   const group = page.getByRole('dialog', { name: 'Verträge filtern' }).getByLabel('Gruppe', { exact: true });
   await page.getByRole('button', { name: /^Filter/ }).click();

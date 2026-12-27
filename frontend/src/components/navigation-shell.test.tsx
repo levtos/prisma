@@ -55,28 +55,14 @@ describe('the tools have an area of their own (#346)', () => {
 });
 
 describe('below 901 px', () => {
-  it('opens the menu in a dialog, closes it with Escape and returns the focus to the button', async () => {
+  it('keeps title, light or dark and search, without a menu button', async () => {
     width(600);
-    const user = userEvent.setup();
     app('#/contracts/list/all');
-    const opener = await screen.findByRole('button', { name: 'Menü' });
+    expect(await screen.findByRole('link', { name: 'Suchen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hell oder dunkel' })).toBeInTheDocument();
+    expect(screen.getByText('Prisma', { selector: 'b' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Menü' })).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Module und System' })).not.toBeInTheDocument();
-    await user.click(opener);
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getAllByRole('link').map(link => link.textContent)).toEqual(['Prisma', 'Kaleido']);
-    expect(within(dialog).getByRole('link', { name: 'Prisma' })).toHaveAttribute('aria-current', 'true');
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(opener).toHaveFocus();
-  });
-  it('closes the menu after choosing the system access', async () => {
-    width(600);
-    const user = userEvent.setup();
-    app('#/contracts/list/all');
-    await user.click(await screen.findByRole('button', { name: 'Menü' }));
-    await user.click(within(await screen.findByRole('dialog')).getByRole('link', { name: 'Kaleido' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(window.location.hash).toBe('#/settings/appearance');
   });
 });
 
