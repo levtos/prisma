@@ -6,7 +6,7 @@ import HistoryPage from './HistoryPage';
 import ListPage from './ListPage';
 import MasterPage from './MasterPage';
 
-/** One lazy chunk for every catalog view under /sources/catalogs. */
+/** One lazy chunk for every catalog view under /catalog-care/titles. */
 export default function CatalogRoute() {
   const { page } = useParams();
   if (page === 'entry') return <EntryPage />;

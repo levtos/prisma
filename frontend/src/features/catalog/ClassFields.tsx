@@ -25,17 +25,18 @@ export function classLabel(definition: ClassDefinition, value: ClassValue | unde
   return definition.values?.[value]?.display_name ?? value;
 }
 
-export function ClassField({ definition, value, onChange, label, emptyLabel, disabled = false }: {
+export function ClassField({ definition, value, onChange, label, emptyLabel, hint, disabled = false }: {
   definition: ClassDefinition;
   value?: ClassValue;
   onChange: (value: ClassValue | undefined) => void;
   label?: string;
   emptyLabel?: string;
+  hint?: string;
   disabled?: boolean;
 }) {
   const variants: ClassValue[] = definition.kind === 'boolean' ? [true, false] : Object.keys(definition.values ?? {});
   const unit = definition.unit ? ` (${definition.unit})` : '';
-  return <Field label={label ?? definition.display_name + unit}
+  return <Field label={label ?? definition.display_name + unit} hint={hint}
     help={typeof value === 'string' ? definition.values?.[value]?.description : undefined}>
     {props => definition.kind === 'integer'
       ? <Input {...props} disabled={disabled} type="number" min={definition.minimum ?? undefined}

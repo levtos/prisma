@@ -686,6 +686,12 @@ def row_entry_view(rows: CatalogEditorRows, catalog: ManagedCatalog, key: str) -
         "content_revision": rows.content_revision,
         "active_revision": rows.active_revision,
         "row_version": rows.entry_version,
+        "source_name": rows.sightings.get(key, {}).get("display_name"),
+        "sightings": {
+            name: rows.sightings[key][name]
+            for name in ("first_seen", "last_seen", "seen_count")
+            if name in rows.sightings.get(key, {})
+        },
         **entry_projection(entries, catalog, key, rows.scope_defaults),
     }
 
@@ -706,6 +712,13 @@ def entry_projection(
         "effective_classification": value,
         "complete": complete,
         "master": master,
+        "master_title": (
+            entries[master].get("display_name")
+            or (entries[master].get("display_metadata") or {}).get("title")
+            or entries[master]["key"]
+        )
+        if master
+        else None,
     }
 
 

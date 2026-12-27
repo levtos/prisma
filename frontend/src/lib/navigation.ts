@@ -41,6 +41,8 @@ export function expertBack(pathname: string): { to: string; label: string } {
   if (pathname.startsWith('/settings/diagnostics/')) return { to: '/settings/diagnostics', label: t('alpha7.nav.diagnostics') };
   // A full view sits next to its plain page; the picture of the relations is named after the graph address.
   const full = EXPERT_TOOLS.find(tool => pathname === `${tool.to.replace('/graph', '')}/all`);
+  if (pathname === '/catalog-care/catalogs') return { to: '/catalog-care', label: t('alpha10.catalog.navigation') };
+  if (pathname.startsWith('/catalog-care/titles')) return { to: '/catalog-care', label: t('alpha10.catalog.navigation') };
   return full ? { to: full.to, label: full.label } : { to: '/settings/expert', label: t('expert.title') };
 }
 
@@ -52,9 +54,11 @@ export const NAVIGATION: NavModule[] = [
   { id: 'sources', label: t('alpha7.nav.sources'), to: '/sources/devices', sections: [
     { id: 'devices', to: '/sources/devices', label: t('alpha7.nav.devices'), also: ['/sources/technical', '/sources/link', '/sources/needs', '/sources/edit', '/sources/move', '/sources/manual', '/sources/device', '/sources/assumed', '/sources/rooms'] },
     { id: 'freshness', to: '/sources/freshness', label: t('b4.title') },
-    { id: 'catalogs', to: '/sources/catalogs', label: t('nav.catalogsAndLists') },
     { id: 'bindings', to: '/sources/bindings', label: t('alpha7.nav.bindings') },
     { id: 'dependencies', to: '/sources/dependencies', label: t('alpha7.nav.dependencies') },
+  ] },
+  { id: 'mediathek', label: t('mediathek.title'), to: '/mediathek', sections: [
+    { id: 'library', to: '/mediathek', label: t('mediathek.title') },
   ] },
   { id: 'mailbox', label: t('somnus.mailbox'), to: '/mailbox/calendar', sections: [
     { id: 'calendar', to: '/mailbox/calendar', label: t('somnus.calendar') },
@@ -108,6 +112,19 @@ export function locate(pathname: string): { module: NavModule; section?: NavSect
 /** Keep saved links and validation pointers usable after the module split. */
 export function legacyTarget(path: string, search = ''): string {
   const query = new URLSearchParams(search);
+  if (within(path, '/sources/catalogs') || path === '/sources' && query.get('tab') === 'catalogs') {
+    if (path === '/sources/catalogs/all' || ['/sources', '/sources/catalogs'].includes(path) &&
+        ['tab', 'catalog_id', 'item', 'new', 'add'].some(key => query.has(key))) return '/catalog-care/catalogs' + search;
+    if (['/sources/catalogs/lists', '/sources/catalogs/classes', '/sources/catalogs/history'].includes(path)) {
+      return path.replace('/sources/catalogs', '/catalog-care/titles') + search;
+    }
+    if (path === '/sources/catalogs/master') {
+      query.set('group', 'true');
+      return '/mediathek/titel?' + query;
+    }
+    if (path === '/sources/catalogs/entry') return '/mediathek/titel' + search;
+    return '/mediathek' + search;
+  }
   let target = path;
   if (path === '/contracts/import/json') return '/import-export/read' + search;
   if (path === '/changes/transfer') return '/import-export' + search;
@@ -116,7 +133,7 @@ export function legacyTarget(path: string, search = ''): string {
   else if (/^\/contracts\/[^/]+$/.test(path)) target = path.replace('/contracts/', '/contracts/view/');
   else if (path === '/definitions') target = '/templates/own';
   else if (path.startsWith('/definitions/')) target = path.replace('/definitions/', '/templates/details/');
-  else if (path === '/sources') target = `/sources/${['bindings', 'catalogs', 'dependencies'].includes(query.get('tab') ?? '') ? query.get('tab') : 'devices'}`;
+  else if (path === '/sources') target = `/sources/${['bindings', 'dependencies'].includes(query.get('tab') ?? '') ? query.get('tab') : 'devices'}`;
   else if (path === '/registry') target = query.get('tab') === 'revisions' ? '/changes/versions' : '/changes/drafts';
   else if (path.startsWith('/registry/drafts/')) target = path.replace('/registry/drafts/', '/changes/drafts/');
   else if (path === '/graph') target = '/contracts/relations/graph';

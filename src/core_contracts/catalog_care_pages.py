@@ -193,7 +193,8 @@ async def read_care_page(
                 AND ($11='' OR master=$11)
                 AND (COALESCE(f->>'scope','')='' OR entry_scope=f->>'scope')
                 AND (COALESCE(f->>'media_type','')='' OR media_type=f->>'media_type')
-                AND (COALESCE(f->>'media_kind','')='' OR media_kind=f->>'media_kind')
+                AND (COALESCE(f->>'media_kind','')='' OR media_kind=ANY(string_to_array(f->>'media_kind',',')))
+                AND (f->>'library' IS DISTINCT FROM 'true' OR review_status<>'hidden')
                 AND (COALESCE(f->>'signal_type','')='' OR signal_type=f->>'signal_type')
                 AND (COALESCE(f->>'app','')='' OR metadata->>'app_id'=f->>'app')
                 AND (COALESCE(f->>'sender','')='' OR metadata->>'sender'=f->>'sender')
@@ -218,6 +219,10 @@ async def read_care_page(
                 CASE WHEN $5='title' THEN public.cc_b38_catalog_search(
                      jsonb_build_object('key',COALESCE(NULLIF(display_name,''),raw_key))) END COLLATE "C",
                 CASE WHEN $5='classification' THEN classification END COLLATE "C",
+                CASE WHEN $5='series' AND jsonb_typeof(metadata->'media_season')='number'
+                     THEN (metadata->>'media_season')::numeric END NULLS LAST,
+                CASE WHEN $5='series' AND jsonb_typeof(metadata->'media_episode')='number'
+                     THEN (metadata->>'media_episode')::numeric END NULLS LAST,
                 CASE WHEN $5 LIKE 'class:%' THEN effective_values->substr($5,7) END NULLS LAST,
                 catalog_id COLLATE "C",version,key COLLATE "C"
             ) AS position
@@ -255,7 +260,7 @@ async def read_care_page(
                     'seen_count',d.sighting->'seen_count')),'{}'::jsonb),
                 'catalog_metadata',d.metadata,
                 'media_kind',d.media_kind,'media_kind_origin',d.media_kind_origin,
-                'display_metadata',COALESCE(d.sighting->'display_metadata',d.stored->'display_metadata'),
+                'display_metadata',COALESCE(d.stored->'display_metadata',d.sighting->'display_metadata'),
                 'effective_classification',d.classification,'complete',d.complete,
                 'effective_class_values',d.effective_values,
                 'class_origins',COALESCE((SELECT jsonb_object_agg(name,CASE
@@ -283,6 +288,16 @@ async def read_care_page(
                               FROM queue_payloads),'[]'),
             'total',(SELECT count(*) FROM groups),
             'matching_entries',(SELECT count(*) FROM matches),
+            'title_counts',COALESCE((SELECT jsonb_object_agg(media_kind,n)
+                FROM (SELECT media_kind,count(*) AS n FROM decorated
+                      WHERE $2::jsonb->>'library'='true' AND signal_type='title' AND review_status<>'hidden' GROUP BY media_kind) counts),'{}'),
+            'title_scopes',COALESCE((SELECT jsonb_agg(jsonb_build_object(
+                    'catalog_id',catalog_id,'definition_version',version,'scope',entry_scope,
+                    'app',app,'app_name',app_name,'count',n))
+                FROM (SELECT catalog_id,version,entry_scope,metadata->>'app_id' AS app,
+                             max(metadata->>'app_name') AS app_name,count(*) AS n
+                      FROM decorated WHERE $2::jsonb->>'library'='true' AND signal_type='title' AND review_status<>'hidden'
+                      GROUP BY catalog_id,version,entry_scope,metadata->>'app_id') scopes),'[]'),
             'catalog_counts',COALESCE((SELECT jsonb_object_agg(scope,n)
                 FROM (SELECT scope,count(*) AS n FROM visible GROUP BY scope) counts),'{}'),
             'content_revision',COALESCE((SELECT max(revision) FROM visible),0),

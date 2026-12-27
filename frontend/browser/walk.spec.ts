@@ -1,6 +1,7 @@
 import { appendFileSync } from 'node:fs';
 import { expect, test, type Page, type Request, type Response } from '@playwright/test';
 import { SIZES } from './acceptance';
+import { mediathek } from './mediathek';
 
 /**
  * The walk over all pages (#346): from the overview along every link, on the phone and on the
@@ -9,7 +10,7 @@ import { SIZES } from './acceptance';
  * TEST_DATABASE_DSN names an isolated *_test server, as in .github/workflows/browser-firefox.yml.
  */
 const HOUSE = 'http://127.0.0.1:4176';
-const START = ['/', '/contracts/list/all', '/contracts/new', '/contracts/rooms', '/sources/devices', '/sources/rooms', '/sources/freshness', '/sources/catalogs', '/sources/bindings', '/sources/dependencies', '/sources/technical', '/mailbox/calendar', '/day-phase', '/day-phase/edit', '/day-phase/year', '/day-phase/phases', '/day-phase/people', '/tools', '/tools/new', '/tools/usable', '/tools/changes', '/tools/limits', '/changes/drafts', '/changes/versions', '/changes/waiting', '/changes/ai', '/import-export', '/import-export/read', '/jobs', '/events', '/arrange', '/attention', '/settings', '/settings/people', '/settings/system', '/settings/installation', '/settings/connections', '/settings/notifications', '/settings/retention', '/settings/appearance', '/settings/keys', '/settings/expert', '/settings/log', '/settings/operations', '/settings/diagnostics', '/templates/own', '/contracts/relations/graph', '/catalog-care'];
+const START = ['/', '/contracts/list/all', '/contracts/new', '/contracts/rooms', '/sources/devices', '/sources/rooms', '/sources/freshness', '/sources/catalogs', '/mediathek', '/mediathek/apps', '/sources/bindings', '/sources/dependencies', '/sources/technical', '/mailbox/calendar', '/day-phase', '/day-phase/edit', '/day-phase/year', '/day-phase/phases', '/day-phase/people', '/tools', '/tools/new', '/tools/usable', '/tools/changes', '/tools/limits', '/changes/drafts', '/changes/versions', '/changes/waiting', '/changes/ai', '/import-export', '/import-export/read', '/jobs', '/events', '/arrange', '/attention', '/settings', '/settings/people', '/settings/system', '/settings/installation', '/settings/connections', '/settings/notifications', '/settings/retention', '/settings/appearance', '/settings/keys', '/settings/expert', '/settings/log', '/settings/operations', '/settings/diagnostics', '/templates/own', '/contracts/relations/graph', '/catalog-care'];
 /** Pages for experts name things as the files do; there only broken values count. */
 const EXPERT = /^\/(settings\/(expert|log|operations|diagnostics|keys|system\/all|installation\/all|connections\/all)|templates|contracts\/relations|catalog-care|changes\/all|import-export|sources\/(technical|bindings|dependencies|freshness\/all|catalogs\/all))|\/all$|\/(technical|text)$/;
 const BROKEN = [/\bundefined\b/, /\bNaN\b/, /\[object \w+\]/, /\bInvalid Date\b/, /\b(?:ux|codes|alpha\d+|b\d+|features|extensions|field)\.[a-z]\w*(?:\.\w+)*/, /\{[a-z]\w*\}/];
@@ -50,8 +51,8 @@ async function ready() {
   }, { timeout: 240_000, intervals: [1000] }).toBe(true);
 }
 
-test.describe.configure({ mode: 'parallel' });
-for (const size of SIZES.filter(item => item.width !== 768)) test.describe(`walk ${size.width}px`, () => {
+const WALK_SIZES = [...SIZES.filter(item => item.width !== 768), { width: 1920, height: 1080 }];
+for (const size of WALK_SIZES) test.describe(`walk ${size.width}px`, () => {
   test.use({ baseURL: HOUSE, viewport: size, colorScheme: 'dark', locale: 'de-DE' });
 
   test.skip(!process.env.TEST_DATABASE_DSN, 'TEST_DATABASE_DSN is not set');
@@ -113,5 +114,18 @@ for (const size of SIZES.filter(item => item.width !== 768)) test.describe(`walk
     expect([...new Set(faults)]).toEqual([]);
     expect(kinds.size).toBeGreaterThan(200);
     expect(said.size).toBeGreaterThan(100);
+  });
+});
+
+test.use({ baseURL: HOUSE, locale: 'de-DE' });
+
+test('Mediathek mit echter Vorschau und PostgreSQL', async ({ page }) => {
+  test.skip(!process.env.TEST_DATABASE_DSN, 'TEST_DATABASE_DSN is not set');
+  test.setTimeout(300_000);
+  page.setDefaultTimeout(30_000);
+  await ready();
+  for (const size of WALK_SIZES) await test.step(`${size.width}px`, async () => {
+    await page.setViewportSize(size);
+    await mediathek(page, size.width);
   });
 });

@@ -46,12 +46,12 @@ const bulk = async (page: Page) => {
 const view = (key: string, path: string, sees: string | RegExp, more: Partial<View> = {}): View => ({ key, path, sees, scenario: catalogScenario, ...more });
 
 export const catalogViews: View[] = [
-  view('katalog', '/sources/catalogs', 'Beispielkatalog', { light: true }),
-  view('eintrag', '/sources/catalogs/entry?identity=garden', 'Das ist die Vorgabe im Katalog.'),
-  view('variante', '/sources/catalogs/master?identity=garden-short', 'Haupteintrag wählen'),
-  view('gruppe', '/sources/catalogs/group', 'Gemeinsam ändern', { act: mark }),
-  view('beispiel-auswahl', '/sources/catalogs/group', 'Wer nutzt die Klasse?', { act: bulk }),
-  view('werte', '/sources/catalogs/lists', 'Wertelisten'),
-  view('klassen', '/sources/catalogs/classes', 'Klassen verwalten'),
-  view('katalogstand', '/sources/catalogs/history', 'Wähle zuerst einen Stand.'),
+  view('katalog', '/catalog-care/titles', 'Beispielkatalog', { light: true }),
+  view('eintrag', '/catalog-care/titles/entry?identity=garden', 'Das ist die Vorgabe im Katalog.'),
+  view('variante', '/catalog-care/titles/master?identity=garden-short', 'Haupteintrag wählen'),
+  view('gruppe', '/catalog-care/titles/group', 'Gemeinsam ändern', { act: mark }),
+  view('beispiel-auswahl', '/catalog-care/titles/group', 'Wer nutzt die Klasse?', { act: bulk }),
+  view('werte', '/catalog-care/titles/lists', 'Wertelisten'),
+  view('klassen', '/catalog-care/titles/classes', 'Klassen verwalten'),
+  view('katalogstand', '/catalog-care/titles/history', 'Wähle zuerst einen Stand.'),
 ];

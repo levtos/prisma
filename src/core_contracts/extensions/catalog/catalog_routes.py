@@ -188,6 +188,7 @@ async def dispatch(
             key: request.query.get(key, "")
             for key in (
                 "scope",
+                "library",
                 "media_type",
                 "media_kind",
                 "signal_type",

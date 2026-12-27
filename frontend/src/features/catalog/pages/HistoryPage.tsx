@@ -26,7 +26,7 @@ export default function HistoryPage() {
     queryKey: ['catalog-history', 'simple', catalog?.catalog_id, catalog?.version, after], enabled: !!catalog,
     queryFn: () => api<State[]>(`catalogs/history?${new URLSearchParams({ catalog_id: catalog!.catalog_id, definition_version: String(catalog!.version), after })}`),
   });
-  const list = catalog ? `/sources/catalogs/all?${new URLSearchParams({ catalog_id: catalog.catalog_id, version: String(catalog.version) })}` : '/sources/catalogs/all';
+  const list = catalog ? `/catalog-care/catalogs?${new URLSearchParams({ catalog_id: catalog.catalog_id, version: String(catalog.version) })}` : '/catalog-care/catalogs';
   return <>
     <BackLink to={catalogsHref(catalog)}>{t('ux.sources.tab.catalogs')}</BackLink>
     <PageHead title={t('ux.catalog.history.title')} sub={t('ux.catalog.history.sub')} />

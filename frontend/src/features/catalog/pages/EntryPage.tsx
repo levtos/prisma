@@ -21,7 +21,7 @@ import { careBody, catalogKey, classWord, dimensions, effectiveText, useCare } f
 import { useEntry, type EntryRead } from './useEntry';
 
 const dayAndMonth = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: 'numeric', month: 'long' });
-export const catalogsHref = (catalog: Catalog | undefined) => catalog ? `/sources/catalogs?${new URLSearchParams({ catalog: catalogKey(catalog) })}` : '/sources/catalogs';
+export const catalogsHref = (catalog: Catalog | undefined) => catalog ? `/catalog-care/titles?${new URLSearchParams({ catalog: catalogKey(catalog) })}` : '/catalog-care/titles';
 
 /** Where the class that applies comes from. */
 function originText(catalog: Catalog, entry: Entry): string {

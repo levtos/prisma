@@ -43,5 +43,11 @@ export default function CarePage() {
       </Card>
     </Grid>}
     <p className="mt-4"><TextLink to="/catalog-care/all">{t('ux.settings.details')}</TextLink></p>
+    <Rows className="mt-4">
+      <Row title={t('mediathek.title')} to="/mediathek" />
+      <Row title={t('mediathek.expertTitles')} to="/catalog-care/titles" />
+      <Row title={t('ux.catalog.lists')} to="/catalog-care/titles/lists" />
+      <Row title={t('nav.catalogsAndLists')} to="/catalog-care/catalogs" />
+    </Rows>
   </>;
 }

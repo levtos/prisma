@@ -354,6 +354,8 @@ def filtered(
         )
         if needle and not any(needle in normalize_key(name) for name in names if name):
             continue
+        if filters.get("library") == "true" and row["review_status"] == "hidden":
+            continue
         if view in {"open", "reviewed", "hidden"} and row["review_status"] != view:
             continue
         if (
@@ -363,10 +365,13 @@ def filtered(
             and not (row.get("master_identity") or row.get("variant_count"))
         ):
             continue
+        kinds = filters.get("media_kind", "")
+        if kinds and row.get("media_kind") not in kinds.split(","):
+            continue
         if any(
             value and row.get(key) != value
             for key, value in filters.items()
-            if key in {"scope", "media_type", "media_kind", "signal_type"}
+            if key in {"scope", "media_type", "signal_type"}
         ):
             continue
         metadata = row.get("catalog_metadata") or {}
@@ -427,13 +432,14 @@ def epoch(value: Any) -> float:
 def validate_page(query: str, view: str, filters: dict[str, str], sort: str, limit: int) -> None:
     if (
         (
-            sort not in {"identity", "newest", "oldest", "title", "classification"}
+            sort not in {"identity", "newest", "oldest", "title", "classification", "series"}
             and not re.fullmatch(r"class:[a-z][a-z0-9_]{0,63}", sort)
         )
         or view not in {"all", "unassigned", "masters", "open", "reviewed", "hidden"}
         or filters.keys()
         - {
             "scope",
+            "library",
             "media_type",
             "media_kind",
             "signal_type",
@@ -951,7 +957,9 @@ def detail(
         or filters.keys()
         - {
             "scope",
+            "library",
             "media_type",
+            "media_kind",
             "signal_type",
             "context",
             "structure",

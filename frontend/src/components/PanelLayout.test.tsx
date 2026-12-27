@@ -146,7 +146,8 @@ it('has no bar of its own on the left: only the areas above the page', async () 
   expect(screen.queryByRole('button', { name: 'Menü' })).not.toBeInTheDocument();
   const nav = within(screen.getByRole('navigation', { name: 'Bereiche von Prisma' }));
   expect(nav.getByRole('link', { name: 'Einstellungen' })).toHaveAttribute('aria-current', 'page');
-  expect(nav.getAllByRole('link')).toHaveLength(8);
+  expect(nav.getAllByRole('link')).toHaveLength(9);
+  expect(nav.getByRole('link', { name: 'Mediathek' })).toHaveAttribute('href', '/mediathek');
   expect(nav.queryAllByRole('button')).toHaveLength(0);
   expect(nav.getByRole('link', { name: 'Mailbox' })).toHaveAttribute('href', '/mailbox/calendar');
 });
