@@ -8,14 +8,17 @@ import pytest
 
 from core_contracts.clock import FakeClock
 from core_contracts.extensions.catalog import managed_catalog
+from core_contracts.freshness_templates import upgrade_document
 from core_contracts.model import canonical
+from core_contracts.object_storage import ObjectKey, ObjectKind
 from core_contracts.persistence import PostgresStore
 from core_contracts.runtime import Runtime
 from core_contracts.testing.contract_types import type_registry
 from core_contracts.text_rules import normalize_key
 
 from .test_core import NOW
-from .test_managed_catalog import change, configured
+from .test_declarative import definition, registry, schema
+from .test_managed_catalog import change, configured, lookup_rule, request
 from .test_object_publication_postgres import seed_legacy
 from .test_postgres import MIGRATIONS
 from .test_postgres import database as database
@@ -107,8 +110,14 @@ async def stocked(
     return store, runtime, api, client, admin, key
 
 
-async def preview(client, admin, changes, versions=None):
-    body = {**CATALOG, "reason": "Synthetic", "changes": changes, "row_versions": versions or {}}
+async def preview(client, admin, changes, versions=None, defaults=()):
+    body = {
+        **CATALOG,
+        "reason": "Synthetic",
+        "changes": changes,
+        "row_versions": versions or {},
+        "defaults": defaults,
+    }
     return await client.post("/api/v1/catalogs/rows/preview", json=body, headers=admin)
 
 
@@ -256,6 +265,191 @@ async def test_row_conflicts_and_master_rules_have_reasons(
         assert (await save(client, admin, await alone.json())).status == 200
     finally:
         await runtime.stop()
+        await store.close()
+
+
+async def test_mediathek_inheritance_preserves_existing_and_commits_defaults_with_titles(
+    database, config, aiohttp_client, tmp_path
+):
+    output_schema = schema("number", unit="Punkte")
+    template = definition(
+        {**lookup_rule("Synthetic episode"), "class_key": "volume_offset", "schema": output_schema}
+    )
+    template.update(
+        language_version=4,
+        schema={"fields": {"value": output_schema}, "available_projection": ["value"]},
+    )
+    document = upgrade_document(configured(registry(config, template)), version=5)
+    document["catalogs"][0]["class_assignments"] = [
+        {"class_key": "volume_offset"},
+        {"class_key": "light_look"},
+    ]
+    document["catalog_classes"] = [
+        {
+            "class_key": "volume_offset",
+            "display_name": "Lautstärke",
+            "kind": "integer",
+            "default": 0,
+            "minimum": -30,
+            "maximum": 30,
+            "unit": "Punkte",
+        },
+        {
+            "class_key": "light_look",
+            "display_name": "Lichtwahl",
+            "kind": "enum",
+            "default": "standard",
+            "values": {
+                "standard": {"display_name": "Standard", "description": "Gewöhnliches Licht"},
+                "soft": {"display_name": "Sanft", "description": "Gedämpftes Licht"},
+            },
+        },
+    ]
+    clock = FakeClock(NOW)
+    await seed_legacy(database, document, clock)
+    legacy = PostgresStore(database, MIGRATIONS, tls=False)
+    await legacy.open()
+    runtime = Runtime(legacy, clock, type_registry())
+    await runtime.start()
+    root, episode = "Synthetic series", "Synthetic episode"
+    metadata = {"app_id": "synthetic.film", "app_name": "Filmfunke", "media_kind": "series"}
+    root_row = change(
+        root, classification=None, class_values={"light_look": "soft"}, catalog_metadata=metadata
+    )
+    episode_row = change(
+        episode,
+        classification=None,
+        master_key=root,
+        catalog_metadata={**metadata, "media_season": 2, "media_episode": 1},
+    )
+
+    def effective():
+        return runtime.snapshot()["contracts"]["fixture.echo"]["fields"]["value"]["value"]
+
+    try:
+        catalog = runtime.config.catalogs[0]
+        key = managed_catalog.head_key(catalog)
+        await runtime.submit(
+            "catalog_write", {"request": request(runtime, [root_row, episode_row])}
+        )
+        await sight(runtime, key, episode, seen_count=3, master_key=root)
+        before = managed_catalog.head(runtime.state, catalog)["entries"].copy()
+        observed = runtime.state.tables["catalog_sighting"][f"{key}:{ident(episode)}"].copy()
+        assert effective() == 0
+    finally:
+        await runtime.stop()
+        await legacy.close()
+
+    store = PostgresStore(database, MIGRATIONS, tls=False, object_storage=True)
+    await store.open()
+    runtime = Runtime(store, clock, type_registry())
+    await runtime.start()
+    try:
+        _, client, admin = await api_client(runtime, aiohttp_client, tmp_path)
+        assert runtime.state.tables["catalog_head"][key]["entries"] == before
+        assert runtime.state.tables["catalog_sighting"][f"{key}:{ident(episode)}"] == observed
+        assert effective() == 0
+        app = {"scope": "example", "app": "synthetic.film", "class_values": {"volume_offset": -5}}
+        device = {"scope": "example", "class_values": {"volume_offset": 4}}
+        device_preview = await preview(client, admin, [], defaults=[device])
+        assert device_preview.status == 200, await device_preview.text()
+        assert (await save(client, admin, await device_preview.json())).status == 200
+        assert effective() == 4
+        app_preview = await preview(client, admin, [], defaults=[app])
+        assert app_preview.status == 200, await app_preview.text()
+        plan = await app_preview.json()
+        assert plan["affected_contracts"] == ["fixture.echo"]
+        assert plan["title_diff_count"] == 2
+        assert effective() == 4
+        saved = await save(client, admin, plan)
+        assert saved.status == 200, await saved.text()
+        assert effective() == -5
+        assert await store.writer.fetchval("SELECT count(*) FROM cc_object_catalog_entry") == 2
+        editor_query = {
+            "catalog_id": CATALOG["catalog_id"],
+            "definition_version": "1",
+            "identity": ident(episode),
+        }
+        response = await client.get("/api/v1/catalogs/entry", params=editor_query, headers=admin)
+        assert response.status == 200, await response.text()
+        editor = await response.json()
+        assert editor["class_origins"] == {"volume_offset": "app", "light_look": "inherited"}
+        invalid = await preview(
+            client,
+            admin,
+            [{**root_row, "class_values": {"light_look": "invented"}}],
+            defaults=[{**app, "class_values": {"volume_offset": 1}}],
+        )
+        assert invalid.status == 409, await invalid.text()
+        assert effective() == -5
+        edited = {
+            **episode_row,
+            "class_values": {"volume_offset": -3, "light_look": "standard"},
+            "media_kind_override": "other",
+        }
+        joint = await preview(
+            client, admin, [edited], defaults=[{**app, "class_values": {"volume_offset": -7}}]
+        )
+        assert joint.status == 200, await joint.text()
+        saved = await save(client, admin, await joint.json())
+        assert saved.status == 200, await saved.text()
+        assert effective() == -3
+        refreshed = await client.get("/api/v1/catalogs/entry", params=editor_query, headers=admin)
+        detail = await refreshed.json()
+        assert detail["media_kind"] == "other"
+        assert detail["effective_class_values"] == {"volume_offset": -3, "light_look": "standard"}
+        reset = await preview(
+            client, admin, [{**episode_row, "class_values": {}, "media_kind_override": None}]
+        )
+        assert reset.status == 200, await reset.text()
+        assert (await save(client, admin, await reset.json())).status == 200
+        assert effective() == -7
+        assert runtime.state.tables["catalog_sighting"][f"{key}:{ident(episode)}"] == observed
+
+        # A disappearing light choice remains on the original title and falls back.
+        light = await store.get_object(ObjectKey(ObjectKind.CATALOG_CLASS, "light_look"))
+        assert light is not None
+        new_light = {**light.payload, "values": {"standard": light.payload["values"]["standard"]}}
+        light_preview = await client.post(
+            "/api/v1/catalogs/classes/preview",
+            headers=admin,
+            json={"class_key": "light_look", "row_version": light.version, "payload": new_light},
+        )
+        assert light_preview.status == 200, await light_preview.text()
+        light_plan = await light_preview.json()
+        assert light_plan["can_save"]
+        dropped = await client.post(
+            "/api/v1/catalogs/classes/save",
+            headers=admin,
+            json={"preview_id": light_plan["preview_id"], "request_id": str(uuid4())},
+        )
+        assert dropped.status == 200, await dropped.text()
+        page = await client.get(
+            "/api/v1/catalogs/care", params={**CATALOG, "media_kind": "series"}, headers=admin
+        )
+        assert page.status == 200, await page.text()
+        care = {row["identity"]: row for row in (await page.json())["items"]}
+        assert care[ident(root)]["unavailable_class_values"] == {"light_look": "soft"}
+        assert care[ident(episode)]["effective_class_values"] == {
+            "light_look": "standard",
+            "volume_offset": -7,
+        }
+    finally:
+        await runtime.stop()
+        await store.close()
+
+    await store.open()
+    restarted = Runtime(store, clock, type_registry())
+    try:
+        await restarted.start()
+        assert restarted.snapshot()["contracts"]["fixture.echo"]["fields"]["value"]["value"] == -7
+        assert restarted.state.tables["catalog_sighting"][f"{key}:{ident(episode)}"] == observed
+        assert (
+            restarted.state.tables["catalog_head"][key]["entries"][ident(root)]
+            == before[ident(root)]
+        )
+    finally:
+        await restarted.stop()
         await store.close()
 
 

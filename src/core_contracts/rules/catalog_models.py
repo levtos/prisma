@@ -1,5 +1,6 @@
 """Versioned managed definitions; no mutable contents in configuration."""
 
+import re
 from datetime import datetime
 from typing import Annotated, Literal, Self
 
@@ -173,10 +174,12 @@ class ManagedCatalog(Model):
             for value in assignment.title_catalog_mapping.values():
                 definition.validate_value(value)
             classes[key] = definition
+        if self.catalog_id == "media.appletv_titles" and classes and "light_look" in definitions:
+            classes.setdefault("light_look", definitions["light_look"])
         self._assigned_classes = classes
 
     def class_defaults(self) -> dict[str, ClassValue]:
-        return {
+        defaults = {
             assignment.class_key: (
                 assignment.default
                 if assignment.default is not None
@@ -184,12 +187,26 @@ class ManagedCatalog(Model):
             )
             for assignment in self.class_assignments
         }
+        if "light_look" in self._assigned_classes:
+            defaults.setdefault("light_look", self._assigned_classes["light_look"].default)
+        return defaults
 
-    def validate_classes(self, values: dict[str, ClassValue]) -> None:
+    def validate_classes(
+        self, values: dict[str, ClassValue], *, existing: dict[str, ClassValue] | None = None
+    ) -> None:
         for key, value in values.items():
             definition = self._assigned_classes.get(key)
             if definition is None:
                 raise ValueError(f"catalog_class_unassigned:{self.catalog_id}:{key}")
+            if (
+                key == "light_look"
+                and definition.kind == "enum"
+                and existing is not None
+                and value == existing.get(key)
+                and isinstance(value, str)
+                and re.fullmatch(r"[a-z][a-z0-9_]{0,63}", value)
+            ):
+                continue
             definition.validate_value(value)
 
     @property

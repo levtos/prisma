@@ -169,6 +169,7 @@ class CatalogEditorRows:
     entry_version: int | None
     entries: dict[str, Any]
     sightings: dict[str, Any]
+    scope_defaults: dict[str, Any]
 
 
 @dataclass(frozen=True)
@@ -256,9 +257,10 @@ async def read_catalog_editor_rows(
 ) -> CatalogEditorRows:
     versions = await connection.fetchrow(
         "SELECT registry_version,"
-        " COALESCE((SELECT (payload->>'revision')::bigint"
-        " FROM cc_object_catalog_state WHERE key=$1),0) AS catalog_revision"
-        " FROM cc_object_state WHERE singleton",
+        " COALESCE((c.payload->>'revision')::bigint,0) AS catalog_revision,"
+        " COALESCE(c.payload->'scope_defaults','{}'::jsonb) AS scope_defaults"
+        " FROM cc_object_state AS state LEFT JOIN cc_object_catalog_state c ON c.key=$1"
+        " WHERE state.singleton",
         catalog,
     )
     if versions is None:
@@ -266,23 +268,13 @@ async def read_catalog_editor_rows(
 
     async def candidate(identity: str) -> tuple[ObjectRow | None, dict[str, Any] | None]:
         row = await read_object(connection, ObjectKey(ObjectKind.CATALOG_ENTRY, identity, catalog))
-        if row is not None:
-            return row, None
         sighting = await connection.fetchval(
             """SELECT s.payload FROM catalog_sighting AS s
-               WHERE s.key=$1 || ':' || $2 AND s.payload->>'catalog'=$1
-               AND (s.payload->>'master_key' IS NOT NULL
-                   OR s.payload->>'hierarchy_master'='true'
-                   OR EXISTS (
-                       SELECT FROM catalog_sighting AS child
-                       WHERE child.payload->>'catalog'=$1
-                       AND child.payload->>'master_key' IS NOT NULL
-                       AND child.payload->>'master_identity'=$2
-                   ))""",
+               WHERE s.key=$1 || ':' || $2 AND s.payload->>'catalog'=$1""",
             catalog,
             identity,
         )
-        return None, json.loads(sighting) if sighting is not None else None
+        return row, json.loads(sighting) if sighting is not None else None
 
     entry, sighting = await candidate(key)
     entries = {key: entry.payload} if entry is not None else {}
@@ -293,7 +285,7 @@ async def read_catalog_editor_rows(
             master_entry, master_sighting = await candidate(master)
             if master_entry is not None:
                 entries[master] = master_entry.payload
-            elif master_sighting is not None:
+            if master_sighting is not None:
                 sightings[master] = master_sighting
     return CatalogEditorRows(
         versions["registry_version"],
@@ -301,6 +293,7 @@ async def read_catalog_editor_rows(
         entry.version if entry is not None else None,
         entries,
         sightings,
+        json.loads(versions["scope_defaults"]),
     )
 
 
@@ -473,14 +466,10 @@ async def apply_object_changes(
                         after,
                     )
                 )
-        if not log:
-            if advance:
-                await connection.execute(
-                    "UPDATE cc_object_state SET registry_version=$1 WHERE singleton", version
-                )
-                return version
+        if not log and not advance:
             return current
-        await _write_objects(connection, version, writes)
+        if writes:
+            await _write_objects(connection, version, writes)
         if catalog_states:
             await connection.executemany(
                 "INSERT INTO cc_object_catalog_state (key,payload) VALUES ($1,$2)"
@@ -505,7 +494,7 @@ async def apply_object_changes(
                     old,
                     new,
                 )
-        else:
+        elif log:
             await connection.executemany(
                 "INSERT INTO cc_object_change"
                 " (registry_version,kind,scope,key,changed_at,actor,before,after)"

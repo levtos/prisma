@@ -16,7 +16,12 @@ if TYPE_CHECKING:
 
 
 from core_contracts.quality import ConfigurationHint, ConfigurationStatus, derive
-from core_contracts.rules.catalog_models import CatalogWrite, EntryChange, ManagedCatalog
+from core_contracts.rules.catalog_models import (
+    CatalogWrite,
+    ClassValue,
+    EntryChange,
+    ManagedCatalog,
+)
 from core_contracts.text_rules import normalize_key
 
 
@@ -41,9 +46,12 @@ def head_key(catalog: ManagedCatalog) -> str:
 def definition_digest(catalog: ManagedCatalog) -> str:
     document = catalog.model_dump(mode="json", exclude={"lifecycle", "reactivation_note"})
     if catalog.class_assignments:
+        assigned = catalog.assigned_classes
         document["assigned_classes"] = {
-            key: semantic_fingerprint(definition.model_dump(mode="json"))
-            for key, definition in catalog.assigned_classes.items()
+            assignment.class_key: semantic_fingerprint(
+                assigned[assignment.class_key].model_dump(mode="json")
+            )
+            for assignment in catalog.class_assignments
         }
     return checksum(document)
 
@@ -124,17 +132,79 @@ LEGACY_DIMENSIONS = {
 }
 
 
+def class_layers(
+    own: dict[str, Any],
+    parent: dict[str, Any],
+    catalog: ManagedCatalog,
+    preferences: dict[str, Any] | None = None,
+    scope: str = "",
+    app: str = "",
+) -> tuple[dict[str, ClassValue], dict[str, str]]:
+    metadata = own.get("catalog_metadata") or parent.get("catalog_metadata") or {}
+    app = app or metadata.get("app_id") or (own["key"] if own.get("signal_type") == "app" else "")
+    device = (preferences or {}).get(scope or own.get("scope") or parent.get("scope") or "", {})
+    app_values = device.get("apps", {}).get(app, {})
+    values = catalog.class_defaults()
+    origins = dict.fromkeys(values, "default")
+    layers = (
+        ("device", device.get("device", {})),
+        ("app", app_values),
+        ("inherited", parent.get("class_values", {})),
+        ("explicit", own.get("class_values", {})),
+    )
+    for origin, provided in layers:
+        for key, value in provided.items():
+            if key not in values:
+                continue
+            if key == "light_look":
+                # The code kept in the row can outlive that choice.
+                definition = catalog.assigned_classes[key]
+                if definition.kind == "enum" and value not in (definition.values or {}):
+                    continue
+            values[key] = value
+            origins[key] = origin
+    return values, origins
+
+
+def named_selection(
+    entries: Any,
+    key: str,
+    catalog: ManagedCatalog,
+    selected: dict[str, Any],
+    master: str | None,
+    preferences: dict[str, Any] | None,
+    scope: str,
+    app: str,
+) -> tuple[dict[str, ClassValue], dict[str, str]]:
+    return class_layers(
+        entries[key] if master else selected,
+        selected if master else {},
+        catalog,
+        preferences,
+        scope,
+        app,
+    )
+
+
 def effective(
-    entries: dict[str, Any], key: str, catalog: ManagedCatalog, class_key: str | None = None
+    entries: Any,
+    key: str,
+    catalog: ManagedCatalog,
+    class_key: str | None = None,
+    *,
+    preferences: dict[str, Any] | None = None,
+    scope: str = "",
+    app: str = "",
 ) -> tuple[Any, bool, str | None]:
     selected, master = selected_row(entries, key)
-    values = selected.get("class_values", {})
-    defaults = catalog.class_defaults()
+    values, origins = named_selection(
+        entries, key, catalog, selected, master, preferences, scope, app
+    )
     if class_key is not None:
-        return values.get(class_key, defaults[class_key]), class_key in values, master
+        return values[class_key], origins[class_key] != "default", master
     if dimension := LEGACY_DIMENSIONS.get(catalog.catalog_id):
-        if dimension in defaults:
-            value = values.get(dimension, defaults[dimension])
+        if dimension in values:
+            value = values[dimension]
             if value not in catalog.classification_schema.values:
                 from .interface_upgrade import CLASS_CODES
 
@@ -146,10 +216,11 @@ def effective(
                     ),
                     catalog.unassigned_value,
                 )
-            return value, dimension in values, master
-    if catalog.catalog_id == "media.homepods" and {"damped", "volume_offset"} <= defaults.keys():
-        damped = values.get("damped", defaults["damped"])
-        offset = values.get("volume_offset", defaults["volume_offset"])
+            return value, origins[dimension] != "default", master
+    if catalog.catalog_id == "media.homepods" and {"damped", "volume_offset"} <= values.keys():
+        damped = values["damped"]
+        offset = values["volume_offset"]
+        assert isinstance(offset, int)
         scalar = (
             "mute" if damped else "boost" if offset > 0 else "quieter" if offset < 0 else "normal"
         )
@@ -159,37 +230,73 @@ def effective(
             if scalar not in catalog.classification_schema.values
             else scalar
         )
-        return scalar, {"damped", "volume_offset"} <= values.keys(), master
-    value = selected.get("classification")
-    return (value or catalog.unassigned_value), value is not None, master
+        return (
+            scalar,
+            all(origins[name] != "default" for name in ("damped", "volume_offset")),
+            master,
+        )
+    legacy = selected.get("classification")
+    return (legacy or catalog.unassigned_value), legacy is not None, master
 
 
-def class_view(entries: dict[str, Any], key: str, catalog: ManagedCatalog) -> dict[str, Any]:
+def class_view(
+    entries: Any,
+    key: str,
+    catalog: ManagedCatalog,
+    *,
+    preferences: dict[str, Any] | None = None,
+    scope: str = "",
+    app: str = "",
+) -> dict[str, Any]:
     if not catalog.class_assignments:
         return {}
     selected, master = selected_row(entries, key)
-    values = selected.get("class_values", {})
+    values, origins = named_selection(
+        entries, key, catalog, selected, master, preferences, scope, app
+    )
+    own = entries.get(key, {}).get("class_values", {})
+    unavailable = {
+        key: value
+        for key, value in own.items()
+        if key == "light_look" and value != values.get(key) and origins.get(key) != "explicit"
+    }
     return {
-        "effective_class_values": {**catalog.class_defaults(), **values},
-        "class_origins": {
-            name: ("inherited" if master else "explicit") if name in values else "default"
-            for name in catalog.assigned_classes
-        },
+        "effective_class_values": values,
+        "class_origins": origins,
+        **({"unavailable_class_values": unavailable} if unavailable else {}),
     }
 
 
 def meaning(
-    entries: dict[str, Any], key: str, catalog: ManagedCatalog, class_key: str | None = None
+    entries: Any,
+    key: str,
+    catalog: ManagedCatalog,
+    class_key: str | None = None,
+    *,
+    preferences: dict[str, Any] | None = None,
+    scope: str = "",
+    app: str = "",
 ) -> list[Any]:
     # A different parent with the same effective class/completeness changes no basis.
-    value, complete, _master = effective(entries, key, catalog, class_key)
+    value, complete, _master = effective(
+        entries, key, catalog, class_key, preferences=preferences, scope=scope, app=app
+    )
     return [value, complete, bool(entries.get(key, {}).get("tombstone"))]
 
 
 def semantic(
-    entries: dict[str, Any], key: str, catalog: ManagedCatalog, class_key: str | None = None
+    entries: Any,
+    key: str,
+    catalog: ManagedCatalog,
+    class_key: str | None = None,
+    *,
+    preferences: dict[str, Any] | None = None,
+    scope: str = "",
+    app: str = "",
 ) -> str:
-    return checksum(meaning(entries, key, catalog, class_key))
+    return checksum(
+        meaning(entries, key, catalog, class_key, preferences=preferences, scope=scope, app=app)
+    )
 
 
 def trace_key(key: str, class_key: str | None) -> str:
@@ -244,8 +351,14 @@ def lookup(ctx: Any, rule: Any, args: list[FieldValue]) -> FieldValue:
         if hierarchy := music_hierarchy(raw):
             return family_lookup(ctx, rule, args, raw, hierarchy)
     class_key = getattr(rule, "class_key", None)
-    value, complete, master = effective(current["entries"], key, catalog, class_key)
-    digest = semantic(current["entries"], key, catalog, class_key)
+    app = raw if signal == "app" else ""
+    preferences = current.get("scope_defaults")
+    value, complete, master = effective(
+        current["entries"], key, catalog, class_key, preferences=preferences, scope=scope, app=app
+    )
+    digest = semantic(
+        current["entries"], key, catalog, class_key, preferences=preferences, scope=scope, app=app
+    )
     dependency = trace_key(key, class_key)
     result = derive(value, args, ctx.now)
     result = result.model_copy(
@@ -254,6 +367,8 @@ def lookup(ctx: Any, rule: Any, args: list[FieldValue]) -> FieldValue:
     ctx.node.setdefault("catalog_lookups", {})[head_key(catalog) + ":" + dependency] = {
         "catalog": head_key(catalog),
         "key": key,
+        "scope": scope,
+        "app": app,
         **({"class_key": class_key} if class_key else {}),
         "content_revision": current["revision"],
         "master": master,
@@ -355,11 +470,13 @@ def prepare(
             and change.classification not in catalog.classification_schema.values
         ):
             raise ValueError("catalog_class_invalid")
-        if "class_values" not in change.model_fields_set and not change.master_key:
+        if "class_values" not in change.model_fields_set:
             if old_values := entries.get(key, {}).get("class_values"):
                 row["class_values"] = old_values
-        catalog.validate_classes(row.get("class_values", {}))
-        if change.master_key and (change.classification is not None or row.get("class_values")):
+        catalog.validate_classes(
+            row.get("class_values", {}), existing=entries.get(key, {}).get("class_values", {})
+        )
+        if change.master_key and change.classification is not None:
             raise ValueError("catalog_variant_override")
         if catalog.class_assignments and change.classification is not None:
             raise ValueError("catalog_named_classes_required")
@@ -391,8 +508,10 @@ def prepare(
         for key in candidates
         for class_key in (None, *catalog.assigned_classes)
         # Scalars only, and their text keeps 1, 1.0 and true apart as the digest does.
-        if repr(meaning(after_view, key, catalog, class_key))
-        != repr(meaning(before_view, key, catalog, class_key))
+        if repr(meaning(after_view, key, catalog, class_key, preferences=old.get("scope_defaults")))
+        != repr(
+            meaning(before_view, key, catalog, class_key, preferences=old.get("scope_defaults"))
+        )
     }
     affected = {item.partition(".")[0] for item in affected_traces}
     if len(affected) > expanded_limit:
@@ -515,6 +634,8 @@ def affected_contracts(state: Any, result: dict[str, Any]) -> set[str]:
 
 
 def validate_heads(state: Any, config: Any) -> None:
+    from .scope_defaults import validate_scope_defaults
+
     if config is None:
         return
     for catalog in config.catalogs:
@@ -523,6 +644,7 @@ def validate_heads(state: Any, config: Any) -> None:
         current = head(state, catalog)
         if current["definition_digest"] != definition_digest(catalog) or current["revision"] < 0:
             raise ValueError("catalog_restore_incompatible")
+        validate_scope_defaults(catalog, current.get("scope_defaults", {}))
         for key, row in current["entries"].items():
             if key != identity(row["scope"], row["media_type"], row["signal_type"], row["key"]):
                 raise ValueError("catalog_restore_incompatible")
@@ -531,8 +653,9 @@ def validate_heads(state: Any, config: Any) -> None:
                 and row["classification"] not in catalog.classification_schema.values
             ):
                 raise ValueError("catalog_restore_incompatible")
-            catalog.validate_classes(row.get("class_values", {}))
-            if row.get("class_values") and row.get("master_identity"):
+            values = row.get("class_values", {})
+            catalog.validate_classes(values, existing=values)
+            if row.get("classification") is not None and row.get("master_identity"):
                 raise ValueError("catalog_restore_incompatible")
             if catalog.class_assignments and row.get("classification") is not None:
                 raise ValueError("catalog_restore_incompatible")
@@ -540,28 +663,47 @@ def validate_heads(state: Any, config: Any) -> None:
 
 
 def entry_view(state: State, catalog: ManagedCatalog, key: str) -> dict[str, Any]:
+    current = head(state, catalog)
     return {
-        "content_revision": head(state, catalog)["revision"],
+        "content_revision": current["revision"],
         "active_revision": state.active_revision,
-        **entry_projection(discovered_entries(state, catalog), catalog, key),
+        **entry_projection(
+            discovered_entries(state, catalog), catalog, key, current.get("scope_defaults")
+        ),
     }
 
 
 def row_entry_view(rows: CatalogEditorRows, catalog: ManagedCatalog, key: str) -> dict[str, Any]:
-    entries = {key: discovered_entry(row) for key, row in rows.sightings.items()} | rows.entries
+    from .media_metadata import observed_metadata
+
+    entries = {key: discovered_entry(row) for key, row in rows.sightings.items()}
+    for identity, row in rows.entries.items():
+        sighting = rows.sightings.get(identity, {})
+        metadata = observed_metadata(
+            row.get("catalog_metadata", {}), sighting.get("catalog_metadata", {})
+        )
+        entries[identity] = {**row, **({"catalog_metadata": metadata} if metadata else {})}
     return {
         "content_revision": rows.content_revision,
         "active_revision": rows.active_revision,
         "row_version": rows.entry_version,
-        **entry_projection(entries, catalog, key),
+        **entry_projection(entries, catalog, key, rows.scope_defaults),
     }
 
 
-def entry_projection(entries: dict[str, Any], catalog: ManagedCatalog, key: str) -> dict[str, Any]:
-    value, complete, master = effective(entries, key, catalog)
+def entry_projection(
+    entries: dict[str, Any],
+    catalog: ManagedCatalog,
+    key: str,
+    preferences: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    from .media_metadata import media_view
+
+    value, complete, master = effective(entries, key, catalog, preferences=preferences)
     return {
         "entry": entries.get(key),
-        **class_view(entries, key, catalog),
+        **class_view(entries, key, catalog, preferences=preferences),
+        **media_view(entries.get(key, {}), entries.get(master or "", {})),
         "effective_classification": value,
         "complete": complete,
         "master": master,
@@ -626,6 +768,7 @@ async def row_page(
             head_key(catalog), normalize_key(query), view, after, limit, filters, classes
         )
     )
+    preferences = result.pop("scope_defaults")
     items = []
     for stored in result["items"]:
         key, master = stored["key"], stored["master"]
@@ -635,14 +778,24 @@ async def row_page(
                 entries[master] = stored["master_entry"]
             elif stored["master_sighting"] is not None:
                 entries[master] = discovered_entry(stored["master_sighting"])
-        value, complete, _ = effective(entries, key, catalog)
+        row = stored["row"]
+        metadata = (
+            (stored.get("sighting") or {}).get("catalog_metadata")
+            or (entries.get(key) or {}).get("catalog_metadata")
+            or {}
+        )
+        scope, app = row["scope"], metadata.get("app_id", "")
+        if row.get("signal_type") == "app" and not app:
+            app = row["key"]
+        lookup = {"preferences": preferences, "scope": scope, "app": app}
+        value, complete, _ = effective(entries, key, catalog, **lookup)
         items.append(
             {
                 **stored["row"],
-                **class_view(entries, key, catalog),
+                **class_view(entries, key, catalog, **lookup),
                 "effective_classification": value,
                 "complete": complete,
-                "semantic_digest": semantic(entries, key, catalog),
+                "semantic_digest": semantic(entries, key, catalog, **lookup),
             }
         )
     return {**result, "items": items}

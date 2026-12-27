@@ -175,6 +175,35 @@ async def test_resolver_media_metadata_is_adopted_without_changing_title_identit
     assert row["seen_count"] == 1
 
 
+async def test_resolver_series_groups_new_episodes_and_keeps_discovered_standalone_titles(
+    runtime, config
+):
+    await activate(runtime, configuration(config, settings()))
+    await send(runtime, "Synthetic existing")
+    await advance(runtime, 3)
+    original = items(runtime)[0]["identity"]
+    metadata = {
+        "media_kind": "tvshow",
+        "media_series_title": "Synthetic series",
+        "media_episode": 1,
+    }
+    await send(runtime, "Synthetic existing", metadata={**metadata, "media_season": 1})
+    for season in (1, 2):
+        await send(
+            runtime, f"Synthetic episode {season}", metadata={**metadata, "media_season": season}
+        )
+        await advance(runtime, 11)
+    rows = all_rows(runtime.state, runtime.config.catalogs[0])
+    assert rows[original]["master_identity"] is None
+    episodes = [row for row in rows.values() if row.get("master_identity")]
+    assert len(episodes) == 2
+    assert {row["catalog_metadata"]["media_season"] for row in episodes} == {1, 2}
+    assert len({row["master_identity"] for row in episodes}) == 1
+    master = rows[episodes[0]["master_identity"]]
+    assert master["display_name"] == "Synthetic series"
+    assert "media_season" not in master["catalog_metadata"]
+
+
 def value(runtime):
     return runtime.snapshot()["contracts"]["synthetic.apple"]["fields"]["value"]
 

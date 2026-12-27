@@ -28,11 +28,13 @@ def definition_data(catalog: Any) -> dict[str, Any]:
         if old in values:
             legacy.setdefault(new, old)
     dimension = LEGACY_DIMENSIONS.get(catalog.catalog_id, "")
+    light = catalog.assigned_classes.get("light_look")
     return {
         "scope": head_key(catalog),
         "catalog_id": catalog.catalog_id,
         "version": catalog.version,
         "defaults": defaults,
+        "light_looks": sorted(light.values or {}) if light else [],
         "dimension": dimension if dimension in defaults else "",
         "audio": catalog.catalog_id == "media.homepods"
         and {"damped", "volume_offset"} <= defaults.keys(),

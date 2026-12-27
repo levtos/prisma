@@ -419,6 +419,24 @@ def test_title_classifier_keeps_untouched_dimensions_for_unknown_numbers(config)
     }
 
 
+def test_apple_tv_can_use_the_existing_light_class_without_redefining_saved_titles(config):
+    from core_contracts.extensions.catalog.managed_catalog import definition_digest
+    from core_contracts.extensions.catalog.named_class_migration import CLASSES
+    from core_contracts.registry import RegistryConfig
+
+    document = upgrade_document(configured(config), version=5)
+    document["catalogs"][0].update(
+        catalog_id="media.appletv_titles", class_assignments=[{"class_key": "volume_offset"}]
+    )
+    document["catalog_classes"] = [row for row in CLASSES if row["class_key"] == "volume_offset"]
+    before = RegistryConfig.model_validate(document).catalogs[0]
+    document["catalog_classes"] = list(CLASSES)
+    after = RegistryConfig.model_validate(document).catalogs[0]
+    assert definition_digest(before) == definition_digest(after)
+    assert after.class_defaults()["light_look"] == "standard"
+    after.validate_classes({"light_look": "standard"})
+
+
 async def test_upgraded_media_contracts_keep_primary_and_publish_named_fields(runtime, config):
     import json
     from pathlib import Path

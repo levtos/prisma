@@ -17,7 +17,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID, uuid4
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from core_contracts import slots
 from core_contracts.errors import AuthoringError
@@ -25,6 +25,8 @@ from core_contracts.model import Model, checksum
 from core_contracts.object_storage import ObjectChange, ObjectConflict, ObjectKey, ObjectKind
 from core_contracts.rules.catalog_models import EntryChange, ManagedCatalog
 from core_contracts.text_rules import normalize_key
+
+from .scope_defaults import ScopeDefaultChange, plan_defaults
 
 if TYPE_CHECKING:
     from core_contracts.persistence import State
@@ -48,9 +50,16 @@ class RowsRequest(Model):
     catalog_id: str
     definition_version: int = Field(ge=1)
     reason: str = Field(min_length=1, max_length=256)
-    changes: tuple[EntryChange, ...] = Field(min_length=1, max_length=1000)
+    changes: tuple[EntryChange, ...] = Field(default=(), max_length=1000)
+    defaults: tuple[ScopeDefaultChange, ...] = Field(default=(), max_length=100)
     # Versions of the rows the editor opened; omitted keys use the preview's read.
     row_versions: dict[str, int | None] = Field(default_factory=dict, max_length=1000)
+
+    @model_validator(mode="after")
+    def has_changes(self) -> RowsRequest:
+        if not self.changes and not self.defaults:
+            raise ValueError("catalog_empty_change")
+        return self
 
 
 class RowsSave(Model):
@@ -76,6 +85,11 @@ class RowsPlan:
     affected: list[str]
     affected_traces: list[str] | None
     counters: Counter[str] = field(default_factory=Counter)
+    scope_defaults: dict[str, Any] | None = None
+    default_diffs: list[dict[str, Any]] = field(default_factory=list)
+    title_diffs: dict[str, Any] = field(default_factory=dict)
+    additional_title_diffs: int = 0
+    inherited_diff_digest: str = ""
 
 
 @dataclass(frozen=True)
@@ -129,6 +143,117 @@ def masters_of(changes: Iterable[EntryChange]) -> set[str]:
     }
 
 
+def title_view(
+    entries: _View, key: str, catalog: ManagedCatalog, defaults: dict[str, Any]
+) -> dict[str, Any]:
+    from .managed_catalog import class_view
+    from .media_metadata import media_view
+
+    row = entries.get(key, {})
+    master = row.get("master_identity")
+    return {
+        "title": row.get("display_name")
+        or (row.get("display_metadata") or {}).get("title")
+        or row.get("key"),
+        "master": master,
+        **class_view(entries, key, catalog, preferences=defaults),
+        **media_view(row, entries.get(master, {}) if master else {}),
+    }
+
+
+def scope_effects(
+    state: Any,
+    catalog: ManagedCatalog,
+    before: _View,
+    after: _View,
+    previous: dict[str, Any],
+    current: dict[str, Any],
+    differences: list[dict[str, Any]],
+) -> set[str]:
+    """Include contracts reading a title or app that has no saved row yet."""
+    from .managed_catalog import head_key, meaning, trace_key
+
+    catalog_key = head_key(catalog)
+    targets = {(change["scope"], change["app"]) for change in differences}
+    effects = set()
+    for root in state.tables["node_state"].values():
+        for item in root.get("catalog_lookups", {}).values():
+            if item["catalog"] != catalog_key:
+                continue
+            key = item["key"]
+            sighting = state.peek("catalog_sighting", f"{catalog_key}:{key}") or {}
+            row = before.get(key, sighting)
+            scope = item.get("scope") or row.get("scope", "")
+            app = item.get("app") or (row.get("catalog_metadata") or {}).get("app_id", "")
+            if scope and (scope, app) not in targets and (scope, "") not in targets:
+                continue
+            class_key = item.get("class_key")
+            selected = item.get("selected", key)
+            if key in after:
+                selected = key
+            if not scope or meaning(
+                before,
+                item.get("selected", key),
+                catalog,
+                class_key,
+                preferences=previous,
+                scope=scope,
+                app=app,
+            ) != meaning(
+                after, selected, catalog, class_key, preferences=current, scope=scope, app=app
+            ):
+                effects.add(trace_key(key, class_key))
+    return effects
+
+
+def inherited_changes(
+    state: Any,
+    catalog: ManagedCatalog,
+    before: _View,
+    after: _View,
+    previous: dict[str, Any],
+    current: dict[str, Any],
+    differences: list[dict[str, Any]],
+    direct: set[str],
+) -> tuple[int, str, dict[str, Any]]:
+    from .managed_catalog import discovered_entry, head, head_key
+
+    targets = {(change["scope"], change["app"]) for change in differences}
+    if not targets:
+        return 0, "", {}
+    catalog_key = head_key(catalog)
+    saved = head(state, catalog)["entries"]
+    discovered = {
+        row["identity"]: discovered_entry(row)
+        for row in state.tables["catalog_sighting"].values()
+        if row["catalog"] == catalog_key
+    }
+    examples: dict[str, Any] = {}
+    digests = []
+    for key in sorted((saved.keys() | discovered.keys()) - direct):
+        stored, source = saved.get(key, {}), discovered.get(key, {})
+        row = stored or source
+        if row["tombstone"] or (row.get("tc_metadata") or {}).get("is_alias"):
+            continue
+        scope = row["scope"]
+        metadata = source.get("catalog_metadata") or row.get("catalog_metadata") or {}
+        app = metadata.get("app_id") or (row["key"] if row["signal_type"] == "app" else "")
+        if (scope, app) not in targets and (scope, "") not in targets:
+            continue
+        if (parent := row.get("master_identity")) and not stored:
+            target = before.get(parent, discovered.get(parent, {}))
+            if not target or target.get("tombstone"):
+                row = {**row, "master_identity": None}
+        leaf = {key: {**row, **({"catalog_metadata": metadata} if metadata else {})}}
+        old = title_view(_View(leaf, *before.layers, discovered), key, catalog, previous)
+        new = title_view(_View(leaf, *after.layers, discovered), key, catalog, current)
+        if old != new:
+            digests.append(checksum([key, old, new]))
+            if len(examples) < 100:
+                examples[key] = {"before": old, "after": new}
+    return len(digests), checksum(digests), examples
+
+
 async def gather(runtime: Runtime, catalog_key: str, request: RowsRequest) -> Context:
     """Indexed reads: direct row versions, stored children and discovered sightings."""
     store = runtime.store
@@ -157,14 +282,11 @@ async def gather(runtime: Runtime, catalog_key: str, request: RowsRequest) -> Co
     discovered: dict[str, dict[str, Any]] = {}
     lookups = direct | masters | old_masters
     child_sightings = await store.sighting_children(catalog_key, sorted(lookups))
-    parents = {row.get("master_identity") for row in child_sightings}
     for row in child_sightings:
         discovered[row["identity"]] = row
     for key in lookups:
         sighting = runtime.state.peek("catalog_sighting", f"{catalog_key}:{key}")
-        if sighting and (
-            sighting.get("master_key") or sighting.get("hierarchy_master") or key in parents
-        ):
+        if sighting:
             discovered[key] = sighting
     return Context(versions, frozenset(children), discovered)
 
@@ -187,12 +309,15 @@ def compute(
         meaning,
         trace_key,
     )
+    from .media_metadata import media_view
 
     old = head(state, catalog)
     if old["definition_digest"] != definition_digest(catalog):
         raise AuthoringError("catalog_definition_conflict")
     if catalog.lifecycle == "retired":
         raise AuthoringError("catalog_retired")
+    previous_defaults = old.get("scope_defaults", {})
+    defaults, default_diffs = plan_defaults(catalog, previous_defaults, request.defaults)
     entries: Mapping[str, Any] = old["entries"]
     discovered = {
         key: discovered_entry(row) for key, row in context.discovered.items() if key not in entries
@@ -220,8 +345,10 @@ def compute(
         key = identity_of(change)
         current = entries.get(key, {})
         for optional in OPTIONAL_FIELDS:
-            if optional not in change.model_fields_set and optional in current:
-                row[optional] = current[optional]
+            if optional not in change.model_fields_set:
+                cached = current if optional in current else discovered.get(key, {})
+                if optional in cached:
+                    row[optional] = cached[optional]
         if not normalize_key(change.key):
             raise AuthoringError("catalog_key_empty")
         if key in rows:
@@ -231,14 +358,16 @@ def compute(
             and change.classification not in catalog.classification_schema.values
         ):
             raise AuthoringError("catalog_class_invalid")
-        if "class_values" not in change.model_fields_set and not change.master_key:
+        if "class_values" not in change.model_fields_set:
             if old_values := current.get("class_values"):
                 row["class_values"] = old_values
         try:
-            catalog.validate_classes(row.get("class_values", {}))
+            catalog.validate_classes(
+                row.get("class_values", {}), existing=current.get("class_values", {})
+            )
         except ValueError:
             raise AuthoringError("catalog_class_invalid") from None
-        if change.master_key and (change.classification is not None or row.get("class_values")):
+        if change.master_key and change.classification is not None:
             raise AuthoringError("catalog_variant_override")
         if catalog.class_assignments and change.classification is not None:
             raise AuthoringError("catalog_named_classes_required")
@@ -255,15 +384,26 @@ def compute(
         for key in sorted(candidates):
             row = after_view.get(key)
             if row and not row["tombstone"]:
-                if row.get("master_identity") == key:
+                parent = row.get("master_identity")
+                if parent == key:
                     raise ValueError("catalog_master_invalid")
+                if parent and parent != before_view.get(key, {}).get("master_identity"):
+                    child_app = (row.get("catalog_metadata") or {}).get("app_id")
+                    parent_row = after_view.get(parent, {})
+                    parent_app = (parent_row.get("catalog_metadata") or {}).get("app_id")
+                    if child_app and parent_app and child_app != parent_app:
+                        raise ValueError("catalog_master_scope_mismatch")
+                    child_kind = media_view(row, {})["media_kind"]
+                    parent_kind = media_view(parent_row, {})["media_kind"]
+                    if "unknown" not in (child_kind, parent_kind) and child_kind != parent_kind:
+                        raise ValueError("catalog_master_scope_mismatch")
                 effective(cast(dict[str, Any], after_view), key, catalog)
         traces = {
             trace_key(key, class_key)
             for key in candidates
             for class_key in (None, *catalog.assigned_classes)
-            if repr(meaning(cast(dict[str, Any], after_view), key, catalog, class_key))
-            != repr(meaning(cast(dict[str, Any], before_view), key, catalog, class_key))
+            if repr(meaning(after_view, key, catalog, class_key, preferences=defaults))
+            != repr(meaning(before_view, key, catalog, class_key, preferences=previous_defaults))
         }
     except ValueError as error:
         raise AuthoringError(
@@ -271,7 +411,27 @@ def compute(
         ) from None
     if len({item.partition(".")[0] for item in traces}) > limit:
         raise AuthoringError("catalog_expansion_limit")
+    if default_diffs:
+        traces |= scope_effects(
+            state, catalog, before_view, after_view, previous_defaults, defaults, default_diffs
+        )
     changed = {key: row for key, row in rows.items() if row != entries.get(key)}
+    title_diffs = {
+        key: {"before": before, "after": after}
+        for key in sorted(candidates)
+        if (before := title_view(before_view, key, catalog, previous_defaults))
+        != (after := title_view(after_view, key, catalog, defaults))
+    }
+    inherited_count, inherited_digest, inherited_examples = inherited_changes(
+        state,
+        catalog,
+        before_view,
+        after_view,
+        previous_defaults,
+        defaults,
+        default_diffs,
+        candidates,
+    )
     counters: Counter[str] = Counter(
         {
             "direct_rows": len(rows),
@@ -284,11 +444,16 @@ def compute(
     return RowsPlan(
         head_key(catalog),
         old["revision"],
-        old["revision"] + bool(changed),
+        old["revision"] + bool(changed or default_diffs),
         changed,
         sorted({item.partition(".")[0] for item in traces}),
         sorted(traces) if catalog.class_assignments else None,
         counters,
+        defaults if default_diffs else None,
+        default_diffs,
+        {**title_diffs, **inherited_examples},
+        inherited_count - len(inherited_examples),
+        inherited_digest,
     )
 
 
@@ -336,11 +501,14 @@ class RowsPreviews:
             "preview_id": str(preview_id),
             "catalog": plan.catalog_key,
             "changed": sorted(plan.rows)[:100],
-            "changed_count": len(plan.rows),
+            "changed_count": len(plan.rows) + len(plan.default_diffs),
             "affected_keys": len(plan.affected),
             "affected_contracts": contracts[:100],
             "affected_contract_count": len(contracts),
             "counters": dict(plan.counters),
+            "defaults": plan.default_diffs,
+            "title_diffs": dict(list(plan.title_diffs.items())[:100]),
+            "title_diff_count": len(plan.title_diffs) + plan.additional_title_diffs,
         }
 
 
@@ -348,7 +516,7 @@ def plan_result(plan: RowsPlan) -> dict[str, Any]:
     return {
         "catalog": plan.catalog_key,
         "content_revision": plan.revision,
-        "changed": len(plan.rows),
+        "changed": len(plan.rows) + len(plan.default_diffs),
         "affected_keys": plan.affected,
         **({"affected_traces": plan.affected_traces} if plan.affected_traces is not None else {}),
     }
@@ -410,6 +578,12 @@ async def save(
             if plan.rows.get(key) != preview.plan.rows.get(key)
         )
         raise AuthoringError("catalog_preview_stale", object_id=differing[0])
+    if (
+        plan.default_diffs != preview.plan.default_diffs
+        or plan.title_diffs != preview.plan.title_diffs
+        or plan.inherited_diff_digest != preview.plan.inherited_diff_digest
+    ):
+        raise AuthoringError("catalog_preview_stale")
     return await publish_rows(
         runtime,
         state,
@@ -441,7 +615,7 @@ async def publish_rows(
 ) -> dict[str, Any]:
     """Write planned rows, history, head projection and reevaluation in one commit."""
     result = plan_result(plan)
-    if not plan.rows:
+    if not plan.rows and not plan.default_diffs:
         return result
     await publish_many(
         runtime,
@@ -477,7 +651,7 @@ def stage_rows(
     states: list[tuple[str, dict[str, Any]]] = []
     effects = []
     for catalog, plan, expected in plans:
-        if not plan.rows:
+        if not plan.rows and not plan.default_diffs:
             continue
         old = head(state, catalog)
         revision_key = f"{plan.catalog_key}:{plan.revision}"
@@ -491,6 +665,7 @@ def stage_rows(
             "reason": reason,
             "changed": sorted(plan.rows),
             "affected": plan.affected,
+            **({"scope_defaults": plan.default_diffs} if plan.default_diffs else {}),
         }
         for key, row in plan.rows.items():
             state.tables["catalog_entry_revision"][f"{revision_key}:{key}"] = {
@@ -500,15 +675,17 @@ def stage_rows(
                 "entry": row,
             }
         # The truth path keeps one in-memory head; only the edited keys change.
-        state.tables["catalog_head"][plan.catalog_key] = {
+        updated = {
             **old,
             "revision": plan.revision,
             "entries": {**old["entries"], **plan.rows},
+            **({"scope_defaults": plan.scope_defaults} if plan.scope_defaults is not None else {}),
         }
+        state.tables["catalog_head"][plan.catalog_key] = updated
         states.append(
             (
                 plan.catalog_key,
-                {k: v for k, v in old.items() if k != "entries"} | {"revision": plan.revision},
+                {k: v for k, v in updated.items() if k != "entries"},
             )
         )
         changes += [
@@ -551,7 +728,7 @@ async def publish_many(
         changes, states, effects = stage_rows(
             state, plans, request_id=request_id, actor=actor, now=now, reason=reason
         )
-        if not changes:
+        if not changes and not states:
             return
         projection = runtime.stage_counter_projection(state, config)
         if effects:
@@ -578,7 +755,7 @@ async def publish_many(
             state,
             publication=bool(effects),
             object_write=ObjectWrite(
-                tuple(changes), actor or {}, now, catalog_states=tuple(states)
+                tuple(changes), actor or {}, now, catalog_states=tuple(states), advance=not changes
             ),
             registry_projection=projection,
         )

@@ -42,11 +42,12 @@ async def read_catalog_page(
             SELECT payload->>'identity' FROM catalog_sighting
             WHERE payload->>'catalog'=$1 {sighting_filter}
         ), matched AS (
-            SELECT c.key, visible.row, projected.entry, master.payload AS master_entry,
+            SELECT c.key, visible.row, projected.entry, s.payload AS sighting, master.payload AS master_entry,
                    master_sighting.payload AS master_sighting, projected.master
             FROM candidates c
             LEFT JOIN cc_object_catalog_entry e ON e.catalog_key=$1 AND e.key=c.key
             LEFT JOIN catalog_sighting s ON s.key=$1 || ':' || c.key
+            LEFT JOIN cc_object_catalog_state h ON h.key=$1
             CROSS JOIN LATERAL (
                 SELECT CASE WHEN e.payload IS NOT NULL THEN e.payload
                     WHEN s.payload IS NOT NULL AND (
@@ -85,7 +86,13 @@ async def read_catalog_page(
             CROSS JOIN LATERAL (
                 SELECT CASE WHEN projected.entry->>'tombstone'='false'
                     THEN CASE WHEN projected.master IS NULL THEN projected.entry ELSE master.payload END
-                END AS classification
+                END AS classification,
+                h.payload->'scope_defaults'->(visible.row->>'scope') AS scoped,
+                COALESCE(s.payload#>>'{{catalog_metadata,app_id}}',
+                         projected.entry#>>'{{catalog_metadata,app_id}}',
+                         master_sighting.payload#>>'{{catalog_metadata,app_id}}',
+                         master.payload#>>'{{catalog_metadata,app_id}}',
+                         CASE WHEN visible.row->>'signal_type'='app' THEN visible.row->>'key' END) AS app
             ) effective
             WHERE visible.row IS NOT NULL
               AND ($2='' OR strpos(public.cc_b38_catalog_search(visible.row),$2)>0)
@@ -95,7 +102,12 @@ async def read_catalog_page(
               AND ($6<>'masters' OR projected.master IS NULL)
               AND ($6<>'unassigned' OR NOT COALESCE(
                    CASE WHEN cardinality($7::text[])>0
-                        THEN effective.classification->'class_values' ?& $7
+                        THEN (
+                            COALESCE(effective.scoped->'device','{{}}'::jsonb)
+                            || COALESCE(effective.scoped->'apps'->effective.app,'{{}}'::jsonb)
+                            || COALESCE(master.payload->'class_values','{{}}'::jsonb)
+                            || COALESCE(projected.entry->'class_values','{{}}'::jsonb)
+                        ) ?& $7
                         ELSE effective.classification->>'classification' IS NOT NULL
                    END, false))
         ), page AS (
@@ -108,7 +120,9 @@ async def read_catalog_page(
                          FROM (SELECT * FROM page ORDER BY key COLLATE "C" LIMIT $9) visible),
                         '[]'::jsonb) AS items,
                COALESCE((SELECT (payload->>'revision')::bigint
-                         FROM cc_object_catalog_state WHERE key=$1),0) AS content_revision""",
+                         FROM cc_object_catalog_state WHERE key=$1),0) AS content_revision,
+               COALESCE((SELECT payload->'scope_defaults'
+                         FROM cc_object_catalog_state WHERE key=$1),'{{}}'::jsonb) AS scope_defaults""",
         request.catalog,
         request.query,
         request.filters.get("scope", ""),
@@ -125,5 +139,6 @@ async def read_catalog_page(
         "items": rows,
         "total": result["total"],
         "content_revision": result["content_revision"],
+        "scope_defaults": json.loads(result["scope_defaults"]),
         "next_cursor": rows[-1]["key"] if result["has_more"] else None,
     }
