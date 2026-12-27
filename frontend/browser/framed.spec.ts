@@ -43,7 +43,7 @@ for (const width of [360, 768, 1280]) for (const colorScheme of ['light', 'dark'
     } else await areas.getByRole('link', { name: 'Einstellungen' }).click();
     const settings = areas.getByRole('link', { name: 'Einstellungen' });
     await expect(settings).toHaveAttribute('aria-current', 'page');
-    await expect(frame.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    await bare(frame);
     await page.screenshot({ path: `test-results/framed/framed-${width}-${colorScheme}.png` });
     // The browser's Back button: a hash change in the frame never loads the outer page again.
     await page.evaluate(() => history.back());
