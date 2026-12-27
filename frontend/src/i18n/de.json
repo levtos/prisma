@@ -5339,6 +5339,8 @@
   "ux.new.others": "Weitere Vorlagen",
   "ux.new.missingParameter": "Hier fehlt noch eine Angabe: {name}.",
   "ux.answer.sinceToday": "Seit {time} Uhr.",
+  "ux.pluginId.label": "Kennung für Plugins",
+  "ux.pluginId.failed": "Kopieren ging nicht. Markiere die Kennung und kopiere sie selbst.",
   "ux.contract.named": "Vertrag „{name}“",
   "ux.contract.tabs": "Vertrag",
   "ux.contract.state": "Zustand",
