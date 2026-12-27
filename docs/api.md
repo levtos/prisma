@@ -97,11 +97,12 @@ Ergebnis; bei DB-Ausfall kein Ack. Beliebige Wertmutation ist nicht vorgesehen.
 ## Zielabfrage für Lampen und Rollos
 
 `GET /api/v1/registry/active?resource=<contract_id>&binding_revision=<Revision>`
-nennt das physische Ziel eines aktiven `resource.light`- oder
+nennt den Vertragsnamen (`display_name`, bei unbenannten Verträgen leer)
+und das physische Ziel eines aktiven `resource.light`- oder
 `resource.cover`-Vertrags:
 
 ```json
-{"resource": "<contract_id>", "binding_revision": "<Revision>", "entity_id": "<HA-Entität>"}
+{"resource": "<contract_id>", "display_name": "Leselampe", "binding_revision": "<Revision>", "entity_id": "<HA-Entität>"}
 ```
 
 - Schlüssel: `target_read` („Geräte-Auskunft“) oder `admin`. Der Lese-Schlüssel

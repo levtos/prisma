@@ -24,7 +24,11 @@ async def test_target_key_asks_one_question_only(runtime, config, aiohttp_client
 
     response = await client.get(ACTIVE, params=query, headers=narrow)
     assert response.status == 200
-    assert (await response.json())["entity_id"] == "light.synthetic_one"
+    assert await response.json() == {
+        **query,
+        "display_name": "Test lamp one",
+        "entity_id": "light.synthetic_one",
+    }
     # The administrator key keeps its query, the reading key stays without it.
     assert (await client.get(ACTIVE, params=query, headers=bearer("admin"))).status == 200
     assert (await client.get(ACTIVE, params=query, headers=bearer("consumer"))).status == 403

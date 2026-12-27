@@ -885,6 +885,7 @@ class API:
             return web.json_response(
                 {
                     "resource": key,
+                    "display_name": resource.display_name,
                     "binding_revision": revision,
                     "entity_id": targets(resource, config),
                 },
