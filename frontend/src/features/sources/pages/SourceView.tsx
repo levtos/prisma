@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/layout';
 import { ReadOnlyNotice } from '@/features/authoring/DraftBar';
 import { PluginId } from '@/features/contracts/PluginId';
-import { usePluginIds } from '@/features/contracts/pluginIds';
 import { contractTitle } from '@/features/contracts/presentation';
 import { consumersOfSource } from '@/features/authoring/usage';
 import { contractHref, ObjectReadBack } from '@/features/authoring/ObjectReadLinks';
@@ -23,7 +22,6 @@ import { useSources } from './useSources';
 export default function SourceView({ sourceId }: { sourceId: string }) {
   const { config, loading, items, current, ha, calendars, now } = useSources();
   const active = useActiveRevision();
-  const pluginId = usePluginIds();
   const [params] = useSearchParams();
   const { state } = useLocation();
   const [checked, setChecked] = useState(false);
@@ -78,11 +76,10 @@ export default function SourceView({ sourceId }: { sourceId: string }) {
         </Rows>
         {direct.length > 0 && <Section title={t('alpha7.nav.contracts')}>
           {direct.map(key => {
-            const id = pluginId(key);
             const name = contractTitle(contracts.find(row => row.contract_id === key), key);
             return <Card key={key}>
               <TextLink to={contractHref(key)}>{name}</TextLink>
-              {id && <PluginId key={id} id={id} />}
+              <PluginId id={key} />
             </Card>;
           })}
         </Section>}

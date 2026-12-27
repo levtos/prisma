@@ -16,7 +16,6 @@ import { asArray, asObject, str } from '@/features/authoring/model';
 import { useAuthoringSource } from '@/features/authoring/useAuthoringSource';
 import { useEditorial } from '@/features/editorial/Editorial';
 import { CATEGORIES, categoryKeys, roomKey, type Category } from '@/features/editorial/model';
-import { usePluginIds } from './pluginIds';
 import { AskRow } from '@/features/overview/blocks';
 import { useHaCatalog } from '@/features/sources/useHaCatalog';
 import { t } from '@/i18n';
@@ -35,7 +34,6 @@ type Shown = Entry & { where: string };
 
 /** All contracts as questions with their answers (UX §5.1). */
 export default function ContractsPage() {
-  const pluginId = usePluginIds();
   const { asked, internal, contracts, config, live, now, pending } = useAsked();
   const authoring = useAuthoringSource(); const rows = useObjectStorage(); const editorial = useEditorial(); const navigate = useNavigate();
   const ha = useHaCatalog(asArray(config?.bindings).filter(isObject).some(binding => str(asObject(binding.adapter).kind).startsWith('ha_')));
@@ -74,10 +72,9 @@ export default function ContractsPage() {
   const narrowed = !!(term || room || category || type || state !== 'all' || enabled !== 'all' || area !== 'all');
   const hits: Shown[] = entries.flatMap(entry => {
     const found = entry.words.find(([, word]) => word.toLocaleLowerCase('de').includes(term));
-    const id = entry.saved ? pluginId(entry.item.id) : undefined;
-    const matchedId = term && id && [id, entry.item.id].some(value => value.toLocaleLowerCase('de').includes(term));
+    const matchedId = term && entry.item.id.toLocaleLowerCase('de').includes(term);
     const fits = (!term || found || matchedId) && (!room || entry.room === room) && (!category || entry.category === category) && (!type || entry.type === type) && (state === 'all' || entry.state === state) && (enabled === 'all' || (enabled === 'on') === entry.item.enabled) && (area === 'all' || entry.item.group === 'home') && (!entry.background || !!term || !!type);
-    return fits ? [{ ...entry, where: matchedId ? t('ux.pluginId.hit', { id }) : term && found ? found[0] : '' }] : [];
+    return fits ? [{ ...entry, where: matchedId && entry.saved ? t('ux.pluginId.hit', { id: entry.item.id }) : term && found ? found[0] : '' }] : [];
   });
   const showAll = () => { update({ q: undefined, room: undefined, category: undefined, type: undefined, health: undefined, enabled: undefined, area: undefined, filter: undefined }); setFiltering(false); };
   const groups = sections(hits, order);

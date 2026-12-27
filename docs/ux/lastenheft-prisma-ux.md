@@ -166,7 +166,7 @@ Beim ersten Gebrauch erklärt Prisma die Begriffe.
 
 Für alle Texte gelten diese Regeln. Kurze Sätze in Du-Form, deutsche Auswahlwerte, Uhrzeiten in Ortszeit mit Datum bei Tageswechsel. Aus 1.284 Minuten wird „21:24 Uhr“. Einträge ohne Namen bekommen eine verständliche Beschreibung aus Art, Bereich und Herkunft. Bleiben zwei gleich, verlangt Prisma vor einer Änderung eine eindeutige Auswahl.
 
-**Ausnahme für Plugins (#360).** Am Vertragsnamen und auf der Quellenseite bei jedem direkt verbundenen Vertrag steht klein und dauerhaft „Kennung für Plugins“. Du kannst die aktuelle Vertragskennung kopieren oder von Hand markieren, auch im Home-Assistant-Rahmen und ohne HTTPS. Lange Kennungen brechen um. Die Vertragssuche findet die Kennung und zeigt sie im Treffer. Bei „Verbindung ändern“ bleibt sie gleich, nach „Kennung ändern“ siehst du die neue Kennung.
+**Ausnahme für Plugins (#360).** Am Vertragsnamen und auf der Quellenseite bei jedem direkt verbundenen Vertrag steht klein und dauerhaft „Kennung für Plugins“. Du kannst die feste Vertragskennung kopieren oder von Hand markieren, auch im Home-Assistant-Rahmen und ohne HTTPS. Lange Kennungen brechen um. Die Vertragssuche findet die Kennung und zeigt sie im Treffer. Sie entspricht dem Schlüssel im Snapshot (`contract_id`) und bleibt bei „Verbindung ändern“ und „Kennung ändern“ gleich.
 
 Ansonsten keine Kennungen, internen Feldnamen, Rohdaten, Programmtexte oder JSON, auch unter „Mehr“, in der Suche, in Fehlermeldungen und im Expertenbereich. Geschützte Inhalte bleiben geschützt. Eine Meldung erklärt **in einem Satz**, was los ist und was du tun kannst. Sie bleibt am betroffenen Ort stehen. Bei mehreren Fehlern führt jeder Hinweis zu den zugehörigen Feldern.
 

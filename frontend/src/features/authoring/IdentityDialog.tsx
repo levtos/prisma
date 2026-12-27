@@ -1,4 +1,3 @@
-import { pluginIdsKey } from '@/features/contracts/pluginIds';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FieldControl } from '@/components/field/FieldControl';
@@ -41,7 +40,6 @@ export function IdentityDialog({ open, onClose, collection, idKey, id }: { open:
         setPreview({ ...result, requestId: uuid() });
       } else {
         const result = await api<{ identifier: string }>(`${path}/save`, { method: 'POST', body: { preview_id: preview.preview_id, request_id: preview.requestId } });
-        if (collection === 'contracts') void client.invalidateQueries({ queryKey: pluginIdsKey });
         client.setQueryData(queryKey, result);
         close();
       }
