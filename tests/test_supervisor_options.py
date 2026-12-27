@@ -14,11 +14,18 @@ STORED = {"log_level": "INFO", "postgres_password": "synthetic", "nested": {"use
 
 @pytest.fixture
 async def supervisor(aiohttp_server, monkeypatch):
-    seen = {"options": {**STORED, "rollback_to_b37": False}, "posts": [], "status": 200}
+    seen = {
+        "options": {**STORED, "rollback_to_b37": False},
+        "posts": [],
+        "status": 200,
+        "entry": "/api/hassio_ingress/synthetic_token-1",
+    }
 
     async def info(request):
         assert request.headers["Authorization"] == "Bearer synthetic-token"
-        return web.json_response({"result": "ok", "data": {"options": seen["options"]}})
+        return web.json_response(
+            {"result": "ok", "data": {"options": seen["options"], "ingress_entry": seen["entry"]}}
+        )
 
     async def options(request):
         seen["posts"].append(await request.json())
@@ -56,3 +63,36 @@ async def test_a_problem_never_stops_the_start(supervisor, monkeypatch, problem)
         monkeypatch.setattr(supervisor_options, "SELF", "http://127.0.0.1:1")
     async with aiohttp.ClientSession() as session:
         assert await forget_retired_options(session, "synthetic-token") is False
+
+
+async def test_own_ingress_path_is_learned_and_never_logged(supervisor, caplog):
+    caplog.set_level(logging.DEBUG, logger="core_contracts")
+    paths, waits = [], []
+
+    async def sleep(delay):
+        waits.append(delay)
+        supervisor["entry"] = "/api/hassio_ingress/synthetic_token-1"
+
+    supervisor["entry"] = None
+    await supervisor_options.learn_ingress_path("synthetic-token", paths.append, sleep, 5)
+    assert paths == ["/api/hassio_ingress/synthetic_token-1/"] and waits == [1.0]
+    assert "synthetic_token-1" not in caplog.text and 'synthetic"' not in caplog.text
+    await supervisor_options.learn_ingress_path("", paths.append, sleep, 5)
+    assert len(paths) == 1
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        None,
+        "",
+        "/api/hassio_ingress/",
+        "/api/hassio_ingress/a/b",
+        "/api/hassio_ingress/..",
+        "/api/hassio_ingress/a?x=1",
+        "//elsewhere.invalid/api/hassio_ingress/a",
+        "https://elsewhere.invalid/api/hassio_ingress/a",
+    ],
+)
+def test_only_a_plain_ingress_path_counts(entry):
+    assert supervisor_options.ingress_path(entry) is None

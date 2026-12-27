@@ -47,3 +47,20 @@ describe('own colour worlds (#346)', () => {
     expect(previewStyle(forest.dark, 'dark')).toMatchObject({ '--color-canvas': '#0e1a12', '--color-button': '#8fe0a8', colorScheme: 'dark' });
   });
 });
+
+describe('one stored look for every window of this origin', () => {
+  beforeEach(() => { localStorage.clear(); initAppearance(); });
+  const other = (key: string, value: unknown) => { localStorage.setItem(key, JSON.stringify(value)); window.dispatchEvent(new StorageEvent('storage', { key })); };
+
+  it('takes over at once what another window stored', () => {
+    other(APPEARANCE_KEY, { palette: 'graphit', mode: 'dark', calm: true });
+    const root = document.documentElement;
+    expect([root.dataset.palette, root.dataset.mode, root.dataset.motion]).toEqual(['graphit', 'dark', 'reduced']);
+  });
+  it('ignores keys that have nothing to do with the look', () => {
+    const before = document.documentElement.dataset.mode;
+    localStorage.setItem(APPEARANCE_KEY, JSON.stringify({ mode: before === 'dark' ? 'light' : 'dark' }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'something.else' }));
+    expect(document.documentElement.dataset.mode).toBe(before);
+  });
+});

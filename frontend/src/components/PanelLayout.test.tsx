@@ -135,27 +135,18 @@ it('keeps the selected source and dirty draft unchanged; layout actions send no 
   expect(JSON.stringify(api.drafts.get('a'))).not.toContain('unsaved');
 });
 
-it('keeps navigation accessible and marks the module active while collapsed; sidebar survives reload', async () => {
+it('has no bar of its own on the left: only the areas above the page', async () => {
   installFakeApi();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const ui = () => <QueryClientProvider client={client}><MemoryRouter initialEntries={['/templates/own']}><LiveProvider store={idleLive()}><WorkingDocumentProvider><Routes><Route element={<Shell onSetup={() => {}} />}><Route path="/templates/own" element={<p>Vorlagenseite</p>} /></Route></Routes></WorkingDocumentProvider></LiveProvider></MemoryRouter></QueryClientProvider>;
-  const view = render(ui());
-  await screen.findByText("Vorlagenseite");
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/templates/own']}><LiveProvider store={idleLive()}><WorkingDocumentProvider><Routes><Route element={<Shell onSetup={() => {}} />}><Route path="/templates/own" element={<p>Vorlagenseite</p>} /></Route></Routes></WorkingDocumentProvider></LiveProvider></MemoryRouter></QueryClientProvider>);
+  await screen.findByText('Vorlagenseite');
   await waitFor(() => expect(client.getQueryData(['info'])).toBeTruthy());
-  const toggle = screen.getByRole('button', { name: 'Modulleiste umschalten' });
-  expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await user.click(toggle);
-  const modules = within(screen.getByRole('navigation', { name: 'Module und System' }));
-  expect(modules.getByRole('link', { name: 'Prisma' })).toHaveAttribute('aria-current', 'true');
-  expect(modules.getByRole('link', { name: 'Prisma' })).toHaveAttribute('title', 'Prisma');
-  expect(modules.getAllByRole('link')).toHaveLength(2);
+  expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+  expect(screen.queryByRole('navigation', { name: 'Module und System' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Menü' })).not.toBeInTheDocument();
   const nav = within(screen.getByRole('navigation', { name: 'Bereiche von Prisma' }));
   expect(nav.getByRole('link', { name: 'Einstellungen' })).toHaveAttribute('aria-current', 'page');
   expect(nav.getAllByRole('link')).toHaveLength(8);
   expect(nav.queryAllByRole('button')).toHaveLength(0);
   expect(nav.getByRole('link', { name: 'Mailbox' })).toHaveAttribute('href', '/mailbox/calendar');
-  view.unmount();
-  render(ui());
-  expect(await screen.findByRole('button', { name: 'Modulleiste umschalten' })).toHaveAttribute('aria-expanded', 'false');
-  expect(localStorage.getItem(layoutKey('inst-1', 'navigation')!)).toBe('true');
 });

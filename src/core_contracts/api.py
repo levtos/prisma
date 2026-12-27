@@ -236,6 +236,9 @@ class API:
             frontend,
         )
         self.work = work
+        # Set once the Supervisor has named it; only the info route hands it out, so it
+        # stays out of diagnostics downloads and socket messages.
+        self.ui_path: str | None = None
         self.limiter = RateLimiter(runtime.clock)
         # Several accepted jobs can be polled concurrently for their lifetime.
         self.job_poll_limiter = RateLimiter(runtime.clock, limit=1800)
@@ -900,7 +903,7 @@ class API:
                 return queued
         result: Any
         if path == "info" and method == "GET":
-            result = self.info()
+            result = {**self.info(), "ui_path": self.ui_path}
         elif path == "operations/settings" and method == "GET":
             result = self.operations.view()
         elif path == "operations/wait" and method == "GET":

@@ -74,11 +74,12 @@ for (const size of widths) {
 test.describe('phone 360px · controls, dialogs and focus', () => {
   test.use({ viewport: { width: 360, height: 780 } });
 
-  test('menu dialog opens by keyboard, closes with Escape and returns the focus', async ({ page }) => {
+  test('the dialog "Mehr" opens by keyboard, closes with Escape and returns the focus', async ({ page }) => {
     await synthetic(page);
     await page.goto('/#/contracts/list/all');
-    await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toHaveCount(0);
-    const opener = page.getByRole('button', { name: 'Menü' });
+    await expect(page.getByRole('button', { name: 'Menü' })).toHaveCount(0);
+    const areas = page.getByRole('navigation', { name: 'Bereiche von Prisma' });
+    const opener = areas.getByRole('button', { name: 'Mehr' });
     await opener.focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog');
@@ -88,13 +89,8 @@ test.describe('phone 360px · controls, dialogs and focus', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(opener).toBeFocused();
-    await opener.click();
-    await dialog.getByRole('link', { name: 'Kaleido' }).click();
-    await expect(page).toHaveURL(/#\/settings\/appearance$/);
-    await expect(dialog).toHaveCount(0);
-    // #322: the areas of Prisma left the menu and stand on top; "Mehr" spells all of them out.
-    const areas = page.getByRole('navigation', { name: 'Bereiche von Prisma' });
-    await areas.getByRole('button', { name: 'Mehr' }).press('Enter');
+    // #322: the areas of Prisma stand on top; "Mehr" spells all of them out.
+    await opener.press('Enter');
     await expect(dialog.getByRole('link')).toHaveText(['Übersicht', 'Verträge', 'Quellen', 'Mailbox', 'Tagesphase', 'Werkzeuge', 'Änderungen', 'Einstellungen']);
     await dialog.getByRole('link', { name: 'Tagesphase' }).click();
     await expect(page).toHaveURL(/#\/day-phase$/);

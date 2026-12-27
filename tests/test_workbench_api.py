@@ -476,6 +476,7 @@ async def test_no_active_export_time_readiness_and_rotation_audit(
     assert response.status == 409 and (await response.json())["error"] == "no_active_registry"
     info = await (await client.get("/api/v1/info", headers=headers)).json()
     assert info["server_time"] == runtime.clock.now_utc().isoformat()
+    assert info["ui_path"] is None
     assert runtime.service_state()["reasons"] == ["no_active_registry"]
     rotated = await (
         await client.post("/api/v1/tokens/rotate", headers=headers, json={"role": "consumer"})
@@ -559,3 +560,13 @@ async def test_audit_commit_failure_does_not_rotate_token(runtime, aiohttp_clien
     assert api.tokens.values["consumer"] == original
     runtime.store.available = True
     await runtime.submit("recover")
+
+
+async def test_the_ui_path_is_only_part_of_info(runtime, aiohttp_client, tmp_path):
+    api, client, headers = await api_client(runtime, aiohttp_client, tmp_path)
+    api.ui_path = "/api/hassio_ingress/synthetic/"
+    info = await (await client.get("/api/v1/info", headers=headers)).json()
+    assert info["ui_path"] == "/api/hassio_ingress/synthetic/"
+    # Diagnostics are handed around for support; the path opens the interface.
+    diagnostics = await (await client.get("/api/v1/diagnostics", headers=headers)).text()
+    assert "hassio_ingress" not in diagnostics
