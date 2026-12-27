@@ -4,7 +4,10 @@ import { BackLink, ButtonLink, Card, Grid, Hero, PageHead, Row, Rows, Section, S
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/layout';
 import { ReadOnlyNotice } from '@/features/authoring/DraftBar';
-import { ObjectReadBack } from '@/features/authoring/ObjectReadLinks';
+import { PluginId } from '@/features/contracts/PluginId';
+import { contractTitle } from '@/features/contracts/presentation';
+import { consumersOfSource } from '@/features/authoring/usage';
+import { contractHref, ObjectReadBack } from '@/features/authoring/ObjectReadLinks';
 import { t } from '@/i18n';
 import { clockOf } from '@/lib/when';
 import { useActiveRevision } from '@/lib/queries';
@@ -29,6 +32,10 @@ export default function SourceView({ sourceId }: { sourceId: string }) {
     : <BackLink to="/sources/devices">{t('ux.sources.tab.mine')}</BackLink>;
   if (loading) return <>{back}<Spinner /></>;
   if (!item) return <>{back}<PageHead title={t('ux.sources.gone')} sub={t('ux.sources.gone.text')} /></>;
+  // Only saved, direct links have a contract that plugins can address.
+  const saved = active.data?.config;
+  const contracts = asArray(saved?.contracts).filter(isObject);
+  const direct = consumersOfSource(saved, sourceId).contracts;
   const entity = ha.entities.find(entry => entry.entity_id === item.entityId);
   const reachable = !!entity && !['unavailable', 'unknown'].includes(entity.current_value ?? '');
   const checkedAt = ha.dataUpdatedAt;
@@ -67,6 +74,15 @@ export default function SourceView({ sourceId }: { sourceId: string }) {
             : <Row title={t('ux.sources.linkedNone')} to={path('link')} />}
           <Row title={t('ux.sources.needs')} to={path('needs')} />
         </Rows>
+        {direct.length > 0 && <Section title={t('alpha7.nav.contracts')}>
+          {direct.map(key => {
+            const name = contractTitle(contracts.find(row => row.contract_id === key), key);
+            return <Card key={key}>
+              <TextLink to={contractHref(key)}>{name}</TextLink>
+              <PluginId id={key} />
+            </Card>;
+          })}
+        </Section>}
       </Stack>
       <Section title={t('ux.sources.change')}>
         <Rows>
