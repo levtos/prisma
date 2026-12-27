@@ -107,7 +107,7 @@ class ToolFoldersWrite(Write):
     items: list[ToolFolder] = Field(max_length=LIST_LIMIT)
 
 
-LISTS: dict[str, type[Write]] = {
+LISTS: dict[str, type[FiltersWrite | ColoursWrite | ToolFoldersWrite]] = {
     "contract_filters": FiltersWrite,
     "colour_worlds": ColoursWrite,
     "tool_folders": ToolFoldersWrite,
