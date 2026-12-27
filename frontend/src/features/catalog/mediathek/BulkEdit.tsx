@@ -48,8 +48,10 @@ export function BulkEdit({ selection, catalog, onClose, onSaved }: {
   const possible = action === 'group' ? sameArea && !!target : action === 'detach' ? selection.some(item => item.master_identity) :
     action === 'kind' ? kind !== undefined : valueChosen;
   const guard = useEditorGuard(possible || writer.busy, onClose, writer.busy);
-  const disabled = writer.busy || !!writer.locked || read.isPending || read.isError;
+  const loading = read.isPending || read.isFetching;
+  const disabled = writer.busy || !!writer.locked || loading || read.isError;
   const prepare = () => {
+    if (disabled) return;
     const versions: Record<string, number | null> = {};
     const changes: RowChange[] = [];
     for (const { item, version } of read.data ?? []) {
@@ -91,7 +93,7 @@ export function BulkEdit({ selection, catalog, onClose, onSaved }: {
       footer={<><Button disabled={writer.busy} onClick={() => guard.requestClose()}>{t('mediathek.cancel')}</Button>
         <Button variant="primary" disabled={!possible || disabled} onClick={prepare}>{t('mediathek.check')}</Button></>}>
       <div className="space-y-4">
-        {read.isPending && <Spinner />}
+        {loading && <Spinner />}
         {read.isError && <Notice tone="bad">{describeError(read.error)} <Button onClick={() => void read.refetch()}>{t('mediathek.retry')}</Button></Notice>}
         {error && <Notice tone="bad">{error}</Notice>}
         <ul className="list-disc break-words pl-5 text-sm">{selection.map(item => <li key={titleId(item)}>{nameOf(item)}</li>)}</ul>

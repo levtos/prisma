@@ -11,7 +11,9 @@ const musicId = (width: number) => `example.music.${width}`;
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Was ändert sich?' });
 
 async function checked(page: Page) {
-  await page.getByRole('button', { name: 'Änderungen prüfen', exact: true }).press('Enter');
+  const button = page.getByRole('button', { name: 'Änderungen prüfen', exact: true });
+  await expect(button).toBeEnabled();
+  await button.press('Enter');
   await expect(dialog(page)).toBeVisible();
   await noSideways(page, 'Mediathek-Vorschau');
   return dialog(page);
