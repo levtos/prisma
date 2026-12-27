@@ -115,6 +115,28 @@ for (const size of WALK_SIZES) test.describe(`walk ${size.width}px`, () => {
     expect(kinds.size).toBeGreaterThan(200);
     expect(said.size).toBeGreaterThan(100);
   });
+
+  test('plugin identifier remains a snapshot key after a rename', async ({ page }) => {
+    test.setTimeout(300_000);
+    await ready();
+    const key = 'room.living.brightness';
+    const alias = `walk.renamed_${size.width}`;
+    await page.goto(`/#/contracts/view/${key}/identity`);
+    await page.getByRole('textbox', { name: /^Neuer Rufname/ }).fill(alias);
+    await page.getByRole('button', { name: 'Folgen prüfen' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Jetzt ändern' }).click();
+    await expect(page.getByText('Gilt jetzt')).toBeVisible();
+    const current = await page.request.get(`/api/v1/registry/objects/contract/${key}/identity`);
+    expect(await current.json()).toMatchObject({ identifier: alias });
+
+    await page.goto(`/#/contracts/view/${key}`);
+    const value = page.getByText('Kennung für Plugins', { exact: true }).locator('..').locator('code');
+    await expect(value).toHaveText(key);
+    const snapshot = await page.request.get('/api/v1/snapshot');
+    const { contracts } = await snapshot.json();
+    expect(Object.keys(contracts)).toContain(await value.innerText());
+    expect(Object.keys(contracts)).not.toContain(alias);
+  });
 });
 
 test.use({ baseURL: HOUSE, locale: 'de-DE' });

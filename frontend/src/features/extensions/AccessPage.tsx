@@ -1,3 +1,4 @@
+import { copyText } from '@/lib/copyText';
 import { useQueryClient } from '@tanstack/react-query';
 import { Ban, BookOpen, Copy, Eye, EyeOff, Hand, History, KeyRound } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -48,7 +49,9 @@ function OnceKey({ token, until, onHide }: { token: string; until: string | null
   const [shown, setShown] = useState(false);
   const [copied, setCopied] = useState<boolean>();
   const copy = async () => {
-    try { await navigator.clipboard.writeText(token); setCopied(true); } catch { setCopied(false); setShown(true); }
+    const success = await copyText(token);
+    setCopied(success);
+    if (!success) setShown(true);
   };
   return <>
     <BackLink to="/settings/keys">{t('ux.settings.access')}</BackLink>

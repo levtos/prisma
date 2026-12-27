@@ -1,8 +1,9 @@
 """The narrow key for the target query allows this one request and nothing else (#330)."""
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from core_contracts.api import API
+from core_contracts.registry_objects import IdentityPreviews, IdentitySave, current_identifier
 from core_contracts.security import Tokens
 
 from .conftest import activate
@@ -24,7 +25,11 @@ async def test_target_key_asks_one_question_only(runtime, config, aiohttp_client
 
     response = await client.get(ACTIVE, params=query, headers=narrow)
     assert response.status == 200
-    assert (await response.json())["entity_id"] == "light.synthetic_one"
+    assert await response.json() == {
+        **query,
+        "display_name": "Test lamp one",
+        "entity_id": "light.synthetic_one",
+    }
     # The administrator key keeps its query, the reading key stays without it.
     assert (await client.get(ACTIVE, params=query, headers=bearer("admin"))).status == 200
     assert (await client.get(ACTIVE, params=query, headers=bearer("consumer"))).status == 403
@@ -67,3 +72,33 @@ async def test_target_key_is_renewed_like_the_others(runtime, aiohttp_client, tm
     new = tokens.rotate("target_read")
     assert tokens.role("Bearer " + old) is None and tokens.role("Bearer " + new) == "target_read"
     assert not tokens.public_mcp_text(new)
+
+
+async def test_plugin_id_remains_the_snapshot_key_after_rename(
+    runtime, config, aiohttp_client, tmp_path
+):
+    await activate(runtime, lamps(config))
+    tokens = Tokens(tmp_path)
+    client = await aiohttp_client(API(runtime, tokens, str(uuid4())).application())
+    actor = {"kind": "ingress", "role": "admin"}
+    key = "fixture.one"
+    previews = IdentityPreviews()
+    plan = previews.preview(runtime, actor, "contract", key, "fixture.renamed")
+    command = IdentitySave(preview_id=UUID(plan["preview_id"]), request_id=uuid4())
+    await runtime.submit(
+        "registry_identity_save",
+        ("contract", key, command, actor, previews.plans[command.preview_id]),
+    )
+    assert current_identifier(runtime.state, "contract", key) == "fixture.renamed"
+    contracts = runtime.snapshot()["contracts"]
+    assert key in contracts and "fixture.renamed" not in contracts
+    revision = contracts[key]["fields"]["binding_revision"]["value"]
+    query = {"resource": key, "binding_revision": revision}
+    target = {"Authorization": "Bearer " + tokens.values["target_read"]}
+    response = await client.get(ACTIVE, params=query, headers=target)
+    assert await response.json() == {
+        "resource": key,
+        "display_name": "Test lamp one",
+        "binding_revision": revision,
+        "entity_id": "light.synthetic_one",
+    }

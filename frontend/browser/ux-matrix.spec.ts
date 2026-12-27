@@ -10,13 +10,19 @@ const SHOTS = 'test-results/ux-matrix';
 const WEIGHTS = [[110, 111, 110, 111, 126, 142, 72, 71, 142, 89, 89, 267], [1, 1, 1, 1.2, 1.4, 0.7, 0.7, 1, 1, 1, 2.6, 1.4], [188, 126, 157, 54, 54, 108, 107, 108, 354, 61, 61, 62]];
 const PHASES = ['early_morning', 'morning', 'late_morning', 'forenoon', 'midday', 'afternoon', 'late_afternoon', 'early_evening', 'evening', 'late_evening', 'early_night', 'night'];
 
-async function synthetic(page: Page) {
+async function synthetic(page: Page, pluginId?: string) {
   const longName = 'Synthetic entry 000 with a long display name that stays readable in the Home Assistant panel';
   const capabilities = JSON.parse(readFileSync('test/fixtures/capabilities.json', 'utf8'));
   const boolean = { type: 'bool', required: true, physical_state: false };
   const contracts: Record<string, unknown>[] = Array.from({ length: 30 }, (_, index) => ({ contract_id: `synthetic.${String(index).padStart(3, '0')}`, display_name: index === 0 ? longName : `Synthetic entry ${String(index).padStart(3, '0')}`, type_id: 'synthetic.echo', type_version: 1, enabled: true, inputs: [], parameters: {} }));
   contracts.push({ contract_id: 'synthetic.phase', display_name: 'Synthetic day phase', type_id: 'day.phase', type_version: 2, enabled: true, inputs: [], parameters: {} });
-  const config = { config_schema_version: 1, dependencies: [], sources: [], bindings: [], catalogs: [], contracts, definitions: [{ type_id: 'synthetic.echo', type_version: 1, language_version: 1, inputs: [], schema: { fields: { value: boolean }, available_projection: ['value'] }, outputs: { value: { op: 'literal', value: true, schema: boolean } } }] };
+  const sources = pluginId ? [{ source_id: 'source.test', display_name: 'Synthetic switch', value_schema: boolean }] : [];
+  if (pluginId) {
+    contracts[1]!.contract_id = pluginId;
+    for (const index of [1, 2]) contracts[index]!.inputs = [{ name: 'power', ref: 'source.test' }];
+    contracts[3]!.inputs = [{ name: 'power', ref: `${pluginId}.value` }];
+  }
+  const config = { config_schema_version: 1, dependencies: [], sources, bindings: [], catalogs: [], contracts, definitions: [{ type_id: 'synthetic.echo', type_version: 1, language_version: 1, inputs: [], schema: { fields: { value: boolean }, available_projection: ['value'] }, outputs: { value: { op: 'literal', value: true, schema: boolean } } }] };
   const active = { revision: 1, checksum: 'synthetic', config, created_at: '2032-04-05T12:00:00Z' };
   const day = (date: string) => ({ available: true, kind: 'day', date, standard: WEIGHTS, sunrise: `${date}T05:15:41+02:00`, sunset: `${date}T21:33:00+02:00`, season: 0.98, phases: PHASES.map((phase, index) => ({ index, phase, main: 'day', start: `${date}T${String(index).padStart(2, '0')}:10:00+02:00`, end: `${date}T${String(index + 1).padStart(2, '0')}:10:00+02:00`, minutes: 60 })) });
   const year = { available: true, kind: 'year', year: 2032, minimum_minutes: 30, days: 366, clock_changes: ['2032-03-28', '2032-10-31'], problem_count: 0, problems: [], ok: true, phases: PHASES.map(phase => ({ phase, earliest: { date: '2032-06-21', value: 300 }, latest: { date: '2032-12-21', value: 1500 }, shortest: { date: '2032-03-01', value: 40 }, longest: { date: '2032-09-01', value: 200 } })) };
@@ -26,6 +32,7 @@ async function synthetic(page: Page) {
     if (name === 'setup/status') data = { phase: 'completed', onboarding_complete: true, database_configured: true, installation_id: 'synthetic-installation' };
     else if (name === 'info') data = { version: 'synthetic', object_storage: true, installation_id: 'synthetic-installation', epoch_id: 'synthetic-epoch', server_time: '2032-04-05T12:00:00Z' };
     else if (name === 'capabilities') data = capabilities;
+    else if (name === 'ha/entities') data = { items: [], next_cursor: null };
     else if (name === 'registry/adopted') data = { collections: {}, catalogs: {}, versions: [] };
     else if (name === 'registry/active') data = active;
     else if (name === 'registry/active/export') data = config;
@@ -209,6 +216,9 @@ test.describe('phone 360px · controls, dialogs and focus', () => {
     await check.click();
     await expect(dialog).toHaveCount(0);
     expect(proposed).toBe('');
+    await field.clear();
+    await page.goBack();
+    await expect(page.locator('main code')).toHaveText('synthetic.001');
   });
 });
 
@@ -255,3 +265,48 @@ test.describe('desktop 1280px', () => {
     await page.screenshot({ path: `${SHOTS}/desktop-compare-same.png` });
   });
 });
+
+for (const width of [360, 768, 1280]) {
+  test(`plugin identifiers at ${width}px in the embedded workbench`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const id = 'lamp.' + 'x'.repeat(123);
+    await synthetic(page, id);
+    await page.route('**/plugin-frame.html', route => route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><body style="margin:0"><iframe src="/#/sources/devices?source_id=source.test" style="border:0;width:100vw;height:100vh"></iframe>',
+    }));
+    await page.goto('/plugin-frame.html');
+    const view = page.frameLocator('iframe');
+    const fits = async () => {
+      await expect(view.getByText(id, { exact: true })).toBeVisible();
+      for (const selector of ['html', 'main']) {
+        expect(await view.locator(selector).evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+      }
+    };
+    await expect(view.getByText('Kennung für Plugins', { exact: true })).toHaveCount(2);
+    await expect(view.getByText('synthetic.002', { exact: true })).toBeVisible();
+    await expect(view.getByText('synthetic.003', { exact: true })).toHaveCount(0);
+    await fits();
+    await view.locator('body').evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', { value: undefined });
+      const execute = document.execCommand.bind(document);
+      document.execCommand = command => {
+        if (command === 'copy') document.body.dataset.copied = window.getSelection()?.toString();
+        return execute(command);
+      };
+    });
+    await view.getByRole('button', { name: 'Kopieren' }).first().click();
+    await expect(view.locator('body')).toHaveAttribute('data-copied', id);
+    await expect(view.getByText('Kopiert.', { exact: true })).toBeVisible();
+    await view.locator(`a[href$="/contracts/view/${id}"]`).click();
+    await expect(view.getByText('Kennung für Plugins', { exact: true })).toHaveCount(1);
+    await fits();
+    await view.locator('body').evaluate(() => { document.execCommand = () => false; });
+    await view.getByRole('button', { name: 'Kopieren' }).click();
+    await expect(view.getByText(/Markiere die Kennung/)).toBeVisible();
+    expect(await view.locator('body').evaluate(() => window.getSelection()?.toString())).toBe(id);
+    await page.goto('/#/contracts/list/all');
+    await page.getByLabel('Zum Beispiel Fenster').fill('LAMP.XXX');
+    await expect(page.getByRole('link').filter({ hasText: id })).toHaveAttribute('href', `#/contracts/view/${id}`);
+  });
+}

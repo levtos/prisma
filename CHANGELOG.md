@@ -2,6 +2,12 @@
 
 ## 2.0.0b3 (noch nicht veröffentlicht)
 
+**Kennung für Plugins**
+
+- Am Vertrag kannst du die Kennung für Plugins kopieren. An der Quelle siehst du sie für jeden direkt verbundenen Vertrag. Auch die Vertragssuche findet und zeigt die Kennung.
+- Die Kennung für Plugins bleibt gleich, wenn du das Gerät tauschst oder den Rufnamen des Vertrags änderst.
+- Bei der Zielabfrage für Lampen und Rollos erhalten Anbindungen auch den Vertragsnamen. [#360](https://github.com/Levtos/prisma/issues/360)
+
 **Eine Oberfläche mit Kaleido**
 
 - Prisma hat keine linke Leiste und am Handy keinen Menüknopf mehr. Die Leiste gehört allein zu Kaleido. „Erscheinungsbild“ findest du unter Einstellungen. [#357](https://github.com/Levtos/prisma/issues/357)

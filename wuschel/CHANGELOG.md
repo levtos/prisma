@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0b3 (noch nicht veröffentlicht)
+
+**Kennung für Plugins**
+
+- Am Vertrag kannst du die Kennung für Plugins kopieren. An der Quelle siehst du sie für jeden direkt verbundenen Vertrag. Auch die Vertragssuche findet und zeigt die Kennung.
+- Die Kennung für Plugins bleibt gleich, wenn du das Gerät tauschst oder den Rufnamen des Vertrags änderst.
+- Bei der Zielabfrage für Lampen und Rollos erhalten Anbindungen auch den Vertragsnamen. [#360](https://github.com/Levtos/prisma/issues/360)
+
 ## 2.0.0b2
 
 - **Vor dem Update:** Stoppe Prisma und sichere die Datenbank. Nur mit dieser Sicherung kommst du auf 2.0.0b1 zurück. Lege auch in Home Assistant eine Sicherung der App an.

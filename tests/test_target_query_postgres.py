@@ -44,6 +44,7 @@ def lamps(config):
         config["contracts"].append(
             {
                 "contract_id": "fixture." + name,
+                "display_name": "Test lamp " + name,
                 "type_id": "resource.light",
                 "type_version": 1,
                 "enabled": True,
@@ -99,6 +100,7 @@ async def test_partial_save_keeps_the_target_of_untouched_lamps(
         assert response.status == 200, "an untouched lamp stays resolvable"
         assert await response.json() == {
             "resource": "fixture.one",
+            "display_name": "Test lamp one",
             "binding_revision": before["fixture.one"],
             "entity_id": "light.synthetic_one",
         }
@@ -131,7 +133,10 @@ async def test_partial_save_keeps_the_target_of_untouched_lamps(
         assert published(runtime, "fixture.one") != old
         assert (await target(client, admin, "fixture.one", old)).status == 409
         response = await target(client, admin, "fixture.one", published(runtime, "fixture.one"))
-        assert (await response.json())["entity_id"] == "light.synthetic_other"
+        replacement = await response.json()
+        assert replacement["entity_id"] == "light.synthetic_other"
+        assert replacement["resource"] == "fixture.one"
+        assert replacement["display_name"] == "Test lamp one"
     finally:
         await client.close()
         await runtime.stop()
