@@ -10,7 +10,7 @@
 
 **Neues Logo**
 
-- Prisma hat ein neues Logo: ein offenes Buch, in dem steht, was stimmt. Die bunten Zeilen sind Morsezeichen und ergeben „WAHRHEIT“. Du siehst es bei der App in Home Assistant und im Browser-Tab.
+- Prisma hat ein neues Logo: ein offenes Buch, in dem steht, was stimmt. Die acht bunten Zeilen sind Morsezeichen, ein Buchstabe je Zeile, und ergeben „WAHRHEIT“. Du siehst es bei der App in Home Assistant und im Browser-Tab.
 
 ## 2.0.0b2
 
