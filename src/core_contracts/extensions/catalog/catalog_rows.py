@@ -156,6 +156,15 @@ def title_view(
         or (row.get("display_metadata") or {}).get("title")
         or row.get("key"),
         "master": master,
+        "master_title": (
+            entries[master].get("display_name")
+            or (entries[master].get("display_metadata") or {}).get("title")
+            or entries[master]["key"]
+        )
+        if master and master in entries
+        else None,
+        "artist": (row.get("display_metadata") or {}).get("artist"),
+        "reviewed": bool(row.get("reviewed_at")),
         **class_view(entries, key, catalog, preferences=defaults),
         **media_view(row, entries.get(master, {}) if master else {}),
     }

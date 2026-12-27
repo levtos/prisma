@@ -14,6 +14,7 @@ class ScopeDefaultChange(Model):
     scope: str = Field(min_length=1, max_length=128)
     app: str = Field(default="", max_length=1024)
     class_values: dict[ClassKey, ClassValue] = Field(max_length=64)
+    expected_class_values: dict[ClassKey, ClassValue] | None = Field(default=None, max_length=64)
 
 
 def plan_defaults(
@@ -35,6 +36,8 @@ def plan_defaults(
         target_values = device.setdefault("apps", {}) if edit.app else device
         key = edit.app or "device"
         before = target_values.get(key, {})
+        if edit.expected_class_values is not None and before != edit.expected_class_values:
+            raise AuthoringError("catalog_preview_conflict")
         try:
             catalog.validate_classes(edit.class_values, existing=before)
         except ValueError:

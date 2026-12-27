@@ -283,6 +283,16 @@ async def read_care_page(
                               FROM queue_payloads),'[]'),
             'total',(SELECT count(*) FROM groups),
             'matching_entries',(SELECT count(*) FROM matches),
+            'title_counts',COALESCE((SELECT jsonb_object_agg(media_kind,n)
+                FROM (SELECT media_kind,count(*) AS n FROM decorated
+                      WHERE signal_type='title' AND review_status<>'hidden' GROUP BY media_kind) counts),'{}'),
+            'title_scopes',COALESCE((SELECT jsonb_agg(jsonb_build_object(
+                    'catalog_id',catalog_id,'definition_version',version,'scope',entry_scope,
+                    'app',app,'app_name',app_name,'count',n))
+                FROM (SELECT catalog_id,version,entry_scope,metadata->>'app_id' AS app,
+                             max(metadata->>'app_name') AS app_name,count(*) AS n
+                      FROM decorated WHERE signal_type='title' AND review_status<>'hidden'
+                      GROUP BY catalog_id,version,entry_scope,metadata->>'app_id') scopes),'[]'),
             'catalog_counts',COALESCE((SELECT jsonb_object_agg(scope,n)
                 FROM (SELECT scope,count(*) AS n FROM visible GROUP BY scope) counts),'{}'),
             'content_revision',COALESCE((SELECT max(revision) FROM visible),0),
