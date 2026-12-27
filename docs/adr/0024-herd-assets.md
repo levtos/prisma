@@ -79,6 +79,8 @@ muss dieselben Hashes liefern; CI prüft das in A2.
 
 ## Größen und Einsatz
 
+**Nachtrag 27.12.2026 (Benni):** Prisma nutzt statt des Wuschel-Icons das neue Logo `assets/logo.png` (offenes Buch, Morsezeilen „WAHRHEIT“). App-Symbol, App-Logo und Favicons sind daraus verkleinert, auch Favicon 16 zeigt das ganze Motiv. Apple Touch hat einen dunklen Hintergrund (`#171A21`). Die Vorgaben zum Wuschel-Icon in der Tabelle gelten für Prisma nicht mehr.
+
 | Ziel | Vorgabe |
 |---|---|
 | `wuschel/icon.png` | 128×128, nur unverändert proportioniertes Wuschel-Icon verkleinert |

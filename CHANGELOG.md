@@ -8,6 +8,10 @@
 - Kaleido kann die echte Prisma-Oberfläche anzeigen. Dafür nennt Prisma ihm ihre Adresse in Home Assistant. [#357](https://github.com/Levtos/prisma/issues/357)
 - Änderst du hell, dunkel oder die Farben in einem anderen Fenster, gilt das sofort auch hier. [#357](https://github.com/Levtos/prisma/issues/357)
 
+**Neues Logo**
+
+- Prisma hat ein neues Logo: ein offenes Buch, in dem steht, was stimmt. Die bunten Zeilen sind Morsezeichen und ergeben „WAHRHEIT“. Du siehst es bei der App in Home Assistant und im Browser-Tab.
+
 ## 2.0.0b2
 
 - **Vor dem Update:** Stoppe Prisma und sichere die Datenbank. Nur mit dieser Sicherung kommst du auf 2.0.0b1 zurück. Lege auch in Home Assistant eine Sicherung der App an.
