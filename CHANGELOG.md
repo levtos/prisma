@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0b3 (noch nicht veröffentlicht)
+
+**Eine Oberfläche mit Kaleido**
+
+- Prisma hat keine linke Leiste und am Handy keinen Menüknopf mehr. Die Leiste gehört allein zu Kaleido. „Erscheinungsbild“ findest du unter Einstellungen. [#357](https://github.com/Levtos/prisma/issues/357)
+- Kaleido kann die echte Prisma-Oberfläche anzeigen. Dafür nennt Prisma ihm ihre Adresse in Home Assistant. [#357](https://github.com/Levtos/prisma/issues/357)
+- Änderst du hell, dunkel oder die Farben in einem anderen Fenster, gilt das sofort auch hier. [#357](https://github.com/Levtos/prisma/issues/357)
+
 ## 2.0.0b2
 
 - **Vor dem Update:** Stoppe Prisma und sichere die Datenbank. Nur mit dieser Sicherung kommst du auf 2.0.0b1 zurück. Lege auch in Home Assistant eine Sicherung der App an.

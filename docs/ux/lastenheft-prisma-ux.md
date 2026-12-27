@@ -99,7 +99,7 @@ Wiederkehrende Schritte sind einmal für alle Aufruforte aufgeführt. Die letzte
 
 ### 3.1 Navigation und Grundrisse
 
-[Abnahme je Ansicht](mockups/README.md#bedienung) · [Menü](mockups/bilder/menue.webp) · [HTML](mockups/index.html#menue)
+[Abnahme je Ansicht](mockups/README.md#bedienung)
 
 <details><summary>Weitere Bilder und Klickvorlagen</summary>
 
@@ -123,7 +123,7 @@ Wiederkehrende Schritte sind einmal für alle Aufruforte aufgeführt. Die letzte
 
 Werkzeuge sind seit [#346](https://github.com/Levtos/prisma/issues/346) ein eigener Bereich. Alte Adressen unter Einstellungen leiten weiter.
 
-Eine einklappbare Leiste links wählt am Desktop das Modul. Unter 901 px öffnet „Menü“ die Auswahl als Dialog. Im direkten Einstieg bleibt Prisma ausgewählt. Waagerechte Reiter zeigen die Bereiche. Was nicht hineinpasst, bleibt über „Mehr“ mit ausgeschriebenem Namen erreichbar. Der aktive Bereich ist immer sichtbar. Keine zweite Seitenleiste im Inhalt. Zurück führt zum Ausgangspunkt mit Auswahl, Suchtext, Filtern, Position und Tastaturfokus.
+**Keine linke Leiste in Prisma** ([#357](https://github.com/Levtos/prisma/issues/357)). Die linke Leiste gehört allein zu Kaleido. Prisma direkt geöffnet zeigt nur sich selbst, auch am Handy ohne Menüknopf: dort bleiben Titel, Status, Hell/Dunkel und Suche. „Erscheinungsbild“ liegt unter Einstellungen. Die Bilder der Entwürfe zeigen die Leiste noch als Rahmen von Kaleido. Waagerechte Reiter zeigen die Bereiche. Was nicht hineinpasst, bleibt über „Mehr“ mit ausgeschriebenem Namen erreichbar. Der aktive Bereich ist immer sichtbar. Keine zweite Seitenleiste im Inhalt. Zurück führt zum Ausgangspunkt mit Auswahl, Suchtext, Filtern, Position und Tastaturfokus.
 
 Die Grundrisse lesen sich spaltenweise von oben nach unten. Eckige Klammern markieren Aktionen. Am Desktop stehen links die Aufgabe und rechts die dazugehörigen Angaben. Am Tablet mit 768 px gilt die Reihenfolge der Handyspalte. Kurze Paare wie Zeit und Wert dürfen nebeneinanderstehen. Listen öffnen Details in der ganzen Breite. Bei genug Platz bleibt die Liste neben dem Detail. Keine Bedienung setzt Drehen oder eine Maus voraus. Die [Bilder und klickbaren Vorlagen](mockups/README.md) zeigen jede Breite.
 
@@ -837,9 +837,9 @@ Der [bisherige Verwaltungsbereich](https://github.com/Levtos/kaleido/blob/main/d
 
 | Situation | Erwartetes Verhalten an beiden Einstiegen |
 | --- | --- |
-| Einstieg | Kaleido zeigt „Prisma“ bei eingerichteter Verbindung als eigenen Bereich. Bei Ausfall bleibt er mit dem Grund sichtbar. Ohne Einrichtung gibt es dort keine vorgetäuschten Prisma-Daten. Der direkte Erststart bleibt möglich. |
-| Gleiche Aufgabe | Gleiche Navigation innerhalb von Prisma, Wörter, Reihenfolge, Daten, Dialoge, Vorschau, Tastaturwege und Ergebnisse auf allen drei Breiten. Keine zusätzliche Prisma-Leiste in Kaleido. Ein Link allein erfüllt die Spiegelung nicht. |
-| Darstellung | Die gewählte Kaleido-Darstellung gilt auch für Prisma im gemeinsamen Rahmen. Direkt stehen dieselben Vorlagen, Modi und Bedienelemente ohne laufendes Kaleido bereit. |
+| Einstieg | Kaleido zeigt „Prisma“ bei eingerichteter Verbindung in seiner linken Leiste und füllt die Fläche daneben mit der echten Prisma-Oberfläche ([kaleido#38](https://github.com/Levtos/kaleido/issues/38)); die Adresse liefert Prisma als `ui_path`. Bei Ausfall bleibt er mit dem Grund sichtbar. Ohne Einrichtung gibt es dort keine vorgetäuschten Prisma-Daten. Der direkte Erststart bleibt möglich. |
+| Gleiche Aufgabe | Gleiche Navigation innerhalb von Prisma, Wörter, Reihenfolge, Daten, Dialoge, Vorschau, Tastaturwege und Ergebnisse auf allen drei Breiten. Genau eine linke Leiste, die von Kaleido; Prisma zeichnet keine. Ein Link allein erfüllt die Spiegelung nicht. |
+| Darstellung | Kaleido und Prisma nutzen dieselbe gespeicherte Darstellung (`prisma.appearance.v1`, `prisma.colours.v1`); eine Änderung gilt sofort in beiden. Direkt stehen dieselben Vorlagen, Modi und Bedienelemente ohne laufendes Kaleido bereit. |
 | Leserechte | Erlaubte Werte, Suche, Gründe und Verlauf verständlich zeigen. Fehlende verständliche Namen oder Rechte erklären. Keine Kennung als Ersatz, keine Abfrage von Zugangsschlüsseln als Ausweg. |
 | Verwaltung | Nur die von Prisma erlaubten Aktionen für die jeweilige Berechtigung. Sichtbarkeit verleiht keine Rechte. Fehlende Voraussetzungen direkt an der Handlung erklären. Keine Freigabe durch Wechsel des Einstiegs. |
 | Wechsel während der Arbeit | Gespeicherte Entwürfe, gültige Werte und laufende Aufträge sind dasselbe Arbeitsmaterial. Eine Änderung am anderen Einstieg macht eine betroffene alte Vorschau ungültig. Ungespeicherte Eingaben nie als übertragen darstellen. |
