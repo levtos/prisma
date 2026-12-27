@@ -686,6 +686,7 @@ def row_entry_view(rows: CatalogEditorRows, catalog: ManagedCatalog, key: str) -
         "content_revision": rows.content_revision,
         "active_revision": rows.active_revision,
         "row_version": rows.entry_version,
+        "source_name": rows.sightings.get(key, {}).get("display_name"),
         "sightings": {
             name: rows.sightings[key][name]
             for name in ("first_seen", "last_seen", "seen_count")

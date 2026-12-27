@@ -9,7 +9,7 @@ import { Dialog } from './ui/dialog';
 import { Row, Rows } from './ui/blocks';
 
 /** What a phone keeps next to "Mehr", after the active area. */
-const IMPORTANT = ['overview', 'contracts', 'day-phase', 'sources', 'mailbox', 'tools', 'changes', 'settings'];
+const IMPORTANT = ['overview', 'contracts', 'day-phase', 'sources', 'mediathek', 'mailbox', 'tools', 'changes', 'settings'];
 
 /** The areas of Prisma as tabs. "Mehr" spells all of them out; the active one is always visible. */
 export function AreaNav({ active, wide }: { active: string; wide: boolean }) {

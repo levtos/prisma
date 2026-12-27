@@ -60,7 +60,8 @@ async def care_page(
 ) -> dict[str, Any]:
     validate_page(search, view, filters, sort, limit)
     if master:
-        sort = "identity"
+        if sort != "series":
+            sort = "identity"
         view = "all" if view == "masters" else view
         grouped = False
         filters = {name: value for name, value in filters.items() if name != "structure"}

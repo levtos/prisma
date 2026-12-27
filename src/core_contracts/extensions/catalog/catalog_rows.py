@@ -146,11 +146,18 @@ def masters_of(changes: Iterable[EntryChange]) -> set[str]:
 def title_view(
     entries: _View, key: str, catalog: ManagedCatalog, defaults: dict[str, Any]
 ) -> dict[str, Any]:
-    from .managed_catalog import class_view
+    from .managed_catalog import class_view, effective
     from .media_metadata import media_view
 
     row = entries.get(key, {})
     master = row.get("master_identity")
+    legacy = {}
+    if not catalog.class_assignments:
+        value, complete, _ = effective(entries, key, catalog, preferences=defaults)
+        legacy = {
+            "effective_classification": value,
+            "legacy_origin": ("inherited" if master else "explicit") if complete else "default",
+        }
     return {
         "title": row.get("display_name")
         or (row.get("display_metadata") or {}).get("title")
@@ -165,6 +172,7 @@ def title_view(
         else None,
         "artist": (row.get("display_metadata") or {}).get("artist"),
         "reviewed": bool(row.get("reviewed_at")),
+        **legacy,
         **class_view(entries, key, catalog, preferences=defaults),
         **media_view(row, entries.get(master, {}) if master else {}),
     }

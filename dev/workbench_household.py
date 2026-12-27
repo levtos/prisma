@@ -11,12 +11,13 @@ import os
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit, urlunsplit
 from uuid import uuid4
 
 import asyncpg
 from pydantic import SecretStr
+from workbench_media import add_catalog, seed_media
 
 from core_contracts import library, solar
 from core_contracts.app import apply_work
@@ -24,12 +25,16 @@ from core_contracts.blueprint_changes import HUMAN, execute
 from core_contracts.clock import SystemClock
 from core_contracts.evidence import Observation
 from core_contracts.extension_tools import resolve
+from core_contracts.freshness_templates import upgrade_document
 from core_contracts.persistence import MemoryStore, PostgresStore
 from core_contracts.rules.blueprint import parse_blueprint
 from core_contracts.runtime import Runtime
 from core_contracts.setup import Connection
 from core_contracts.testing.authoring import activate_draft
 from core_contracts.work_client import WorkClient
+
+if TYPE_CHECKING:
+    from core_contracts.adapters.ha import BridgeAdapter
 
 type Data = dict[str, Any]
 ROOT = Path(__file__).resolve().parents[1]
@@ -181,7 +186,8 @@ def registry() -> Data:
             "parameters": {},
         }
     )
-    return package
+    add_catalog(package)
+    return upgrade_document(package, version=5)
 
 
 class Household:
@@ -400,7 +406,9 @@ async def live(runtime: Runtime, clock: LivedClock) -> None:
         await house.person_and_sun()
 
 
-async def seed(runtime: Runtime, clock: LivedClock, changes: int = CHANGES) -> None:
+async def seed(
+    runtime: Runtime, clock: LivedClock, bridge: BridgeAdapter, changes: int = CHANGES
+) -> None:
     runtime.first_snapshot = True
     await runtime.submit("bridge_state", ("connected", "connected"))
     house = Household(runtime, clock)
@@ -409,6 +417,7 @@ async def seed(runtime: Runtime, clock: LivedClock, changes: int = CHANGES) -> N
     await house.contracts()
     await house.own_rules()
     await house.rooms()
+    await seed_media(runtime, clock, bridge)
     await house.week(changes)
     if store := on_disk(runtime):
         connection = await asyncpg.connect(store.dsn, ssl=False)

@@ -31,27 +31,27 @@ function show(path: string) {
 const press = async (name: string) => userEvent.click(await screen.findByRole('button', { name }, { timeout: 8000 }));
 
 it('classifies an own class for a main entry', async () => {
-  const sent = show('#/sources/catalogs/entry?identity=main');
+  const sent = show('#/catalog-care/titles/entry?identity=main');
   await userEvent.selectOptions(await screen.findByLabelText('Eigene Klasse', {}, { timeout: 8000 }), 'lively');
   await press('Prüfen');
   expect(sent()).toEqual([expect.objectContaining({ action: 'classify', identities: ['main'], classification: 'lively', expected_content_revision: 3, expected_active_revision: 1 })]);
 }, 15_000);
 
 it('detaches a variant with the class that applies now', async () => {
-  const sent = show('#/sources/catalogs/entry?identity=variant');
+  const sent = show('#/catalog-care/titles/entry?identity=variant');
   await userEvent.selectOptions(await screen.findByLabelText('Rolle', {}, { timeout: 8000 }), 'independent');
   await press('Prüfen');
   expect(sent()).toEqual([expect.objectContaining({ action: 'ungroup', identities: ['variant'], classification: 'calm' })]);
 }, 15_000);
 
 it('groups under the chosen main entry and names it as master', async () => {
-  const sent = show('#/sources/catalogs/master?identity=variant');
+  const sent = show('#/catalog-care/titles/master?identity=variant');
   await press('Eigenständig lassen');
   expect(sent()).toEqual([expect.objectContaining({ action: 'ungroup', identities: ['variant'], classification: 'calm' })]);
 }, 15_000);
 
 it('sends only main entries when several are changed together', async () => {
-  const sent = show('#/sources/catalogs/group');
+  const sent = show('#/catalog-care/titles/group');
   await userEvent.click(await screen.findByRole('checkbox', { name: 'Wolkengarten' }, { timeout: 8000 }));
   await userEvent.click(screen.getByRole('checkbox', { name: 'Wolkengarten kurz' }));
   await userEvent.selectOptions(screen.getByLabelText('Neue Klasse'), 'lively');

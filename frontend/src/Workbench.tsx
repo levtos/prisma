@@ -29,7 +29,7 @@ const lazyPage = (load: () => Promise<{ default: React.ComponentType }>) => {
 /** Hash routing: the static Ingress server has no SPA fallback and an unknown URL prefix. */
 function LegacyRoute() {
   const location = useLocation();
-  return <Navigate replace to={legacyTarget(location.pathname, location.search)} />;
+  return <Navigate replace to={legacyTarget(location.pathname, location.search)} state={location.state} />;
 }
 
 export function workbenchRoutes(onSetup: () => void): RouteObject[] {
@@ -55,8 +55,9 @@ export function workbenchRoutes(onSetup: () => void): RouteObject[] {
         { path: 'templates/details/:typeId/:version/flow', element: lazyPage(() => import('@/features/expert/FlowPage')) },
         ...(['source', 'contract'] as const).map(kind => ({ path: `${kind}s/rooms`, element: lazyPage(() => import('@/features/editorial/RoomsPage').then(page => ({ default: () => <page.default kind={kind} /> }))) })),
         { path: 'sources/devices', element: lazyPage(() => import('@/features/sources/pages/DevicesRoute')) },
-        ...['technical', 'bindings', 'catalogs/all', 'dependencies'].map(section => ({ path: `sources/${section}`, element: lazyPage(() => import('@/features/sources/SourcesPage')) })),
-        ...['catalogs', 'catalogs/:page'].map(section => ({ path: `sources/${section}`, element: lazyPage(() => import('@/features/catalog/pages/CatalogRoute')) })),
+        ...['technical', 'bindings', 'dependencies'].map(section => ({ path: `sources/${section}`, element: lazyPage(() => import('@/features/sources/SourcesPage')) })),
+        { path: 'sources/catalogs/*', element: <LegacyRoute /> },
+        { path: 'mediathek/:page?', element: lazyPage(() => import('@/features/catalog/mediathek/LibraryRoute')) },
         { path: 'mailbox/calendar/all', element: lazyPage(() => import('@/features/sources/MailboxCalendar')) },
         ...['mailbox/calendar', 'mailbox/calendar/:page', 'mailbox/calendar/words/:kind'].map(path => ({ path, element: lazyPage(() => import('@/features/mailbox/MailboxRoute')) })),
         { path: 'sources/freshness', element: lazyPage(() => import('@/features/sources/pages/FreshnessHome')) },
@@ -83,6 +84,8 @@ export function workbenchRoutes(onSetup: () => void): RouteObject[] {
         { path: 'import-export', element: lazyPage(() => import('@/features/changes/FilesPage')) },
         { path: 'import-export/read', element: lazyPage(() => import('@/features/registry/ImportExportPage')) },
         { path: 'catalog-care', element: lazyPage(() => import('@/features/expert/CarePage')) },
+        { path: 'catalog-care/catalogs', element: lazyPage(() => import('@/features/sources/SourcesPage')) },
+        { path: 'catalog-care/titles/:page?', element: lazyPage(() => import('@/features/catalog/pages/CatalogRoute')) },
         { path: 'catalog-care/all', element: lazyPage(() => import('@/features/catalog/CatalogPage')) },
         { path: 'catalog-care/classes', element: lazyPage(() => import('@/features/catalog/CatalogToolsPage')) },
         { path: 'catalog-care/title-sync', element: lazyPage(() => import('@/features/expert/TransferPage')) },

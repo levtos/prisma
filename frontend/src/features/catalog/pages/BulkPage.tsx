@@ -18,7 +18,7 @@ import { careBody, classWord, dimensions, effectiveText, useCare, useCatalog, us
 export default function BulkPage() {
   const { catalog, catalogs } = useCatalog();
   if (catalogs.isPending) return <Spinner />;
-  if (!catalog) return <><BackLink to="/sources/catalogs">{t('ux.sources.tab.catalogs')}</BackLink><PageHead title={t('ux.catalog.together')} sub={t('ux.catalog.none')} /></>;
+  if (!catalog) return <><BackLink to="/catalog-care/titles">{t('ux.sources.tab.catalogs')}</BackLink><PageHead title={t('ux.catalog.together')} sub={t('ux.catalog.none')} /></>;
   return <Bulk catalog={catalog} />;
 }
 

@@ -26,7 +26,7 @@ export default function MasterPage() {
     enabled: !!catalog && !!entry,
     queryFn: () => api<CarePage>(`catalogs/entries?${new URLSearchParams({ catalog_id: catalog!.catalog_id, definition_version: String(catalog!.version), view: 'masters', q, scope: entry!.scope, media_type: entry!.media_type, signal_type: entry!.signal_type })}`),
   });
-  if (loading) return <><BackLink to="/sources/catalogs">{t('ux.sources.tab.catalogs')}</BackLink><Spinner /></>;
+  if (loading) return <><BackLink to="/catalog-care/titles">{t('ux.sources.tab.catalogs')}</BackLink><Spinner /></>;
   if (!catalog || !entry || !read) return <><BackLink to={catalogsHref(catalog)}>{t('ux.sources.tab.catalogs')}</BackLink><PageHead title={t('ux.catalog.gone')} sub={error ? describeError(error) : t('ux.catalog.gone.text')} /></>;
   const back = entryHref(catalog, entry.identity);
   const choices = (masters.data?.items ?? []).filter(row => row.identity !== entry.identity && row.scope === entry.scope && row.media_type === entry.media_type && row.signal_type === entry.signal_type);

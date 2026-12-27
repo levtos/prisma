@@ -182,7 +182,7 @@ async def main() -> None:
 
         await seed_alpha10(runtime)
     if isinstance(clock, LivedClock):
-        await seed_household(runtime, clock)
+        await seed_household(runtime, clock, adapter)
         tasks.append(asyncio.create_task(live_household(runtime, clock)))
         for job in beside(runtime, clock, work, api.installation_id or ""):
             tasks.append(task := asyncio.create_task(job))

@@ -30,7 +30,7 @@ describe('one cause is one entry (#345)', () => {
     const live = Object.fromEntries(contracts.map(row => [row.contract_id, envelope(row.contract_id, { value: field(null, { status: 'unknown', configuration: hint }) })]));
     const needs = list(live);
     expect(needs.map(need => need.title)).toEqual(['Neues Lied: Beispieltitel. Wie laut soll es sein?']);
-    expect(needs[0]!.action).toEqual({ to: '/sources/catalogs', label: 'Einordnen' }); expect(waitsForTitle(live.one!)).toBe(true);
+    expect(needs[0]!.action).toEqual({ to: '/mediathek', label: 'Einordnen' }); expect(waitsForTitle(live.one!)).toBe(true);
   });
   it('asks nothing while the standard gives an answer', () => {
     expect(list(Object.fromEntries(contracts.map(row => [row.contract_id, envelope(row.contract_id, { value: field('normal', { configuration: hint }) })])))).toEqual([]);

@@ -148,7 +148,7 @@ export function newTitle(contract: JsonObject, title: string | null): string {
 export function catalogHref(contract: JsonObject, config: Registry | null | undefined): string {
   const definition = asArray(config?.definitions).filter(isObject).find(row => row.type_id === contract.type_id && row.type_version === contract.type_version);
   const found = /"catalog_id":"([^"]+)","definition_version":(\d+)/.exec(JSON.stringify(definition?.outputs ?? {}));
-  return found ? `/sources/catalogs?catalog=${encodeURIComponent(`${found[1]}@${found[2]}`)}` : '/sources/catalogs';
+  return found ? `/mediathek?catalog=${encodeURIComponent(`${found[1]}@${found[2]}`)}` : '/mediathek';
 }
 
 /** "Eine Sache braucht dich" – the number words people use, digits from thirteen on. */

@@ -399,36 +399,22 @@ Die automatische Untergrenze im [Somnus-Zielbild](https://github.com/Levtos/somn
 
 **Abnahme.** Jeder Typ öffnet genau seine Quellen oder „Bisher keine Quelle“. Ein ungeklärter Typ wird nicht still zugeordnet. Wechselst du von einer gemeinsamen Regel zu einer Ausnahme, ändert sich nur diese Quelle. Der Weg Vertrag → Quelle → Verknüpfung → Vertrag erhält die Auswahl. Eine ungültige Umstellung lässt den alten Weg bestehen.
 
-### 6.2 Kataloge und Wertelisten
+### 6.2 Mediathek und Wertelisten
 
-**Neuentwurf #340 – zur Bildfreigabe:** [Mediathek](mockups/mediathek-und-werkzeuge/README.md#bild--und-klickregister) · [Klickmodell](mockups/mediathek-und-werkzeuge/index.html#mediathek). Die flache Liste und Einzelfeldpflege unten sind der frühere Entwurf, nicht mehr Ziel für die Alltagspflege nach Freigabe. Lichtwahl, Lautstärke, Dämpfen, Soundmodus und Spielart, Geräte-/App-Vorgaben und sichtbare Vererbung richten sich nach #340 und dem letzten Beschluss in #259. Technische Wertelisten bleiben im Expertenbereich.
+Die [freigegebenen Ansichten](mockups/mediathek-und-werkzeuge/README.md#bild--und-klickregister)
+zeigen die Mediathek in Prisma. Maßgeblich sind [#340](https://github.com/Levtos/prisma/issues/340)
+und die dort beschlossenen Abweichungen. Die Mediathek hat einen eigenen Hauptreiter.
+Wertelisten, Versionsstände und technische Katalogpflege sind über die Experten erreichbar.
 
-[Abnahme je Ansicht](mockups/README.md#kataloge) · [Kataloge](mockups/bilder/katalog.webp) · [HTML](mockups/index.html#katalog)
-
-<details><summary>Weitere Bilder und Klickvorlagen</summary>
-
-- [Wolkengarten](mockups/bilder/eintrag.webp) · [HTML](mockups/index.html#eintrag)
-- [Haupteintrag wählen](mockups/bilder/variante.webp) · [HTML](mockups/index.html#variante)
-- [Gemeinsam ändern](mockups/bilder/gruppe.webp) · [HTML](mockups/index.html#gruppe)
-- [Zwei Einträge ändern](mockups/bilder/beispiel-auswahl.webp) · [HTML](mockups/index.html#beispiel-auswahl)
-- [Wertelisten](mockups/bilder/werte.webp) · [HTML](mockups/index.html#werte)
-- [Klassen verwalten](mockups/bilder/klassen.webp) · [HTML](mockups/index.html#klassen)
-- [Katalog · Änderungen](mockups/bilder/katalogstand.webp) · [HTML](mockups/index.html#katalogstand)
-
-</details>
-
-
-**Ziel.** Du findest einen Eintrag und erkennst, welche Zuordnung tatsächlich gilt.
-
-| Handy | Desktop links | Desktop rechts |
-| --- | --- | --- |
-| [Katalog wählen] [Suchen]<br>Offen · Klasse · Trefferzahl<br>[Eintrag ansehen]<br>[Zuordnen] [Als geprüft markieren] | Einträge, Filter und Auswahl<br>[Gemeinsam ändern] [Weitere Filter] | Rolle · gehört zu · gespeicherte Klasse<br>Wirksame Klasse und Grund · Prüfstand<br>[Änderungen] [Klassen] |
-
-„Haupteintrag“ erklärt die bisherige Rolle „Master“. Varianten können dessen Klasse erben. „Keine Zuordnung“, eigener Wert, geerbter Wert, Katalogstandard und unbekanntes Ergebnis bleiben unterscheidbar. Bei gleichen Namen helfen Herkunft und erste oder letzte Sichtung. Rollenwahl, Zugehörigkeit, Klasse und Prüfabschluss sind getrennt. „Überspringen“ lässt die Entscheidung offen. „Eigenständig lassen“ löst keine Gruppierung aus.
-
-Die Suche zeigt passende Haupteinträge und deren Herkunft, bei Bedarf auch das zugehörige Studio. Ein vorhandener Haupteintrag kann bleiben. Beim Wechsel die gesamte betroffene Gruppe samt Klassenfolge zeigen. Reine Einzeltitel brauchen keine Gruppe. Wertelisten nennen direkte Verknüpfungen, verwendende Vorlagen, indirekte Verträge und Versionen. Eine neue Fassung stellt erst ausdrücklich ausgewählte Nutzer um.
-
-**Abnahme.** Ein offener Eintrag mit wirksamem Standard bleibt als offen erkennbar. Derselbe Haupteintrag erzeugt keine Änderung. Nach Löschen, Seitenwechsel, Filtern oder Aktualisierung enthält die Vorschau exakt die noch gültige, sichtbare Auswahl. Abbruch schützt die bisherige Gruppe. Unzulässige Sammelaktionen erklären den Grund.
+- Suche nach Titel, Künstler und Serie. Filter für Medienart, App und Gerät lassen sich kombinieren.
+  Die Serie bleibt beim Treffer einer Folge sichtbar. Die Staffel gliedert die Anzeige und speichert
+  keine eigenen Angaben. Folgen sind nach Nummer geordnet. Musik zeigt Haupttitel und Fassungen.
+- App und Gerät gehören zum Titel und werden angezeigt. Eigene Angaben gehen für jedes Feld vor.
+  Die entfallene Lichtwahl bleibt sichtbar. Bis zur Korrektur gilt die wirksame geerbte Wahl.
+- Prüfen zeigt die Änderungen samt Herkunft. Zurück erhält die Eingaben. Das Speichern und die
+  Abfrage des Belegs folgen § 3.3. Das Lösen einer Gruppe erhält Titel und Sichtungen.
+- Geräte- und App-Vorgaben zeigen die Zahl der erfassten Titel. Die Vorschau zeigt, was sich
+  tatsächlich für Titel und Verträge ändert. Eine ausdrücklich gewählte Angabe bleibt erhalten.
 
 ## 7. Kalender und Tagesphase
 
@@ -866,7 +852,7 @@ Alle Grundrisse sind Anforderungen. Die Nachweise entstehen erst an der gebauten
 
 1. Benni prüft die [Bildliste](mockups/README.md) vor dem Bau. Die Bilder ergänzen die Grundrisse. Wo der Grundriss nur Stichwörter nennt, zeigt das freigegebene Bild den genauen sichtbaren Wortlaut und die Reihenfolge. Die fachlichen Bedingungen bleiben maßgeblich.
 2. Claude Code stellt jeder Zeile die gebaute Ansicht mit denselben Beispieldaten gegenüber. Jeweils 360, 768 und 1280 px prüfen, zusätzlich bei 1280 × 720 und in beiden Farbschemata. Festhalten, welche Fassung, Ansicht, Breite, Einstieg und Bedienfolge geprüft wurden. Pro Abweichung Bild und Grund oder Korrektur angeben.
-3. Ohne Farben vergleichen. Stehen Anlass, Frage und Antwort zuerst? Sind die acht Reiter oben und keine zweite Modulwahl links? Bleibt am Handy der aktive Reiter sichtbar? Haben alle Wörter einschließlich Auswahl, Hilfen, Fehler und Dialoge verständliche deutsche Namen? Keine dekorative Figur. Eine unveränderte Altseite mit neuen Farben fällt durch.
+3. Ohne Farben vergleichen. Stehen Anlass, Frage und Antwort zuerst? Sind die neun Reiter oben und keine zweite Modulwahl links? Bleibt am Handy der aktive Reiter sichtbar? Haben alle Wörter einschließlich Auswahl, Hilfen, Fehler und Dialoge verständliche deutsche Namen? Keine dekorative Figur. Eine unveränderte Altseite mit neuen Farben fällt durch.
 4. Über beide Einstiege dieselbe Aufgabe mit Tastatur und Berührung erledigen. „Zurück“, Abbruch, Schließen, Eingabefehler, Sperre und unterbrochene Bestätigung einschließen. Schmale Zeitabschnitte haben zusätzlich Pfeile und die vollständige Liste mit großen Zielen.
 5. Ohne Vorsagen die Ursache eines fehlenden Weckplans erklären, die Quelle korrigieren, eine Phase antippen, zwei Wecksignale zuordnen, die 24er-Probe vom echten Wechsel unterscheiden und einen Wechsel zurücknehmen. Wo eine zehnjährige Testperson raten muss, Text und Weg überarbeiten. Breitentests und Bilder allein belegen keine Verständlichkeit.
 

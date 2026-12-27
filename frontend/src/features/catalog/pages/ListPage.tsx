@@ -19,7 +19,7 @@ export type ListKind = 'lists' | 'classes';
 const ORDINAL = ['ux.catalog.list.first', 'ux.catalog.list.second', 'ux.catalog.list.third'];
 const nameOf = (catalog: JsonObject) => str(catalog.display_name) || str(catalog.catalog_id);
 const keyOf = (catalog: JsonObject) => `${str(catalog.catalog_id)}@${Number(catalog.version ?? 1)}`;
-const collectionHref = (catalog?: JsonObject) => catalog ? `/sources/catalogs/all?${new URLSearchParams({ catalog_id: str(catalog.catalog_id), version: String(catalog.version ?? 1) })}` : '/sources/catalogs/all?new=1';
+const collectionHref = (catalog?: JsonObject) => catalog ? `/catalog-care/catalogs?${new URLSearchParams({ catalog_id: str(catalog.catalog_id), version: String(catalog.version ?? 1) })}` : '/catalog-care/catalogs?new=1';
 
 /** "Wertelisten" (stored value maps) and "Klassen verwalten" (classes of a catalog) share one shape. */
 export default function ListPage({ kind }: { kind: ListKind }) {
@@ -30,7 +30,7 @@ export default function ListPage({ kind }: { kind: ListKind }) {
   const mine = all.filter(item => (item.kind === 'managed') === (kind === 'classes') && item.lifecycle !== 'retired');
   const wanted = params.get('catalog') ?? params.get('list');
   const current = mine.find(item => keyOf(item) === wanted) ?? mine[0];
-  const back = <BackLink to="/sources/catalogs">{t('ux.sources.tab.catalogs')}</BackLink>;
+  const back = <BackLink to="/catalog-care/titles">{t('ux.sources.tab.catalogs')}</BackLink>;
   const head = <PageHead title={t(`ux.catalog.${kind}.title`)} sub={t(`ux.catalog.${kind}.sub`)} />;
   if (source.loading) return <>{back}{head}<Spinner /></>;
   return <>

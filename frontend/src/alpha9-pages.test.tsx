@@ -38,6 +38,10 @@ function app(path: string) {
   const api = installFakeApi({ revisions: [{ revision: 1, checksum: 'a'.repeat(64), created_at: '2026-10-18T10:00:00Z', config }], drafts: [makeDraft('d1', config)] });
   // #323: the plain operations page shows its action only next to real values.
   api.routes.push({ match: /^operations\/settings$/, respond: () => reply(200, { notice: null, settings: [{ key: 'load_interactive_wait_s', name: 'Wartezeit', explanation: 'Beispielwert', value: 2, default: 2, active_value: 2, minimum: 1, maximum: 10, integer: true, unit: 's', restart_required: true, pending_restart: false }] }) });
+  if (path === '/sources/catalogs') {
+    api.routes.push({ match: /^catalogs$/, respond: () => reply(200, []) });
+    api.routes.push({ match: /^catalogs\/care/, respond: () => reply(200, { items: [], next_cursor: null }) });
+  }
   window.location.hash = `#${path}`;
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Workbench onSetup={() => {}} live={idleLive()} /></QueryClientProvider>);
   return api;
@@ -72,7 +76,7 @@ it.each([
   ['/contracts/view/missing', 'Verträge', 'Diesen Vertrag gibt es nicht mehr', ['Alle zeigen']],
   ['/sources/devices', 'Woher kommen die Antworten?', 'Eine Quelle liefert eine Angabe für deine Verträge.', ['Hinzufügen']],
   ['/sources/freshness', 'Woher kommen die Antworten?', 'Eine Quelle liefert eine Angabe für deine Verträge.', ['Hinzufügen']],
-  ['/sources/catalogs', 'Woher kommen die Antworten?', 'Eine Quelle liefert eine Angabe für deine Verträge.', ['Hinzufügen']],
+  ['/sources/catalogs', 'Mediathek', 'Finde Titel und lege fest, was beim Abspielen passiert.', ['Apps und Geräte']],
   ['/settings', 'Was möchtest du einstellen?', 'Hier siehst du auch, ob Prisma Hilfe braucht.', ['Wie geht es Prisma?']],
   ['/settings/system', 'Wie geht es Prisma?', 'Offene Aufgaben', []],
   ['/settings/installation', 'Prisma einrichten', 'Deine Angaben bleiben erhalten.', ['Weiter zur Ablage']],
