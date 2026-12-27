@@ -8622,6 +8622,7 @@
   "mediathek.uncertain": "Prisma hat das Speichern noch nicht bestätigt.",
   "mediathek.checkReceipt": "Speichervorgang nachsehen",
   "mediathek.noReceipt": "Für diesen Vorgang liegt noch kein Beleg vor. Du kannst später erneut nachsehen.",
+  "mediathek.editorUnavailable": "Die Mediathek konnte die Bearbeitung nicht öffnen.",
   "mediathek.readOnly": "Nur ansehen",
   "mediathek.storageLock": "Den aktuellen Stand kannst du lesen. Zum Bearbeiten braucht Prisma den zeilenweisen Speicher.",
   "mediathek.protectionLock": "Prisma schützt sich gerade vor hoher Last. Du kannst die Titel ansehen und später wieder bearbeiten.",

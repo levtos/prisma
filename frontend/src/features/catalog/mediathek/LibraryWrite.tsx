@@ -63,7 +63,7 @@ interface Writer {
 const Context = createContext<Writer | null>(null);
 export function useLibraryWrite() {
   const writer = useContext(Context);
-  if (!writer) throw new Error('Missing Mediathek write context');
+  if (!writer) throw new Error(t('mediathek.editorUnavailable'));
   return writer;
 }
 
