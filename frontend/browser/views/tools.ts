@@ -95,7 +95,7 @@ export const toolViews: View[] = [
   view('zurueck', '/tools/changes/mine', 'Prisma stellt den Stand davor wieder her.', { act: click('Zurücknehmen') }),
   view('updates', '/tools/limits', 'Das braucht eine neue Version', { light: true }),
   view('kettenteile', `${FILE}/effects`, 'Passt noch nicht zur neuen Fassung und bleibt bei der bisherigen.', { scenario: server(TOOLS) }),
-  view('werkzeuge', '/tools', 'Baupläne', { light: true }),
+  view('werkzeuge', '/tools', 'Mitgelieferte Ordner', { light: true }),
   view('werkdatei', '/tools', 'Neue Art · noch nicht aktiv', { act: page => page.locator('input[type=file]').setInputFiles({ name: 'tagesphase.yaml', mimeType: 'text/yaml', buffer: Buffer.from('kind: contract_blueprint') }) }),
   view('editor', FILE, 'Was soll passieren?', { light: true }),
   view('bauentwurf', FILE, 'Bleibt erst im Entwurf.', { act: click('Entwurf speichern') }),
