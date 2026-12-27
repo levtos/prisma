@@ -91,7 +91,7 @@ test.describe('phone 360px · controls, dialogs and focus', () => {
     await expect(opener).toBeFocused();
     // #322: the areas of Prisma stand on top; "Mehr" spells all of them out.
     await opener.press('Enter');
-    await expect(dialog.getByRole('link')).toHaveText(['Übersicht', 'Verträge', 'Quellen', 'Mailbox', 'Tagesphase', 'Werkzeuge', 'Änderungen', 'Einstellungen']);
+    await expect(dialog.getByRole('link')).toHaveText(['Übersicht', 'Verträge', 'Quellen', 'Mediathek', 'Mailbox', 'Tagesphase', 'Werkzeuge', 'Änderungen', 'Einstellungen']);
     await dialog.getByRole('link', { name: 'Tagesphase' }).click();
     await expect(page).toHaveURL(/#\/day-phase$/);
     await expect(dialog).toHaveCount(0);

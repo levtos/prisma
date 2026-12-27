@@ -704,8 +704,14 @@ async def test_entry_editor_reads_saved_and_discovered_rows_by_key(
         state = runtime.state.clone()
         scope = head_key(catalog)
         # Older discovery rows can identify a parent via the child alone.
+        observed = {
+            "first_seen": "2026-01-01T10:00:00Z",
+            "last_seen": "2026-01-03T10:00:00Z",
+            "seen_count": 7,
+        }
         for name, parent in (("Synthetic Studio", None), ("Synthetic Live", "Synthetic Studio")):
             state.tables["catalog_sighting"][scope + ":" + key(name)] = {
+                **({"display_name": "Live from source", **observed} if parent else {}),
                 "catalog": scope,
                 "identity": key(name),
                 "key": name,
@@ -744,7 +750,13 @@ async def test_entry_editor_reads_saved_and_discovered_rows_by_key(
             )
             assert reply.status == 200
             version = 1 if name == "Synthetic Mix" else None
-            assert await reply.json() == {**projection, "row_version": version}
+            # The title page needs the original name and observations of this key only.
+            assert await reply.json() == {
+                **projection,
+                "row_version": version,
+                "source_name": "Live from source" if name == "Synthetic Live" else None,
+                "sightings": observed if name == "Synthetic Live" else {},
+            }
     finally:
         await runtime.stop()
         await rows.close()
