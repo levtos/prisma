@@ -1,3 +1,4 @@
+import { pluginIdsKey } from '@/features/contracts/pluginIds';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -36,6 +37,7 @@ export function IdentityPage({ detail }: { detail: Detail }) {
     if (!preview || busy) return; setBusy(true); setFailed(false);
     try {
       client.setQueryData(queryKey, await api(`${path}/save`, { method: 'POST', body: { preview_id: preview.preview_id, request_id: preview.requestId } }));
+      void client.invalidateQueries({ queryKey: pluginIdsKey });
       void client.invalidateQueries({ queryKey: [...queryKey, 'names'] }); setPreview(null); setNext(''); setTried(false); confirmSaved();
     } catch (failure) { setFailed(true); if (failure instanceof ApiError && failure.status === 409) { setPreview(null); void current.refetch(); } } finally { setBusy(false); }
   };

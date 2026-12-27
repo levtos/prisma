@@ -1,8 +1,9 @@
 """The narrow key for the target query allows this one request and nothing else (#330)."""
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from core_contracts.api import API
+from core_contracts.registry_objects import IdentityPreviews, IdentitySave
 from core_contracts.security import Tokens
 
 from .conftest import activate
@@ -46,6 +47,7 @@ async def test_target_key_asks_one_question_only(runtime, config, aiohttp_client
         "diagnostics/problems",
         "registry/active",
         "registry/active/export",
+        "registry/contract-identifiers",
         "registry/revisions",
         "tokens",
         "sources",
@@ -71,3 +73,35 @@ async def test_target_key_is_renewed_like_the_others(runtime, aiohttp_client, tm
     new = tokens.rotate("target_read")
     assert tokens.role("Bearer " + old) is None and tokens.role("Bearer " + new) == "target_read"
     assert not tokens.public_mcp_text(new)
+
+
+async def test_renamed_plugin_identifier_resolves_the_same_target(
+    runtime, config, aiohttp_client, tmp_path
+):
+    await activate(runtime, lamps(config))
+    tokens = Tokens(tmp_path)
+    client = await aiohttp_client(API(runtime, tokens, str(uuid4())).application())
+    admin = {"Authorization": "Bearer " + tokens.values["admin"]}
+    target = {"Authorization": "Bearer " + tokens.values["target_read"]}
+    path = "/api/v1/registry/contract-identifiers"
+    assert await (await client.get(path, headers=admin)).json() == {}
+    actor = {"kind": "ingress", "role": "admin"}
+    key = "fixture.one"
+    previews = IdentityPreviews()
+    plan = previews.preview(runtime, actor, "contract", key, "fixture.renamed")
+    command = IdentitySave(preview_id=UUID(plan["preview_id"]), request_id=uuid4())
+    await runtime.submit(
+        "registry_identity_save",
+        ("contract", key, command, actor, previews.plans[command.preview_id]),
+    )
+    assert await (await client.get(path, headers=admin)).json() == {key: "fixture.renamed"}
+    revision = runtime.snapshot()["contracts"][key]["fields"]["binding_revision"]["value"]
+    for identifier in (key, "fixture.renamed"):
+        query = {"resource": identifier, "binding_revision": revision}
+        response = await client.get(ACTIVE, params=query, headers=target)
+        assert await response.json() == {
+            "resource": key,
+            "display_name": "Test lamp one",
+            "binding_revision": revision,
+            "entity_id": "light.synthetic_one",
+        }

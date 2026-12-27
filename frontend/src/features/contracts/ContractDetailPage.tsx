@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { PageLoading } from '@/components/PageLoading';
 import { StateCard } from '@/components/StateCard';
+import { usePluginIds } from './pluginIds';
 import { PluginId } from './PluginId';
 import { BackLink, ButtonLink, PageHead, Segments } from '@/components/ui/blocks';
 import { Dialog } from '@/components/ui/dialog';
@@ -36,6 +37,7 @@ export default function ContractDetailPage() {
 }
 
 function ContractDetail({ id }: { id: string }) {
+  const identifier = usePluginIds()(id);
   const { part } = useParams(); const [params, setParams] = useSearchParams(); const navigate = useNavigate(); const { state } = useLocation(); const { detail, pending } = useDetail(id);
   const [more, setMore] = useState(false); const [editing, setEditing] = useState<Registry | null>(null); const [removed, setRemoved] = useState(false);
   const { review, dialog } = useSave(request => { if (request.config.contracts !== undefined && !(request.config.contracts as { contract_id?: string }[]).some(row => row.contract_id === id)) { setRemoved(true); void navigate('/contracts/list/all', { replace: true }); } });
@@ -58,7 +60,7 @@ function ContractDetail({ id }: { id: string }) {
   return <>
     <BackLink to="/contracts/list/all">{t('ux.contract.all')}</BackLink>
     <PageHead title={detail.draftOnly ? t('ux.contract.draft.title') : detail.asked.title} sub={detail.asked.question || detail.draftOnly ? t('ux.contract.named', { name: detail.asked.name }) : detail.asked.room || undefined} />
-    {!detail.draftOnly && <PluginId id={detail.id} />}
+    {!detail.draftOnly && identifier && <PluginId key={identifier} id={identifier} />}
     <Segments label={t('ux.contract.tabs')} items={([['state', 'state'], ['history', 'history'], ['config', 'settings']] as const).map(([key, label]) => ({ to: detailHref(id, undefined, key === 'state' ? '' : `?tab=${key}`), label: t(`ux.contract.${label}`), current: tab === key }))} />
     {tab === 'state' ? <StateView detail={detail} onMore={settings.onMore} /> : tab === 'history' ? <HistoryView detail={detail} /> : wake ? <WakePlanView detail={detail} onMore={settings.onMore} /> : <SettingsView detail={detail} {...settings} />}
     {params.get('why') === '1' && <Dialog open onOpenChange={open => !open && without('why')} title={whyTitle(detail)} footer={<ButtonLink className="w-full justify-center" to={detailHref(id)}>{t('ux.contract.backTo')}</ButtonLink>}><WhyRows detail={detail} /></Dialog>}

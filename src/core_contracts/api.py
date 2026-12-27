@@ -83,6 +83,7 @@ LOGICAL_ROUTES = frozenset(
         "reasons",
         "registry/active",
         "registry/active/export",
+        "registry/contract-identifiers",
         "registry/adopted",
         "registry/batch/preview",
         "registry/batch/save",
@@ -858,7 +859,7 @@ class API:
 
             if request["role"] not in {"admin", TARGET_ROLE}:
                 raise web.HTTPForbidden()
-            key = request.query["resource"]
+            key = resolve_identifier(state, "contract", request.query["resource"])
             resource = (
                 next(
                     (
@@ -1463,6 +1464,18 @@ class API:
                     path, config, lambda: config.model_dump(mode="json"), state=state
                 )
             return await self.configuration_metadata(path, config, state.registry_head, state=state)
+        elif path == "registry/contract-identifiers" and method == "GET":
+            # The active export keeps stable keys. Read all renamed contracts in one
+            # request so the search never needs one identity lookup per result.
+            return web.json_response(
+                {
+                    c.contract_id: name
+                    for c in (config.contracts if config else ())
+                    if (name := current_identifier(state, "contract", c.contract_id))
+                    != c.contract_id
+                },
+                headers={"Cache-Control": "no-store"},
+            )
         elif path == "registry/adopted" and method == "GET":
             result = await runtime.store.adopted() or {
                 "collections": {},

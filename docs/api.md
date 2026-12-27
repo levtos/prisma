@@ -94,6 +94,10 @@ Der Guard entscheidet. Ergebnisse: accepted, rejected mit Reason, expired,
 not_supported, command_id_conflict. Gleiche ID/Inhalt liefert das gespeicherte
 Ergebnis; bei DB-Ausfall kein Ack. Beliebige Wertmutation ist nicht vorgesehen.
 
+Für die Oberfläche liefert `GET /api/v1/registry/contract-identifiers` mit
+Admin-Rechten die geänderten Vertragskennungen als Zuordnung von
+`contract_id` zur aktuellen Kennung. Fehlt ein Eintrag, gilt die `contract_id`.
+
 ## Zielabfrage für Lampen und Rollos
 
 `GET /api/v1/registry/active?resource=<contract_id>&binding_revision=<Revision>`
@@ -105,6 +109,8 @@ und das physische Ziel eines aktiven `resource.light`- oder
 {"resource": "<contract_id>", "display_name": "Leselampe", "binding_revision": "<Revision>", "entity_id": "<HA-Entität>"}
 ```
 
+- Als `resource` kannst du auch die aktuelle Kennung für Plugins verwenden.
+  Die Antwort enthält weiterhin die feste `contract_id` als `resource`.
 - Schlüssel: `target_read` („Geräte-Auskunft“) oder `admin`. Der Lese-Schlüssel
   erhält 403. `target_read` erhält für jede andere Anfrage 403, auch für den
   WebSocket. Es gelten die üblichen Anfragegrenzen (429).
