@@ -94,7 +94,7 @@ class ConfirmRequest(Model):
 async def configure_bridge(
     token: str, *, operations: OperationsSettings | None = None
 ) -> dict[str, Any]:
-    """Supported HA config flow, fixed Bridge domain, after explicit confirmation."""
+    """Supported HA config flow, allowlisted bridge domain, after explicit confirmation."""
     if not token:
         raise ValueError("ha_unavailable")
     base = "http://supervisor/core/api/config/config_entries"
@@ -103,16 +103,23 @@ async def configure_bridge(
     async with aiohttp.ClientSession(
         timeout=aiohttp.ClientTimeout(total=settings.setup_bridge_timeout_s)
     ) as session:
-        async with session.get(base + "/entry?domain=traber", headers=headers) as response:
+        async with session.get(base + "/entry", headers=headers) as response:
             if response.status != 200:
                 raise ValueError("ha_unavailable")
             entries = await response.json()
         if not isinstance(entries, list):
             raise ValueError("ha_unavailable")
-        if any(entry.get("domain") == "traber" for entry in entries):
+        if any(entry.get("domain") in ("orbis", "traber") for entry in entries):
             return {"created": False, "state": "existing_entry"}
+        async with session.get(base + "/flow_handlers", headers=headers) as response:
+            handlers = await response.json() if response.status == 200 else None
+        if not isinstance(handlers, list):
+            raise ValueError("ha_unavailable")
+        domain = next((name for name in ("orbis", "traber") if name in handlers), None)
+        if domain is None:
+            raise ValueError("bridge_not_discovered")
         async with session.post(
-            base + "/flow", headers=headers, json={"handler": "traber"}
+            base + "/flow", headers=headers, json={"handler": domain}
         ) as response:
             if response.status != 200:
                 raise ValueError("bridge_not_discovered")
@@ -120,7 +127,7 @@ async def configure_bridge(
         if flow.get("type") == "abort":
             return {"created": False, "state": "existing_entry_or_aborted"}
         if (
-            flow.get("handler") != "traber"
+            flow.get("handler") != domain
             or flow.get("type") != "form"
             or flow.get("step_id") != "user"
             or flow.get("data_schema") != []
@@ -133,7 +140,7 @@ async def configure_bridge(
             if response.status != 200:
                 raise ValueError("bridge_configuration_failed")
             result = await response.json()
-        if result.get("type") != "create_entry" or result.get("handler") != "traber":
+        if result.get("type") != "create_entry" or result.get("handler") != domain:
             raise ValueError("bridge_configuration_failed")
         return {"created": True, "state": "configuration_created"}
 
@@ -249,15 +256,25 @@ async def bridge_status(
                 await socket.send_json({"type": "auth", "access_token": token})
                 if (await socket.receive_json()).get("type") != "auth_ok":
                     return {"state": "authorization_failed", "release_blocker": True}
-                await socket.send_json({"id": 1, "type": "traber/info"})
-                result = await socket.receive_json()
+                for number, domain in enumerate(("orbis", "traber"), start=1):
+                    await socket.send_json({"id": number, "type": f"{domain}/info"})
+                    result = await socket.receive_json()
+                    if (
+                        result.get("success")
+                        or result.get("error", {}).get("code") != "unknown_command"
+                    ):
+                        break
                 if result.get("success"):
                     info = result["result"]
                     selected, features = 1, []
                     compatible = info.get("protocol_version") == 1
                     if compatible:
                         await socket.send_json(
-                            {"id": 2, "type": "traber/negotiate", "supported_versions": [2, 1]}
+                            {
+                                "id": number + 1,
+                                "type": f"{domain}/negotiate",
+                                "supported_versions": [2, 1],
+                            }
                         )
                         negotiation = await socket.receive_json()
                         if negotiation.get("success"):
@@ -269,6 +286,7 @@ async def bridge_status(
                     return {
                         "state": "active" if compatible else "incompatible",
                         "bridge_version": info.get("bridge_version"),
+                        "bridge_domain": domain,
                         "protocol_selected": selected if compatible else None,
                         "features": features,
                         "release_blocker": not compatible,
@@ -280,7 +298,7 @@ async def bridge_status(
                     known = await response.json() if response.status == 200 else None
                 if known is None:
                     return {"state": "unavailable", "release_blocker": True}
-                if "traber" in known:
+                if "orbis" in known or "traber" in known:
                     state = "installed_not_configured"
                 else:
                     # This API cannot see unscanned files. Never claim filesystem absence.

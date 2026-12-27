@@ -243,6 +243,7 @@ def category(row: dict[str, Any]) -> str:
                 "health.",
                 "ha.",
                 "mqtt.",
+                "orbis.",
                 "traber.",
                 "wuschel.",
             ),

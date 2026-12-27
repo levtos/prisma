@@ -14,7 +14,9 @@ class FakeHA:
         projection=False,
         *,
         record_requests=True,
+        domain="traber",
     ):
+        self.domain = domain
         self.states = states or {}
         self.protocol, self.missing = protocol, missing
         self.requests = []
@@ -66,7 +68,19 @@ class FakeHA:
                 last_id = data["id"]
                 kind = data["type"]
                 result = {}
-                if kind == "traber/negotiate":
+                if kind.startswith(("traber/", "orbis/")) and not kind.startswith(
+                    self.domain + "/"
+                ):
+                    await socket.send_json(
+                        {
+                            "id": data["id"],
+                            "type": "result",
+                            "success": False,
+                            "error": {"code": "unknown_command"},
+                        }
+                    )
+                    continue
+                if kind == f"{self.domain}/negotiate":
                     if not self.v2:
                         await socket.send_json(
                             {
@@ -83,13 +97,13 @@ class FakeHA:
                         "features": ["calendar_events"]
                         + (["contract_projection"] if self.projection else []),
                     }
-                if kind == "traber/project_contracts":
+                if kind == f"{self.domain}/project_contracts":
                     if self.projection_cache is not None:
                         self.projection_cache.accept(socket, data["installation_id"], data)
                     if not self.projection_ack:
                         continue
                     result = {"applied": True}
-                if kind == "traber/service_call":
+                if kind == f"{self.domain}/service_call":
                     result = {
                         "request_id": data["request_id"],
                         "outcome": "completed",
@@ -111,13 +125,13 @@ class FakeHA:
                             }
                         )
                         continue
-                if kind == "traber/source_metadata":
+                if kind == f"{self.domain}/source_metadata":
                     result = [{"entity_id": entity} for entity in data["entity_ids"]]
                 if kind == "subscribe_events":
                     self.lifecycle_subscriptions.setdefault(socket, {})[data["event_type"]] = data[
                         "id"
                     ]
-                if kind == "traber/info":
+                if kind == f"{self.domain}/info":
                     if self.missing:
                         await socket.send_json(
                             {
@@ -137,7 +151,7 @@ class FakeHA:
                 await socket.send_json(
                     {"id": data["id"], "type": "result", "success": True, "result": result}
                 )
-                if kind == "traber/subscribe":
+                if kind == f"{self.domain}/subscribe":
                     self.subscriptions[socket] = data["id"]
                     await socket.send_json(
                         {

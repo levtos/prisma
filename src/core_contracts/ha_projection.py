@@ -1,4 +1,4 @@
-"""Only explicitly selected, already published values cross the Traber boundary."""
+"""Only explicitly selected, already published values cross the HA bridge boundary."""
 
 from dataclasses import dataclass
 from typing import Any
@@ -37,7 +37,9 @@ class ProjectionCache:
         self.rebuilt = 0
         self.fields_rebuilt = 0
 
-    def snapshot(self, runtime: Any, *, include_fields: bool = True) -> dict[str, Any]:
+    def snapshot(
+        self, runtime: Any, *, include_fields: bool = True, domain: str = "traber"
+    ) -> dict[str, Any]:
         config = runtime.config
         mode = (runtime.state.epoch_id, runtime.confirmed, include_fields)
         if config is not self._config:
@@ -66,7 +68,7 @@ class ProjectionCache:
                 self.rebuilt += 1
         self._pending = rows
         return {
-            "type": "traber/project_contracts",
+            "type": f"{domain}/project_contracts",
             "installation_id": runtime.installation_id,
             "epoch_id": runtime.state.epoch_id,
             "publication_seq": runtime.state.publication_seq,

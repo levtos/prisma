@@ -281,7 +281,7 @@ export function SetupWizard({ initial, oncomplete, automatic = false }: { initia
                 <li>{uiText("setup.SetupWizard.in_ha_traber_hinzufugen_domain_34a2b1")}<code>{uiText("setup.SetupWizard.traber_694370")}</code>{uiText("setup.SetupWizard.legacy_integration_nicht_auswahlen_3a1ea1")}</li>
               </ol>
               <div>
-                <a className="text-sm text-accent underline-offset-2 hover:underline" href="https://my.home-assistant.io/redirect/config_flow_start?domain=traber" target="_blank" rel="noreferrer">
+                <a className="text-sm text-accent underline-offset-2 hover:underline" href="https://my.home-assistant.io/redirect/config_flow_start?domain=orbis" target="_blank" rel="noreferrer">
                   {uiText("setup.SetupWizard.bridge_konfiguration_in_ha_offnen_473fc7")}</a>
               </div>
             </>

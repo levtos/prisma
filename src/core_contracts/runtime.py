@@ -281,6 +281,7 @@ class Runtime:
         self.first_snapshot = False
         self.bridge = "not_needed"
         self.bridge_version: str | None = None
+        self.bridge_domain: str | None = None
         self.bridge_protocol_selected: int | None = None
         self.bridge_features: list[str] = []
         self.bridge_subscriptions = 0
@@ -546,6 +547,8 @@ class Runtime:
             },
             "retries": copy.deepcopy(self.retries),
             "traber_version": self.bridge_version,
+            "bridge_domain": self.bridge_domain,
+            "bridge_version": self.bridge_version,
         }
 
     @property

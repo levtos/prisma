@@ -43,6 +43,7 @@ class WebSocketRequests:
 
     def __init__(self, socket: aiohttp.ClientWebSocketResponse) -> None:
         self.socket = socket
+        self.domain = "orbis"
         self.number = 0
         self.lock = asyncio.Lock()
         self.pending: dict[int, asyncio.Future[Any]] = {}
@@ -56,7 +57,7 @@ class WebSocketRequests:
                 self.pending[self.number] = future
             try:
                 message = {**request, "id": self.number}
-                if request["type"] == "traber/project_contracts":
+                if request["type"] == f"{self.domain}/project_contracts":
                     self.projection_id = self.number
                     self.projection_received_at = None
                     await self.socket.send_json(message, dumps=encode_projection)
@@ -208,10 +209,8 @@ class BridgeAdapter:
                             for row in registries[2]
                             if isinstance(row.get("entity_id"), str)
                         }
-                        negotiated = await self._response(
-                            connection,
-                            {"type": "traber/negotiate", "supported_versions": [2, 1]},
-                            allowed_errors={"unknown_command"},
+                        negotiated = await self._probe(
+                            connection, "negotiate", supported_versions=[2, 1]
                         )
                         if (
                             negotiated.get("success")
@@ -226,7 +225,7 @@ class BridgeAdapter:
                                 metadata_rows = await self._result(
                                     connection,
                                     {
-                                        "type": "traber/source_metadata",
+                                        "type": f"{connection.domain}/source_metadata",
                                         "entity_ids": selected_ids[offset : offset + 200],
                                     },
                                 )
@@ -605,6 +604,21 @@ class BridgeAdapter:
             raise request_error(request["type"], response)
         return response
 
+    async def _probe(
+        self, connection: WebSocketRequests, method: str, **fields: Any
+    ) -> dict[str, Any]:
+        """Only discover via info or metadata negotiation, never retry a write."""
+        for domain in ("orbis", "traber"):
+            connection.domain = domain
+            response = await self._response(
+                connection,
+                {"type": f"{domain}/{method}", **fields},
+                allowed_errors={"unknown_command"},
+            )
+            if response.get("success"):
+                return response
+        return response
+
     async def _result(self, connection: WebSocketRequests, request: dict[str, Any]) -> Any:
         response = await self._response(connection, request)
         return response.get("result")
@@ -649,7 +663,7 @@ class BridgeAdapter:
             async with asyncio.timeout(self.runtime.operations.ha_service_timeout_s):
                 number = await connection.send(
                     {
-                        "type": "traber/service_call",
+                        "type": f"{connection.domain}/service_call",
                         "protocol_version": 2,
                         "request_id": identifier,
                         "operation": operation,
@@ -681,15 +695,19 @@ class BridgeAdapter:
             if (await socket.receive_json()).get("type") != "auth_ok":
                 raise ConnectionError("ha_auth_failed")
             connection = WebSocketRequests(socket)
-            info = await self._result(connection, {"type": "traber/info"})
+            probe = await self._probe(connection, "info")
+            if not probe.get("success"):
+                raise request_error(f"{connection.domain}/info", probe)
+            info = probe["result"]
             if info.get("protocol_version") != 1:
                 raise ConnectionError("bridge_incompatible")
             self.bridge_version = info["bridge_version"]
             self.runtime.bridge_version = self.bridge_version
+            self.runtime.bridge_domain = connection.domain
             negotiated = await self._response(
                 connection,
                 {
-                    "type": "traber/negotiate",
+                    "type": f"{connection.domain}/negotiate",
                     "supported_versions": [2, 1],
                     **(
                         {"installation_id": self.runtime.installation_id}
@@ -721,7 +739,7 @@ class BridgeAdapter:
                 response = await self._response(
                     connection,
                     {
-                        "type": "traber/command_subscribe",
+                        "type": f"{connection.domain}/command_subscribe",
                         "installation_id": self.runtime.installation_id,
                         **(
                             {"context_registration": True}
@@ -747,7 +765,7 @@ class BridgeAdapter:
             subscribed = await self._response(
                 connection,
                 {
-                    "type": "traber/subscribe",
+                    "type": f"{connection.domain}/subscribe",
                     "protocol_version": self.protocol_selected,
                     "entity_ids": list(entities),
                     "report_entity_ids": list(report_entities),
@@ -808,7 +826,7 @@ class BridgeAdapter:
                         self.runtime.retry_succeeded("ha")
                     if message.get("type") == "result" and message.get("id") in connection.pending:
                         if not message.get("success"):
-                            request_error("traber/service_call", message)
+                            request_error(f"{connection.domain}/service_call", message)
                         future = connection.pending[message["id"]]
                         if not future.done():
                             if message["id"] == connection.projection_id:
@@ -824,15 +842,15 @@ class BridgeAdapter:
                             event = message["event"]
                             registration = event.get("kind") == "context_register"
                             result = await (
-                                self.incoming_registration(event)
+                                self.incoming_registration(event, connection.domain)
                                 if registration
-                                else self.incoming_command(event)
+                                else self.incoming_command(event, connection.domain)
                             )
                             await connection.send(
                                 {
-                                    "type": "traber/context_register_result"
+                                    "type": f"{connection.domain}/context_register_result"
                                     if registration
-                                    else "traber/command_result",
+                                    else f"{connection.domain}/command_result",
                                     "request_id": message["event"].get("request_id", ""),
                                     "result": result,
                                 }
@@ -875,7 +893,9 @@ class BridgeAdapter:
                         task.cancel()
                 await asyncio.gather(*pending, return_exceptions=True)
 
-    async def incoming_registration(self, event: dict[str, Any]) -> dict[str, Any]:
+    async def incoming_registration(
+        self, event: dict[str, Any], domain: str = "traber"
+    ) -> dict[str, Any]:
         try:
             UUID(event["request_id"])
             issued, expires = (
@@ -901,7 +921,7 @@ class BridgeAdapter:
                         for key in ("context_id", "producer_id", "ha_epoch_id", "lifetime_s")
                     }
                     | {"valid_until": expires},
-                    "_actor": {"kind": "internal", "role": "system", "actor": "traber"},
+                    "_actor": {"kind": "internal", "role": "system", "actor": domain},
                 },
             )
             return dict(result)
@@ -911,7 +931,9 @@ class BridgeAdapter:
             # Never echo backend error text or raw context data into HA.
             return {"status": "rejected", "reason": "storage_unavailable"}
 
-    async def incoming_command(self, event: dict[str, Any]) -> dict[str, Any]:
+    async def incoming_command(
+        self, event: dict[str, Any], domain: str = "traber"
+    ) -> dict[str, Any]:
         try:
             identity = str(UUID(event["request_id"]))
             issued, expires = (
@@ -951,8 +973,8 @@ class BridgeAdapter:
                         "expected_registry_revision": self.runtime.state.active_revision,
                         "origin": {
                             "kind": "ha_command",
-                            "actor": "traber",
-                            "client_name": "traber",
+                            "actor": domain,
+                            "client_name": domain,
                         },
                     },
                 )
@@ -1000,7 +1022,9 @@ class BridgeAdapter:
                         continue
                     build_started = perf_counter()
                     payload = cache.snapshot(
-                        self.runtime, include_fields=self.projection_fields_supported
+                        self.runtime,
+                        include_fields=self.projection_fields_supported,
+                        domain=connection.domain,
                     )
                     self.runtime.truth_timings.samples["projection_build"].append(
                         (perf_counter() - build_started) * 1000

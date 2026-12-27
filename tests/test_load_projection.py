@@ -4,6 +4,7 @@ import asyncio
 from uuid import uuid4
 
 import aiohttp
+import pytest
 
 from core_contracts.adapters.ha import BridgeAdapter
 from core_contracts.runtime import Runtime
@@ -89,8 +90,9 @@ async def test_pause_stops_heartbeats_keeps_truth_and_stales_traber_after_120s(
             await asyncio.gather(*tasks, return_exceptions=True)
 
 
+@pytest.mark.parametrize("domain", ["orbis", "traber"])
 async def test_protection_keeps_projection_current_without_reconnect(
-    runtime, config, aiohttp_server
+    runtime, config, aiohttp_server, domain
 ):
     config = registry(config, definition())
     config["contracts"][0]["ha_projection"] = True
@@ -108,6 +110,7 @@ async def test_protection_keeps_projection_current_without_reconnect(
         },
         v2=True,
         projection=True,
+        domain=domain,
     )
     fake.projection_cache = Projection(now=runtime.clock.monotonic)
     server = await aiohttp_server(fake.application())
@@ -129,7 +132,7 @@ async def test_protection_keeps_projection_current_without_reconnect(
             await settle()
 
             def projections():
-                return [r for r in fake.requests if r["type"] == "traber/project_contracts"]
+                return [r for r in fake.requests if r["type"] == f"{domain}/project_contracts"]
 
             baseline = len(projections())
             for index in range(51):

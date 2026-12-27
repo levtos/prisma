@@ -29,9 +29,10 @@ def assert_increasing(fake):
         assert ids == list(range(1, len(ids) + 1))
 
 
+@pytest.mark.parametrize("domain", ["orbis", "traber"])
 @pytest.mark.parametrize("linked", [False, True])
 async def test_connected_snapshot_readiness_protocol_version_and_service_id(
-    runtime, config, aiohttp_server, linked
+    runtime, config, aiohttp_server, linked, domain
 ):
     if not linked:
         config["sources"] = []
@@ -54,6 +55,7 @@ async def test_connected_snapshot_readiness_protocol_version_and_service_id(
             }
         },
         v2=True,
+        domain=domain,
     )
     server = await aiohttp_server(fake.application())
     async with aiohttp.ClientSession() as session:
@@ -67,6 +69,8 @@ async def test_connected_snapshot_readiness_protocol_version_and_service_id(
             assert runtime.ready and runtime.service_state()["ready"]
             assert runtime.bridge_protocol_selected == 2
             assert runtime.bridge_version == "test"
+            assert runtime.system_state()["bridge_domain"] == domain
+            assert runtime.system_state()["bridge_version"] == "test"
             if linked:
                 assert field(runtime)["value"] is True, field(runtime)
             previous = max(request["id"] for request in fake.requests)
@@ -78,6 +82,7 @@ async def test_connected_snapshot_readiness_protocol_version_and_service_id(
             )
             assert all(reply["outcome"] == "completed" for reply in replies)
             assert all(request["id"] > previous for request in fake.requests[-3:])
+            assert [r["type"] for r in fake.requests[-3:]] == [f"{domain}/service_call"] * 3
             assert_increasing(fake)
         finally:
             runtime.resubscribe.set()
@@ -136,9 +141,10 @@ async def test_stop_disconnect_reconnect_resets_ids_and_snapshot_does_not_revive
             await asyncio.gather(task, return_exceptions=True)
 
 
+@pytest.mark.parametrize("domain", ["traber", "orbis"])
 @pytest.mark.parametrize("registry_error", [None, "unknown_command", "unauthorized"])
 async def test_discovery_preview_and_metadata_use_connection_local_ids(
-    runtime, aiohttp_server, registry_error
+    runtime, aiohttp_server, registry_error, domain
 ):
     fake = FakeHA(
         {f"sensor.test_{i}": {"state": "1", "attributes": {}} for i in range(401)},
@@ -147,6 +153,7 @@ async def test_discovery_preview_and_metadata_use_connection_local_ids(
             for kind in ("area", "device", "entity")
         },
         v2=True,
+        domain=domain,
     )
     server = await aiohttp_server(fake.application())
     async with aiohttp.ClientSession() as session:
@@ -154,7 +161,7 @@ async def test_discovery_preview_and_metadata_use_connection_local_ids(
         assert len(await adapter.discover(preview=True)) == 401
         assert len(await adapter.discover()) == 401
     assert len(fake.connections) == 2
-    assert [r["type"] for r in fake.connections[0]].count("traber/source_metadata") == 3
+    assert [r["type"] for r in fake.connections[0]].count(f"{domain}/source_metadata") == 3
     assert_increasing(fake)
 
 

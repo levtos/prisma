@@ -201,6 +201,7 @@ async def test_bridge_snapshot_absent_changed_report_order(runtime, config, aioh
             and evidence["observation_kind"] == "report"
         )
         assert [r["type"] for r in fake.requests] == [
+            "orbis/info",
             "traber/info",
             "traber/negotiate",
             "get_config",
@@ -228,7 +229,7 @@ async def test_bridge_missing_or_incompatible_no_fallback(
         )
         with pytest.raises(ConnectionError):
             await adapter.connect(runtime.config)
-    assert len(fake.requests) == 1
+    assert [r["type"] for r in fake.requests] == ["orbis/info", "traber/info"]
 
 
 async def test_v2_client_multiplexes_service_reply_and_legacy_client_stays_readonly(
