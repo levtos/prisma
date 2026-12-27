@@ -48,11 +48,21 @@ export interface Card extends Plan {
 export interface Budget { limit: number; used: number; next_at: string | null }
 export type Mode = 'off' | 'read' | 'prepare' | 'switch';
 export interface Access { name: string; mode: Mode; issued: boolean; issued_at: string | null; overlap_until: string | null }
-export interface Version { id: string; version: number; name: string; kind?: string; category?: string; digest: string; target: unknown; uses: number; mark?: boolean; protected?: boolean; description?: string; example?: string | null }
+export interface FileSummary {
+  target?: unknown;
+  name: string;
+  uses?: number;
+  description?: string;
+  help?: string;
+  inputs?: string[];
+  outputs?: string[];
+  example?: string | null;
+}
+export interface Version extends FileSummary { id: string; version: number; kind?: string; category?: string; digest: string; uses: number; mark?: boolean; protected?: boolean }
 export interface Overview {
   revision: number;
   versions: Version[];
-  library: { tools: { target?: string; id?: string; name: string; version: number; category?: string; description?: string; example?: string | null }[]; recipes: { id: string; name: string; version: number; description?: string; example?: string | null }[] };
+  library: { tools: (FileSummary & { version: number; category?: string })[]; recipes: (FileSummary & { id: string; version: number })[] };
   contracts: { id: string; name: string; version: number; target: string; tools?: string[]; protected?: boolean }[];
   sources: { ref: string; name: string; type?: string; unit?: string | null }[];
   drafts: { draft_id: string; edit_no: number; name: string; version: number | null }[];

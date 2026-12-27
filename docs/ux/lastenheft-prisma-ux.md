@@ -710,6 +710,13 @@ Die drei Prüfergebnisse aus [Prisma 2.0](../lastenheft-prisma-2.0-werkzeugkaste
 
 ### 9.1 Werkzeuge und Baupläne
 
+Seit [#340](https://github.com/Levtos/prisma/issues/340) stehen eigene Dateien und
+Ordner vor den mitgelieferten Themenordnern. Leere Themenordner erscheinen erst,
+wenn sie Dateien enthalten. „Titel von heute“ liegt unter Medien. Die Suche findet
+Namen, Beschreibungen, Hilfetexte und Anschlüsse. Die Karten zeigen Ein- und
+Ausgänge und führen direkt zur Probe. Eigene Ordner speichern Verweise für den
+Haushalt und ändern die Dateien und ihre mitgelieferte Zuordnung nicht.
+
 **Neuentwurf – zur Bildfreigabe:** [Werkzeuge und vollständige Ordnerzuordnung](mockups/mediathek-und-werkzeuge/README.md) · [Klickmodell](mockups/mediathek-und-werkzeuge/index.html#werkzeuge). Thematische Ordner, eigene Werkzeuge zuerst, Suche und Vorschau ersetzen den flachen Einstieg. Bestehende Funktionswege und die nachfolgenden fachlichen Abnahmeregeln bleiben erhalten.
 
 [Abnahme je Ansicht](mockups/README.md#werkzeuge) · [Werkzeuge](mockups/bilder/werkzeuge.webp) · [HTML](mockups/index.html#werkzeuge)

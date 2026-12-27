@@ -59,9 +59,26 @@ class ColourWorld(Model):
     dark: Shades
 
 
+ToolReference = Annotated[str, Field(pattern=r"^(tool:)?[a-z][a-z0-9_]{0,63}$")]
+
+
+class ToolFolder(Model):
+    """A folder links to file families without modifying the files."""
+
+    id: ItemId
+    name: Name
+    files: list[ToolReference] = Field(max_length=100)
+
+    @model_validator(mode="after")
+    def distinct_files(self) -> ToolFolder:
+        if len(set(self.files)) != len(self.files):
+            raise ValueError("household_list_duplicate")
+        return self
+
+
 class Write(Model):
     expected_version: int = Field(ge=0, strict=True)
-    items: Sequence[SavedFilter | ColourWorld]
+    items: Sequence[SavedFilter | ColourWorld | ToolFolder]
 
     @model_validator(mode="after")
     def distinct(self) -> Write:
@@ -85,9 +102,15 @@ class ColoursWrite(Write):
     items: list[ColourWorld] = Field(max_length=LIST_LIMIT)
 
 
-LISTS: dict[str, type[FiltersWrite | ColoursWrite]] = {
+class ToolFoldersWrite(Write):
+    kind: Literal["tool_folders"]
+    items: list[ToolFolder] = Field(max_length=LIST_LIMIT)
+
+
+LISTS: dict[str, type[FiltersWrite | ColoursWrite | ToolFoldersWrite]] = {
     "contract_filters": FiltersWrite,
     "colour_worlds": ColoursWrite,
+    "tool_folders": ToolFoldersWrite,
 }
 
 

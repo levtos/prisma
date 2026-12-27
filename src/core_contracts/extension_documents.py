@@ -169,7 +169,7 @@ def spoken(value: Any) -> str | None:
 # would evict each row just before it is needed again and never hit.
 @lru_cache(maxsize=8192)
 def described(source: str) -> Data:
-    """One sentence and one example answer for a list row."""
+    """Human-facing metadata for a list row, without the file or its test data."""
     head = head_of(source)
     text = head["text"]
     example = None
@@ -183,4 +183,10 @@ def described(source: str) -> Data:
         if None not in found.values():
             example = re.sub(r"{([^{}]*)}", lambda m: str(found[m[1]]), text["diagnosis"])
             break
-    return {"description": text["description"], "example": example}
+    return {
+        "description": text["description"],
+        "help": text.get("help", ""),
+        "inputs": [port["label"] for port in head.get("inputs", {}).values()],
+        "outputs": [port["label"] for port in head.get("outputs", {}).values()],
+        "example": example,
+    }
