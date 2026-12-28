@@ -99,6 +99,38 @@ def evident_kind(row: dict[str, Any]) -> str | None:
     return "series" if episode or metadata.get("media_series_title") else None
 
 
+def app_view(row: dict[str, Any], kind: str) -> dict[str, Any]:
+    """The app column: a person's choice, the reported app, or the music path."""
+    if chosen := row.get("app_override"):
+        identifier, name = chosen["app_id"], chosen["app_name"]
+    elif (metadata := row.get("catalog_metadata") or {}).get("app_id"):
+        identifier, name = metadata["app_id"], metadata.get("app_name") or ""
+    elif row.get("signal_type") == "title" and kind in ("music", "radio"):
+        identifier, name = (
+            ("airplay", "AirPlay")
+            if row.get("played_via") == "airplay"
+            else ("music_assistant", "Music Assistant")
+        )
+    else:
+        return {}
+    return {"shown_app_id": identifier, "shown_app_name": name}
+
+
+def numbered(row: dict[str, Any]) -> dict[str, Any]:
+    """Season and episode as a person corrected them, else as reported."""
+    chosen = {
+        target: row[source]
+        for source, target in (
+            ("season_override", "media_season"),
+            ("episode_override", "media_episode"),
+        )
+        if row.get(source) is not None
+    }
+    if not chosen:
+        return {}
+    return {"catalog_metadata": {**(row.get("catalog_metadata") or {}), **chosen}}
+
+
 def media_view(row: dict[str, Any], parent: dict[str, Any]) -> dict[str, Any]:
     for candidate, origin in ((row, "explicit"), (parent, "inherited")):
         if kind := candidate.get("media_kind_override"):

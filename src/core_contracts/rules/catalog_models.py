@@ -300,6 +300,13 @@ class CatalogMediaMetadata(Model):
         return self
 
 
+class AppChoice(Model):
+    """The app a person names for a title; effects still follow the reported app."""
+
+    app_id: str = Field(min_length=1, max_length=1024)
+    app_name: str = Field(min_length=1, max_length=1024)
+
+
 class EntryChange(Model):
     scope: str = Field(min_length=1, max_length=128)
     media_type: str = Field(min_length=1, max_length=128)
@@ -320,6 +327,13 @@ class EntryChange(Model):
     )
     media_kind_override: MediaKind | None = Field(
         default=None, exclude_if=lambda value: value is None
+    )
+    app_override: AppChoice | None = Field(default=None, exclude_if=lambda value: value is None)
+    season_override: int | None = Field(
+        default=None, ge=0, le=100_000, strict=True, exclude_if=lambda value: value is None
+    )
+    episode_override: int | None = Field(
+        default=None, ge=0, le=100_000, strict=True, exclude_if=lambda value: value is None
     )
     note: str = Field(default="", max_length=1024)
     reviewed_at: datetime | None = Field(default=None, exclude_if=lambda value: value is None)

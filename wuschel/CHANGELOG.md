@@ -25,6 +25,14 @@
 - Beim Musikvideo übernimmst du den Künstler vom Haupttitel oder wählst einen bekannten.
 - Im Browser auf dem PC nennt die Quelle die Seite nicht; dort setzt du „YouTube-Video“ von Hand.
 
+**Alles änderbar**
+
+- Die App eines Titels änderst du jetzt, einzeln und gemeinsam. Vorgaben für Lautstärke und Licht richten sich weiter nach der gemeldeten App.
+- Musik zeigt „Music Assistant“ statt „Unbekannte App“, über den AirPlay-Empfänger von Music Assistant „AirPlay“.
+- Staffel und Folge setzt du von Hand, am Titel und gemeinsam. Neue Meldungen überschreiben deine Werte nicht.
+- Serien sehen ruhiger aus: alle Titel stehen bündig, eingerückt ist nur, was unter einem Titel liegt. „Ohne Staffel“ entfällt.
+- Bei Lautstärke und Inhalt steht jetzt in Worten, was sie bewirken.
+
 ## 2.0.0b3
 
 **Mediathek**

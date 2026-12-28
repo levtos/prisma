@@ -43,6 +43,9 @@ OPTIONAL_FIELDS = (
     "display_metadata",
     "catalog_metadata",
     "media_kind_override",
+    "app_override",
+    "season_override",
+    "episode_override",
 )
 
 
@@ -126,14 +129,21 @@ class RowsPreview:
 class _View:
     """Entry lookups for ``effective``/``semantic``: overlay, head, discovered sighting."""
 
-    def __init__(self, *layers: Mapping[str, Any]) -> None:
+    def __init__(
+        self, *layers: Mapping[str, Any], sightings: Mapping[str, Any] | None = None
+    ) -> None:
         self.layers = layers
+        self.sightings = layers[-1] if sightings is None else sightings
 
     def get(self, key: str, default: Any = None) -> Any:
         for layer in self.layers:
             if key in layer:
                 return layer[key]
         return default
+
+    def sighted(self, key: str) -> Mapping[str, Any]:
+        """What only the sighting knows; a saved entry does not carry it."""
+        return cast(Mapping[str, Any], self.sightings.get(key, {}))
 
     def __contains__(self, key: object) -> bool:
         return any(key in layer for layer in self.layers)
@@ -168,7 +178,7 @@ def title_view(
     entries: _View, key: str, catalog: ManagedCatalog, defaults: dict[str, Any]
 ) -> dict[str, Any]:
     from .managed_catalog import class_view, effective
-    from .media_metadata import media_view
+    from .media_metadata import app_view, media_view, numbered
 
     row = entries.get(key, {})
     master = row.get("master_identity")
@@ -179,7 +189,14 @@ def title_view(
             "effective_classification": value,
             "legacy_origin": ("inherited" if master else "explicit") if complete else "default",
         }
+    kind = media_view(row, entries.get(master, {}) if master else {})
+    number = numbered(row).get("catalog_metadata") or row.get("catalog_metadata") or {}
     return {
+        "app": app_view(
+            {**row, "played_via": entries.sighted(key).get("played_via")}, kind["media_kind"]
+        ).get("shown_app_name"),
+        "season": number.get("media_season"),
+        "episode": number.get("media_episode"),
         "title": row.get("display_name")
         or (row.get("display_metadata") or {}).get("title")
         or row.get("key"),
@@ -195,7 +212,7 @@ def title_view(
         "reviewed": bool(row.get("reviewed_at")),
         **legacy,
         **class_view(entries, key, catalog, preferences=defaults),
-        **media_view(row, entries.get(master, {}) if master else {}),
+        **kind,
     }
 
 
@@ -360,7 +377,7 @@ def compute(
     discovered = {
         key: discovered_entry(row) for key, row in context.discovered.items() if key not in entries
     }
-    before_view = _View(entries, discovered)
+    before_view = _View(entries, discovered, sightings=context.discovered)
     changes = list(request.changes)
     requested = {identity_of(change) for change in changes}
     for change in request.changes:
@@ -412,7 +429,7 @@ def compute(
         row["master_identity"] = next(iter(masters_of([change]))) if change.master_key else None
         row["normalized_key"] = normalize_key(change.key)
         rows[key] = row
-    after_view = _View(rows, entries, discovered)
+    after_view = _View(rows, entries, discovered, sightings=context.discovered)
     candidates = (
         set(rows)
         | set(context.children)

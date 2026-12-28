@@ -71,13 +71,22 @@ async function pageThree(page: Page, width: number) {
   const began = Date.now();
   await title(page, names[0]!);
   await page.getByRole('spinbutton', { name: 'Lautstärke', exact: true }).fill(String(-(width % 7) - 1));
+  await page.getByRole('combobox', { name: 'Medienart', exact: true }).selectOption({ label: 'Serie' });
+  const season = String(width % 7 + 1), episode = String(width % 11 + 1);
+  await page.getByRole('spinbutton', { name: 'Staffel', exact: true }).fill(season);
+  await page.getByRole('spinbutton', { name: 'Folge', exact: true }).fill(episode);
   await checked(page); await save(page);
+  await expect(status).toContainText('Seite 3 von');
+  await title(page, names[0]!);
+  await expect(page.getByRole('spinbutton', { name: 'Staffel', exact: true })).toHaveValue(season);
+  await expect(page.getByRole('spinbutton', { name: 'Folge', exact: true })).toHaveValue(episode);
+  await page.getByRole('button', { name: 'Bearbeitung abbrechen', exact: true }).click();
   await expect(status).toContainText('Seite 3 von');
 
   for (const name of names.slice(1, 3)) await page.getByRole('checkbox', { name, exact: true }).check();
   await page.getByRole('button', { name: 'Gemeinsam ändern', exact: true }).click();
   const bulk = page.getByRole('dialog', { name: 'Gemeinsam ändern', exact: true });
-  await bulk.getByRole('combobox', { name: 'Was möchtest du ändern?' }).selectOption({ label: 'Wirkung ändern' });
+  await bulk.getByRole('combobox', { name: 'Was möchtest du ändern?' }).selectOption({ label: 'Beim Abspielen ändern (Lautstärke, Licht, Inhalt)' });
   await bulk.getByRole('combobox', { name: 'Angabe', exact: true }).selectOption({ label: 'Lautstärke' });
   await bulk.getByRole('spinbutton').fill(String(-(width % 7) - 11));
   await checked(page); await save(page);

@@ -261,10 +261,11 @@ function Family(props: LineProps & { filters: Filters }) {
   const expanded = open ?? (!!filters.q && !!row.matching_variant_count);
   const id = useId();
   return <li>
-    <TitleLine {...props} fold={!!row.variant_count && catalog && <Button size="icon" variant="ghost" aria-expanded={expanded} aria-controls={expanded ? id : undefined}
+    {/* Every main line keeps the arrow's width, so only what sits under a title is indented. */}
+    <TitleLine {...props} fold={!!row.variant_count && catalog ? <Button size="icon" variant="ghost" aria-expanded={expanded} aria-controls={expanded ? id : undefined}
       aria-label={t('mediathek.expand', { name: nameOf(row) })} onClick={() => setOpen(!expanded)}>
       {expanded ? <ChevronDown size={18} aria-hidden="true" /> : <ChevronRight size={18} aria-hidden="true" />}
-    </Button>} />
+    </Button> : <span className="size-11 shrink-0" aria-hidden="true" />} />
     {expanded && catalog && <div id={id} className="ml-3 border-l border-line sm:ml-8">
       <FamilyChildren {...props} catalog={catalog} />
     </div>}
@@ -290,21 +291,23 @@ function FamilyChildren(props: LineProps & { catalog: LibraryCatalog; filters: F
   }
   return <div>
     {!variants.length && <p className="px-3 py-2 text-sm text-muted">{t('mediathek.noMatch')}</p>}
-    {row.media_kind === 'series' ? [...seasons].map(([season, titles]) => <Season key={season ?? 'unknown'} season={season}
-      open={!!filters.q} count={titles.length}>{render(titles)}</Season>) : render(variants)}
+    {row.media_kind === 'series' ? [...seasons].map(([season, titles]) => season === undefined
+      // Without a season there is nothing to group; the titles simply follow.
+      ? <div key="none" className="ml-2 sm:ml-5">{render(titles)}</div>
+      : <Season key={season} season={season} open={!!filters.q} count={titles.length}>{render(titles)}</Season>) : render(variants)}
     {(after || current.data.next_cursor) && <Actions className="px-3 py-1">
       {after && <Button onClick={() => setAfter('')}>{t('alpha10.catalog.first')}</Button>}
       {current.data.next_cursor && <Button onClick={() => setAfter(current.data!.next_cursor!)}>{t('alpha10.catalog.next')}</Button>}
     </Actions>}
   </div>;
 }
-function Season({ season, open, count, children }: { season?: number; open: boolean; count: number; children: React.ReactNode }) {
+function Season({ season, open, count, children }: { season: number; open: boolean; count: number; children: React.ReactNode }) {
   const [expanded, setExpanded] = useState(open);
   const id = useId();
   return <div className="border-t border-line">
     <Button className="ml-2" variant="ghost" aria-expanded={expanded} aria-controls={expanded ? id : undefined} onClick={() => setExpanded(!expanded)}>
       {expanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
-      {season === undefined ? t('mediathek.noSeason') : t('mediathek.seasonNumber', { number: season })} · {t(count === 1 ? 'mediathek.oneEpisode' : 'mediathek.episodeCount', { count })}
+      {t('mediathek.seasonNumber', { number: season })} · {t(count === 1 ? 'mediathek.oneEpisode' : 'mediathek.episodeCount', { count })}
     </Button>
     {expanded && <div id={id} className="ml-2 border-l border-line sm:ml-5">{children}</div>}
   </div>;

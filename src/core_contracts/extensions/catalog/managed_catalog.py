@@ -456,6 +456,9 @@ def prepare(
             "display_metadata",
             "catalog_metadata",
             "media_kind_override",
+            "app_override",
+            "season_override",
+            "episode_override",
         ):
             if optional not in change.model_fields_set and optional in entries.get(key, {}):
                 row[optional] = entries[key][optional]
@@ -681,7 +684,11 @@ def row_entry_view(rows: CatalogEditorRows, catalog: ManagedCatalog, key: str) -
         metadata = observed_metadata(
             row.get("catalog_metadata", {}), sighting.get("catalog_metadata", {})
         )
-        entries[identity] = {**row, **({"catalog_metadata": metadata} if metadata else {})}
+        entries[identity] = {
+            **row,
+            **({"catalog_metadata": metadata} if metadata else {}),
+            **({"played_via": sighting["played_via"]} if "played_via" in sighting else {}),
+        }
     return {
         "content_revision": rows.content_revision,
         "active_revision": rows.active_revision,
@@ -702,13 +709,15 @@ def entry_projection(
     key: str,
     preferences: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    from .media_metadata import media_view
+    from .media_metadata import app_view, media_view, numbered
 
     value, complete, master = effective(entries, key, catalog, preferences=preferences)
+    row = entries.get(key)
+    kind = media_view(row or {}, entries.get(master or "", {}))
     return {
-        "entry": entries.get(key),
+        "entry": {**row, **app_view(row, kind["media_kind"]), **numbered(row)} if row else None,
         **class_view(entries, key, catalog, preferences=preferences),
-        **media_view(entries.get(key, {}), entries.get(master or "", {})),
+        **kind,
         "effective_classification": value,
         "complete": complete,
         "master": master,

@@ -18,6 +18,9 @@ import { kindLabel, originLabel, type Kind, type LibraryCatalog, type Origin, ty
 interface TitleState {
   title?: string;
   artist?: string | null;
+  app?: string | null;
+  season?: number | null;
+  episode?: number | null;
   master?: string | null;
   master_title?: string | null;
   reviewed?: boolean;
@@ -178,6 +181,10 @@ function titleDifferences({ before, after }: Difference<TitleState>, catalog: Li
   const fields: FieldDiff[] = [];
   if (before.title !== after.title) fields.push({ label: t('mediathek.titleField'), before: dash(before.title), after: dash(after.title) });
   if (before.artist !== after.artist) fields.push({ label: t('mediathek.artist'), before: dash(before.artist), after: dash(after.artist) });
+  if (before.app !== after.app) fields.push({ label: t('mediathek.app'), before: dash(before.app), after: dash(after.app) });
+  for (const key of ['season', 'episode'] as const) if (before[key] !== after[key]) fields.push({
+    label: t(`mediathek.${key}`), before: String(before[key] ?? '–'), after: String(after[key] ?? '–'),
+  });
   if (before.master !== after.master) fields.push({ label: t('mediathek.parent'), before: groupName(before), after: groupName(after) });
   if (before.reviewed !== after.reviewed) fields.push({ label: t('mediathek.review'), before: yesNo(before.reviewed), after: yesNo(after.reviewed) });
   if (before.media_kind !== after.media_kind || before.media_kind_origin !== after.media_kind_origin) fields.push({

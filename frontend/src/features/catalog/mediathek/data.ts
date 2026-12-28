@@ -24,7 +24,12 @@ export type Title = Omit<Entry, 'class_origins' | 'catalog_metadata'> & {
   media_kind_override?: Kind;
   unavailable_class_values?: Values;
   reviewed_at?: string;
+  /** The app column: a person's choice, the reported app or the music path. */
+  shown_app_id?: string;
+  shown_app_name?: string;
+  app_override?: AppChoice;
 };
+export interface AppChoice { app_id: string; app_name: string }
 export interface Sightings { first_seen?: string; last_seen?: string; seen_count?: number }
 export interface EditorRead {
   entry: Title | null;
@@ -71,7 +76,16 @@ export const kindLabel = (kind?: Kind) => t(`mediathek.kind.${kind && kinds.incl
 export const originLabel = (origin?: Origin) => t(`mediathek.origin.${origin ?? 'unknown'}`);
 export const nameOf = (row: Title) => row.display_name || row.display_metadata?.title || titleKeyParts(row.key)?.title || row.key;
 export const artistOf = (row: Title) => row.display_metadata?.artist ?? titleKeyParts(row.key)?.artist ?? '';
-export const appLabel = (row: Title) => row.catalog_metadata?.app_name || t('mediathek.noApp');
+export const appLabel = (row: Title) => row.shown_app_name || row.catalog_metadata?.app_name || t('mediathek.noApp');
+/** A typed name that fits a known app means that app; any other name is its own. */
+export function appChoice(name: string, known: Record<string, string | null> | undefined): AppChoice | null {
+  const wanted = name.trim();
+  if (!wanted) return null;
+  const match = Object.entries(known ?? {}).find(([, label]) => label?.toLocaleLowerCase('de') === wanted.toLocaleLowerCase('de'));
+  return match ? { app_id: match[0], app_name: match[1]! } : { app_id: `manual:${wanted.toLocaleLowerCase('de')}`, app_name: wanted };
+}
+/** An empty field removes the own number; the reported one then counts again. */
+export const episodeNumber = (text: string) => /^\d{1,5}$/.test(text.trim()) ? Number(text) : null;
 export const deviceLabel = (scope: string, catalog?: LibraryCatalog) => {
   const name = catalogValue('scope', scope);
   return name === catalogValue('scope', '') && catalog ? catalogLabel(catalog) : name;
@@ -188,6 +202,9 @@ export function rowChange(row: Title) {
 }
 export type RowChange = ReturnType<typeof rowChange> & {
   media_kind_override?: Kind | null;
+  app_override?: AppChoice | null;
+  season_override?: number | null;
+  episode_override?: number | null;
   display_metadata?: { title?: string; artist?: string };
   reviewed_at?: string | null;
 };
