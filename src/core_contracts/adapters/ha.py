@@ -44,6 +44,7 @@ class WebSocketRequests:
     def __init__(self, socket: aiohttp.ClientWebSocketResponse) -> None:
         self.socket = socket
         self.domain = "orbis"
+        self.command_buttons = False
         self.number = 0
         self.lock = asyncio.Lock()
         self.pending: dict[int, asyncio.Future[Any]] = {}
@@ -749,6 +750,9 @@ class BridgeAdapter:
                     },
                 )
                 command_subscription = response["id"]
+                connection.command_buttons = (
+                    connection.domain == "orbis" and "command_buttons_v1" in features
+                )
             from .. import solar
 
             location = await self._result(connection, {"type": "get_config"})
@@ -1025,6 +1029,7 @@ class BridgeAdapter:
                         self.runtime,
                         include_fields=self.projection_fields_supported,
                         domain=connection.domain,
+                        include_buttons=connection.command_buttons,
                     )
                     self.runtime.truth_timings.samples["projection_build"].append(
                         (perf_counter() - build_started) * 1000

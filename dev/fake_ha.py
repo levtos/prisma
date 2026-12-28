@@ -15,8 +15,10 @@ class FakeHA:
         *,
         record_requests=True,
         domain="traber",
+        features=(),
     ):
         self.domain = domain
+        self.features = features
         self.states = states or {}
         self.protocol, self.missing = protocol, missing
         self.requests = []
@@ -94,7 +96,7 @@ class FakeHA:
                     result = {
                         "protocol_selected": 2,
                         "bridge_version": "test",
-                        "features": ["calendar_events"]
+                        "features": ["calendar_events", *self.features]
                         + (["contract_projection"] if self.projection else []),
                     }
                 if kind == f"{self.domain}/project_contracts":
