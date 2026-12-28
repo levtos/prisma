@@ -67,6 +67,7 @@ async def read_care_page(
             LEFT JOIN cc_object_catalog_state h ON h.key=ids.scope
             WHERE (e.payload->>'tombstone' IS DISTINCT FROM 'true'
                     OR s.payload->>'after_removal'='true')
+              AND e.payload->>'deleted' IS DISTINCT FROM 'true'
               AND e.payload#>>'{tc_metadata,is_alias}' IS DISTINCT FROM 'true'
         ), labeled AS (
             SELECT r.*, r.defaults || picked.device || picked.app || picked.parent || picked.own

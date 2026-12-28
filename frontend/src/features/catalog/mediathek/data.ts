@@ -205,6 +205,7 @@ export type RowChange = ReturnType<typeof rowChange> & {
   app_override?: AppChoice | null;
   season_override?: number | null;
   episode_override?: number | null;
+  deleted?: boolean;
   display_metadata?: { title?: string; artist?: string };
   reviewed_at?: string | null;
 };

@@ -135,6 +135,14 @@ function TitleForm({ catalog, entry, read, back, startPicker, reload }: {
       setError(describeError(failure));
     });
   };
+  // The preview names everything that goes; nothing is deleted before "Speichern".
+  const remove = () => {
+    setError('');
+    void writer.check(catalog, {
+      ...rowsRequest(catalog), changes: [{ ...rowChange(entry), tombstone: true, deleted: true }],
+      row_versions: { [entry.identity]: baseVersion },
+    }, () => { guard.finish(); void navigate(back); }, failure => setError(describeError(failure)));
+  };
   const effects = (catalog.class_definitions ?? []).filter(definition => matchesKind(definition.class_key, kind));
   const privateEffect = effects.find(definition => definition.class_key === 'content');
   const facts = read.sightings ?? entry;
@@ -224,6 +232,7 @@ function TitleForm({ catalog, entry, read, back, startPicker, reload }: {
         <Actions>
           <Button variant="primary" disabled={!dirty || !name.trim() || disabled || outOfDate || conflict} onClick={submit}>{t('mediathek.check')}</Button>
           <Button disabled={writer.busy} onClick={() => guard.requestClose()}>{t('mediathek.cancel')}</Button>
+          <Button variant="ghost" disabled={dirty || disabled || outOfDate || conflict} onClick={remove}>{t('mediathek.delete')}</Button>
         </Actions>
       </div>
     </Grid>

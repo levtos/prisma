@@ -20,6 +20,8 @@ from core_contracts.extensions.catalog.media_metadata import observed_metadata, 
 PREFIX = "catalog_playback:"
 STABLE_SECONDS = 2
 TRANSITION_SECONDS = 10  # Reported split updates take up to eight seconds, plus stability.
+# The same song moving between Music Assistant and the player itself is one playback.
+HANDOVER = timedelta(minutes=15)
 
 
 def end(tracker: dict[str, Any]) -> None:
@@ -152,6 +154,35 @@ def frame(state: Any, observation: Observation) -> None:
     state.tables["service_state"][key] = {**value, "session": session}
 
 
+PLAYER_PLACEHOLDERS = frozenset(
+    {"kein stream aktiv", "no active stream", "no stream active", "airplay receiver"}
+)
+
+
+def recordable(media: str, signal: str, raw: str) -> bool:
+    """Whether a reported text is a title worth keeping (#365 points 17 and 20).
+
+    Players report idle texts, and radio stations send news in the title field.
+    """
+    if signal != "title":
+        return True
+    try:
+        pair = json.loads(raw) if raw.startswith("[") else None
+    except ValueError, RecursionError:
+        pair = None
+    if not (isinstance(pair, list) and pair and all(isinstance(p, str) for p in pair)):
+        pair = raw.split(" - ", 1)
+    parts = [part.strip() for part in pair]
+    # News and traffic texts start with "***", also when split across two fields.
+    if any(part.startswith("***") for part in parts):
+        return False
+    if len(parts) == 2 and all(parts):
+        return True
+    if any(part.casefold() in PLAYER_PLACEHOLDERS for part in parts):
+        return False
+    return media not in {"music", "radio"}
+
+
 def over_airplay(frame: dict[str, Any] | None) -> bool:
     """Music Assistant names its AirPlay receiver as the source; the app column says so."""
     return any(
@@ -171,6 +202,7 @@ def offer(
     expires: datetime | None = None,
     *,
     hierarchy: dict[str, Any] | None = None,
+    direct: bool = False,
 ) -> None:
     observations = ctx.evidence_observations(evidence)
     if not observations:
@@ -213,6 +245,10 @@ def offer(
     if not raw.strip():
         if ctx.origin == "input":
             end(old)
+        return
+    if not recordable(media, signal, raw):
+        # Keep the last title as the reference: returning to it is no new playback.
+        old.pop("pending", None)
         return
     key = identity(scope, media, signal, raw)
     if hierarchy:
@@ -315,7 +351,15 @@ def offer(
         ):
             delay = TRANSITION_SECONDS
     airplay = media == "music" and not hierarchy and over_airplay(selected_frame)
+    # A player of its own names its app; Music Assistant stays "Music Assistant".
+    app = {
+        name: selected_frame[name]
+        for name in ("app_id", "app_name")
+        if direct and selected_frame and selected_frame.get(name)
+    }
     tracker["pending"] = {
+        **({"direct": True} if direct else {}),
+        **({"direct_app": app} if app else {}),
         **({"hierarchy": hierarchy} if hierarchy else {}),
         **({"played_via": "airplay"} if airplay else {}),
         "catalog": head_key(catalog),
@@ -398,6 +442,12 @@ def record_title(state: Any, pending: dict[str, Any], report: Any, *, count: boo
     """Persist the care row independently of playback counting."""
     sighting_key = pending["catalog"] + ":" + pending["identity"]
     hierarchy = pending.get("hierarchy")
+    saved = state.tables["catalog_head"].get(pending["catalog"], {}).get("entries", {})
+    if hierarchy and (master := hierarchy.get("master_key")):
+        above = identity(pending["scope"], pending["media_type"], pending["signal_type"], master)
+        if saved.get(above, {}).get("deleted"):
+            # A new part of a deleted title stands on its own.
+            hierarchy = {key: value for key, value in hierarchy.items() if key != "master_key"}
     if hierarchy and hierarchy.get("master_key"):
         parent = identity(
             pending["scope"],
@@ -426,13 +476,17 @@ def record_title(state: Any, pending: dict[str, Any], report: Any, *, count: boo
                 ),
             }
     previous = state.tables["catalog_sighting"].get(sighting_key, {})
-    tombstone = (
-        state.tables["catalog_head"]
-        .get(pending["catalog"], {})
-        .get("entries", {})
-        .get(pending["identity"], {})
-        .get("tombstone", False)
-    )
+    tombstone = saved.get(pending["identity"], {}).get("tombstone", False)
+    if (
+        count
+        and (previous.get("direct") or pending.get("direct"))
+        and previous.get("source") != pending["source"]
+        and previous.get("last_seen")
+        and datetime.fromisoformat(pending["observed_at"])
+        - datetime.fromisoformat(previous["last_seen"])
+        < HANDOVER
+    ):
+        count = False
     state.tables["catalog_sighting"][sighting_key] = {
         **(
             {
@@ -481,6 +535,16 @@ def record_title(state: Any, pending: dict[str, Any], report: Any, *, count: boo
         ),
         "report": report,
         **({"played_via": pending["played_via"]} if "played_via" in pending else {}),
+        **({"direct": True} if pending.get("direct") else {}),
+        **(
+            {
+                "catalog_metadata": observed_metadata(
+                    previous.get("catalog_metadata", {}), pending["direct_app"]
+                )
+            }
+            if "direct_app" in pending
+            else {}
+        ),
         "display_name": pending.get("display_name") or previous.get("display_name", ""),
         **({"after_removal": True} if tombstone else {}),
     }

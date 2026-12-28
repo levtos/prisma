@@ -14,7 +14,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 from uuid import UUID, uuid4
 
 from pydantic import Field, model_validator
@@ -68,6 +68,53 @@ async def read_rows(runtime: Runtime, body: RowsRead) -> dict[str, Any]:
         view = row_entry_view(rows, catalog, key)
         items.append({"identity": key, "entry": view["entry"], "row_version": view["row_version"]})
     return {"items": items}
+
+
+class TidyRead(Model):
+    catalog_id: str
+    definition_version: int = Field(ge=1)
+    view: Literal["deleted", "suggested"]
+    offset: int = Field(default=0, ge=0, strict=True)
+
+
+def tidy_rows(runtime: Runtime, body: TidyRead) -> dict[str, Any]:
+    """Deleted titles, and recorded texts that look like no title (#365 points 19 and 20)."""
+    from .catalog_playback import recordable
+    from .managed_catalog import definition, head, head_key
+
+    catalog = definition(runtime.config, body.catalog_id, body.definition_version)
+    catalog_key = head_key(catalog)
+    entries = head(runtime.state, catalog)["entries"]
+    sightings = {
+        row["identity"]: row
+        for row in runtime.state.tables["catalog_sighting"].values()
+        if row["catalog"] == catalog_key
+    }
+    items = []
+    for key in entries.keys() | sightings.keys():
+        entry, sighting = entries.get(key, {}), sightings.get(key, {})
+        row = {**sighting, **entry}
+        if body.view == "deleted":
+            if not entry.get("deleted"):
+                continue
+        elif entry.get("tombstone") or recordable(
+            row.get("media_type", ""), row.get("signal_type", ""), row.get("key", "")
+        ):
+            continue
+        shown = {
+            **(sighting.get("display_metadata") or {}),
+            **(entry.get("display_metadata") or {}),
+        }
+        items.append(
+            {
+                "identity": key,
+                "title": entry.get("display_name") or shown.get("title") or row.get("key", ""),
+                "artist": shown.get("artist", ""),
+                "last_seen": sighting.get("last_seen", ""),
+            }
+        )
+    items.sort(key=lambda item: (item["title"].casefold(), item["identity"]))
+    return {"items": items[body.offset : body.offset + 100], "total": len(items)}
 
 
 class RowsRequest(Model):
@@ -210,6 +257,7 @@ def title_view(
         else None,
         "artist": (row.get("display_metadata") or {}).get("artist"),
         "reviewed": bool(row.get("reviewed_at")),
+        "deleted": bool(row.get("deleted")),
         **legacy,
         **class_view(entries, key, catalog, preferences=defaults),
         **kind,
@@ -343,6 +391,15 @@ async def gather(runtime: Runtime, catalog_key: str, request: RowsRequest) -> Co
         sighting = runtime.state.peek("catalog_sighting", f"{catalog_key}:{key}")
         if sighting:
             discovered[key] = sighting
+    if any(change.deleted for change in request.changes):
+        # Everything under a deleted title is written too, so its version is checked.
+        below = sorted((set(children) | discovered.keys()) - versions.keys())
+        found = await store.object_rows(
+            [ObjectKey(ObjectKind.CATALOG_ENTRY, key, catalog_key) for key in below]
+        )
+        versions.update(dict.fromkeys(below))
+        for target, row in found.items():
+            versions[target.key] = row.version
     return Context(versions, frozenset(children), discovered)
 
 
@@ -380,6 +437,27 @@ def compute(
     before_view = _View(entries, discovered, sightings=context.discovered)
     changes = list(request.changes)
     requested = {identity_of(change) for change in changes}
+
+    def add(key: str, deleted: bool) -> None:
+        kept = {k: v for k, v in before_view[key].items() if k in EntryChange.model_fields}
+        changes.append(
+            EntryChange.model_validate({**kept, "tombstone": deleted, "deleted": deleted})
+        )
+        requested.add(key)
+
+    for change in request.changes:
+        key = identity_of(change)
+        if change.deleted:
+            # Deleting a main title takes everything under it; the preview names each.
+            for child in sorted((set(context.children) | discovered.keys()) - requested):
+                row = before_view.get(child, {})
+                if row.get("master_identity") == key and not row.get("tombstone"):
+                    add(child, True)
+        elif entries.get(key, {}).get("deleted") and change.master_key:
+            # Bringing a part back brings its deleted main title back too.
+            parent = next(iter(masters_of([change])))
+            if parent not in requested and entries.get(parent, {}).get("deleted"):
+                add(parent, False)
     for change in request.changes:
         if change.master_key:
             parent = next(iter(masters_of([change])))

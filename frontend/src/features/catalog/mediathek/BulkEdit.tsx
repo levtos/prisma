@@ -16,7 +16,7 @@ import {
 import { AppField, classHelp, className, matchesKind, MediaKindField, ParentPicker, setValue } from './fields';
 import { useLibraryWrite } from './LibraryWrite';
 
-type Action = 'group' | 'detach' | 'kind' | 'app' | 'numbers' | 'effect';
+type Action = 'group' | 'detach' | 'kind' | 'app' | 'numbers' | 'effect' | 'delete';
 type Change = { identity: string; version: number | null; change: RowChange };
 
 export function BulkEdit({ selection, catalog, onClose, onSaved }: {
@@ -60,7 +60,7 @@ export function BulkEdit({ selection, catalog, onClose, onSaved }: {
   const field = definitions.find(definition => definition.class_key === dimension);
   const possible = action === 'group' ? sameArea && !!target : action === 'detach' ? selection.some(item => item.master_identity) :
     action === 'kind' ? kind !== undefined : action === 'app' ? !!app.trim() :
-    action === 'numbers' ? episodeNumber(season) !== null || episodeNumber(episode) !== null : valueChosen;
+    action === 'numbers' ? episodeNumber(season) !== null || episodeNumber(episode) !== null : action === 'delete' || valueChosen;
   const guard = useEditorGuard(possible || writer.busy, onClose, writer.busy);
   const loading = !parts && (read.isPending || read.isFetching);
   const disabled = writer.busy || !!writer.locked || loading || read.isError;
@@ -96,6 +96,9 @@ export function BulkEdit({ selection, catalog, onClose, onSaved }: {
       } else if (action === 'kind') {
         if ((item.media_kind_override ?? '') === kind) continue;
         change.media_kind_override = kind || null;
+      } else if (action === 'delete') {
+        change.tombstone = true;
+        change.deleted = true;
       } else if (action === 'app') {
         const choice = appChoice(app, apps);
         if (item.app_override?.app_id === choice?.app_id) continue;
@@ -144,12 +147,14 @@ export function BulkEdit({ selection, catalog, onClose, onSaved }: {
           <option value="app">{t('mediathek.changeApp')}</option>
           <option value="numbers">{t('mediathek.changeNumbers')}</option>
           <option value="effect">{t('mediathek.changeEffect')}</option>
+          <option value="delete">{t('mediathek.delete')}</option>
         </Select>}</Field>
         {action === 'group' && (sameArea ? <div className="flex flex-wrap items-center gap-2">
           <Button disabled={disabled} onClick={() => setPicker(true)}>{t('mediathek.chooseParent')}</Button>
           {target && <span className="break-all">{nameOf(target)}</span>}
         </div> : <Notice tone="warn">{t('mediathek.incompatible')}</Notice>)}
         {action === 'detach' && <p>{t('mediathek.detachHelp')}</p>}
+        {action === 'delete' && <p>{t('mediathek.deleteHelp')}</p>}
         {action === 'kind' && <MediaKindField value={kind ?? ''} disabled={disabled} onChange={setKind} />}
         {action === 'kind' && kind === undefined && <Button disabled={disabled} onClick={() => setKind('')}>{t('mediathek.resetKind')}</Button>}
         {action === 'app' && <AppField id="bulk-apps" value={app} known={apps} disabled={disabled} onChange={setApp} />}

@@ -25,14 +25,14 @@ export function CatalogCleanup({ catalog, empty = false, label, primary = false 
   const cache = useQueryClient();
   const [open, setOpen] = useState(false); const [plan, setPlan] = useState<Plan | null>(null);
   const [filters, setFilters] = useState(initialFilters);
-  const [selected, setSelected] = useState<string[]>([]); const [reset, setReset] = useState(true);
+  const [selected, setSelected] = useState<string[]>([]); const [reset, setReset] = useState(false);
   const [started, setStarted] = useState(Date.now);
   const [checked, setChecked] = useState(''); const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [result, setResult] = useState('');
   const [requestId, setRequestId] = useState(''); const sequence = useRef(0);
   const [changedEntries, setChangedEntries] = useState<ChangedEntry[]>([]);
-  const guard = useEditorGuard(open && !result && (selected.length > 0 || !reset || !deepEqual(filters, initialFilters)), () => {
-    setOpen(false); setFilters(initialFilters); setSelected([]); setReset(true); setAsking(false); sequence.current++;
+  const guard = useEditorGuard(open && !result && (selected.length > 0 || reset || !deepEqual(filters, initialFilters)), () => {
+    setOpen(false); setFilters(initialFilters); setSelected([]); setReset(false); setAsking(false); sequence.current++;
   }, busy);
   const key = JSON.stringify([filters, selected, reset]);
   const canApply = !busy && checked === key && !error && (selected.length > 0 || reset);

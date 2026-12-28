@@ -24,6 +24,7 @@ interface TitleState {
   master?: string | null;
   master_title?: string | null;
   reviewed?: boolean;
+  deleted?: boolean;
   effective_classification?: string;
   legacy_origin?: Origin;
   effective_class_values?: Values;
@@ -142,6 +143,7 @@ export function LibraryWriteProvider({ children }: { children: ReactNode }) {
     } catch (failure) { setError(describeError(failure)); }
     finally { end(); }
   };
+  const deleting = Object.values(checked?.preview.title_diffs ?? {}).filter(diff => diff.after.deleted && !diff.before.deleted).length;
   const close = () => {
     if (active.current) return;
     setChecked(null);
@@ -159,10 +161,11 @@ export function LibraryWriteProvider({ children }: { children: ReactNode }) {
     {checked && !pending && <Dialog open size="lg" title={t('mediathek.preview')} onOpenChange={shown => { if (!shown) close(); }}
       description={t('mediathek.afterSave')} footer={<>
         <Button autoFocus disabled={busy} onClick={close}>{t('mediathek.back')}</Button>
-        {!!checked.preview.changed_count && <Button variant="primary" disabled={busy || !!lock} onClick={() => void save()}>{t('mediathek.save')}</Button>}
+        {!!checked.preview.changed_count && <Button variant="primary" disabled={busy || !!lock} onClick={() => void save()}>{t(deleting ? 'mediathek.delete' : 'mediathek.save')}</Button>}
       </>}>
       {busy && <Spinner label={t('mediathek.saving')} />}
       {lock && <Notice tone="warn">{lock}</Notice>}
+      {!!deleting && <Notice tone="warn">{t('mediathek.deleting', { count: deleting })}</Notice>}
       {checked.preview.changed_count ? <PreviewSections
         changes={<Differences preview={checked.preview} catalog={checked.catalog} />}
         contracts={<PreviewContracts ids={config.data ? checked.preview.affected_contracts : []} config={config.data} count={checked.preview.affected_contract_count} />}
@@ -179,6 +182,10 @@ const groupName = (side: TitleState) => side.master ? side.master_title || t('me
 
 function titleDifferences({ before, after }: Difference<TitleState>, catalog: LibraryCatalog): FieldDiff[] {
   const fields: FieldDiff[] = [];
+  if (!before.deleted !== !after.deleted) fields.push({
+    label: t('mediathek.title'), before: t(before.deleted ? 'mediathek.deletedView' : 'mediathek.present'),
+    after: t(after.deleted ? 'mediathek.deletedView' : 'mediathek.present'),
+  });
   if (before.title !== after.title) fields.push({ label: t('mediathek.titleField'), before: dash(before.title), after: dash(after.title) });
   if (before.artist !== after.artist) fields.push({ label: t('mediathek.artist'), before: dash(before.artist), after: dash(after.artist) });
   if (before.app !== after.app) fields.push({ label: t('mediathek.app'), before: dash(before.app), after: dash(after.app) });
