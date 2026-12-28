@@ -125,6 +125,8 @@ for (const size of WALK_SIZES) test.describe(`walk ${size.width}px`, () => {
     await page.getByRole('textbox', { name: /^Neuer Rufname/ }).fill(alias);
     await page.getByRole('button', { name: 'Folgen prüfen' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Jetzt ändern' }).click();
+    // The dialog closes once the name is saved; "Gilt jetzt" already stands there before.
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText('Gilt jetzt')).toBeVisible();
     const current = await page.request.get(`/api/v1/registry/objects/contract/${key}/identity`);
     expect(await current.json()).toMatchObject({ identifier: alias });
@@ -215,8 +217,12 @@ test('Datei einlesen nennt, was verschwindet', async ({ page }) => {
     expect(exported.ok, `${exported.status} ${exported.text.slice(0, 200)}`).toBe(true);
     await page.goto('/#/import-export/read');
     await page.getByLabel('Datei auswählen').setInputFiles({ name: 'synthetic.json', mimeType: 'application/json', buffer: Buffer.from(exported.text) });
+    // After the whole walk this preview reads a large house; on a slow machine that takes a while.
+    const answered = page.waitForResponse('**/api/v1/portable/preview', { timeout: 180_000 });
     await page.getByRole('button', { name: 'Prüfen', exact: true }).click();
-    await expect(page.getByRole('heading', { name: '2 Einträge verschwinden', exact: true })).toBeVisible();
+    const answer = await answered;
+    expect(answer.ok(), `${answer.status()} ${(await answer.text()).slice(0, 300)}`).toBe(true);
+    await expect(page.getByRole('heading', { name: '2 Einträge verschwinden', exact: true })).toBeVisible({ timeout: 30_000 });
     const sure = page.getByRole('checkbox', { name: 'Ja, diese 2 Einträge entfernen', exact: true });
     await expect(page.getByRole('button', { name: 'Weiter zum Speichern', exact: true })).toBeDisabled();
     await noSideways(page, 'Datei einlesen mit Entfernen');
