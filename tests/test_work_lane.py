@@ -142,6 +142,7 @@ def test_route_manifest_matches_core_and_extensions(runtime, tmp_path):
         "catalogs/history",
         "catalogs/revision",
         "catalogs/rows/read",
+        "catalogs/rows/tidy",
         "catalogs/rows/preview",
         "catalogs/rows/save",
         "catalogs/classes/preview",
