@@ -1,12 +1,36 @@
 # Changelog
 
-## 2.0.0b3 (noch nicht veröffentlicht)
+## 2.0.0b3
+
+**Mediathek**
+
+- Die Mediathek hat einen eigenen Reiter. Du kannst nach Titel, Künstler und Serie suchen und nach App, Gerät und Medienart filtern.
+- Serien zeigen Staffeln und Folgen. Du kannst Fassungen unter einem Haupttitel sammeln oder wieder lösen. Ihre Sichtungen bleiben erhalten.
+- Du siehst pro Angabe, woher sie kommt. Gerät, App und Haupttitel können Werte vorgeben. Eigene Angaben am Titel gehen vor.
+- Prüfe und speichere Lichtwahl, Lautstärke und Medienart gemeinsam. Eine entfallene Lichtwahl bleibt sichtbar. Bis zur Korrektur gilt der geerbte Wert.
+
+**Werkzeuge**
+
+- Mitgelieferte Werkzeuge und Baupläne stehen in Themenordnern. Du kannst eigene Ordner anlegen und auch in Beschreibungen suchen.
+- Auf der Karte siehst du Ein- und Ausgänge und kannst das Werkzeug direkt ausprobieren.
+
+[Auftrag und Abnahme](https://github.com/Levtos/prisma/issues/340)
 
 **Kennung für Plugins**
 
 - Am Vertrag kannst du die Kennung für Plugins kopieren. An der Quelle siehst du sie für jeden direkt verbundenen Vertrag. Auch die Vertragssuche findet und zeigt die Kennung.
 - Die Kennung für Plugins bleibt gleich, wenn du das Gerät tauschst oder den Rufnamen des Vertrags änderst.
 - Bei der Zielabfrage für Lampen und Rollos erhalten Anbindungen auch den Vertragsnamen. [#360](https://github.com/Levtos/prisma/issues/360)
+
+**Eine Oberfläche mit Kaleido**
+
+- Prisma hat keine linke Leiste und am Handy keinen Menüknopf mehr. Die Leiste gehört allein zu Kaleido. „Erscheinungsbild“ findest du unter Einstellungen. [#357](https://github.com/Levtos/prisma/issues/357)
+- Kaleido kann die echte Prisma-Oberfläche anzeigen. Dafür nennt Prisma ihm ihre Adresse in Home Assistant. [#357](https://github.com/Levtos/prisma/issues/357)
+- Änderst du hell, dunkel oder die Farben in einem anderen Fenster, gilt das sofort auch hier. [#357](https://github.com/Levtos/prisma/issues/357)
+
+**Neues Logo**
+
+- Prisma hat ein neues Logo: ein offenes Buch, in dem steht, was stimmt. Die acht bunten Zeilen sind Morsezeichen, ein Buchstabe je Zeile, und ergeben „WAHRHEIT“. Du siehst es bei der App in Home Assistant und im Browser-Tab.
 
 ## 2.0.0b2
 
