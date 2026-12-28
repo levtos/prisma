@@ -958,6 +958,8 @@ class Runtime:
             await self._restore("process_restart", phases=phases)
             if upgrade := slots.CONFIGURATION.get("sleep_upgrade"):
                 await upgrade(self, True)
+            if raise_counts := slots.CONFIGURATION.get("catalog_seen_floor"):
+                await raise_counts(self)
             phases["restore"] = (perf_counter() - restored_at) * 1000
             if self.task is None:
                 self.task = asyncio.create_task(self.run(), name="processor")

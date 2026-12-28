@@ -33,6 +33,13 @@
 - Serien sehen ruhiger aus: alle Titel stehen bündig, eingerückt ist nur, was unter einem Titel liegt. „Ohne Staffel“ entfällt.
 - Bei Lautstärke und Inhalt steht jetzt in Worten, was sie bewirken.
 
+**Sichtungen**
+
+- Titel mit „zuletzt genutzt“, aber 0 Sichtungen, stehen nach dem Update einmal auf 1. Die Zahl der geänderten Titel steht im Protokoll.
+- Haupttitel zeigen auch auf ihrer Seite die Summe mit allem darunter.
+- Das Zurücksetzen der Zähler im Aufräumen lässt Titel mit Datum auf 1.
+- Netflix-Titel stehen ab der ersten Meldung auf 1. Prisma kann eine Wiedergabe dort nicht sicher von einer Meldung unterscheiden und zählt deshalb nicht weiter.
+
 ## 2.0.0b3
 
 **Mediathek**
