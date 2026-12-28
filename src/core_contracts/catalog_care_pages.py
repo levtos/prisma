@@ -88,6 +88,7 @@ async def read_care_page(
                             r.stored#>>'{catalog_metadata,media_kind}',
                             m.sighting#>>'{catalog_metadata,media_kind}',
                             m.stored#>>'{catalog_metadata,media_kind}',
+                            r.evident,
                             CASE WHEN COALESCE(r.stored->>'signal_type',r.sighting->>'signal_type')='title'
                                     AND COALESCE(r.stored->>'media_type',r.sighting->>'media_type')
                                             IN ('music','music_video','radio','game')
@@ -99,6 +100,7 @@ async def read_care_page(
                                       r.stored#>>'{catalog_metadata,media_kind}') IS NOT NULL THEN 'source'
                         WHEN COALESCE(m.sighting#>>'{catalog_metadata,media_kind}',
                                       m.stored#>>'{catalog_metadata,media_kind}') IS NOT NULL THEN 'inherited'
+                        WHEN r.evident IS NOT NULL THEN 'source'
                         WHEN COALESCE(r.stored->>'signal_type',r.sighting->>'signal_type')='title'
                              AND COALESCE(r.stored->>'media_type',r.sighting->>'media_type')
                                      IN ('music','music_video','radio','game') THEN 'source'
@@ -108,7 +110,22 @@ async def read_care_page(
                    COALESCE((r.sighting->>'seen_count')::bigint,
                             (r.stored#>>'{tc_metadata,telemetry,seen_count}')::bigint,0) AS seen_count,
                    COALESCE(r.stored->>'key', r.sighting->>'key') AS raw_key
-            FROM visible r
+            FROM (SELECT r.*, CASE WHEN COALESCE(r.stored->>'signal_type',r.sighting->>'signal_type')<>'title' THEN NULL
+                                 WHEN COALESCE(r.sighting#>>'{catalog_metadata,live_tv}',
+                                               r.stored#>>'{catalog_metadata,live_tv}')='true' THEN 'live_tv'
+                                 WHEN COALESCE(r.sighting#>>'{catalog_metadata,app_id}',
+                                               r.stored#>>'{catalog_metadata,app_id}')
+                                      IN ('com.google.ios.youtube','com.google.android.youtube.tv',
+                                          'youtube.leanback.v4') THEN 'youtube_video'
+                                 WHEN COALESCE(r.sighting#>>'{catalog_metadata,media_season}',
+                                               r.stored#>>'{catalog_metadata,media_season}') IS NOT NULL
+                                      AND COALESCE(r.sighting#>>'{catalog_metadata,media_episode}',
+                                               r.stored#>>'{catalog_metadata,media_episode}') IS NOT NULL
+                                      OR COALESCE(r.sighting#>>'{catalog_metadata,media_series_title}',
+                                               r.stored#>>'{catalog_metadata,media_series_title}','')<>''
+                                   THEN 'series'
+                            END AS evident
+                  FROM visible r) r
             LEFT JOIN visible m ON m.scope=r.scope AND m.key=r.master
             CROSS JOIN LATERAL (
                 SELECT COALESCE(r.stored->'class_values','{}'::jsonb) AS own,
@@ -169,8 +186,11 @@ async def read_care_page(
             ) picked
         ), families AS (
             SELECT scope, COALESCE(master,key) AS root, count(master) AS variants,
-                   sum(seen_count) AS family_seen, max(last_seen::timestamptz) AS family_latest
-            FROM rows GROUP BY scope, COALESCE(master,key)
+                   sum(seen_count) FILTER (WHERE counted) AS family_seen,
+                   max(last_seen::timestamptz) FILTER (WHERE counted) AS family_latest
+            FROM (SELECT *, master IS NULL OR media_kind NOT IN ('trailer','bonus') AS counted
+                  FROM rows) rows
+            GROUP BY scope, COALESCE(master,key)
         ), decorated AS (
             SELECT rows.*, COALESCE(f.variants,0) AS variants, f.family_seen, f.family_latest,
                    CASE WHEN cluster IS NOT NULL THEN

@@ -12,7 +12,7 @@ import { Field, Input, Select } from '@/components/ui/form';
 import { KeyValue, Notice, Spinner } from '@/components/ui/layout';
 import { catalogKey, classWord } from '../pages/data';
 import {
-  appLabel, artistOf, deviceLabel, nameOf, originLabel, readTitle, rowChange, rowsRequest,
+  appLabel, artistOf, deviceLabel, nameOf, originLabel, readTitle, rowChange, rowsRequest, useSearchText, useTitles,
   type EditorRead, type Kind, type LibraryCatalog, type RowChange, type Title, type Values,
 } from './data';
 import { EffectField, matchesKind, MediaKindField, ParentPicker, setValue } from './fields';
@@ -45,7 +45,7 @@ export default function TitlePage({ catalogs }: { catalogs: LibraryCatalog[] }) 
 }
 
 type ReviewEdit = 'reviewed' | 'open';
-interface Draft { name?: string; artist?: string; kind?: Kind | ''; classification?: string; values: Record<string, Values[string] | null>; parent?: { key: string; name: string } | null; review?: ReviewEdit }
+interface Draft { name?: string; artist?: string; kind?: Kind | ''; classification?: string; values: Record<string, Values[string] | null>; parent?: { key: string; name: string; artist: string } | null; review?: ReviewEdit }
 
 function TitleForm({ catalog, entry, read, back, startPicker, reload }: {
   catalog: LibraryCatalog; entry: Title; read: EditorRead; back: string; startPicker: boolean; reload: () => void;
@@ -88,6 +88,16 @@ function TitleForm({ catalog, entry, read, back, startPicker, reload }: {
   const outOfDate = baseVersion !== (read.row_version ?? null);
   const source = entry.catalog_metadata;
   const showArtist = !!artist || kind === 'music' || kind === 'music_video';
+  // A music video takes its artist from the song above it, or from the artists already known.
+  const clip = kind === 'music_video';
+  const above = useQuery({
+    queryKey: ['catalog-entries', 'library-parent', catalogKey(catalog), entry.master_identity],
+    queryFn: ({ signal }) => readTitle(catalog, entry.master_identity!, signal),
+    enabled: clip && !!entry.master_identity && draft.parent === undefined,
+  });
+  const parentArtist = draft.parent === undefined ? above.data?.entry ? artistOf(above.data.entry) : '' : draft.parent?.artist ?? '';
+  const songs = useTitles(catalog, { q: useSearchText(artist), media_kind: 'music', grouped: 'false', limit: '250' }, clip);
+  const known = [...new Set((songs.data?.items ?? []).map(artistOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
   const parentTitle = draft.parent === undefined ? read.master_title : draft.parent?.name ?? null;
   const change: RowChange = {
     ...rowChange(entry),
@@ -142,8 +152,12 @@ function TitleForm({ catalog, entry, read, back, startPicker, reload }: {
               {props => <Input {...props} disabled={disabled} value={name} maxLength={1024} onChange={event => setDraft(current => ({ ...current, name: event.target.value }))} />}
             </Field>
             {showArtist && kind !== 'game' && <Field label={t('mediathek.artist')}>
-              {props => <Input {...props} disabled={disabled} value={artist} maxLength={1024} onChange={event => setDraft(current => ({ ...current, artist: event.target.value }))} />}
+              {props => <Input {...props} disabled={disabled} value={artist} maxLength={1024} list={clip ? 'known-artists' : undefined}
+                onChange={event => setDraft(current => ({ ...current, artist: event.target.value }))} />}
             </Field>}
+            {clip && <datalist id="known-artists">{known.map(name => <option key={name} value={name} />)}</datalist>}
+            {clip && parentArtist && parentArtist !== artist && <Button size="sm" disabled={disabled}
+              onClick={() => setDraft(current => ({ ...current, artist: parentArtist }))}>{t('mediathek.parentArtist', { name: parentArtist })}</Button>}
             <MediaKindField value={kindChoice} effective={read.media_kind} origin={read.media_kind_origin} disabled={disabled}
               onChange={value => setDraft(current => ({ ...current, kind: value }))} />
             {kindChoice && <Button variant="ghost" size="sm" disabled={disabled}
@@ -194,8 +208,8 @@ function TitleForm({ catalog, entry, read, back, startPicker, reload }: {
         </Actions>
       </div>
     </Grid>
-    {picker && !disabled && <ParentPicker catalog={catalog} children={[entry]} onClose={() => setPicker(false)}
-      onChoose={parent => { setDraft(current => ({ ...current, parent: { key: parent.key, name: nameOf(parent) } })); setPicker(false); }} />}
+    {picker && !disabled && <ParentPicker catalog={catalog} children={[{ ...entry, media_kind: kind }]} onClose={() => setPicker(false)}
+      onChoose={parent => { setDraft(current => ({ ...current, parent: { key: parent.key, name: nameOf(parent), artist: artistOf(parent) } })); setPicker(false); }} />}
     {guard.confirmation}
   </>;
 }

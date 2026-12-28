@@ -10,7 +10,7 @@ import { Notice, Spinner } from '@/components/ui/layout';
 import { ClassField, type ClassValue } from '../ClassFields';
 import { catalogKey, classWord } from '../pages/data';
 import {
-  compatibleParent, nameOf, PART_SIZE, readRows, rowChange, rowsRequest, titleId,
+  compatibleParent, kindsAbove, nameOf, PART_SIZE, readRows, rowChange, rowsRequest, titleId,
   type Kind, type LibraryCatalog, type RowChange, type Title,
 } from './data';
 import { className, matchesKind, MediaKindField, ParentPicker, setValue } from './fields';
@@ -50,7 +50,7 @@ export function BulkEdit({ selection, catalog, onClose, onSaved }: {
   });
   const first = selection[0]!;
   const sameArea = selection.every(row => row.scope === first.scope && row.media_type === first.media_type
-    && row.signal_type === first.signal_type && (!row.catalog_metadata?.app_id || !first.catalog_metadata?.app_id || row.catalog_metadata.app_id === first.catalog_metadata.app_id));
+    && row.signal_type === first.signal_type && (kindsAbove(row.media_kind).length > 0 || !row.catalog_metadata?.app_id || !first.catalog_metadata?.app_id || row.catalog_metadata.app_id === first.catalog_metadata.app_id));
   const definitions = (catalog.class_definitions ?? []).filter(definition =>
     selection.every(row => matchesKind(definition.class_key, row.media_kind)));
   const field = definitions.find(definition => definition.class_key === dimension);

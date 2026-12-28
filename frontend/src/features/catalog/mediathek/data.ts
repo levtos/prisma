@@ -8,7 +8,7 @@ import type { ClassValue } from '../ClassFields';
 import { catalogKey } from '../pages/data';
 import { titleKeyParts } from '../titleLabel';
 
-export const kinds = ['movie', 'series', 'music', 'music_video', 'radio', 'game', 'other', 'unknown'] as const;
+export const kinds = ['movie', 'series', 'music', 'music_video', 'radio', 'game', 'youtube_video', 'live_tv', 'trailer', 'bonus', 'adult', 'other', 'unknown'] as const;
 export type Kind = typeof kinds[number];
 export type Origin = 'explicit' | 'inherited' | 'app' | 'device' | 'default' | 'source' | 'unknown';
 export type Values = Record<string, ClassValue>;
@@ -66,7 +66,8 @@ export type Filters = Record<string, string>;
 export const owners = (catalogs: LibraryCatalog[]) => new Map(catalogs.map(catalog => [catalogKey(catalog), catalog]));
 export const titleOwner = (row: Pick<Title, 'catalog_id' | 'definition_version'>) => `${row.catalog_id}@${row.definition_version}`;
 export const titleId = (row: Title) => `${titleOwner(row)}:${row.identity}`;
-export const kindLabel = (kind?: Kind) => t(`mediathek.kind.${kind ?? 'unknown'}`);
+/** A kind a newer server knows and this page does not reads as "unknown". */
+export const kindLabel = (kind?: Kind) => t(`mediathek.kind.${kind && kinds.includes(kind) ? kind : 'unknown'}`);
 export const originLabel = (origin?: Origin) => t(`mediathek.origin.${origin ?? 'unknown'}`);
 export const nameOf = (row: Title) => row.display_name || row.display_metadata?.title || titleKeyParts(row.key)?.title || row.key;
 export const artistOf = (row: Title) => row.display_metadata?.artist ?? titleKeyParts(row.key)?.artist ?? '';
@@ -76,12 +77,20 @@ export const deviceLabel = (scope: string, catalog?: LibraryCatalog) => {
   return name === catalogValue('scope', '') && catalog ? catalogLabel(catalog) : name;
 };
 export const titleLink = (row: Title) => `/mediathek/titel?${new URLSearchParams({ catalog: titleOwner(row), identity: row.identity })}`;
-export const compatibleParent = (child: Title, candidate: Title) =>
-  titleOwner(child) === titleOwner(candidate) && child.scope === candidate.scope &&
-  child.media_type === candidate.media_type && child.signal_type === candidate.signal_type &&
-  !candidate.master_identity && child.identity !== candidate.identity &&
-  (!child.catalog_metadata?.app_id || !candidate.catalog_metadata?.app_id || child.catalog_metadata.app_id === candidate.catalog_metadata.app_id) &&
-  (!child.media_kind || !candidate.media_kind || child.media_kind === 'unknown' || candidate.media_kind === 'unknown' || child.media_kind === candidate.media_kind);
+/** A title may sit under a main title of another kind; the server holds the same table. */
+const KINDS_ABOVE: Partial<Record<Kind, Kind[]>> = {
+  music_video: ['music'], trailer: ['movie', 'series'], bonus: ['movie', 'series'],
+};
+export const kindsAbove = (kind?: Kind): Kind[] => (kind && KINDS_ABOVE[kind]) || [];
+export const compatibleParent = (child: Title, candidate: Title) => {
+  // A music video or trailer often comes from another app than its song or film.
+  const across = !!candidate.media_kind && kindsAbove(child.media_kind).includes(candidate.media_kind);
+  return titleOwner(child) === titleOwner(candidate) && child.scope === candidate.scope &&
+    child.media_type === candidate.media_type && child.signal_type === candidate.signal_type &&
+    !candidate.master_identity && child.identity !== candidate.identity &&
+    (across || !child.catalog_metadata?.app_id || !candidate.catalog_metadata?.app_id || child.catalog_metadata.app_id === candidate.catalog_metadata.app_id) &&
+    (across || !child.media_kind || !candidate.media_kind || child.media_kind === 'unknown' || candidate.media_kind === 'unknown' || child.media_kind === candidate.media_kind);
+};
 
 export const catalogParams = (catalog?: LibraryCatalog) => ({
   catalog_id: catalog?.catalog_id ?? 'all',

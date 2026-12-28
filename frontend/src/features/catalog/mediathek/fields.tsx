@@ -7,7 +7,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Field, Select } from '@/components/ui/form';
 import { Notice, Spinner } from '@/components/ui/layout';
 import { ClassField, classLabel, type ClassDefinition, type ClassValue } from '../ClassFields';
-import { appLabel, compatibleParent, kindLabel, kinds, nameOf, originLabel, useSearchText, useTitles, type Kind, type LibraryCatalog, type Origin, type Title, type Values } from './data';
+import { appLabel, compatibleParent, kindLabel, kinds, kindsAbove, nameOf, originLabel, useSearchText, useTitles, type Kind, type LibraryCatalog, type Origin, type Title, type Values } from './data';
 
 export const className = (definition: ClassDefinition) => definition.class_key === 'light_look' ? t('mediathek.lightLook') : definition.display_name;
 export const matchesKind = (key: string, kind?: Kind) => {
@@ -72,9 +72,12 @@ export function ParentPicker({ catalog, children, onChoose, onClose }: {
   const [query, setQuery] = useState('');
   const [after, setAfter] = useState('');
   const q = useSearchText(query);
+  const above = kindsAbove(first.media_kind);
+  const across = above.length > 0 && children.every(child => child.media_kind === first.media_kind);
   const titles = useTitles(catalog, {
     q, after, scope: first.scope, media_type: first.media_type, signal_type: first.signal_type,
-    app: first.catalog_metadata?.app_id ?? '', grouped: 'false', sort: 'title',
+    app: across ? '' : first.catalog_metadata?.app_id ?? '', grouped: 'false', sort: 'title',
+    ...(across ? { media_kind: [...above, 'unknown'].join(',') } : {}),
   });
   const choices = titles.data?.items.filter(row => children.every(child => compatibleParent(child, row))) ?? [];
   return <Dialog open size="lg" title={t('mediathek.chooseParent')} onOpenChange={shown => { if (!shown) onClose(); }}>

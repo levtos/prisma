@@ -22,7 +22,11 @@ from core_contracts.extensions.catalog.managed_catalog import (
     identity,
     semantic,
 )
-from core_contracts.extensions.catalog.media_metadata import media_view, observed_metadata
+from core_contracts.extensions.catalog.media_metadata import (
+    UNCOUNTED_KINDS,
+    media_view,
+    observed_metadata,
+)
 from core_contracts.model import Model, canonical, checksum
 from core_contracts.rules.catalog_models import (
     CatalogWrite,
@@ -269,9 +273,14 @@ def all_rows(
         families[row.get("master_identity") or row["identity"]].append(row)
     for root, members in families.items():
         if root in rows:
-            rows[root]["family_seen_count"] = sum(row.get("seen_count", 0) for row in members)
+            counted = [
+                row
+                for row in members
+                if row["identity"] == root or row.get("media_kind") not in UNCOUNTED_KINDS
+            ]
+            rows[root]["family_seen_count"] = sum(row.get("seen_count", 0) for row in counted)
             rows[root]["family_last_seen"] = max(
-                (row.get("last_seen") for row in members if row.get("last_seen")),
+                (row.get("last_seen") for row in counted if row.get("last_seen")),
                 default=None,
                 key=epoch,
             )

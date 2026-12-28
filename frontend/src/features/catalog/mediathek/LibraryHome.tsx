@@ -31,9 +31,9 @@ const categories: { id: string; kinds: Kind[]; icon: LucideIcon }[] = [
   { id: 'music,music_video', kinds: ['music', 'music_video'], icon: Music },
   { id: 'game', kinds: ['game'], icon: Gamepad2 },
   { id: 'radio', kinds: ['radio'], icon: Radio },
-  { id: 'other,unknown', kinds: ['other', 'unknown'], icon: Tv },
+  { id: 'other,youtube_video,live_tv,trailer,bonus,adult,unknown', kinds: ['other', 'youtube_video', 'live_tv', 'trailer', 'bonus', 'adult', 'unknown'], icon: Tv },
 ];
-const categoryLabel = (id: string) => t(`mediathek.category.${id || 'all'}`);
+const categoryLabel = (id: string) => t(`mediathek.category.${id.split(',')[0] || 'all'}`);
 const words = new Intl.NumberFormat('de-DE');
 const sorted = (values: Map<string, string>) => [...values].sort((a, b) => a[1].localeCompare(b[1], 'de'));
 const listColumns = 'grid min-w-0 items-center gap-x-2 gap-y-1 px-2 py-1.5 sm:px-3 lg:grid-cols-[minmax(14rem,2.4fr)_minmax(5rem,0.65fr)_minmax(6rem,0.8fr)_minmax(8rem,1fr)_minmax(6rem,1fr)]';
