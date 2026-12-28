@@ -347,7 +347,7 @@ def compute(
         meaning,
         trace_key,
     )
-    from .media_metadata import media_view
+    from .media_metadata import KINDS_ABOVE, kind_fits, media_view
 
     old = head(state, catalog)
     if old["definition_digest"] != definition_digest(catalog):
@@ -429,11 +429,15 @@ def compute(
                     child_app = (row.get("catalog_metadata") or {}).get("app_id")
                     parent_row = after_view.get(parent, {})
                     parent_app = (parent_row.get("catalog_metadata") or {}).get("app_id")
-                    if child_app and parent_app and child_app != parent_app:
-                        raise ValueError("catalog_master_scope_mismatch")
                     child_kind = media_view(row, {})["media_kind"]
                     parent_kind = media_view(parent_row, {})["media_kind"]
-                    if "unknown" not in (child_kind, parent_kind) and child_kind != parent_kind:
+                    # A music video or trailer often comes from another app than its song or film.
+                    across = child_kind != parent_kind and parent_kind in KINDS_ABOVE.get(
+                        child_kind, ()
+                    )
+                    if child_app and parent_app and child_app != parent_app and not across:
+                        raise ValueError("catalog_master_scope_mismatch")
+                    if not kind_fits(child_kind, parent_kind):
                         raise ValueError("catalog_master_scope_mismatch")
                 effective(cast(dict[str, Any], after_view), key, catalog)
         traces = {

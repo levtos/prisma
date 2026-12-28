@@ -252,7 +252,19 @@ class TitleMetadata(Model):
 
 
 type MediaKind = Literal[
-    "movie", "series", "music", "music_video", "radio", "game", "other", "unknown"
+    "movie",
+    "series",
+    "music",
+    "music_video",
+    "radio",
+    "game",
+    "youtube_video",
+    "live_tv",
+    "trailer",
+    "bonus",
+    "adult",
+    "other",
+    "unknown",
 ]
 
 

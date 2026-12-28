@@ -15,6 +15,16 @@
 - Mehr als 500 Titel speicherst du in Teilen, jeden mit eigener Vorschau.
 - Statt interner Fehlercodes siehst du deutsche Meldungen.
 
+**Medienarten und Zuordnung**
+
+- Sichere vor dem Update die Datenbank: Eine neu vergebene Medienart kennt 2.0.0b3 nicht.
+- Neu sind die Medienarten „Porno“, „YouTube-Video“, „Live-TV“, „Trailer“ und „Bonusmaterial“, einzeln und gemeinsam wählbar.
+- Live-TV, YouTube auf Fernseher und Handy sowie Serienfolgen erkennt Prisma selbst, wenn bisher nichts bekannt war. Von dir gesetzte Medienarten bleiben.
+- Ein Musikvideo lässt sich dem Lied zuordnen, Trailer und Bonusmaterial dem Film oder der Serie, auch aus einer anderen App.
+- Trailer und Bonusmaterial zählen nicht als Sichtung des Films.
+- Beim Musikvideo übernimmst du den Künstler vom Haupttitel oder wählst einen bekannten.
+- Im Browser auf dem PC nennt die Quelle die Seite nicht; dort setzt du „YouTube-Video“ von Hand.
+
 ## 2.0.0b3
 
 **Mediathek**
