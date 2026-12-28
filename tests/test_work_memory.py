@@ -22,6 +22,7 @@ from core_contracts.persistence import PostgresStore
 from core_contracts.portable import export
 from core_contracts.runtime import Runtime
 from core_contracts.testing.contract_types import type_registry
+from core_contracts.work_artifacts import ARTIFACT_CHUNK
 from core_contracts.work_capacity import WorkCapacity
 from core_contracts.work_coordinator import Coordinator, Worker
 from core_contracts.work_process import WorkProcess
@@ -62,7 +63,9 @@ class Journal:
         self.results = []
 
     async def artifact(self, job_id, kind):
-        yield self.request
+        # In pieces, as the real journal stores them: one frame has a size limit.
+        for offset in range(0, len(self.request), ARTIFACT_CHUNK):
+            yield self.request[offset : offset + ARTIFACT_CHUNK]
 
     async def append(self, job_id, kind, part, piece):
         pass
