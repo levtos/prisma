@@ -17,7 +17,7 @@ import type { Draft } from '@/lib/types';
 import type { Registry } from '@/lib/types';
 import { FreshnessAssignment, type FreshnessChoices } from '@/features/sources/FreshnessAssignment';
 import { asArray } from '@/features/authoring/model';
-import { isObject } from '@/lib/json';
+import { isObject, type Json } from '@/lib/json';
 import { currentDraft } from './authoring';
 import { importFreshnessSources } from '@/features/sources/freshness';
 import { TitleImport } from './TitleImport';
@@ -26,7 +26,7 @@ import { useEditorial } from '@/features/editorial/Editorial';
 import { categoryKeys, type Category, type ObjectRef } from '@/features/editorial/model';
 import { contractTitle } from '@/features/contracts/presentation';
 
-interface Preview { catalog_migrations?: { catalog_id: string; entries: number; before: Record<string, number>; after: Record<string, number> }[]; configuration_issues?: { message: string }[]; can_correct_origins?: boolean; config: Registry; display_name_changes?: { id: string; before: string; after: string }[]; freshness_changed_sources?: string[]; catalog_entries?: number; editorial_entries?: number; preview_id?: string; plan_digest: string; added: number; reused: number; conflicts: string[]; unresolved: string[]; editorial_versions: Record<string, number>; editorial_changed: Record<string, boolean>; package: { config: Registry; editorial: { object: { kind: string; id: string }; category: string; room: { name: string } }[] } }
+interface Preview { catalog_migrations?: { catalog_id: string; entries: number; before: Record<string, number>; after: Record<string, number> }[]; configuration_issues?: { message: string }[]; can_correct_origins?: boolean; config: Registry; display_name_changes?: { id: string; before: string; after: string }[]; freshness_changed_sources?: string[]; catalog_entries?: number; editorial_entries?: number; preview_id?: string; plan_digest: string; added: number; reused: number; removed?: string[]; conflicts: string[]; unresolved: string[]; editorial_versions: Record<string, number>; editorial_changed: Record<string, boolean>; package: { config: Registry; editorial: { object: { kind: string; id: string }; category: string; room: { name: string } }[] } }
 type Resolution = 'keep' | 'file' | { new_id: string };
 
 const categoryName = (value: string) => value in categoryKeys ? t(`alpha9.category.${categoryKeys[value as Category]}`) : value;
@@ -49,6 +49,9 @@ export default function ImportExportPage() {
   const [editorialChoices, setEditorialChoices] = useState<Record<string, string>>({}); const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [intoDraft, setIntoDraft] = useState(false);
+  const [onlyAdd, setOnlyAdd] = useState(false);
+  // Which preview the removal was confirmed for; another preview asks again.
+  const [confirmed, setConfirmed] = useState('');
   const [requestId, setRequestId] = useState(''); const [stale, setStale] = useState(false);
   const [freshnessChoices, setFreshnessChoices] = useState<FreshnessChoices>({});
   const [checking, setChecking] = useState(false);
@@ -58,7 +61,8 @@ export default function ImportExportPage() {
   const isContract = (() => { try { return JSON.parse(fileText).scope === 'contract'; } catch { return false; } })();
   const draftTarget = isContract && (!rows || intoDraft);
   const targetUnavailable = draftTarget && (!doc.draft || !currentDraft(doc.draft, active.data?.revision ?? 0) || doc.dirty);
-  const body = () => ({ package_text: fileText, resolutions, editorial_choices: editorialChoices, freshness_choices: freshnessChoices, ...(rows && !draftTarget ? { apply_to_active: true } : draftTarget && doc.draft ? { target_draft_id: doc.draft.draft_id, target_draft_version: doc.draft.draft_version } : {}) });
+  const adds = onlyAdd && !isContract;
+  const body = () => ({ package_text: fileText, resolutions, editorial_choices: editorialChoices, freshness_choices: freshnessChoices, ...(adds ? { only_add: true } : {}), ...(rows && !draftTarget ? { apply_to_active: true } : draftTarget && doc.draft ? { target_draft_id: doc.draft.draft_id, target_draft_version: doc.draft.draft_version } : {}) });
   const bodyText = JSON.stringify({ ...body(), remove_unsupported_origins: removeUnsupportedOrigins });
   const previewKey = JSON.stringify([bodyText, active.data?.revision, targetUnavailable]);
   const previewOutdated = stale || (!!preview && checkedKey !== previewKey);
@@ -75,7 +79,8 @@ export default function ImportExportPage() {
         setPreview(result); setCheckedKey(previewKey); setStale(true); return;
       }
       setPreview(result); setCheckedKey(previewKey); setRequestId(uuid()); setStale(false);
-      if (rows && !draftTarget && result.preview_id && !result.unresolved.length && !result.configuration_issues?.length) setBatch({ edit: { portable: { preview_id: result.preview_id } }, revision: active.data?.revision ?? 0 });
+      // Nothing disappears without a word: then the question comes first, not the saving.
+      if (rows && !draftTarget && result.preview_id && !result.unresolved.length && !result.configuration_issues?.length && !result.removed?.length) setBatch({ edit: { portable: { preview_id: result.preview_id } }, revision: active.data?.revision ?? 0 });
     } catch (failure) {
       if (sequence === requestSequence.current && latestKey.current === previewKey) setError(describeError(failure));
     } finally { if (sequence === requestSequence.current) setChecking(false); }
@@ -93,8 +98,10 @@ export default function ImportExportPage() {
   const unchangedEditorial = preview ? preview.package.editorial.length - editorialRows.length : 0;
   const undecided = preview?.unresolved.filter(key => !resolutions[key]) ?? []; const firstConflictIndex = preview?.conflicts.indexOf(undecided[0] ?? '') ?? -1;
   const blockedReason = busy ? t('b12.staging') : checking || previewOutdated ? t('b10.previewUpdating') : error || (targetUnavailable ? t('alpha10.transfer.targetSave') : preview?.configuration_issues?.length ? t('b20.export.compatibility') : '');
+  const removed = preview?.removed ?? [];
+  const unconfirmed = removed.length > 0 && confirmed !== preview?.plan_digest;
   const save = async () => {
-    if (!preview || previewOutdated || checking || error || targetUnavailable || preview.unresolved.length) return;
+    if (!preview || previewOutdated || checking || error || targetUnavailable || preview.unresolved.length || unconfirmed) return;
     if (rows && !draftTarget) return;
     setBusy(true); setStarted(Date.now()); setError('');
     try {
@@ -107,8 +114,18 @@ export default function ImportExportPage() {
     const found = asArray(preview?.package.config[list]).filter(isObject).find(row => row[object.kind === 'contract' ? 'contract_id' : 'type_id'] === object.id);
     return object.kind === 'contract' ? contractTitle(found, t('ux.changes.contract')) : String(found?.display_name || t('ux.changes.read.kind.definitions'));
   };
+  const removedName = (key: string) => {
+    const group = key.slice(0, key.indexOf(':')); const id = key.slice(group.length + 1).replace(/@\d+$/, '');
+    const row = asArray((current as Record<string, Json>)[group]).filter(isObject).find(item => Object.entries(item).some(([name, value]) => name.endsWith('_id') && value === id || name === 'class_key' && value === id || name === 'sensor_kind' && value === id));
+    if (group === 'contracts') return contractTitle(row, t('ux.changes.contract'));
+    return String(row?.display_name || id);
+  };
   const differing = preview ? preview.conflicts.length + editorialRows.filter(row => preview.editorial_versions[`${row.object.kind}:${row.object.id}`]).length : 0;
-  const reset = () => { requestSequence.current++; setChecking(false); setStale(false); setRequestId(''); setPreview(null); setError(''); setResolutions({}); setEditorialChoices({}); setFreshnessChoices({}); setRemoveUnsupportedOrigins(false); setIntoDraft(false); };
+  const removedKinds = [...removed.reduce((found, key) => found.set(kindName(key), [...found.get(kindName(key)) ?? [], removedName(key)]), new Map<string, string[]>())];
+  const mode = !isContract && <Field label={t('ux.changes.read.mode')} help={adds ? t('ux.changes.read.mode.addHelp') : undefined}>{props => <Select {...props} value={onlyAdd ? 'add' : 'replace'} disabled={busy || checking} onChange={event => { setOnlyAdd(event.target.value === 'add'); setConfirmed(''); setError(''); setStale(true); }}>
+    <option value="replace">{t('ux.changes.read.mode.replace')}</option><option value="add">{t('ux.changes.read.mode.add')}</option>
+  </Select>}</Field>;
+  const reset = () => { setOnlyAdd(false); setConfirmed(''); requestSequence.current++; setChecking(false); setStale(false); setRequestId(''); setPreview(null); setError(''); setResolutions({}); setEditorialChoices({}); setFreshnessChoices({}); setRemoveUnsupportedOrigins(false); setIntoDraft(false); };
   // Where a single contract goes; needed before and after the first look at the file.
   const target = <>
     {rows && isContract && doc.draft && <Field label={t('b40.import.target')}>{props => <Select {...props} value={intoDraft ? 'draft' : 'active'} disabled={busy || checking} onChange={event => {
@@ -118,11 +135,12 @@ export default function ImportExportPage() {
   </>;
   return <>
     <BackLink to="/import-export">{t('ux.changes.tab.files')}</BackLink>
-    <PageHead title={t('ux.changes.files.read')} sub={!preview ? t('ux.changes.read.intro') : t(differing === 0 ? 'ux.changes.read.same' : differing === 1 ? 'ux.changes.read.differsOne' : 'ux.changes.read.differs', { count: differing })} />
+    <PageHead title={t('ux.changes.files.read')} sub={!preview ? t('ux.changes.read.intro') : removed.length ? t(removed.length === 1 ? 'ux.changes.read.removesOne' : 'ux.changes.read.removes', { count: removed.length }) : adds ? t('ux.changes.read.adds') : t(differing === 0 ? 'ux.changes.read.same' : differing === 1 ? 'ux.changes.read.differsOne' : 'ux.changes.read.differs', { count: differing })} />
     <Stack>
       {!preview && <Card>
         <Field label={t('alpha7.import.file')}>{p => <FileInput {...p} accept="application/json,.json" disabled={busy} onChange={async e => { const file = e.target.files?.[0]; if (!file) return; reset(); setFilename(file.name); if (file.size > 50 * 1024 * 1024) { setError(t('alpha10.transfer.tooLarge')); setFileText(''); return; } setFileText(await file.text()); }} />}</Field>
         <p className="ux-small">{filename || t('ux.changes.read.choose')}</p>
+        {!!fileText && mode}
         {target}
         <Actions>
           <ButtonLink to="/import-export">{t('common.cancel')}</ButtonLink>
@@ -133,7 +151,16 @@ export default function ImportExportPage() {
       </Card>}
       {preview && <section className="ux-stack" aria-live="polite">
         {!!preview.configuration_issues?.length && <Notice tone="warn"><p>{t('b20.export.compatibility')}</p><ul>{preview.configuration_issues.map((issue, index) => <li key={index}>{issue.message}</li>)}</ul>{preview.can_correct_origins && <label><input type="checkbox" checked={removeUnsupportedOrigins} onChange={e => { setRemoveUnsupportedOrigins(e.target.checked); setStale(true); }} /> {t('b20.export.correct')}</label>}</Notice>}
-        {preview.conflicts.length > 0 && <section aria-label={t('b12.conflicts', { count: preview.conflicts.length })} className="ux-stack">
+        {removed.length > 0 && <Card className="border-warn">
+          <h2 className="ux-big text-warn">{t(removed.length === 1 ? 'ux.changes.read.removedOne' : 'ux.changes.read.removed', { count: removed.length })}</h2>
+          <p>{t('ux.changes.read.removedText')}</p>
+          <details><summary>{t('ux.changes.read.removedList')}</summary>{removedKinds.map(([kind, names]) => <section key={kind}><h3 className="ux-h2">{kind} · {names.length}</h3><ul>{names.map((name, index) => <li key={index} className="break-words">{name}</li>)}</ul></section>)}</details>
+          <label className="flex items-start gap-3"><input type="checkbox" checked={!unconfirmed} disabled={previewOutdated || checking} onChange={event => setConfirmed(event.target.checked ? preview.plan_digest : '')} /> {t(removed.length === 1 ? 'ux.changes.read.confirmRemoveOne' : 'ux.changes.read.confirmRemove', { count: removed.length })}</label>
+          {rows && !draftTarget && <Actions><Button variant="primary" disabled={unconfirmed || previewOutdated || checking || !!error || !preview.preview_id || preview.unresolved.length > 0 || !!preview.configuration_issues?.length} onClick={() => setBatch({ edit: { portable: { preview_id: preview.preview_id! } }, revision: active.data?.revision ?? 0 })}>{t('ux.changes.read.continue')}</Button></Actions>}
+        </Card>}
+        {mode}
+        {adds && preview.conflicts.length > 0 && <Notice tone="info">{t('ux.changes.read.kept', { count: preview.conflicts.length })}</Notice>}
+        {!adds && preview.conflicts.length > 0 && <section aria-label={t('b12.conflicts', { count: preview.conflicts.length })} className="ux-stack">
           {!isContract && preview.conflicts.length > 1 && <div><Button disabled={busy || checking || targetUnavailable} onClick={() => { setResolutions(previous => ({ ...previous, ...Object.fromEntries(preview.conflicts.map(key => [key, 'file' as const])) })); setError(''); setStale(true); }}>{t('b17.allConflictsFile')}</Button></div>}
           {preview.conflicts.map((key, index) => {
             const known = objectDifference(key, current, preview.package.config, types);
@@ -152,7 +179,7 @@ export default function ImportExportPage() {
             </Card>;
           })}
         </section>}
-        {editorialRows.length > 0 && <section aria-label={t('alpha10.transfer.metadata')} className="ux-stack">
+        {!adds && editorialRows.length > 0 && <section aria-label={t('alpha10.transfer.metadata')} className="ux-stack">
           {editorialRows.some(row => preview.editorial_versions[`${row.object.kind}:${row.object.id}`]) && editorialRows.length > 1 && <div><Button disabled={busy || checking || targetUnavailable} onClick={() => { setEditorialChoices(previous => ({ ...previous, ...Object.fromEntries(editorialRows.filter(row => preview.editorial_versions[`${row.object.kind}:${row.object.id}`]).map(row => [`${row.object.kind}:${row.object.id}`, 'file'])) })); setError(''); setStale(true); }}>{t('b17.allEditorialFile')}</Button></div>}
           {editorialRows.map(row => {
             const key = `${row.object.kind}:${row.object.id}`;
@@ -180,7 +207,7 @@ export default function ImportExportPage() {
           <div className="ux-actions sticky bottom-0 z-10 bg-panel py-2">
             <ButtonLink to="/import-export">{t('common.cancel')}</ButtonLink>
             <Button variant={rows && !draftTarget ? 'primary' : 'secondary'} disabled={busy || checking || targetUnavailable} onClick={() => void check()}>{t(checking ? 'b12.checking' : rows && !draftTarget ? 'ux.changes.read.check' : 'b12.recheck')}</Button>
-            {(!rows || draftTarget) && <Button variant="primary" aria-describedby="import-stage-reason" disabled={busy || checking || previewOutdated || !!error || targetUnavailable || preview.unresolved.length > 0} onClick={() => void save()}>{t(rows ? 'b39.preview.save' : 'alpha10.transfer.stage')}</Button>}
+            {(!rows || draftTarget) && <Button variant="primary" aria-describedby="import-stage-reason" disabled={busy || checking || previewOutdated || !!error || targetUnavailable || preview.unresolved.length > 0 || unconfirmed} onClick={() => void save()}>{t(rows ? 'b39.preview.save' : 'alpha10.transfer.stage')}</Button>}
             <div id="import-stage-reason" className="text-sm">
               {error ? <Notice tone="bad">{error}<p>{t('b10.previewFailed')}</p></Notice> : <>{blockedReason && <p role="status">{blockedReason}</p>}{/* Stays while the preview refreshes, so a click on it always arrives. */}{!busy && undecided.length > 0 && <a className="underline" href={`#import-conflict-${firstConflictIndex}`} onClick={event => { event.preventDefault(); const first = document.getElementById(`import-conflict-${firstConflictIndex}`); first?.scrollIntoView({ block: 'center' }); first?.focus(); }}>{t(undecided.length === 1 ? 'b12.unresolvedOne' : 'b12.unresolved', { count: undecided.length })}</a>}</>}
             </div>

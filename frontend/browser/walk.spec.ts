@@ -1,5 +1,5 @@
 import { appendFileSync } from 'node:fs';
-import { expect, test, type Page, type Request, type Response } from '@playwright/test';
+import { expect, test, type Page, type Request, type Response, type Route } from '@playwright/test';
 import { noSideways, SIZES } from './acceptance';
 import { mediathek } from './mediathek';
 
@@ -125,6 +125,8 @@ for (const size of WALK_SIZES) test.describe(`walk ${size.width}px`, () => {
     await page.getByRole('textbox', { name: /^Neuer Rufname/ }).fill(alias);
     await page.getByRole('button', { name: 'Folgen prüfen' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Jetzt ändern' }).click();
+    // The dialog closes once the name is saved; "Gilt jetzt" already stands there before.
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText('Gilt jetzt')).toBeVisible();
     const current = await page.request.get(`/api/v1/registry/objects/contract/${key}/identity`);
     expect(await current.json()).toMatchObject({ identifier: alias });
@@ -191,4 +193,45 @@ test('angeheftete Verträge stehen auf der Übersicht', async ({ page }) => {
     await dialog.getByRole('button', { name: 'Fertig', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Auswahl ändern', exact: true })).toHaveCount(0);
   });
+});
+
+/** #365 point 21: what disappears is said first and large; the real file, one removal added to the answer. */
+test('Datei einlesen nennt, was verschwindet', async ({ page }) => {
+  test.setTimeout(300_000);
+  page.setDefaultTimeout(30_000);
+  await ready();
+  // A preview that takes longer comes back as a job; its result is fetched on a second way.
+  const withRemoval = async (route: Route) => {
+    const reply = await route.fetch(); const body = reply.status() === 200 ? await reply.json() : null;
+    if (typeof body?.plan_digest !== 'string') return route.fulfill({ response: reply });
+    await route.fulfill({ response: reply, json: { ...body, removed: body.only_add ? [] : ['contracts:room.living.brightness', 'sources:synthetic.gone'] } });
+  };
+  await page.route('**/api/v1/portable/preview', withRemoval);
+  await page.route('**/api/v1/work/jobs/*/result*', withRemoval);
+  for (const size of [{ width: 1366, height: 768 }, { width: 360, height: 780 }]) await test.step(`${size.width}px`, async () => {
+    await page.setViewportSize(size);
+    await page.goto('/#/');
+    // Asked from the page itself, as the page to save a file does.
+    const exported = await page.evaluate(async () => {
+      const revision = (await (await fetch('/api/v1/registry/active')).json()).revision;
+      const reply = await fetch('/api/v1/portable/export', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expected_active_revision: revision }) });
+      return { ok: reply.ok, status: reply.status, text: await reply.text() };
+    });
+    expect(exported.ok, `${exported.status} ${exported.text.slice(0, 200)}`).toBe(true);
+    await page.goto('/#/import-export/read');
+    await page.getByLabel('Datei auswählen').setInputFiles({ name: 'synthetic.json', mimeType: 'application/json', buffer: Buffer.from(exported.text) });
+    await page.getByRole('button', { name: 'Prüfen', exact: true }).click();
+    // After the whole walk this preview reads a large house; on a slow machine that takes a while.
+    await expect(page.getByRole('heading', { name: '2 Einträge verschwinden', exact: true })).toBeVisible({ timeout: 180_000 });
+    const sure = page.getByRole('checkbox', { name: 'Ja, diese 2 Einträge entfernen', exact: true });
+    await expect(page.getByRole('button', { name: 'Weiter zum Speichern', exact: true })).toBeDisabled();
+    await noSideways(page, 'Datei einlesen mit Entfernen');
+    await sure.check();
+    await expect(page.getByRole('button', { name: 'Weiter zum Speichern', exact: true })).toBeEnabled();
+    await page.getByRole('combobox', { name: 'Was soll passieren?' }).selectOption({ label: 'Nur hinzufügen' });
+    await expect(page.getByRole('heading', { name: '2 Einträge verschwinden', exact: true })).toHaveCount(0, { timeout: 180_000 });
+    await noSideways(page, 'Datei einlesen nur hinzufügen');
+  });
+  // A result may still be on its way when the walk is done; that must not count as an error.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
