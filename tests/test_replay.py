@@ -32,7 +32,7 @@ from .test_beta_sleep import observe as sleep_observe
 from .test_beta_sleep import ready as sleep_ready
 from .test_catalog_care import care
 from .test_declarative import definition, observation, registry, schema
-from .test_managed_catalog import configured, identity, lookup_rule, request
+from .test_managed_catalog import change, configured, identity, lookup_rule, request
 from .test_phase1a import add_source, contract, field
 
 FIXTURES = Path(__file__).parent / "fixtures/replay"
@@ -273,6 +273,8 @@ async def management(replay, config):
 
 
 async def catalog(replay, config):
+    # Music counts as a title only with its artist (#365 point 20).
+    played = "Synthetic Artist - Synthetic First"
     document = configured(config)
     rule = lookup_rule("unused")
     rule["key"] = {"op": "input", "name": "a"}
@@ -285,14 +287,15 @@ async def catalog(replay, config):
     await replay.activate(document)
     await replay.step("bridge_state", ("connected", "connected"))
     await replay.step("snapshot_complete")
-    await replay.step("observation", observation(replay.runtime, "Synthetic First"))
+    await replay.step("observation", observation(replay.runtime, played))
     assert field(replay.runtime)["value"] == "other"
     await replay.advance(2)
     await replay.step("catalog_tick")
     assert replay.runtime.state.tables["catalog_sighting"]
-    await replay.step("catalog_write", {"request": request(replay.runtime)})
+    written = request(replay.runtime, changes=(change(played),))
+    await replay.step("catalog_write", {"request": written})
     assert field(replay.runtime)["value"] == "example"
-    selected = [identity("example", "music", "title", "Synthetic First")]
+    selected = [identity("example", "music", "title", played)]
     payload = care(replay.runtime, selected, "review")
     replay.results.append(await replay.step("catalog_care_preview", {"request": payload}))
     replay.results.append(await replay.step("catalog_care_write", {"request": payload}))
