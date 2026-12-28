@@ -1,4 +1,7 @@
 configuration:
+  ha_connection:
+    name: Verbindung zu Home Assistant
+    description: Leer lassen für automatische Erkennung. Bei mehreren passenden Integrationen oder vor der Einrichtung die technische Kennung eintragen.
   title_classifier:
     name: "Title Classifier: Nur-Lese-Zugang"
     description: "Trage nur database (Datenbankname), user (Leserolle) und password (Passwort) selbst ein. Host, Port und die geprüfte TLS-/CA-Konfiguration stammen von der Prisma-Datenbankverbindung. Leer lassen, solange die Leserolle nicht eingerichtet ist."

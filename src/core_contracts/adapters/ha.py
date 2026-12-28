@@ -21,6 +21,7 @@ from ..registry import Binding, RegistryConfig
 from ..runtime import Runtime
 from ..source_values import normalize as normalize_origin
 from ..source_values import transform as transform
+from . import bridge
 
 LOGGER = logging.getLogger(__name__)
 SONG = frozenset({"media_title", "media_artist"})
@@ -43,7 +44,7 @@ class WebSocketRequests:
 
     def __init__(self, socket: aiohttp.ClientWebSocketResponse) -> None:
         self.socket = socket
-        self.domain = "orbis"
+        self.domain = ""
         self.command_buttons = False
         self.number = 0
         self.lock = asyncio.Lock()
@@ -110,9 +111,16 @@ def device_timestamp(value: Any) -> datetime:
 
 class BridgeAdapter:
     def __init__(
-        self, runtime: Runtime, session: aiohttp.ClientSession, url: str, token: str
+        self,
+        runtime: Runtime,
+        session: aiohttp.ClientSession,
+        url: str,
+        token: str,
+        *,
+        ha_connection: str = "",
     ) -> None:
         self.runtime, self.session, self.url, self.token = runtime, session, url, token
+        self.ha_connection = ha_connection
         self.states: dict[str, dict[str, Any] | None] = {}
         self.sequence = 0
         self.bridge_version: str | None = None
@@ -210,13 +218,14 @@ class BridgeAdapter:
                             for row in registries[2]
                             if isinstance(row.get("entity_id"), str)
                         }
-                        negotiated = await self._probe(
-                            connection, "negotiate", supported_versions=[2, 1]
-                        )
-                        if (
-                            negotiated.get("success")
-                            and negotiated.get("result", {}).get("protocol_selected") == 2
-                        ):
+                        try:
+                            _, negotiated = await self._identify(connection)
+                        except bridge.DiscoveryError as error:
+                            if str(error) not in {"missing_or_restart_pending", "ambiguous"}:
+                                raise
+                            # The ordinary HA entity list remains useful without enrichment.
+                            negotiated = {}
+                        if negotiated.get("protocol_selected") == 2:
                             selected_ids = [
                                 row["entity_id"]
                                 for row in states
@@ -241,11 +250,6 @@ class BridgeAdapter:
                                         in selected_ids[offset : offset + 200]
                                     }
                                 )
-                        elif (
-                            not negotiated.get("success")
-                            and negotiated.get("error", {}).get("code") != "unknown_command"
-                        ):
-                            raise ConnectionError("ha_discovery_protocol")
             result: list[dict[str, Any]] = []
             for state in states:
                 if not isinstance(state, dict):
@@ -605,20 +609,21 @@ class BridgeAdapter:
             raise request_error(request["type"], response)
         return response
 
-    async def _probe(
-        self, connection: WebSocketRequests, method: str, **fields: Any
-    ) -> dict[str, Any]:
-        """Only discover via info or metadata negotiation, never retry a write."""
-        for domain in ("orbis", "traber"):
-            connection.domain = domain
-            response = await self._response(
-                connection,
-                {"type": f"{domain}/{method}", **fields},
-                allowed_errors={"unknown_command"},
-            )
-            if response.get("success"):
-                return response
-        return response
+    async def _identify(
+        self, connection: WebSocketRequests, *, bind: bool = False
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        async def ask(request: dict[str, Any]) -> dict[str, Any]:
+            return await self._response(connection, request, allowed_errors={"unknown_command"})
+
+        connection.domain, info = await bridge.discover(ask, self.ha_connection)
+        result = await bridge.negotiate(
+            ask, connection.domain, self.runtime.installation_id if bind else None
+        )
+        if bind:
+            self.bridge_version = info["bridge_version"]
+            self.runtime.bridge_version = self.bridge_version
+            self.runtime.bridge_domain = connection.domain
+        return info, result
 
     async def _result(self, connection: WebSocketRequests, request: dict[str, Any]) -> Any:
         response = await self._response(connection, request)
@@ -696,39 +701,10 @@ class BridgeAdapter:
             if (await socket.receive_json()).get("type") != "auth_ok":
                 raise ConnectionError("ha_auth_failed")
             connection = WebSocketRequests(socket)
-            probe = await self._probe(connection, "info")
-            if not probe.get("success"):
-                raise request_error(f"{connection.domain}/info", probe)
-            info = probe["result"]
-            if info.get("protocol_version") != 1:
-                raise ConnectionError("bridge_incompatible")
-            self.bridge_version = info["bridge_version"]
-            self.runtime.bridge_version = self.bridge_version
-            self.runtime.bridge_domain = connection.domain
-            negotiated = await self._response(
-                connection,
-                {
-                    "type": f"{connection.domain}/negotiate",
-                    "supported_versions": [2, 1],
-                    **(
-                        {"installation_id": self.runtime.installation_id}
-                        if self.runtime.installation_id
-                        else {}
-                    ),
-                },
-                allowed_errors={"unknown_command"},
-            )
-            self.protocol_selected = 1
-            features: list[str] = []
-            if negotiated.get("success"):
-                selected = negotiated.get("result", {})
-                if selected.get("protocol_selected") not in (1, 2):
-                    raise ConnectionError("bridge_incompatible")
-                self.protocol_selected = selected["protocol_selected"]
-                self.contexts.set_epoch(selected.get("ha_epoch_id"))
-                features = list(selected.get("features", []))
-            elif negotiated.get("error", {}).get("code") != "unknown_command":
-                raise ConnectionError("bridge_negotiation_failed")
+            info, selected = await self._identify(connection, bind=True)
+            self.protocol_selected = selected["protocol_selected"]
+            self.contexts.set_epoch(selected.get("ha_epoch_id"))
+            features: list[str] = selected.get("features", [])
             if self.protocol_selected == 1:
                 self.contexts.set_epoch(None)
             self.runtime.bridge_protocol_selected = self.protocol_selected
@@ -750,9 +726,7 @@ class BridgeAdapter:
                     },
                 )
                 command_subscription = response["id"]
-                connection.command_buttons = (
-                    connection.domain == "orbis" and "command_buttons_v1" in features
-                )
+                connection.command_buttons = "command_buttons_v1" in features
             from .. import solar
 
             location = await self._result(connection, {"type": "get_config"})
@@ -898,7 +872,7 @@ class BridgeAdapter:
                 await asyncio.gather(*pending, return_exceptions=True)
 
     async def incoming_registration(
-        self, event: dict[str, Any], domain: str = "traber"
+        self, event: dict[str, Any], domain: str = "ha"
     ) -> dict[str, Any]:
         try:
             UUID(event["request_id"])
@@ -935,9 +909,7 @@ class BridgeAdapter:
             # Never echo backend error text or raw context data into HA.
             return {"status": "rejected", "reason": "storage_unavailable"}
 
-    async def incoming_command(
-        self, event: dict[str, Any], domain: str = "traber"
-    ) -> dict[str, Any]:
+    async def incoming_command(self, event: dict[str, Any], domain: str = "ha") -> dict[str, Any]:
         try:
             identity = str(UUID(event["request_id"]))
             issued, expires = (

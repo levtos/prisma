@@ -164,16 +164,20 @@ unverändert; neue Verträge werden weiterhin automatisch angelegt.
 
 Entscheidung aus [Levtos/traber#5](https://github.com/Levtos/traber/issues/5).
 Die fachliche HA-Schnittstelle bleibt bei Version 1. Das Transportprotokoll
-handelt die Fähigkeiten mit Version 2 aus. Prisma prüft pro Verbindung
-`orbis/info` und bei der Metadatenabfrage `orbis/negotiate`. Nur auf
-`unknown_command` folgt die entsprechende Probe mit `traber/`. Ab dann laufen
-Metadaten, Abos, Projektion, Dienstaufrufe und Antworten über einen Namen.
-Ein nicht bestätigter Befehl wird nicht über den anderen Namen wiederholt.
+handelt die Fähigkeiten mit Version 2 aus. Gemäß [Kaleido #52](https://github.com/levtos/kaleido/issues/52)
+bleibt die App-Option **Verbindung zu Home Assistant** (`ha_connection`) normalerweise leer.
+Prisma findet über den HA-Dienstkatalog Anbieter von `register_context` und prüft
+`<domain>/info`. Es übergibt die Installationskennung erst bei der Aushandlung mit
+genau einem passenden Anbieter. Bei mehreren legst du die Domain selbst fest.
+Eine ausdrückliche Auswahl wird direkt geprüft und nie durch einen anderen Anbieter ersetzt.
+Fehlt `negotiate` bei gültigem Protokoll 1, bleibt der bisherige Leseweg erhalten.
+Metadaten, Abos, Projektion, Dienstaufrufe und Antworten bleiben bei der gewählten
+Domain. Ein nicht bestätigter Befehl wird nicht wiederholt.
 Der Systemzustand enthält `bridge_domain` und `bridge_version` zusätzlich zum
 bisherigen Feld `traber_version`.
 
 Nach dem Befehlsabo mit `command_ingress_v1` und ausgehandeltem
-`command_buttons_v1` enthält `orbis/project_contracts` zusätzlich die Liste
+`command_buttons_v1` enthält `<domain>/project_contracts` zusätzlich die Liste
 `buttons`. Die Auswahl der Sensoren ändert sich dadurch nicht. Der aktive
 Vertrag vom Typ `sleep.flow` liefert die Quellen aus `wake_settings.button_sources`.
 Jeder Eintrag enthält `key` (Quelle und Funktion), `name`, `available`,

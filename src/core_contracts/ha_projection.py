@@ -83,7 +83,7 @@ class ProjectionCache:
         runtime: Any,
         *,
         include_fields: bool = True,
-        domain: str = "traber",
+        domain: str = "ha",
         include_buttons: bool = False,
     ) -> dict[str, Any]:
         config = runtime.config

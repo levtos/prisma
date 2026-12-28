@@ -125,7 +125,10 @@ for (const size of WALK_SIZES) test.describe(`walk ${size.width}px`, () => {
     await page.getByRole('textbox', { name: /^Neuer Rufname/ }).fill(alias);
     await page.getByRole('button', { name: 'Folgen prüfen' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Jetzt ändern' }).click();
-    await expect(page.getByText('Gilt jetzt')).toBeVisible();
+    // The label alone is visible even before the save. Wait for the newly committed name.
+    const active = page.locator('.ux-row').filter({ has: page.getByText('Gilt jetzt', { exact: true }) });
+    await expect(active).toBeVisible();
+    await expect(active).toContainText(alias);
     const current = await page.request.get(`/api/v1/registry/objects/contract/${key}/identity`);
     expect(await current.json()).toMatchObject({ identifier: alias });
 

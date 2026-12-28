@@ -16,6 +16,7 @@ from uuid import UUID, uuid4
 import aiohttp
 from pydantic import Field, SecretStr, StrictBool, field_validator
 
+from .adapters import bridge
 from .b38_backup import B37_TABLES, SNAPSHOT_PREFIX
 from .database_address import connect as connect_database
 from .history_care import CARE_TABLES, WORK_TABLES
@@ -92,9 +93,12 @@ class ConfirmRequest(Model):
 
 
 async def configure_bridge(
-    token: str, *, operations: OperationsSettings | None = None
+    token: str, *, operations: OperationsSettings | None = None, ha_connection: str = ""
 ) -> dict[str, Any]:
-    """Supported HA config flow, allowlisted bridge domain, after explicit confirmation."""
+    """An unloaded integration has no capabilities to probe. Never guess a flow."""
+    if not re.fullmatch(bridge.DOMAIN, ha_connection):
+        raise ValueError("bridge_not_discovered")
+    domain = ha_connection
     if not token:
         raise ValueError("ha_unavailable")
     base = "http://supervisor/core/api/config/config_entries"
@@ -109,14 +113,13 @@ async def configure_bridge(
             entries = await response.json()
         if not isinstance(entries, list):
             raise ValueError("ha_unavailable")
-        if any(entry.get("domain") in ("orbis", "traber") for entry in entries):
+        if any(entry.get("domain") == domain for entry in entries):
             return {"created": False, "state": "existing_entry"}
         async with session.get(base + "/flow_handlers", headers=headers) as response:
             handlers = await response.json() if response.status == 200 else None
         if not isinstance(handlers, list):
             raise ValueError("ha_unavailable")
-        domain = next((name for name in ("orbis", "traber") if name in handlers), None)
-        if domain is None:
+        if domain not in handlers:
             raise ValueError("bridge_not_discovered")
         async with session.post(
             base + "/flow", headers=headers, json={"handler": domain}
@@ -241,7 +244,7 @@ async def probe(
 
 
 async def bridge_status(
-    token: str, *, operations: OperationsSettings | None = None
+    token: str, *, operations: OperationsSettings | None = None, ha_connection: str = ""
 ) -> dict[str, Any]:
     if not token:
         return {"state": "unavailable", "release_blocker": True}
@@ -256,54 +259,45 @@ async def bridge_status(
                 await socket.send_json({"type": "auth", "access_token": token})
                 if (await socket.receive_json()).get("type") != "auth_ok":
                     return {"state": "authorization_failed", "release_blocker": True}
-                for number, domain in enumerate(("orbis", "traber"), start=1):
-                    await socket.send_json({"id": number, "type": f"{domain}/info"})
-                    result = await socket.receive_json()
-                    if (
-                        result.get("success")
-                        or result.get("error", {}).get("code") != "unknown_command"
-                    ):
-                        break
-                if result.get("success"):
-                    info = result["result"]
-                    selected, features = 1, []
-                    compatible = info.get("protocol_version") == 1
-                    if compatible:
-                        await socket.send_json(
-                            {
-                                "id": number + 1,
-                                "type": f"{domain}/negotiate",
-                                "supported_versions": [2, 1],
-                            }
-                        )
-                        negotiation = await socket.receive_json()
-                        if negotiation.get("success"):
-                            selected = negotiation.get("result", {}).get("protocol_selected")
-                            compatible = selected in (1, 2)
-                            features = negotiation.get("result", {}).get("features", [])
-                        elif negotiation.get("error", {}).get("code") != "unknown_command":
-                            compatible = False
+                number = 0
+
+                async def ask(command: dict[str, Any]) -> dict[str, Any]:
+                    nonlocal number
+                    number += 1
+                    await socket.send_json({"id": number, **command})
+                    answer = await socket.receive_json()
+                    if not isinstance(answer, dict) or answer.get("id") != number:
+                        raise bridge.DiscoveryError("unavailable")
+                    return answer
+
+                try:
+                    domain, info = await bridge.discover(ask, ha_connection)
+                    selected = await bridge.negotiate(ask, domain)
+                except bridge.DiscoveryError as error:
+                    state = str(error)
+                    if state == "missing_or_restart_pending" and ha_connection:
+                        async with session.get(
+                            "http://supervisor/core/api/config/config_entries/flow_handlers",
+                            headers={"Authorization": "Bearer " + token},
+                        ) as response:
+                            known = await response.json() if response.status == 200 else None
+                        if not isinstance(known, list):
+                            state = "unavailable"
+                        elif ha_connection in known:
+                            state = "installed_not_configured"
                     return {
-                        "state": "active" if compatible else "incompatible",
-                        "bridge_version": info.get("bridge_version"),
-                        "bridge_domain": domain,
-                        "protocol_selected": selected if compatible else None,
-                        "features": features,
-                        "release_blocker": not compatible,
+                        "state": state,
+                        "bridge_domain": ha_connection or None,
+                        "release_blocker": True,
                     }
-                async with session.get(
-                    "http://supervisor/core/api/config/config_entries/flow_handlers",
-                    headers={"Authorization": "Bearer " + token},
-                ) as response:
-                    known = await response.json() if response.status == 200 else None
-                if known is None:
-                    return {"state": "unavailable", "release_blocker": True}
-                if "orbis" in known or "traber" in known:
-                    state = "installed_not_configured"
-                else:
-                    # This API cannot see unscanned files. Never claim filesystem absence.
-                    state = "missing_or_restart_pending"
-                return {"state": state, "release_blocker": True}
+                return {
+                    "state": "active",
+                    "bridge_version": info["bridge_version"],
+                    "bridge_domain": domain,
+                    "protocol_selected": selected["protocol_selected"],
+                    "features": selected.get("features", []),
+                    "release_blocker": False,
+                }
     except aiohttp.ClientError, TimeoutError, ValueError, KeyError:
         return {"state": "unavailable", "release_blocker": True}
 
@@ -315,9 +309,11 @@ class Setup:
         legacy: Connection | None,
         *,
         configuration_error: str = "",
+        ha_connection: str = "",
         operations: OperationsSettings | None = None,
     ) -> None:
         self.data = data
+        self.ha_connection = ha_connection
         self.operations = operations or OperationsSettings()
         self.directory = data / "setup"
         self.path = self.directory / "connection.json"
@@ -384,7 +380,9 @@ class Setup:
                 raise ValueError("database_setup_pending")
             if (
                 await bridge_status(
-                    os.environ.get("SUPERVISOR_TOKEN", ""), operations=self.operations
+                    os.environ.get("SUPERVISOR_TOKEN", ""),
+                    operations=self.operations,
+                    ha_connection=self.ha_connection,
                 )
             )["state"] != "active":
                 raise ValueError("bridge_setup_pending")
@@ -392,13 +390,17 @@ class Setup:
             return {"completed": True}
         if path == "bridge" and method == "GET":
             return await bridge_status(
-                os.environ.get("SUPERVISOR_TOKEN", ""), operations=self.operations
+                os.environ.get("SUPERVISOR_TOKEN", ""),
+                operations=self.operations,
+                ha_connection=self.ha_connection,
             )
         if path == "bridge_configure" and method == "POST":
             if not ConfirmRequest.model_validate(body).confirm:
                 raise ValueError("confirmation_required")
             return await configure_bridge(
-                os.environ.get("SUPERVISOR_TOKEN", ""), operations=self.operations
+                os.environ.get("SUPERVISOR_TOKEN", ""),
+                operations=self.operations,
+                ha_connection=self.ha_connection,
             )
         if path == "reachability" and method == "POST":
             request = ProvisionRequest.model_validate(body)

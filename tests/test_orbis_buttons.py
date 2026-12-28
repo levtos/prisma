@@ -51,6 +51,7 @@ async def test_functions_follow_allowed_arguments_without_enabling_other_command
         ("orbis", ["command_ingress_v1"], False),
         ("orbis", ["command_buttons_v1"], False),
         ("orbis", ["command_ingress_v1", "command_buttons_v1"], True),
+        ("synthetic_bridge", ["command_ingress_v1", "command_buttons_v1"], True),
     ],
 )
 async def test_negotiated_projection_and_button_sequence(
@@ -103,7 +104,7 @@ async def test_negotiated_projection_and_button_sequence(
                 reply = requests("command_result")[-1]
                 assert reply["request_id"] == request_id and reply["result"]["status"] == "accepted"
                 logged = await runtime.store.get("command_log", request_id)
-                assert logged["command"]["origin"]["actor"] == "orbis"
+                assert logged["command"]["origin"]["actor"] == domain
             rows = runtime.read_buttons(cursor)["events"]
             assert [(r["source"], r["button"], r["gesture"]) for r in rows] == [
                 ("example", "on_key", "short"),

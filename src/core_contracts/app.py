@@ -50,6 +50,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 class Options(Model):
+    ha_connection: str = Field(default="", pattern=r"^(?:[a-z][a-z0-9_]{0,127})?$")
     title_classifier: Credentials = Field(default_factory=Credentials)
     postgres_host: str
     postgres_port: int = Field(ge=1, le=65535)
@@ -203,7 +204,7 @@ def prepare_setup(
         return Setup(
             data, None, configuration_error="invalid_supervisor_options", operations=operations
         )
-    return Setup(data, legacy, operations=operations)
+    return Setup(data, legacy, operations=operations, ha_connection=options.ha_connection)
 
 
 def diagnostic_options() -> Options:
@@ -561,7 +562,11 @@ async def run(options: Options | None, data: Path, migrations: Path, frontend: P
                 timeout=aiohttp.ClientTimeout(total=operations.http_timeout_s)
             ) as session:
                 bridge = BridgeAdapter(
-                    runtime, session, "ws://supervisor/core/websocket", supervisor_token
+                    runtime,
+                    session,
+                    "ws://supervisor/core/websocket",
+                    supervisor_token,
+                    ha_connection=options.ha_connection,
                 )
                 mqtt = MQTTAdapter(
                     runtime,

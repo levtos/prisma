@@ -25,7 +25,7 @@ export interface SystemState {
   load: { state: 'normal' | 'angespannt' | 'geschützt'; reasons: string[]; metrics: Record<string, number | null>; remaining_hold_ms?: number };
   projection_paused: boolean; retry_notices: string[];
   ready: boolean; publication_confirmed: boolean; publication_seq: number; version: string;
-  persistence: string; ha: string; bridge: string; mqtt: string; traber_version: string | null; bridge_version?: string | null; bridge_domain?: 'orbis' | 'traber' | null;
+  persistence: string; ha: string; bridge: string; mqtt: string; traber_version: string | null; bridge_version?: string | null; bridge_domain?: string | null;
   operations_notice: string | null; startup_attempts: number; startup: Record<string, number>;
   queues: Record<string, { depth: number | null; capacity: number; overflows: number }>;
   event_loop: { lag_ms: number | null; max_lag_ms: number | null };

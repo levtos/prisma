@@ -1,4 +1,7 @@
 configuration:
+  ha_connection:
+    name: Connection to Home Assistant
+    description: Leave empty for automatic discovery. Enter the integration domain before setup or if several integrations match.
   title_classifier:
     name: "Title Classifier read-only access"
     description: "Enter only database, user and password for the dedicated reader role. Host, port and verified TLS/CA settings come from the Prisma database connection. Leave empty until the reader role exists."

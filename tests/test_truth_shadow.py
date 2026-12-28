@@ -148,6 +148,8 @@ class ProjectionPeer:
 
     def __init__(self):
         self.connection = WebSocketRequests(self)
+        # This peer bypasses discovery. Replay the original wire prefix in the frozen traces.
+        self.connection.domain = "traber"
         self.projections = []
         self.changed = asyncio.Event()
         self.lose_next_ack = False

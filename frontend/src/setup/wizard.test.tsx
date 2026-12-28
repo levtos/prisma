@@ -59,9 +59,9 @@ describe('setup wizard (ported from the Alpha-1 UI, same safeguards)', () => {
   it('reload after DB initialization resumes the unfinished Bridge step', async () => {
     backend({ ...initial, phase: 'completed', authority: 'wizard', database_configured: true });
     render(<App />);
-    await screen.findByRole('heading', { name: "Orbis für Prisma einrichten" });
+    await screen.findByRole('heading', { name: "Verbindung zu Home Assistant" });
     expect(document.querySelector('h1')?.textContent).toBe("Prisma einrichten");
-    expect(document.body.textContent).toContain('Installiere Orbis über HACS');
+    expect(document.body.textContent).toContain('Installiere die HA-Anbindung über HACS');
   });
 
   it('database outage is not presented as an identity rejection', async () => {
@@ -118,9 +118,9 @@ describe('setup wizard (ported from the Alpha-1 UI, same safeguards)', () => {
     render(<SetupWizard initial={status} oncomplete={vi.fn()} />);
     await screen.findByText(/Bestehende Identität wird beibehalten/);
     await act(async () => clickText('Datenbankschritte überspringen'));
-    expect(document.body.textContent).toContain('Installiere Orbis über HACS');
+    expect(document.body.textContent).toContain('Installiere die HA-Anbindung über HACS');
     expect(document.body.textContent).toContain('Levtos/traber');
-    expect(document.querySelector('a[href$="domain=orbis"]')).not.toBeNull();
+    expect(document.querySelector('a[href$="/redirect/integrations/"]')).not.toBeNull();
     expect(fetch.mock.calls.some(([url]) => url.endsWith('/provision') || url.endsWith('/connect'))).toBe(false);
   });
 

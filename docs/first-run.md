@@ -93,8 +93,11 @@ Mount, keinen Docker-Socket und läuft als UID/GID 10001. HA REST/WS bietet kein
 Installations-Endpunkt für Custom-Integration-Dateien. Kein Umgehen durch Root,
 manager-Rechte, Hostzugriff oder Schreiben in Supervisor-Dateien.
 
-Der Assistent prüft `orbis/info`. Nur bei einem unbekannten Befehl folgt
-`traber/info`. Fehlt die Verbindung, prüft er die verfügbaren Einrichtungsdialoge
+Der Assistent erkennt aktive Verbindungen am Dienstkatalog und an den Antworten
+auf `info` und `negotiate`. Lass **Verbindung zu Home Assistant** dafür leer.
+Bei mehreren Treffern trägst du die gewünschte Domain ein. Eine installierte,
+noch nicht eingerichtete Integration meldet keine Fähigkeiten. Füge sie direkt in HA hinzu
+oder gib die Domain an. Für diese prüft Prisma die verfügbaren Einrichtungsdialoge
 über `/api/config/config_entries/flow_handlers`. Aktive kompatible Bridge,
 entdeckter Config-Flow und noch nicht entdeckte Integration werden unterschieden.
 Nicht gescannte Dateien sind über diese API nicht sichtbar: daher ausdrücklich
@@ -106,8 +109,8 @@ ausdrücklicher Bestätigung den einzelnen leeren Bridge-Eintrag über die offiz
 HA-Config-Flow-API anlegen. Vorhandene Einträge werden nicht geändert oder erneut
 angelegt. Beim Wechsel zu Orbis den alten Eintrag deaktivieren und Orbis direkt in HA hinzufügen.
 Der Wizard verlinkt den normalen HA-Config-Flow und führt keinen Neustart aus.
-Der Assistent verwendet ausschließlich `orbis` oder bei älteren Installationen
-`traber`. Er ersetzt keine vorhandenen Einträge.
+Der Assistent startet nur den ausdrücklich gewählten Dialog nach Bestätigung.
+Er ersetzt keine vorhandenen Einträge.
 
 **SELF-INSTALL-01 bleibt Release-Blocker:** HACS-Downloadbarkeit des vorgesehenen
 Quellstands sowie echte Installation/Neustart/Config-Flow sind noch zu belegen;

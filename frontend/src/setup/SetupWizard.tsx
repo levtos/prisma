@@ -14,6 +14,7 @@ import { SetupError, setupRequest, validConnection, type Connection, type SetupS
 const PHASES = [uiText("setup.SetupWizard.willkommen_c4dc12"), uiText("setup.SetupWizard.postgresql_verbinden_b6e00c"), uiText("setup.SetupWizard.skript_und_import_5ad228"), uiText("setup.SetupWizard.bridge_einrichten_325458"), uiText("setup.SetupWizard.abschluss_e47280")];
 
 export const BRIDGE_LABELS: Record<string, string> = {
+  ambiguous: uiText('setup.bridgeAmbiguous'),
   active: uiText("setup.SetupWizard.bridge_aktiv_protokoll_1_89e62f"),
   installed_not_configured: uiText("setup.SetupWizard.bridge_erkannt_konfigurationseintrag_fehlt_41dc32"),
   missing_or_restart_pending: uiText("setup.SetupWizard.bridge_nicht_erkannt_fehlt_oder_ha_neustart_steh_d102c5"),
@@ -70,6 +71,7 @@ export function SetupWizard({ initial, oncomplete, automatic = false }: { initia
   const [insecure, setInsecure] = useState(false);
   const [adopt, setAdopt] = useState('');
   const [bridge, setBridge] = useState('unknown');
+  const [domain,setDomain] = useState<string>();
 
   const live = useRef({ status, busy });
   live.current = { status, busy };
@@ -91,7 +93,9 @@ export function SetupWizard({ initial, oncomplete, automatic = false }: { initia
   const refresh = useCallback(async () => {
     const next = await setupRequest<SetupStatus>('status');
     setStatus(next);
-    setBridge((await setupRequest<{ state: string }>('bridge')).state);
+    const connection = await setupRequest<{ state: string; bridge_domain?: string }>('bridge');
+    setBridge(connection.state);
+    setDomain(connection.bridge_domain);
     if (automatic && next.phase === 'completed' && next.onboarding_complete) oncomplete();
   }, [automatic, oncomplete]);
 
@@ -278,10 +282,10 @@ export function SetupWizard({ initial, oncomplete, automatic = false }: { initia
               <ol className="list-decimal space-y-1.5 pl-6 text-sm text-muted">
                 <li>{uiText("setup.SetupWizard.in_hacs_d237bf")}<code>{uiText("setup.SetupWizard.levtos_core_contract_app_991b3f")}</code> {uiText("setup.SetupWizard.als_benutzerdefinierte_integration_hinzufugen_un_a896fe")}</li>
                 <li>{uiText("setup.SetupWizard.ha_core_neustart_selbst_nach_prufung_des_wartung_195f96")}</li>
-                <li>{uiText("setup.SetupWizard.in_ha_traber_hinzufugen_domain_34a2b1")}<code>{uiText("setup.SetupWizard.traber_694370")}</code>{uiText("setup.SetupWizard.legacy_integration_nicht_auswahlen_3a1ea1")}</li>
+                <li>{uiText("setup.bridgeChoice")}</li>
               </ol>
               <div>
-                <a className="text-sm text-accent underline-offset-2 hover:underline" href="https://my.home-assistant.io/redirect/config_flow_start?domain=orbis" target="_blank" rel="noreferrer">
+                <a className="text-sm text-accent underline-offset-2 hover:underline" href={domain ? `https://my.home-assistant.io/redirect/config_flow_start?domain=${encodeURIComponent(domain)}` : "https://my.home-assistant.io/redirect/integrations/"} target="_blank" rel="noreferrer">
                   {uiText("setup.SetupWizard.bridge_konfiguration_in_ha_offnen_473fc7")}</a>
               </div>
             </>
@@ -293,7 +297,7 @@ export function SetupWizard({ initial, oncomplete, automatic = false }: { initia
                 disabled={busy} disabledReason={uiText('alpha7.copy.inProgress')}
                 onClick={() =>
                   action(async () => {
-                    if (window.confirm(uiText("setup.SetupWizard.genau_einen_traber_eintrag_in_ha__95dd29"))) {
+                    if (window.confirm(uiText("setup.bridgeCreate"))) {
                       await setupRequest('bridge_configure', { confirm: true }, csrf);
                       await refresh();
                     }

@@ -18,6 +18,7 @@ class FakeHA:
         features=(),
     ):
         self.domain = domain
+        self.providers = [domain]
         self.features = features
         self.states = states or {}
         self.protocol, self.missing = protocol, missing
@@ -70,7 +71,9 @@ class FakeHA:
                 last_id = data["id"]
                 kind = data["type"]
                 result = {}
-                if kind.startswith(("traber/", "orbis/")) and not kind.startswith(
+                if kind == "get_services":
+                    result = {candidate: {"register_context": {}} for candidate in self.providers}
+                if kind.endswith(("/info", "/negotiate")) and not kind.startswith(
                     self.domain + "/"
                 ):
                     await socket.send_json(
