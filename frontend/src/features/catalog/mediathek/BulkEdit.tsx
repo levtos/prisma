@@ -5,18 +5,18 @@ import { describeError } from '@/lib/api';
 import { useEditorGuard } from '@/features/authoring/EditorGuard';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { Field, Select } from '@/components/ui/form';
+import { Field, Input, Select } from '@/components/ui/form';
 import { Notice, Spinner } from '@/components/ui/layout';
 import { ClassField, type ClassValue } from '../ClassFields';
 import { catalogKey, classWord } from '../pages/data';
 import {
-  compatibleParent, kindsAbove, nameOf, PART_SIZE, readRows, rowChange, rowsRequest, titleId,
+  appChoice, compatibleParent, episodeNumber, kindsAbove, nameOf, PART_SIZE, readRows, rowChange, rowsRequest, titleId, useTitles,
   type Kind, type LibraryCatalog, type RowChange, type Title,
 } from './data';
-import { className, matchesKind, MediaKindField, ParentPicker, setValue } from './fields';
+import { AppField, classHelp, className, matchesKind, MediaKindField, ParentPicker, setValue } from './fields';
 import { useLibraryWrite } from './LibraryWrite';
 
-type Action = 'group' | 'detach' | 'kind' | 'effect';
+type Action = 'group' | 'detach' | 'kind' | 'app' | 'numbers' | 'effect';
 type Change = { identity: string; version: number | null; change: RowChange };
 
 export function BulkEdit({ selection, catalog, onClose, onSaved }: {
@@ -30,6 +30,10 @@ export function BulkEdit({ selection, catalog, onClose, onSaved }: {
   const [dimension, setDimension] = useState('');
   const [value, setValueChoice] = useState<ClassValue>();
   const [valueChosen, setValueChosen] = useState(false);
+  const [app, setApp] = useState('');
+  const [season, setSeason] = useState('');
+  const [episode, setEpisode] = useState('');
+  const apps = useTitles(catalog, {}).data?.app_labels;
   const [error, setError] = useState('');
   // A large selection is saved part by part; each part shows its own preview.
   const [parts, setParts] = useState<{ rows: Change[]; next: number } | null>(null);
@@ -55,7 +59,8 @@ export function BulkEdit({ selection, catalog, onClose, onSaved }: {
     selection.every(row => matchesKind(definition.class_key, row.media_kind)));
   const field = definitions.find(definition => definition.class_key === dimension);
   const possible = action === 'group' ? sameArea && !!target : action === 'detach' ? selection.some(item => item.master_identity) :
-    action === 'kind' ? kind !== undefined : valueChosen;
+    action === 'kind' ? kind !== undefined : action === 'app' ? !!app.trim() :
+    action === 'numbers' ? episodeNumber(season) !== null || episodeNumber(episode) !== null : valueChosen;
   const guard = useEditorGuard(possible || writer.busy, onClose, writer.busy);
   const loading = !parts && (read.isPending || read.isFetching);
   const disabled = writer.busy || !!writer.locked || loading || read.isError;
@@ -91,6 +96,17 @@ export function BulkEdit({ selection, catalog, onClose, onSaved }: {
       } else if (action === 'kind') {
         if ((item.media_kind_override ?? '') === kind) continue;
         change.media_kind_override = kind || null;
+      } else if (action === 'app') {
+        const choice = appChoice(app, apps);
+        if (item.app_override?.app_id === choice?.app_id) continue;
+        change.app_override = choice;
+      } else if (action === 'numbers') {
+        const nextSeason = episodeNumber(season), nextEpisode = episodeNumber(episode);
+        const current = item.catalog_metadata;
+        if ((nextSeason === null || current?.media_season === nextSeason)
+          && (nextEpisode === null || current?.media_episode === nextEpisode)) continue;
+        if (nextSeason !== null) change.season_override = nextSeason;
+        if (nextEpisode !== null) change.episode_override = nextEpisode;
       } else if (field) {
         if (change.class_values[field.class_key] === value) continue;
         change.class_values = setValue(change.class_values, field.class_key, value);
@@ -125,6 +141,8 @@ export function BulkEdit({ selection, catalog, onClose, onSaved }: {
           <option value="group">{t('mediathek.group')}</option>
           <option value="detach">{t('mediathek.detach')}</option>
           <option value="kind">{t('mediathek.changeKind')}</option>
+          <option value="app">{t('mediathek.changeApp')}</option>
+          <option value="numbers">{t('mediathek.changeNumbers')}</option>
           <option value="effect">{t('mediathek.changeEffect')}</option>
         </Select>}</Field>
         {action === 'group' && (sameArea ? <div className="flex flex-wrap items-center gap-2">
@@ -134,6 +152,16 @@ export function BulkEdit({ selection, catalog, onClose, onSaved }: {
         {action === 'detach' && <p>{t('mediathek.detachHelp')}</p>}
         {action === 'kind' && <MediaKindField value={kind ?? ''} disabled={disabled} onChange={setKind} />}
         {action === 'kind' && kind === undefined && <Button disabled={disabled} onClick={() => setKind('')}>{t('mediathek.resetKind')}</Button>}
+        {action === 'app' && <AppField id="bulk-apps" value={app} known={apps} disabled={disabled} onChange={setApp} />}
+        {action === 'numbers' && <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t('mediathek.season')}>{props => <Input {...props} type="number" min={0} max={99999} disabled={disabled} value={season}
+              onChange={event => setSeason(event.target.value)} />}</Field>
+            <Field label={t('mediathek.episode')}>{props => <Input {...props} type="number" min={0} max={99999} disabled={disabled} value={episode}
+              onChange={event => setEpisode(event.target.value)} />}</Field>
+          </div>
+          <p className="text-sm text-muted">{t('mediathek.numbersHelp')}</p>
+        </div>}
         {action === 'effect' && (catalog.class_definitions?.length ? <>
           <Field label={t('mediathek.effectField')}>{props => <Select {...props} value={dimension} disabled={disabled}
             onChange={event => { setDimension(event.target.value); setValueChosen(false); setValueChoice(undefined); }}>
@@ -141,7 +169,7 @@ export function BulkEdit({ selection, catalog, onClose, onSaved }: {
             {definitions.map(definition => <option key={definition.class_key} value={definition.class_key}>{className(definition)}</option>)}
           </Select>}</Field>
           {field && <><ClassField definition={field} label={className(field)} value={value} emptyLabel={t('mediathek.inherit')} disabled={disabled}
-            onChange={next => { setValueChosen(true); setValueChoice(next); }} />
+            hint={classHelp(field.class_key) || undefined} onChange={next => { setValueChosen(true); setValueChoice(next); }} />
             {!valueChosen && <Button disabled={disabled} onClick={() => setValueChosen(true)}>{t('mediathek.reset')}</Button>}</>}
         </> : <Field label={t('mediathek.content')}>{props => <Select {...props} value={String(value ?? '')} disabled={disabled}
           onChange={event => { setValueChoice(event.target.value); setValueChosen(true); }}>

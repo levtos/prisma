@@ -152,6 +152,14 @@ def frame(state: Any, observation: Observation) -> None:
     state.tables["service_state"][key] = {**value, "session": session}
 
 
+def over_airplay(frame: dict[str, Any] | None) -> bool:
+    """Music Assistant names its AirPlay receiver as the source; the app column says so."""
+    return any(
+        "airplay" in str((frame or {}).get(name) or "").casefold()
+        for name in ("app_id", "source_name")
+    )
+
+
 def offer(
     ctx: Any,
     catalog: Any,
@@ -306,8 +314,10 @@ def offer(
             and sum(a != b for a, b in zip(before, after)) == 1
         ):
             delay = TRANSITION_SECONDS
+    airplay = media == "music" and not hierarchy and over_airplay(selected_frame)
     tracker["pending"] = {
         **({"hierarchy": hierarchy} if hierarchy else {}),
+        **({"played_via": "airplay"} if airplay else {}),
         "catalog": head_key(catalog),
         "identity": key,
         "scope": scope,
@@ -465,6 +475,7 @@ def record_title(state: Any, pending: dict[str, Any], report: Any, *, count: boo
         "last_seen": pending["observed_at"],
         "seen_count": previous.get("seen_count", 0) + int(count),
         "report": report,
+        **({"played_via": pending["played_via"]} if "played_via" in pending else {}),
         "display_name": pending.get("display_name") or previous.get("display_name", ""),
         **({"after_removal": True} if tombstone else {}),
     }
