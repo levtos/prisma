@@ -87,10 +87,8 @@ class WorkClient:
                 warning = json.loads(await child.receive())
             except EOFError:
                 return
-            LOGGER.warning(
-                "work_worker_failed",
-                extra={key: warning[key] for key in ("job_id", "operation", "phase", "error_code")},
-            )
+            event = warning.pop("event")
+            LOGGER.warning(event, extra=warning)
 
     async def entities(self, request: web.Request) -> web.Response:
         if self.discovery is None:

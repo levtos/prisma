@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0b4
+
+**Speicher**
+
+- Der Arbeitsprozess gibt den Speicher nach jedem Auftrag wieder frei. Vorher wuchs er mit jedem Auftrag, bis dem Home-Assistant-Rechner der Arbeitsspeicher ausgehen konnte.
+- Zur Sicherheit startet Prisma einen Verarbeiter neu, der viel mehr Speicher belegt als beim Start. Das passiert nur, wenn er nichts zu tun hat. Die Grenze stellst du unter „Speicher je Verarbeiter“ ein.
+
 ## 2.0.0b3
 
 **Mediathek**
