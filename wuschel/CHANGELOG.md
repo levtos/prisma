@@ -54,6 +54,11 @@
 - An jedem Vertrag kannst du „An die Übersicht anheften“. Was unter „Gerade bei dir“ steht und in welcher Reihenfolge, bestimmst du, auf allen Geräten gleich. Ohne eigene Auswahl wählt Prisma wie bisher.
 - Eine farbig leuchtende Lampe ruht. Die fehlende Farbtemperatur ist keine Störung mehr.
 
+**Datei einlesen**
+
+- Ersetzt eine Datei deinen Bestand, steht oben groß, wie viele Einträge verschwinden. Entfernt wird erst, wenn du das eigens bestätigst.
+- Neu ist „Nur hinzufügen“: Was es schon gibt, bleibt unverändert.
+
 ## 2.0.0b3
 
 **Mediathek**

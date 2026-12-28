@@ -192,3 +192,38 @@ test('angeheftete Verträge stehen auf der Übersicht', async ({ page }) => {
     await expect(page.getByRole('button', { name: 'Auswahl ändern', exact: true })).toHaveCount(0);
   });
 });
+
+/** #365 point 21: what disappears is said first and large; the real file, one removal added to the answer. */
+test('Datei einlesen nennt, was verschwindet', async ({ page }) => {
+  test.setTimeout(300_000);
+  page.setDefaultTimeout(30_000);
+  await ready();
+  await page.route('**/api/v1/portable/preview', async route => {
+    const reply = await route.fetch(); const preview = await reply.json();
+    const onlyAdd = route.request().postDataJSON().only_add === true;
+    await route.fulfill({ response: reply, json: { ...preview, removed: onlyAdd ? [] : ['contracts:room.living.brightness', 'sources:synthetic.gone'] } });
+  });
+  for (const size of [{ width: 1366, height: 768 }, { width: 360, height: 780 }]) await test.step(`${size.width}px`, async () => {
+    await page.setViewportSize(size);
+    await page.goto('/#/');
+    // Asked from the page itself, as the page to save a file does.
+    const exported = await page.evaluate(async () => {
+      const revision = (await (await fetch('/api/v1/registry/active')).json()).revision;
+      const reply = await fetch('/api/v1/portable/export', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expected_active_revision: revision }) });
+      return { ok: reply.ok, status: reply.status, text: await reply.text() };
+    });
+    expect(exported.ok, `${exported.status} ${exported.text.slice(0, 200)}`).toBe(true);
+    await page.goto('/#/import-export/read');
+    await page.getByLabel('Datei auswählen').setInputFiles({ name: 'synthetic.json', mimeType: 'application/json', buffer: Buffer.from(exported.text) });
+    await page.getByRole('button', { name: 'Prüfen', exact: true }).click();
+    await expect(page.getByRole('heading', { name: '2 Einträge verschwinden', exact: true })).toBeVisible();
+    const sure = page.getByRole('checkbox', { name: 'Ja, diese 2 Einträge entfernen', exact: true });
+    await expect(page.getByRole('button', { name: 'Weiter zum Speichern', exact: true })).toBeDisabled();
+    await noSideways(page, 'Datei einlesen mit Entfernen');
+    await sure.check();
+    await expect(page.getByRole('button', { name: 'Weiter zum Speichern', exact: true })).toBeEnabled();
+    await page.getByRole('combobox', { name: 'Was soll passieren?' }).selectOption({ label: 'Nur hinzufügen' });
+    await expect(page.getByRole('heading', { name: '2 Einträge verschwinden', exact: true })).toHaveCount(0);
+    await noSideways(page, 'Datei einlesen nur hinzufügen');
+  });
+});
