@@ -145,6 +145,7 @@ function Answer({ entry: { item }, reporter, now }: { entry: Entry; reporter?: s
   return <Card className="ux-wide sticky top-6">
     <p className="ux-small">{item.title}</p>
     <Hero sub={<>{item.since && sinceSentence(item.since, now)} {item.known && reporter && t('ux.why.reported', { name: theThing(reporter) })}</>}>{item.answer}</Hero>
+    {item.also && <div><p className="ux-small">{item.also.question}</p><p className={item.also.unsure ? 'text-warn' : undefined}>{item.also.answer}</p></div>}
     <Actions><ButtonLink to={href}>{t('ux.contracts.open')}</ButtonLink><TextLink to={`${href}?why=1`}>{t('alpha7.contract.why')}</TextLink></Actions>
   </Card>;
 }

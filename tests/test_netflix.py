@@ -96,7 +96,9 @@ async def test_resolver_cases(runtime, config, case):
     assert {row["key"] for row in rows} == {
         v for v in (expected["master_key"], expected["candidate_key"]) if v
     }
-    assert sum(row["seen_count"] for row in rows) == expected["seen_count_delta"] == 0
+    # No playback is counted: a recorded title keeps the minimum of one (#365 point 9).
+    assert expected["seen_count_delta"] == 0
+    assert all(row["seen_count"] == minimum(row) for row in rows)
     assert not any(
         v.get("pending")
         for k, v in runtime.state.tables["service_state"].items()
@@ -104,6 +106,11 @@ async def test_resolver_cases(runtime, config, case):
     )
     if expected["candidate_key"]:
         assert output(runtime)["configuration"]["hints"][0]["code"] == "catalog_assignment_missing"
+
+
+def minimum(row):
+    """An automatic main title counts its parts; every recorded title was seen once."""
+    return 0 if row.get("hierarchy_master") else 1
 
 
 async def test_catalog_between_preview_and_commit(runtime, config):
@@ -115,7 +122,7 @@ async def test_catalog_between_preview_and_commit(runtime, config):
     assert len(items(runtime)) == 1
     result = await runtime.submit("activate", command)
     assert result["context_effects"] == []
-    assert items(runtime)[0]["seen_count"] == 0
+    assert items(runtime)[0]["seen_count"] == 1
     package = await export(runtime)
     read_package(package)
     assert any(b["adapter"].get("ha_entity_id") == RESOLVER for b in package["config"]["bindings"])
@@ -177,7 +184,7 @@ async def test_partial_class_and_deadline(runtime, config, series):
     )
     assert "partial_evidence" in [reason["code"] for reason in result["reasons"]]
     assert len(items(runtime)) == (2 if series else 1)
-    assert all(r["seen_count"] == 0 for r in items(runtime))
+    assert all(r["seen_count"] == minimum(r) for r in items(runtime))
     if not series:
         assert items(runtime)[0]["catalog_metadata"]["media_content_type"] == "movie"
     runtime.clock.advance(29.99)
@@ -239,7 +246,7 @@ async def test_missing_parent_duplicate_app_switch_and_late_report(runtime, conf
     await send(runtime, RESOLVER, media_content_id="8888")
     runtime.clock.advance(4)
     await runtime.submit("tick")
-    assert sorted(r["seen_count"] for r in items(runtime)) == [0, 1]
+    assert sorted(r["seen_count"] for r in items(runtime)) == [1, 1]
     await send(runtime)
     await send(runtime, RESOLVER, observed_at=stamp, media_content_id="9999")
     assert len(items(runtime)) == 2

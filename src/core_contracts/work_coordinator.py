@@ -32,6 +32,7 @@ from .work_process import (
     WorkProcess,
     exit_with_parent,
     read_frame,
+    resident_bytes,
     write_frame,
 )
 from .work_routes import is_long, read_operation, work_route, write_operation
@@ -40,6 +41,10 @@ LOGGER = logging.getLogger(__name__)
 WORKER_READY_TIMEOUT = 15
 MAX_BODY = 50 * 1024 * 1024
 TITLE_BODY = 102 * 1024 * 1024
+FORWARDED = {
+    "work_worker_failed": ("job_id", "operation", "phase", "error_code"),
+    "work_worker_recycled": ("metrics",),
+}
 
 
 @dataclass
@@ -51,6 +56,7 @@ class Worker:
     long: bool = False
     task: asyncio.Task[None] | None = None
     pause: bool = False
+    start_bytes: int | None = None
 
 
 class Coordinator:
@@ -67,6 +73,13 @@ class Coordinator:
         self.capacity = capacity
         self.workers: list[Worker] = []
         self.pressure = "normal"
+        self.memory_growth = (
+            1024
+            * 1024
+            * OperationsSettings.model_validate(
+                configuration.get("operations", {})
+            ).work_memory_growth_mb
+        )
         self.wake = asyncio.Event()
         self.loop = asyncio.get_running_loop()
 
@@ -86,6 +99,7 @@ class Coordinator:
             shutil.rmtree(directory, ignore_errors=True)
             raise
         worker = Worker(child, self.loop.time(), directory)
+        worker.start_bytes = resident_bytes(child.process.pid)
         self.workers.append(worker)
         return worker
 
@@ -230,11 +244,26 @@ class Coordinator:
                 *(worker.task for worker in self.workers if worker.task), return_exceptions=True
             )
 
+    def overgrown(self, worker: Worker) -> bool:
+        """The safety net: a process that holds far more than when it started (#366)."""
+        if worker.start_bytes is None:
+            return False
+        held = resident_bytes(worker.child.process.pid)
+        if held is None or held - worker.start_bytes <= self.memory_growth:
+            return False
+        LOGGER.warning(
+            "work_worker_recycled",
+            extra={"metrics": {"held_mb": held >> 20, "start_mb": worker.start_bytes >> 20}},
+        )
+        return True
+
     async def fill_slots(self) -> None:
+        # Only a process without a job is ever ended here, never one in the middle of it.
         for worker in self.workers[:]:
             if worker.job is None and (
                 worker.child.process.returncode is not None
                 or (len(self.workers) > 1 and self.loop.time() - worker.idle_at >= WORKER_IDLE_S)
+                or self.overgrown(worker)
             ):
                 await self.drop_idle(worker)
         if not self.workers:
@@ -445,14 +474,12 @@ async def run(configuration: dict[str, Any], socket: Path) -> None:
 
 
 class FailureLog(logging.Handler):
-    """Forward only the coordinator's value-free warning over its private pipe."""
+    """Forward only the coordinator's value-free warnings over its private pipe."""
 
     def emit(self, record: logging.LogRecord) -> None:
-        if record.msg == "work_worker_failed":
-            fields = {
-                key: record.__dict__[key] for key in ("job_id", "operation", "phase", "error_code")
-            }
-            write_frame(sys.stdout.buffer, canonical(fields).encode())
+        if record.msg in FORWARDED:
+            fields = {key: record.__dict__[key] for key in FORWARDED[record.msg]}
+            write_frame(sys.stdout.buffer, canonical({"event": record.msg, **fields}).encode())
 
 
 def main() -> None:

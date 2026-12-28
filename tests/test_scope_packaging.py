@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_only_approved_builtin_template_registration_outside_testing():
+    from core_contracts.extensions.catalog.direct_player import register as register_direct_player
     from core_contracts.extensions.openings import register as register_openings
     from core_contracts.manual_change import register as register_manual_change
     from core_contracts.schema import TypeRegistry
@@ -25,6 +26,11 @@ def test_only_approved_builtin_template_registration_outside_testing():
         ROOT / "src/core_contracts/manual_change.py": (
             register_manual_change,
             {("ha.manual_change", 1)},
+        ),
+        # Issue #365 point 23 asks for one shipped template: music on a HomePod itself.
+        ROOT / "src/core_contracts/extensions/catalog/direct_player.py": (
+            register_direct_player,
+            {("media.homepod_direct", 1)},
         ),
     }
     domain_terms = {

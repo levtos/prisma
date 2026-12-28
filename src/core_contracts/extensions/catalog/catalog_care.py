@@ -22,7 +22,13 @@ from core_contracts.extensions.catalog.managed_catalog import (
     identity,
     semantic,
 )
-from core_contracts.extensions.catalog.media_metadata import media_view, observed_metadata
+from core_contracts.extensions.catalog.media_metadata import (
+    UNCOUNTED_KINDS,
+    app_view,
+    media_view,
+    numbered,
+    observed_metadata,
+)
 from core_contracts.model import Model, canonical, checksum
 from core_contracts.rules.catalog_models import (
     CatalogWrite,
@@ -151,7 +157,8 @@ def all_rows(
         if sighting["catalog"] != head_key(catalog):
             continue
         key = sighting["identity"]
-        if entries.get(key, {}).get("tombstone") and not sighting.get("after_removal"):
+        entry = entries.get(key, {})
+        if entry.get("tombstone") and (entry.get("deleted") or not sighting.get("after_removal")):
             continue
         metadata = entries.get(key, {}).get("tc_metadata") or {}
         if metadata.get("is_alias"):
@@ -189,6 +196,8 @@ def all_rows(
         row["local_sightings"] = local
         if metadata := sighting.get("catalog_metadata"):
             row["catalog_metadata"] = observed_metadata(row.get("catalog_metadata", {}), metadata)
+        if via := sighting.get("played_via"):
+            row["played_via"] = via
         if not row.get("display_name"):
             row["display_name"] = sighting.get("display_name", "")
         if not row.get("tc_metadata"):
@@ -258,6 +267,8 @@ def all_rows(
             )
             if name:
                 row["catalog_metadata"] = {**metadata, "app_name": name}
+        row.update(app_view(row, row["media_kind"]))
+        row.update(numbered(row))
         seed = candidate_key(row) if not master and row["review_status"] != "hidden" else ""
         row["cluster_key"] = seed
         if seed:
@@ -269,9 +280,14 @@ def all_rows(
         families[row.get("master_identity") or row["identity"]].append(row)
     for root, members in families.items():
         if root in rows:
-            rows[root]["family_seen_count"] = sum(row.get("seen_count", 0) for row in members)
+            counted = [
+                row
+                for row in members
+                if row["identity"] == root or row.get("media_kind") not in UNCOUNTED_KINDS
+            ]
+            rows[root]["family_seen_count"] = sum(row.get("seen_count", 0) for row in counted)
             rows[root]["family_last_seen"] = max(
-                (row.get("last_seen") for row in members if row.get("last_seen")),
+                (row.get("last_seen") for row in counted if row.get("last_seen")),
                 default=None,
                 key=epoch,
             )
@@ -374,14 +390,14 @@ def filtered(
             if key in {"scope", "media_type", "signal_type"}
         ):
             continue
-        metadata = row.get("catalog_metadata") or {}
+        metadata = {**(row.get("catalog_metadata") or {}), "app": row.get("shown_app_id", "")}
         if any(
             value
             and value
             != (
                 str(bool(metadata.get("live_tv"))).lower()
                 if key == "live_tv"
-                else str(metadata.get("app_id" if key == "app" else key, ""))
+                else str(metadata.get(key, ""))
             )
             for key, value in filters.items()
             if key in {"app", "live_tv", "sender"}
@@ -454,7 +470,7 @@ def validate_page(query: str, view: str, filters: dict[str, str], sort: str, lim
         }
         or any(len(value) > 16384 for value in filters.values())
         or len(query) > 1024
-        or not 1 <= limit <= 100
+        or not 1 <= limit <= 250
     ):
         raise ValueError("catalog_page_invalid")
 
@@ -482,6 +498,11 @@ def listing(
     media_metadata = [
         row["catalog_metadata"] for row in rows.values() if row.get("catalog_metadata")
     ]
+    apps = {
+        row["shown_app_id"]: row["shown_app_name"]
+        for row in rows.values()
+        if row.get("shown_app_id")
+    }
     selected = filtered(rows, query, view, filters)
 
     def order(row: dict[str, Any]) -> tuple[Any, ...]:
@@ -573,31 +594,18 @@ def listing(
                 field: sorted({r[field] for r in rows.values()})
                 for field in ("scope", "media_type", "signal_type")
             },
+            **({"app": sorted(apps)} if apps or media_metadata else {}),
             **(
                 {
-                    field: sorted(
-                        {
-                            str(metadata.get("app_id" if field == "app" else field, ""))
-                            for metadata in media_metadata
-                        }
-                        - {""}
+                    "sender": sorted(
+                        {str(metadata.get("sender", "")) for metadata in media_metadata} - {""}
                     )
-                    for field in ("app", "sender")
                 }
                 if media_metadata
                 else {}
             ),
         },
-        **(
-            {
-                "app_labels": {
-                    metadata["app_id"]: metadata.get("app_name") or ""
-                    for metadata in media_metadata
-                }
-            }
-            if media_metadata
-            else {}
-        ),
+        **({"app_labels": apps} if apps else {}),
         "context_targets": {
             key: {"catalog_id": target["catalog_id"], "scope": target["scope"]}
             for key, target in current_mapping(state)["mapping"]["mappings"].items()

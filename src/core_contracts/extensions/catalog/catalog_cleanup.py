@@ -2,6 +2,7 @@
 
 import asyncio
 import copy
+import logging
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
 from uuid import uuid4
@@ -23,6 +24,7 @@ from core_contracts.history import HistoryQuery
 from core_contracts.model import canonical
 from core_contracts.object_storage import ObjectKey, ObjectKind
 
+LOGGER = logging.getLogger(__name__)
 LIMIT = 100_000
 PLAN_SECONDS = 30 * 60
 
@@ -33,6 +35,31 @@ def basis(state: Any, catalog: str) -> dict[str, Any]:
         "catalog_revision": state.tables["catalog_head"].get(catalog, {}).get("revision", 0),
         "counter_reset": counter_reset(state),
     }
+
+
+def minimum_count(row: dict[str, Any]) -> int:
+    """One sighting for a title with a date; a main title made by itself counts its parts."""
+    return int(bool(row.get("last_seen")) and not row.get("hierarchy_master"))
+
+
+async def raise_dated_counts(runtime: Any) -> None:
+    """#365 point 9: earlier resets and Netflix left titles with a date and no sighting.
+
+    Raises only those, so a second run finds nothing to do.
+    """
+    keys = [
+        key
+        for key, row in runtime.state.tables["catalog_sighting"].items()
+        if row.get("signal_type") == "title" and not row.get("seen_count") and minimum_count(row)
+    ]
+    if not keys:
+        return
+    state = runtime.state.catalog_clone()
+    sightings = state.tables["catalog_sighting"]
+    for key in keys:
+        sightings[key] = {**sightings[key], "seen_count": 1}
+    await runtime._commit(state)
+    LOGGER.info("catalog_seen_counts_raised", extra={"rows": len(keys)})
 
 
 def counter_reset(state: Any) -> str | None:
@@ -427,7 +454,8 @@ def apply(
     if plan["reset"]:
         for row in sightings.values():
             if row.get("seen_count", 0):
-                row["seen_count"] = 0
+                # A title with a date was seen at least once, also after a reset.
+                row["seen_count"] = minimum_count(row)
         for key, tracker in state.tables["service_state"].items():
             if key.startswith("catalog_playback:") and (pending := tracker.pop("pending", None)):
                 tracker.update(
@@ -472,3 +500,4 @@ async def operation_preview(
 slots.OPERATIONS["catalog_cleanup_preview"] = slots.Operation(
     operation_preview, state="none", early=True, heavy=True
 )
+slots.CONFIGURATION["catalog_seen_floor"] = raise_dated_counts

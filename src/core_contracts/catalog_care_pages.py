@@ -67,6 +67,7 @@ async def read_care_page(
             LEFT JOIN cc_object_catalog_state h ON h.key=ids.scope
             WHERE (e.payload->>'tombstone' IS DISTINCT FROM 'true'
                     OR s.payload->>'after_removal'='true')
+              AND e.payload->>'deleted' IS DISTINCT FROM 'true'
               AND e.payload#>>'{tc_metadata,is_alias}' IS DISTINCT FROM 'true'
         ), labeled AS (
             SELECT r.*, r.defaults || picked.device || picked.app || picked.parent || picked.own
@@ -81,13 +82,18 @@ async def read_care_page(
                         (picked.device || picked.app || picked.parent || picked.own)
                         ?& ARRAY(SELECT jsonb_object_keys(r.defaults))
                         ELSE picked.entry->>'classification' IS NOT NULL END AS complete,
-                   COALESCE(r.sighting->'catalog_metadata', r.stored->'catalog_metadata') AS metadata,
+                   COALESCE(r.sighting->'catalog_metadata', r.stored->'catalog_metadata') AS reported,
+                   NULLIF(COALESCE(r.sighting->'catalog_metadata', r.stored->'catalog_metadata', '{}')
+                       || jsonb_strip_nulls(jsonb_build_object(
+                              'media_season', r.stored->'season_override',
+                              'media_episode', r.stored->'episode_override')), '{}') AS metadata,
                    m.display_name AS parent_name,
                    COALESCE(r.stored->>'media_kind_override', m.stored->>'media_kind_override',
                             r.sighting#>>'{catalog_metadata,media_kind}',
                             r.stored#>>'{catalog_metadata,media_kind}',
                             m.sighting#>>'{catalog_metadata,media_kind}',
                             m.stored#>>'{catalog_metadata,media_kind}',
+                            r.evident,
                             CASE WHEN COALESCE(r.stored->>'signal_type',r.sighting->>'signal_type')='title'
                                     AND COALESCE(r.stored->>'media_type',r.sighting->>'media_type')
                                             IN ('music','music_video','radio','game')
@@ -99,6 +105,7 @@ async def read_care_page(
                                       r.stored#>>'{catalog_metadata,media_kind}') IS NOT NULL THEN 'source'
                         WHEN COALESCE(m.sighting#>>'{catalog_metadata,media_kind}',
                                       m.stored#>>'{catalog_metadata,media_kind}') IS NOT NULL THEN 'inherited'
+                        WHEN r.evident IS NOT NULL THEN 'source'
                         WHEN COALESCE(r.stored->>'signal_type',r.sighting->>'signal_type')='title'
                              AND COALESCE(r.stored->>'media_type',r.sighting->>'media_type')
                                      IN ('music','music_video','radio','game') THEN 'source'
@@ -108,7 +115,22 @@ async def read_care_page(
                    COALESCE((r.sighting->>'seen_count')::bigint,
                             (r.stored#>>'{tc_metadata,telemetry,seen_count}')::bigint,0) AS seen_count,
                    COALESCE(r.stored->>'key', r.sighting->>'key') AS raw_key
-            FROM visible r
+            FROM (SELECT r.*, CASE WHEN COALESCE(r.stored->>'signal_type',r.sighting->>'signal_type')<>'title' THEN NULL
+                                 WHEN COALESCE(r.sighting#>>'{catalog_metadata,live_tv}',
+                                               r.stored#>>'{catalog_metadata,live_tv}')='true' THEN 'live_tv'
+                                 WHEN COALESCE(r.sighting#>>'{catalog_metadata,app_id}',
+                                               r.stored#>>'{catalog_metadata,app_id}')
+                                      IN ('com.google.ios.youtube','com.google.android.youtube.tv',
+                                          'youtube.leanback.v4') THEN 'youtube_video'
+                                 WHEN COALESCE(r.sighting#>>'{catalog_metadata,media_season}',
+                                               r.stored#>>'{catalog_metadata,media_season}') IS NOT NULL
+                                      AND COALESCE(r.sighting#>>'{catalog_metadata,media_episode}',
+                                               r.stored#>>'{catalog_metadata,media_episode}') IS NOT NULL
+                                      OR COALESCE(r.sighting#>>'{catalog_metadata,media_series_title}',
+                                               r.stored#>>'{catalog_metadata,media_series_title}','')<>''
+                                   THEN 'series'
+                            END AS evident
+                  FROM visible r) r
             LEFT JOIN visible m ON m.scope=r.scope AND m.key=r.master
             CROSS JOIN LATERAL (
                 SELECT COALESCE(r.stored->'class_values','{}'::jsonb) AS own,
@@ -136,6 +158,16 @@ async def read_care_page(
             ) picked
         ), rows AS (
             SELECT r.*,
+                   COALESCE(r.stored#>>'{app_override,app_id}', r.reported->>'app_id', CASE
+                       WHEN COALESCE(r.stored->>'signal_type',r.sighting->>'signal_type')='title'
+                            AND r.media_kind IN ('music','radio')
+                       THEN CASE WHEN r.sighting->>'played_via'='airplay' THEN 'airplay'
+                                 ELSE 'music_assistant' END END) AS shown_app_id,
+                   COALESCE(r.stored#>>'{app_override,app_name}', r.reported->>'app_name', CASE
+                       WHEN COALESCE(r.stored->>'signal_type',r.sighting->>'signal_type')='title'
+                            AND r.media_kind IN ('music','radio')
+                       THEN CASE WHEN r.sighting->>'played_via'='airplay' THEN 'AirPlay'
+                                 ELSE 'Music Assistant' END END) AS shown_app_name,
                    CASE WHEN r.dimension<>'' THEN
                             COALESCE(r.legacy->>(r.effective_values->>r.dimension),r.unassigned)
                         WHEN r.audio THEN COALESCE(r.legacy->>(CASE
@@ -169,8 +201,11 @@ async def read_care_page(
             ) picked
         ), families AS (
             SELECT scope, COALESCE(master,key) AS root, count(master) AS variants,
-                   sum(seen_count) AS family_seen, max(last_seen::timestamptz) AS family_latest
-            FROM rows GROUP BY scope, COALESCE(master,key)
+                   sum(seen_count) FILTER (WHERE counted) AS family_seen,
+                   max(last_seen::timestamptz) FILTER (WHERE counted) AS family_latest
+            FROM (SELECT *, master IS NULL OR media_kind NOT IN ('trailer','bonus') AS counted
+                  FROM rows) rows
+            GROUP BY scope, COALESCE(master,key)
         ), decorated AS (
             SELECT rows.*, COALESCE(f.variants,0) AS variants, f.family_seen, f.family_latest,
                    CASE WHEN cluster IS NOT NULL THEN
@@ -196,7 +231,7 @@ async def read_care_page(
                 AND (COALESCE(f->>'media_kind','')='' OR media_kind=ANY(string_to_array(f->>'media_kind',',')))
                 AND (f->>'library' IS DISTINCT FROM 'true' OR review_status<>'hidden')
                 AND (COALESCE(f->>'signal_type','')='' OR signal_type=f->>'signal_type')
-                AND (COALESCE(f->>'app','')='' OR metadata->>'app_id'=f->>'app')
+                AND (COALESCE(f->>'app','')='' OR shown_app_id=f->>'app')
                 AND (COALESCE(f->>'sender','')='' OR metadata->>'sender'=f->>'sender')
                 AND (COALESCE(f->>'live_tv','')='' OR COALESCE(metadata->>'live_tv','false')=f->>'live_tv')
                 AND (COALESCE(f->>'context','')='' OR EXISTS (
@@ -259,6 +294,7 @@ async def read_care_page(
                     'first_seen',d.sighting->>'first_seen','last_seen',d.sighting->>'last_seen',
                     'seen_count',d.sighting->'seen_count')),'{}'::jsonb),
                 'catalog_metadata',d.metadata,
+                'shown_app_id',d.shown_app_id,'shown_app_name',d.shown_app_name,
                 'media_kind',d.media_kind,'media_kind_origin',d.media_kind_origin,
                 'display_metadata',COALESCE(d.stored->'display_metadata',d.sighting->'display_metadata'),
                 'effective_classification',d.classification,'complete',d.complete,
@@ -305,13 +341,13 @@ async def read_care_page(
                 'scope',COALESCE((SELECT jsonb_agg(DISTINCT entry_scope) FROM decorated),'[]'),
                 'media_type',COALESCE((SELECT jsonb_agg(DISTINCT media_type) FROM decorated),'[]'),
                 'signal_type',COALESCE((SELECT jsonb_agg(DISTINCT signal_type) FROM decorated),'[]'),
-                'app',COALESCE((SELECT jsonb_agg(DISTINCT metadata->>'app_id') FROM decorated
-                                WHERE metadata->>'app_id' IS NOT NULL),'[]'),
+                'app',COALESCE((SELECT jsonb_agg(DISTINCT shown_app_id) FROM decorated
+                                WHERE shown_app_id IS NOT NULL),'[]'),
                 'sender',COALESCE((SELECT jsonb_agg(DISTINCT metadata->>'sender') FROM decorated
                                    WHERE metadata->>'sender' IS NOT NULL),'[]')
             ),
-            'app_labels',COALESCE((SELECT jsonb_object_agg(metadata->>'app_id',metadata->>'app_name')
-                FROM decorated WHERE metadata->>'app_id' IS NOT NULL),'{}'),
+            'app_labels',COALESCE((SELECT jsonb_object_agg(shown_app_id,shown_app_name)
+                FROM decorated WHERE shown_app_id IS NOT NULL),'{}'),
             'contexts',COALESCE((SELECT jsonb_agg(DISTINCT jsonb_build_array(
                 c->>'context',COALESCE(c->>'source_app','')))
                 FROM decorated, jsonb_array_elements(COALESCE(stored#>'{tc_metadata,contexts}','[]')) AS c),'[]')

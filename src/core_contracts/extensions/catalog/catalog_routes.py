@@ -52,6 +52,14 @@ async def dispatch(
         )
         classes.plans.pop(saved.preview_id, None)
         return result
+    if path == "catalogs/rows/read" and method == "POST":
+        from core_contracts.extensions.catalog.catalog_rows import RowsRead, read_rows
+
+        return await read_rows(runtime, RowsRead.model_validate(await self.object_body(request)))
+    if path == "catalogs/rows/tidy" and method == "POST":
+        from core_contracts.extensions.catalog.catalog_rows import TidyRead, tidy_rows
+
+        return tidy_rows(runtime, TidyRead.model_validate(await self.object_body(request)))
     if path in {"catalogs/rows/preview", "catalogs/rows/save"} and method == "POST":
         from core_contracts.extensions.catalog.catalog_rows import (
             RowsRequest,
@@ -420,6 +428,8 @@ def register(app: web.Application, api: Any) -> None:
         ),
     )
     for path in [
+        "catalogs/rows/read",
+        "catalogs/rows/tidy",
         "catalogs/rows/preview",
         "catalogs/rows/save",
         "catalogs/classes/preview",

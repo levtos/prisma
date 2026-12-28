@@ -65,6 +65,25 @@ it('requires an explicit historical-origin correction before enabling staging', 
   expect(fake.activations).toHaveLength(0);
 });
 
+it('names what would disappear, keeps staging closed until confirmed and can only add (#365 point 21)', async () => {
+  const removed = ['sources:source.existing.0', 'sources:source.existing.1'];
+  const { fake, user, stage } = await openImport(body => reply(200, body.only_add ? { ...preview('adding'), removed: [] } : { ...preview(), removed }));
+  expect(screen.getByRole('heading', { name: '2 Einträge verschwinden' })).toBeVisible();
+  expect(screen.queryByText('Nichts in deiner Datei widerspricht dem, was schon da ist.')).not.toBeInTheDocument();
+  expect(stage).toBeDisabled();
+  const sure = screen.getByRole('checkbox', { name: 'Ja, diese 2 Einträge entfernen' });
+  await user.click(sure);
+  await waitFor(() => expect(stage).toBeEnabled());
+  await user.click(sure);
+  expect(stage).toBeDisabled();
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Was soll passieren?' }), 'add');
+  await screen.findByText('Es kommt nur Neues dazu. Nichts wird entfernt oder geändert.');
+  expect(screen.queryByRole('heading', { name: '2 Einträge verschwinden' })).not.toBeInTheDocument();
+  await waitFor(() => expect(stage).toBeEnabled());
+  expect(fake.calls.filter(call => call.path === 'portable/preview').at(-1)?.body).toMatchObject({ only_add: true });
+  expect(fake.calls.some(call => call.path === 'portable/stage')).toBe(false);
+});
+
 async function openImport(respond: (body: any) => Response | Promise<Response> = () => reply(200, preview())) {
   const fake = installFakeApi({ revisions: [{ revision: 4, config: target, checksum: 'synthetic', created_at: '2026-10-26T00:00:00Z' }] });
   fake.routes.push({ match: /^portable\/preview$/, respond: (_, body) => respond(body) });

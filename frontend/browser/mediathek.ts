@@ -54,7 +54,78 @@ async function family(page: Page, app: string, name: string) {
   }>;
 }
 
+/** Deleting asks first, and "Gelöscht" brings the title back (#365 point 19). */
+async function deleteAndRestore(page: Page, name: string) {
+  const link = page.getByRole('link', { name, exact: true });
+  await title(page, name);
+  await page.getByRole('button', { name: 'Löschen', exact: true }).click();
+  await expect(dialog(page)).toContainText('Titel, die gelöscht werden: 1');
+  await noSideways(page, 'Löschvorschau');
+  await dialog(page).getByRole('button', { name: 'Löschen', exact: true }).click();
+  await expect(dialog(page)).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByRole('status').filter({ hasText: /Seite 3 von/ })).toBeVisible();
+  await expect(link).toHaveCount(0);
+  await page.getByRole('button', { name: 'Gelöscht und Vorschläge', exact: true }).click();
+  const tidy = page.getByRole('dialog', { name: 'Gelöscht und Vorschläge', exact: true });
+  await tidy.getByRole('checkbox', { name, exact: true }).check();
+  await noSideways(page, 'Gelöscht');
+  await tidy.getByRole('button', { name: 'Zurückholen', exact: true }).click();
+  await save(page);
+  await expect(tidy.getByText('Du hast nichts gelöscht.', { exact: true })).toBeVisible();
+  await tidy.getByRole('button', { name: 'Zurück', exact: true }).click();
+  await expect(link).toBeVisible();
+}
+
+/** A save must leave the person where they were: on page 3, single and joint (#365 point 14). */
+async function pageThree(page: Page, width: number) {
+  // #365 asks for these steps at 1366 px; the desktop round takes that width for them.
+  const usual = page.viewportSize()!;
+  if (width === 1280) await page.setViewportSize({ width: 1366, height: 768 });
+  const status = page.getByRole('status').filter({ hasText: /Seite \d+ von \d+/ });
+  const rows = page.locator('ul[aria-label="Alle Titel"] > li');
+  await page.goto(`/#/mediathek?${new URLSearchParams({ app: 'example.archive' })}`);
+  await page.getByRole('combobox', { name: 'Titel pro Seite' }).selectOption('25');
+  for (const number of [2, 3]) {
+    await page.getByRole('button', { name: 'Nächste Seite', exact: true }).click();
+    await expect(status).toContainText(`Seite ${number} von`);
+  }
+  await noSideways(page, 'Mediathek auf Seite 3');
+  const names = (await rows.getByRole('link').allInnerTexts()).map(name => name.trim());
+  expect(names).toHaveLength(25);
+
+  const began = Date.now();
+  await title(page, names[0]!);
+  await page.getByRole('spinbutton', { name: 'Lautstärke', exact: true }).fill(String(-(width % 7) - 1));
+  await page.getByRole('combobox', { name: 'Medienart', exact: true }).selectOption({ label: 'Serie' });
+  const season = String(width % 7 + 1), episode = String(width % 11 + 1);
+  await page.getByRole('spinbutton', { name: 'Staffel', exact: true }).fill(season);
+  await page.getByRole('spinbutton', { name: 'Folge', exact: true }).fill(episode);
+  await checked(page); await save(page);
+  await expect(status).toContainText('Seite 3 von');
+  await title(page, names[0]!);
+  await expect(page.getByRole('spinbutton', { name: 'Staffel', exact: true })).toHaveValue(season);
+  await expect(page.getByRole('spinbutton', { name: 'Folge', exact: true })).toHaveValue(episode);
+  await page.getByRole('button', { name: 'Bearbeitung abbrechen', exact: true }).click();
+  await expect(status).toContainText('Seite 3 von');
+
+  for (const name of names.slice(1, 3)) await page.getByRole('checkbox', { name, exact: true }).check();
+  await page.getByRole('button', { name: 'Gemeinsam ändern', exact: true }).click();
+  const bulk = page.getByRole('dialog', { name: 'Gemeinsam ändern', exact: true });
+  await bulk.getByRole('combobox', { name: 'Was möchtest du ändern?' }).selectOption({ label: 'Beim Abspielen ändern (Lautstärke, Licht, Inhalt)' });
+  await bulk.getByRole('combobox', { name: 'Angabe', exact: true }).selectOption({ label: 'Lautstärke' });
+  await bulk.getByRole('spinbutton').fill(String(-(width % 7) - 11));
+  await checked(page); await save(page);
+  await expect(status).toContainText('Seite 3 von');
+  await deleteAndRestore(page, names[3]!);
+  await page.getByRole('button', { name: 'Vorherige Seite', exact: true }).click();
+  await expect(status).toContainText('Seite 2 von');
+  console.log(`${width}px: einzeln und gemeinsam auf Seite 3 gespeichert in ${Date.now() - began} ms`);
+  await page.getByRole('combobox', { name: 'Titel pro Seite' }).selectOption('50');
+  await page.setViewportSize(usual);
+}
+
 export async function mediathek(page: Page, width: number) {
+  await pageThree(page, width);
   const began = Date.now();
   await page.goto('/#/sources/catalogs');
   await expect(page).toHaveURL(/#\/mediathek$/);

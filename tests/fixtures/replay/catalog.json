@@ -323,7 +323,7 @@
               },
               "evidence": [
                 "uuid-1:1:binding.a",
-                "catalog:465e1f1827d3e3c4e26afd5cfaf727ac000271cba407534ec7da0b705a355abd:1256c9c58044e228d2efc708b6844eadf18fe6051e379dc15a4ec598d36fbfc9:592dc4418337cf1da34fd6ed17a85382df43e3ae63e9851423666933493b8374"
+                "catalog:465e1f1827d3e3c4e26afd5cfaf727ac000271cba407534ec7da0b705a355abd:e43bb7a2f1e80b5daaa314b70c79d1837893c70306313b48a9bb68e5767294e4:592dc4418337cf1da34fd6ed17a85382df43e3ae63e9851423666933493b8374"
               ],
               "freshness": null,
               "grace_declared": false,
@@ -373,7 +373,7 @@
             "value": {
               "evidence": [
                 "uuid-1:1:binding.a",
-                "catalog:465e1f1827d3e3c4e26afd5cfaf727ac000271cba407534ec7da0b705a355abd:1256c9c58044e228d2efc708b6844eadf18fe6051e379dc15a4ec598d36fbfc9:f6f465ff0c0e8a36b3e2f46a2697ffff0e1dd29f43db31522cc1a0ca7ce64ea5"
+                "catalog:465e1f1827d3e3c4e26afd5cfaf727ac000271cba407534ec7da0b705a355abd:e43bb7a2f1e80b5daaa314b70c79d1837893c70306313b48a9bb68e5767294e4:f6f465ff0c0e8a36b3e2f46a2697ffff0e1dd29f43db31522cc1a0ca7ce64ea5"
               ],
               "freshness": null,
               "grace_declared": false,
@@ -416,7 +416,7 @@
         {
           "classification": "example",
           "display_name": "",
-          "key": "Synthetic First",
+          "key": "Synthetic Artist - Synthetic First",
           "master_key": null,
           "media_type": "music",
           "note": "",
@@ -447,14 +447,14 @@
       "definition_digest": "69c9975e1d447be92bdb7906daa8485302d4de661be287aa037f5521d5f4cb08",
       "definition_version": 1,
       "entries": {
-        "1256c9c58044e228d2efc708b6844eadf18fe6051e379dc15a4ec598d36fbfc9": {
+        "e43bb7a2f1e80b5daaa314b70c79d1837893c70306313b48a9bb68e5767294e4": {
           "classification": "example",
           "display_name": "",
-          "key": "Synthetic First",
+          "key": "Synthetic Artist - Synthetic First",
           "master_identity": null,
           "master_key": null,
           "media_type": "music",
-          "normalized_key": "synthetic first",
+          "normalized_key": "synthetic artist synthetic first",
           "note": "",
           "reviewed_at": "2026-01-01T12:00:02Z",
           "scope": "example",
@@ -478,7 +478,7 @@
           "value": {
             "evidence": [
               "uuid-1:1:binding.a",
-              "catalog:465e1f1827d3e3c4e26afd5cfaf727ac000271cba407534ec7da0b705a355abd:1256c9c58044e228d2efc708b6844eadf18fe6051e379dc15a4ec598d36fbfc9:f6f465ff0c0e8a36b3e2f46a2697ffff0e1dd29f43db31522cc1a0ca7ce64ea5"
+              "catalog:465e1f1827d3e3c4e26afd5cfaf727ac000271cba407534ec7da0b705a355abd:e43bb7a2f1e80b5daaa314b70c79d1837893c70306313b48a9bb68e5767294e4:f6f465ff0c0e8a36b3e2f46a2697ffff0e1dd29f43db31522cc1a0ca7ce64ea5"
             ],
             "freshness": null,
             "grace_declared": false,
@@ -522,7 +522,7 @@
           "value": {
             "evidence": [
               "uuid-1:1:binding.a",
-              "catalog:465e1f1827d3e3c4e26afd5cfaf727ac000271cba407534ec7da0b705a355abd:1256c9c58044e228d2efc708b6844eadf18fe6051e379dc15a4ec598d36fbfc9:f6f465ff0c0e8a36b3e2f46a2697ffff0e1dd29f43db31522cc1a0ca7ce64ea5"
+              "catalog:465e1f1827d3e3c4e26afd5cfaf727ac000271cba407534ec7da0b705a355abd:e43bb7a2f1e80b5daaa314b70c79d1837893c70306313b48a9bb68e5767294e4:f6f465ff0c0e8a36b3e2f46a2697ffff0e1dd29f43db31522cc1a0ca7ce64ea5"
             ],
             "freshness": null,
             "grace_declared": false,
