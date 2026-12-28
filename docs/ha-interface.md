@@ -7,7 +7,7 @@ und neue Verträge. Bestehende Entitäts-IDs, `unique_id`, Zustandsabbildungen u
 Attributnamen bleiben nach der Umstellung erhalten. Umbenennen und Entfernen
 brauchen eine Entscheidung von Benni und eine Übergangszeit.
 
-Engines lesen öffentliche Prisma-Verträge über Traber. Quellen, Verknüpfungen
+Engines lesen öffentliche Prisma-Verträge über Orbis (bisher Traber). Quellen, Verknüpfungen
 und deren Rohentitäten sind keine Engine-Schnittstelle. Die Entitäts-ID und
 `unique_id` bleiben bei Verbindungswechsel, Neuladen und HA-Neustart stabil.
 
@@ -41,7 +41,7 @@ Nichtanwendbarkeit bleibt von fehlendem Wissen unterscheidbar. Bei
 `not_applicable` entfällt die numerische HA-Einheit, damit HA den festen
 Textzustand akzeptiert; die Einheit im Feld bleibt erhalten.
 
-Zahlen werden im Rohwert nicht gerundet. Traber liefert HA eine
+Zahlen werden im Rohwert nicht gerundet. Orbis liefert HA eine
 `suggested_display_precision`: Temperatur 1, Prozent/Lux/Pa/Grad/Sekunden/Minuten
 0, W/Wh/Stunden/m/s/km/h/mm/hPa/dB 1, kW/km 2, kWh 3 Nachkommastellen.
 HA kann eine vom Nutzer gewählte Anzeigegenauigkeit darüberlegen.
@@ -49,7 +49,7 @@ HA kann eine vom Nutzer gewählte Anzeigegenauigkeit darüberlegen.
 ## Benannte Medienklassen nach dem Umzug (b31)
 
 Die Angaben gelten, sobald der Umzug der Katalogklassen übernommen wurde.
-Traber schlägt für die folgenden Verträge Entitäts-IDs vor. Bestehende,
+Orbis schlägt für die folgenden Verträge Entitäts-IDs vor. Bestehende,
 in Home Assistant individuell vergebene Entitäts-IDs können abweichen.
 Die `unique_id` lautet jeweils `<installation_id>:<contract_id>`.
 
@@ -153,12 +153,48 @@ Verbindungsverlust verbindet mit exponentiellem Backoff und Jitter neu; im
 Normalfall nach Reload/HA-Neustart stehen die Entitäten innerhalb von 10 s
 wieder bereit. Live-Abnahme dieses Verhaltens bleibt Bennis Gate.
 
-Traber vergleicht die geprüften Vertragszeilen einschließlich aller Nebenfelder
+Orbis vergleicht die geprüften Vertragszeilen einschließlich aller Nebenfelder
 mit dem vorherigen Stand. Nur geänderte, neue oder entfallene Verträge lösen
 Zustandsschreibungen ihrer Sensoren aus. Verbindungsaufbau und -trennung,
 Karenzablauf sowie Wechsel der Installations- oder Epochenkennung aktualisieren
 alle Sensoren. Vollständige Projektion, Protokoll und Entitätskennungen bleiben
 unverändert; neue Verträge werden weiterhin automatisch angelegt.
+
+## Wechsel zu Orbis und Knöpfe
+
+Entscheidung aus [Levtos/traber#5](https://github.com/Levtos/traber/issues/5).
+Die fachliche HA-Schnittstelle bleibt bei Version 1. Das Transportprotokoll
+handelt die Fähigkeiten mit Version 2 aus. Prisma prüft pro Verbindung
+`orbis/info` und bei der Metadatenabfrage `orbis/negotiate`. Nur auf
+`unknown_command` folgt die entsprechende Probe mit `traber/`. Ab dann laufen
+Metadaten, Abos, Projektion, Dienstaufrufe und Antworten über einen Namen.
+Ein nicht bestätigter Befehl wird nicht über den anderen Namen wiederholt.
+Der Systemzustand enthält `bridge_domain` und `bridge_version` zusätzlich zum
+bisherigen Feld `traber_version`.
+
+Nach dem Befehlsabo mit `command_ingress_v1` und ausgehandeltem
+`command_buttons_v1` enthält `orbis/project_contracts` zusätzlich die Liste
+`buttons`. Die Auswahl der Sensoren ändert sich dadurch nicht. Der aktive
+Vertrag vom Typ `sleep.flow` liefert die Quellen aus `wake_settings.button_sources`.
+Jeder Eintrag enthält `key` (Quelle und Funktion), `name`, `available`,
+`contract_id` (Kennung des aktiven Vertrags), `command` (`button_gesture`)
+und `arguments` mit `source`, `button` und `gesture`.
+
+| Funktion | Schlüssel hinter der Quelle | button | gesture |
+| --- | --- | --- | --- |
+| Licht an | `light_on` | `on_key` | `short` |
+| Licht aus | `light_off` | `off_key` | `short` |
+| Arbeitslicht | `work_light` | `on_key` | `long` |
+
+Prisma meldet nur Kombinationen als verfügbar, die es an der Quelle annimmt.
+Ohne eindeutigen aktiven Vertrag mit diesem Befehl ist die Liste leer.
+Eine ältere Gegenstelle erhält das bisherige Format. Die HA-Knöpfe senden
+je Druck genau einen neuen Auftrag über `orbis.send_command`. Die
+Tasterfolge einschließlich der Weckausnahme bleibt unverändert. Welche
+physische Taste einen Knopf drückt, steht allein im Switch Manager.
+
+Für Umstieg und Rückweg gilt die [Anleitung von Orbis](https://github.com/Levtos/traber#readme).
+Die Einrichtung in Prisma lässt vorhandene Einträge beider Namen bestehen.
 
 ## Schaltungen anmelden
 
@@ -166,10 +202,10 @@ Ergänzung zu Schnittstellenversion 1 ab b32. Die
 [Zuordnungsregeln und Prüffälle](beta/schaltungen-anmelden-a1.md) beschreiben
 den Herkunftsnachweis im Detail.
 
-`traber.register_context` meldet die Herkunft einer ausgeführten HA-Aktion an.
+`orbis.register_context` (bisher `traber.register_context`) meldet die Herkunft einer ausgeführten HA-Aktion an.
 Die Engine, in deren Auftrag geschaltet wurde, ist der Erzeuger. Ein gemeinsamer
 Ausführer verwendet bei getrennten Aktionen die jeweils beauftragende Engine.
-Die Anmeldung läuft über die bestehende Traber-Verbindung zur Prisma-App
+Die Anmeldung läuft über die bestehende HA-Verbindung zur Prisma-App
 derselben HA-Installation. Für den Aufruf gelten HA-Adminrechte.
 
 | Eingabe | Bedeutung |
@@ -207,7 +243,7 @@ zweite Anfrage. Für die Rückmeldung des Anmeldedienstes fordert er die
 HA-Antwortdaten an. [HA-WebSocket-API](https://contributors.home-assistant.io/core/internals/websocket-api/#call-an-action)
 
 ```json
-{"id":42,"type":"call_service","domain":"traber","service":"register_context",
+{"id":42,"type":"call_service","domain":"orbis","service":"register_context",
  "return_response":true,
  "service_data":{"context_id":"01KFX00ABCDEF1234567890GHJ",
                  "producer_id":"example.engine","lifetime_s":60}}
@@ -237,13 +273,13 @@ Integrationen, die ihre Schaltungen nicht anmelden. Die originale HA-`user_id`
 bleibt im geschützten Prisma-Beleg. Der HA-Kontext enthält keine Angabe zum
 bedienenden Gerät.
 
-## Gemeinsame Tests mit Traber
+## Gemeinsame Tests mit Orbis und Traber
 
 Der Integrationscode und die HA-Kerneltests liegen in [Levtos/traber](https://github.com/Levtos/traber).
 Die Prisma-CI testet die App mit dem in `.github/workflows/ci.yml` gepinnten
 Traber-Tag. Die gemischten Projektionstests lesen den Integrationscode aus
 `.traber`. Für den HA-Kerneljob kopiert die CI die Komponente, die Kerneltests
-und ihre Fixtures aus demselben Checkout in die Testumgebung. Die Traber-CI
+und ihre Fixtures aus demselben Checkout in die Testumgebung. Die Orbis-CI
 testet ihren aktuellen Stand mit einer fest gepinnten Prisma-Revision.
 
 Für lokale Projektionstests den in der CI eingetragenen Tag als `.traber` im

@@ -46,7 +46,7 @@ Die HA-Projektion läuft höchstens alle 10 s (Standard). Verarbeitung,
 Speicherung und fachliche Fristen laufen weiter. **Projektion pausieren** hält
 nur die HA-Ausgabe einschließlich ihrer Lebenszeichen an. Fortsetzen sendet den
 neuesten Stand; nach einem Prozessneustart ist die Pause aufgehoben.
-Nach 120 s ohne Projektionspaket zeigt Traber bei offener Verbindung `unknown`
+Nach 120 s ohne Projektionspaket zeigt Orbis bei offener Verbindung `unknown`
 mit `stale`, keinen frischen Ersatzwert. Wiederholmeldungen nennen nach drei
 Fehlschlägen (Standard) den betroffenen Dienst und verschwinden nach Erholung.
 Einzelheiten und Schleifeninventar: [Selbstschutz](operations/b26-selbstschutz.md),
@@ -77,9 +77,11 @@ Aufforderung, die bestehenden produktiven Optionen zu ändern.
    (Migrationen benötigen auch CREATE/ALTER und Index-Erstellung). Die Rolle
    muss die unten genannten Session-Settings beim Verbindungsaufbau setzen dürfen.
    Zugangsdaten außerhalb des Repository verwahren.
-2. Traber aus [Levtos/traber](https://github.com/Levtos/traber) über HACS
-   oder manuell installieren und einmal in HA hinzufügen. Keine Entities oder
-   Services entstehen. Keine Registry-Konfiguration gehört in die Bridge.
+2. Orbis aus [Levtos/traber](https://github.com/Levtos/traber) über HACS
+   installieren und einmal in HA hinzufügen. Bei einem Wechsel den alten
+   Traber-Eintrag deaktivieren und für den Rückweg behalten. Folge der
+   [Anleitung](https://github.com/Levtos/traber#readme). Orbis stellt die
+   freigegebenen Sensoren, Funktionsknöpfe und zwei Dienste bereit.
 3. Für b26 wird ausschließlich amd64 angeboten. Das in `wuschel/config.yaml`
    referenzierte GHCR-Image muss öffentlich verfügbar sein.
    Den aktuellen [Veröffentlichungs- und anonymen Pull-Nachweis](publishing.md)

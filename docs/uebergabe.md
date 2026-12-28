@@ -11,7 +11,7 @@ in §7 dokumentieren die Entwicklung.
 
 Prisma (Beta-Name Wuschel) sammelt Messwerte aus Quellen, macht daraus geprüfte
 Wahrheiten („Verträge“) und stellt sie anderen Modulen bereit. Die Policy-Module
-entscheiden über Handlungen. Traber verbindet Prisma mit Home Assistant.
+entscheiden über Handlungen. Orbis (bisher Traber) verbindet Prisma mit Home Assistant.
 
 Registry-Prinzip (wie ein Symlink): Policies lesen eine feste Vertrags-ID. Welche HA-Entität dahinter
 steckt, steht nur in der Verknüpfung und lässt sich austauschen, ohne Policy-Code zu ändern.

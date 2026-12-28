@@ -1,4 +1,8 @@
 # Changelog
+## Unveröffentlicht
+
+- Prisma erkennt Orbis und Traber. Lass den bisherigen Eintrag in Home Assistant beim Wechsel deaktiviert stehen. So bleibt der Rückweg möglich.
+- Orbis zeigt je Tasterquelle die Knöpfe „Licht an“, „Licht aus“ und „Arbeitslicht“. Die Taste dafür wählst du im Switch Manager.
 
 ## 2.0.0b3 (noch nicht veröffentlicht)
 

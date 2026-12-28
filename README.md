@@ -2,13 +2,24 @@
 
 Core Contracts als **Supervisor-verwaltete Home-Assistant-App**: kanonische fachliche Wahrheiten mit
 Status, Quality, Freshness, Evidence und Reasons. Dazu kommen Registry mit stabilen IDs, PostgreSQL-Persistenz,
-HA-Bridge Traber und `CoreContractsClient`.
+HA-Anbindung Orbis und `CoreContractsClient`.
 
 **Stand:** Release-Kandidat. Aktuelle Veröffentlichungen und Prüfnachweise stehen in den [Releases](https://github.com/levtos/prisma/releases) und den zugehörigen Issues.
-Prisma nutzt den eigenen Supervisor-Slug `wuschel`. [Traber](https://github.com/Levtos/traber) ist die Integration
+Prisma nutzt den eigenen Supervisor-Slug `wuschel`. [Orbis](https://github.com/Levtos/traber) ist die Integration
 für die HA-Anbindung mit Protokoll 2. G4-Katalogpflege und portable Konfigurations-
 pakete ergänzen die bestehenden Verträge. Alle mitgelieferten Beispiele sind synthetisch.
 Veröffentlichung und Installation folgen der jeweiligen Freigabe; die fachliche Live-Abnahme bleibt bei Benni.
+
+## Home Assistant mit Orbis verbinden
+
+Prisma erkennt Orbis und den bisherigen Traber. Aktualisiere vor dem Wechsel
+Prisma und Kaleido. Deaktiviere Traber in Home Assistant und lass seinen
+Eintrag für den Rückweg bestehen. Folge der
+[Anleitung für Umstieg und Rückgabe](https://github.com/Levtos/traber#readme).
+
+Pro Tasterquelle liefert Prisma die Funktionen **Licht an**, **Licht aus**
+und **Arbeitslicht**. Die Zuordnung zu deinen Tasten stellst du ausschließlich
+im Switch Manager ein. [Details zur HA-Schnittstelle](docs/ha-interface.md)
 
 ## Übergabe / aktueller Stand
 
