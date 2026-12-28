@@ -2,6 +2,8 @@
 
 ## 2.0.0b4
 
+Sichere vor dem Update die Datenbank. 2.0.0b3 kennt neu vergebene Medienarten und gelöschte Titel nicht.
+
 **Speicher**
 
 - Der Arbeitsprozess gibt den Speicher nach jedem Auftrag wieder frei. Vorher wuchs er mit jedem Auftrag, bis dem Home-Assistant-Rechner der Arbeitsspeicher ausgehen konnte.
@@ -17,7 +19,6 @@
 
 **Medienarten und Zuordnung**
 
-- Sichere vor dem Update die Datenbank: Eine neu vergebene Medienart kennt 2.0.0b3 nicht.
 - Neu sind die Medienarten „Porno“, „YouTube-Video“, „Live-TV“, „Trailer“ und „Bonusmaterial“, einzeln und gemeinsam wählbar.
 - Live-TV, YouTube auf Fernseher und Handy sowie Serienfolgen erkennt Prisma selbst, wenn bisher nichts bekannt war. Von dir gesetzte Medienarten bleiben.
 - Ein Musikvideo lässt sich dem Lied zuordnen, Trailer und Bonusmaterial dem Film oder der Serie, auch aus einer anderen App.
