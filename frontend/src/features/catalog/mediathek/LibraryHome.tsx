@@ -1,9 +1,9 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
 import { ChevronDown, ChevronRight, Film, Gamepad2, LibraryBig, ListVideo, Music, Radio, Tv, type LucideIcon } from 'lucide-react';
 import { t } from '@/i18n';
-import { api, describeError } from '@/lib/api';
+import { api, ApiError, describeError } from '@/lib/api';
 import { formatTime } from '@/lib/format';
 import { useRouteFilters } from '@/lib/route-filters';
 import { cn } from '@/lib/utils';
@@ -17,7 +17,7 @@ import { classLabel } from '../ClassFields';
 import { catalogLabel } from '../catalogLabels';
 import { catalogKey, classWord } from '../pages/data';
 import {
-  appLabel, artistOf, catalogParams, deviceLabel, kindLabel, nameOf, owners, titleId, titleLink, titleOwner,
+  allMatches, appLabel, artistOf, catalogParams, deviceLabel, kindLabel, nameOf, owners, PAGE_SIZES, rememberPageSize, storedPageSize, titleId, titleLink, titleOwner,
   useFamily, useSearchText, useTitles, type Filters, type Kind, type LibraryCatalog, type Title,
 } from './data';
 import { className } from './fields';
@@ -54,13 +54,19 @@ export default function LibraryHome({ catalogs }: { catalogs: LibraryCatalog[] }
   const q = useSearchText(query);
   const writer = useLibraryWrite();
   const filters = { q, media_kind: category, app, scope, sort: sort === 'newest' ? sort : 'title', view: view === 'open' ? view : 'all' };
-  const page = useTitles(catalog, { ...filters, after }, q === query);
+  const [size, setSize] = useState(storedPageSize);
+  const page = useTitles(catalog, { ...filters, after, limit: size }, q === query);
   const [suggestions, setSuggestions] = useState(false);
   const [selection, setSelection] = useState<Title[]>([]);
   const [bulk, setBulk] = useState(false);
   const [selectionNotice, setSelectionNotice] = useState('');
   const byKey = owners(catalogs);
+  // "All matches" reads page by page; a changed filter makes its answer worthless.
+  const collecting = useRef<AbortController | null>(null);
+  const [busyCollecting, setBusyCollecting] = useState(false);
+  const stopCollecting = () => { collecting.current?.abort(); collecting.current = null; setBusyCollecting(false); };
   const changeFilter = (set: (value: string) => void, value: string) => {
+    stopCollecting();
     setSelection([]);
     setSelectionNotice('');
     setAfter('');
@@ -81,7 +87,7 @@ export default function LibraryHome({ catalogs }: { catalogs: LibraryCatalog[] }
   const total = page.data?.matching_entries ?? page.data?.items.length;
   const counts = page.data?.title_counts;
   const bulkCatalog = selection[0] ? byKey.get(titleOwner(selection[0])) : undefined;
-  const changePage = (cursor: string) => { setSelection([]); setAfter(cursor); };
+  const changePage = (cursor: string) => { stopCollecting(); setSelection([]); setAfter(cursor); };
   const visible = page.data?.items.filter(row => row.matches_filter !== false) ?? [];
   const selectedIds = new Set(selection.map(titleId));
   const toggle = (row: Title, checked: boolean) => {
@@ -90,6 +96,30 @@ export default function LibraryHome({ catalogs }: { catalogs: LibraryCatalog[] }
       previous.filter(item => titleId(item) !== titleId(row)));
   };
   const activeCategory = categories.find(item => item.id === category);
+  const everyVisible = visible.length > 0 && visible.every(row => selectedIds.has(titleId(row)));
+  const matches = page.data?.matching_entries ?? page.data?.total ?? 0;
+  const pickVisible = () => {
+    setSelectionNotice('');
+    setSelection(previous => [...previous, ...visible.filter(row => !previous.some(item => titleId(item) === titleId(row)))]);
+  };
+  const pickMatches = async () => {
+    stopCollecting();
+    const control = new AbortController();
+    collecting.current = control;
+    setBusyCollecting(true);
+    setSelectionNotice('');
+    try {
+      const found = await allMatches(catalog, filters, control.signal);
+      if (!control.signal.aborted) setSelection(found);
+    } catch (failure) {
+      if (!control.signal.aborted) setSelectionNotice(describeError(failure));
+    } finally {
+      if (collecting.current === control) stopCollecting();
+    }
+  };
+  const limit = page.data?.limit ?? Number(size);
+  const pages = Math.max(1, Math.ceil((page.data?.total ?? 0) / limit));
+  const lostCursor = page.error instanceof ApiError && page.error.code === 'catalog_page_invalid';
   return <>
     <PageHead title={t('mediathek.title')} sub={t('mediathek.sub')} action={<ButtonLink to="/mediathek/apps" primary>{t('mediathek.appsDevices')}</ButtonLink>} />
     <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
@@ -129,20 +159,25 @@ export default function LibraryHome({ catalogs }: { catalogs: LibraryCatalog[] }
     </p>}
     {writer.locked && catalogs.length > 0 && <Notice tone="warn" className="mb-3">{writer.locked}</Notice>}
     {page.isPending || q !== query ? <Card><Spinner /></Card> : page.isError ? <Notice tone="bad">
-      {describeError(page.error)} <Button onClick={() => after ? setAfter('') : void page.refetch()}>{t('mediathek.retry')}</Button>
+      {describeError(page.error)} {lostCursor && after ? <Button onClick={() => setAfter('')}>{t('alpha10.catalog.first')}</Button>
+        : <Button onClick={() => void page.refetch()}>{t('mediathek.retry')}</Button>}
     </Notice> : !page.data.items.length ? <Card><Empty title={query || app || scope || category ? t('mediathek.noMatch') : t(view === 'open' ? 'mediathek.noneOpen' : 'mediathek.empty')}
-      action={query || app || scope || category ? <Button onClick={() => { setSelection([]); update({ q: '', app: '', scope: '', art: '', after: '' }); }}>{t('mediathek.clearFilters')}</Button>
+      action={query || app || scope || category ? <Button onClick={() => { stopCollecting(); setSelection([]); update({ q: '', app: '', scope: '', art: '', after: '' }); }}>{t('mediathek.clearFilters')}</Button>
         : <ButtonLink to="/mediathek/apps" primary>{t('mediathek.appsDevices')}</ButtonLink>} /></Card>
       : <>
         <Actions className="mb-2">
-          {selection.length ? <>
-            <span role="status">{t('mediathek.selected', { count: selection.length })}</span>
-            <Button variant="primary" disabled={!!writer.locked} onClick={() => {
+          <Button disabled={!!writer.locked || !visible.length || everyVisible} onClick={pickVisible}>{t('mediathek.pickAll')}</Button>
+          {(pages > 1 || matches > visible.length) && <Button disabled={!!writer.locked || busyCollecting} onClick={() => void pickMatches()}>
+            {t('mediathek.pickMatches', { count: words.format(matches) })}</Button>}
+          {busyCollecting && <span role="status">{t('mediathek.collecting')}</span>}
+          {!!selection.length && <>
+            <span role="status">{t('mediathek.selected', { count: words.format(selection.length) })}</span>
+            <Button variant="primary" disabled={!!writer.locked || busyCollecting} onClick={() => {
               if (bulkCatalog && selection.every(row => titleOwner(row) === catalogKey(bulkCatalog))) setBulk(true);
               else setSelectionNotice(t('mediathek.sameCatalog'));
             }}>{t('mediathek.bulk')}</Button>
-            <Button onClick={() => { setSelectionNotice(''); setSelection([]); }}>{t('mediathek.clearSelection')}</Button>
-          </> : <Button disabled={!!writer.locked || !visible.length} onClick={() => setSelection(visible)}>{t('mediathek.pickVisible')}</Button>}
+            <Button onClick={() => { stopCollecting(); setSelectionNotice(''); setSelection([]); }}>{t('mediathek.clearSelection')}</Button>
+          </>}
         </Actions>
         {selectionNotice && <Notice tone="warn" className="mb-3">{selectionNotice}</Notice>}
         <Card pad={false}>
@@ -158,18 +193,25 @@ export default function LibraryHome({ catalogs }: { catalogs: LibraryCatalog[] }
             })}
           </ul>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line p-3">
-            <span role="status">{t('mediathek.titleCount', { count: words.format(total ?? 0) })}</span>
+            <span role="status">{t('mediathek.titleCount', { count: words.format(total ?? 0) })}
+              {' · '}{t('mediathek.pageOf', { page: words.format(Math.floor((page.data.offset ?? 0) / limit) + 1), pages: words.format(pages) })}</span>
+            <Field label={t('mediathek.pageSize')}>{props => <Select {...props} value={size} onChange={event => {
+              rememberPageSize(event.target.value);
+              setSize(event.target.value);
+              changePage('');
+            }}>{PAGE_SIZES.map(value => <option key={value} value={value}>{value}</option>)}</Select>}</Field>
             <Actions>
               {after && <Button onClick={() => changePage('')}>{t('alpha10.catalog.first')}</Button>}
+              {page.data.previous_cursor && <Button onClick={() => changePage(page.data!.previous_cursor!)}>{t('mediathek.previousPage')}</Button>}
               {page.data.next_cursor && <Button onClick={() => changePage(page.data!.next_cursor!)}>{t('alpha10.catalog.next')}</Button>}
             </Actions>
           </div>
         </Card>
       </>}
     {bulk && bulkCatalog && <BulkEdit selection={selection} catalog={bulkCatalog} onClose={() => setBulk(false)}
-      onSaved={() => { setSelection([]); setAfter(''); }} />}
+      onSaved={() => setSelection([])} />}
     {suggestions && <Suggestions catalogs={catalogs} initial={catalog} onClose={() => setSuggestions(false)}
-      onSelect={rows => { setSuggestions(false); setSelection(rows); setSelectionNotice(''); }} />}
+      onSelect={rows => { stopCollecting(); setSuggestions(false); setSelection(rows); setSelectionNotice(''); }} />}
   </>;
 }
 

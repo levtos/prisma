@@ -51,6 +51,10 @@ export interface ScopeCount {
 export interface LibraryPage {
   items: Title[];
   next_cursor: string | null;
+  previous_cursor?: string | null;
+  /** Position and size of this page within `total`. */
+  offset?: number;
+  limit?: number;
   total?: number;
   matching_entries?: number;
   title_counts?: Record<Kind, number>;
@@ -84,13 +88,42 @@ export const catalogParams = (catalog?: LibraryCatalog) => ({
   definition_version: String(catalog?.version ?? 1),
 });
 
+const titleParameters = (catalog: LibraryCatalog | undefined, filters: Filters) =>
+  ({ ...catalogParams(catalog), grouped: 'true', signal_type: 'title', library: 'true', limit: '25', ...filters });
+const readTitles = (parameters: Filters, signal?: AbortSignal) =>
+  api<LibraryPage>(`catalogs/care?${new URLSearchParams(parameters)}`, { signal });
+
 export function useTitles(catalog: LibraryCatalog | undefined, filters: Filters, enabled = true) {
-  const parameters = { ...catalogParams(catalog), grouped: 'true', signal_type: 'title', library: 'true', limit: '25', ...filters };
+  const parameters = titleParameters(catalog, filters);
   return useQuery({
     queryKey: ['catalog-entries', 'library', parameters],
     enabled,
-    queryFn: ({ signal }) => api<LibraryPage>(`catalogs/care?${new URLSearchParams(parameters)}`, { signal }),
+    queryFn: ({ signal }) => readTitles(parameters, signal),
   });
+}
+
+/** Every title the filters find, over all pages; nested titles count on their own. */
+export async function allMatches(catalog: LibraryCatalog | undefined, filters: Filters, signal?: AbortSignal) {
+  const found: Title[] = [];
+  let after = '';
+  do {
+    const page = await readTitles({ ...titleParameters(catalog, filters), grouped: 'false', limit: '250', after }, signal);
+    found.push(...page.items.filter(row => row.matches_filter !== false));
+    after = page.next_cursor ?? '';
+  } while (after && !signal?.aborted);
+  return found;
+}
+
+export const PAGE_SIZES = ['25', '50', '100', '250'];
+const SIZE_KEY = 'prisma.mediathek.pageSize';
+export function storedPageSize() {
+  try {
+    const value = localStorage.getItem(SIZE_KEY);
+    return value && PAGE_SIZES.includes(value) ? value : PAGE_SIZES[0]!;
+  } catch { return PAGE_SIZES[0]!; }
+}
+export function rememberPageSize(value: string) {
+  try { localStorage.setItem(SIZE_KEY, value); } catch { /* The choice still holds on this page. */ }
 }
 
 export function useFamily(catalog: LibraryCatalog, identity: string, filters: Filters, enabled: boolean) {
@@ -104,6 +137,21 @@ export function useFamily(catalog: LibraryCatalog, identity: string, filters: Fi
 
 export const readTitle = (catalog: LibraryCatalog, identity: string, signal?: AbortSignal) =>
   api<EditorRead>(`catalogs/entry?${new URLSearchParams({ ...catalogParams(catalog), identity })}`, { signal });
+
+/** One save takes at most this many titles; a larger selection is saved in parts. */
+export const PART_SIZE = 500;
+export type RowRead = { identity: string } & Pick<EditorRead, 'entry' | 'row_version'>;
+export async function readRows(catalog: LibraryCatalog, identities: string[], signal?: AbortSignal) {
+  const items: RowRead[] = [];
+  for (let start = 0; start < identities.length; start += PART_SIZE) {
+    const reply = await api<{ items: RowRead[] }>('catalogs/rows/read', {
+      method: 'POST', signal,
+      body: { catalog_id: catalog.catalog_id, definition_version: catalog.version, identities: identities.slice(start, start + PART_SIZE) },
+    });
+    items.push(...reply.items);
+  }
+  return items;
+}
 
 export function useSearchText(value: string) {
   const [settled, setSettled] = useState(value);

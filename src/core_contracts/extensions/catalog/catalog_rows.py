@@ -46,6 +46,27 @@ OPTIONAL_FIELDS = (
 )
 
 
+class RowsRead(Model):
+    catalog_id: str
+    definition_version: int = Field(ge=1)
+    identities: tuple[str, ...] = Field(min_length=1, max_length=500)
+
+
+async def read_rows(runtime: Runtime, body: RowsRead) -> dict[str, Any]:
+    """Many titles as the editor reads one, so a selection needs no request per title."""
+    from .managed_catalog import definition, head_key, row_entry_view
+
+    if getattr(runtime.store, "object_storage", False) is not True:
+        raise AuthoringError("catalog_rows_unavailable")
+    catalog = definition(runtime.config, body.catalog_id, body.definition_version)
+    found = await runtime.store.catalog_editor_rows_many(head_key(catalog), body.identities)
+    items = []
+    for key, rows in zip(body.identities, found, strict=True):
+        view = row_entry_view(rows, catalog, key)
+        items.append({"identity": key, "entry": view["entry"], "row_version": view["row_version"]})
+    return {"items": items}
+
+
 class RowsRequest(Model):
     catalog_id: str
     definition_version: int = Field(ge=1)

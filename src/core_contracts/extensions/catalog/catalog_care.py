@@ -454,7 +454,7 @@ def validate_page(query: str, view: str, filters: dict[str, str], sort: str, lim
         }
         or any(len(value) > 16384 for value in filters.values())
         or len(query) > 1024
-        or not 1 <= limit <= 100
+        or not 1 <= limit <= 250
     ):
         raise ValueError("catalog_page_invalid")
 

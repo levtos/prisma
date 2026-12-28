@@ -7,6 +7,14 @@
 - Der Arbeitsprozess gibt den Speicher nach jedem Auftrag wieder frei. Vorher wuchs er mit jedem Auftrag, bis dem Home-Assistant-Rechner der Arbeitsspeicher ausgehen konnte.
 - Zur Sicherheit startet Prisma einen Verarbeiter neu, der viel mehr Speicher belegt als beim Start. Das passiert nur, wenn er nichts zu tun hat. Die Grenze stellst du unter „Speicher je Verarbeiter“ ein.
 
+**Mediathek**
+
+- Nach dem Speichern bleibst du auf deiner Seite, auch beim gemeinsamen Ändern.
+- Du blätterst jetzt auch zurück, siehst „Seite 3 von 6“ und wählst 25, 50, 100 oder 250 Titel pro Seite. Prisma merkt sich deine Wahl.
+- „Alle markieren“ bleibt sichtbar. Neu ist „Alle Treffer markieren“ über alle Seiten.
+- Mehr als 500 Titel speicherst du in Teilen, jeden mit eigener Vorschau.
+- Statt interner Fehlercodes siehst du deutsche Meldungen.
+
 ## 2.0.0b3
 
 **Mediathek**

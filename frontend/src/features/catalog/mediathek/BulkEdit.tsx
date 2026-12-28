@@ -10,13 +10,14 @@ import { Notice, Spinner } from '@/components/ui/layout';
 import { ClassField, type ClassValue } from '../ClassFields';
 import { catalogKey, classWord } from '../pages/data';
 import {
-  compatibleParent, nameOf, readTitle, rowChange, rowsRequest, titleId,
+  compatibleParent, nameOf, PART_SIZE, readRows, rowChange, rowsRequest, titleId,
   type Kind, type LibraryCatalog, type RowChange, type Title,
 } from './data';
 import { className, matchesKind, MediaKindField, ParentPicker, setValue } from './fields';
 import { useLibraryWrite } from './LibraryWrite';
 
 type Action = 'group' | 'detach' | 'kind' | 'effect';
+type Change = { identity: string; version: number | null; change: RowChange };
 
 export function BulkEdit({ selection, catalog, onClose, onSaved }: {
   selection: Title[]; catalog: LibraryCatalog; onClose: () => void; onSaved: () => void;
@@ -30,14 +31,22 @@ export function BulkEdit({ selection, catalog, onClose, onSaved }: {
   const [value, setValueChoice] = useState<ClassValue>();
   const [valueChosen, setValueChosen] = useState(false);
   const [error, setError] = useState('');
+  // A large selection is saved part by part; each part shows its own preview.
+  const [parts, setParts] = useState<{ rows: Change[]; next: number } | null>(null);
   const read = useQuery({
     queryKey: ['catalog-entries', 'library-selection', catalogKey(catalog), selection.map(titleId)],
-    queryFn: ({ signal }) => Promise.all(selection.map(async item => {
-      const current = await readTitle(catalog, item.identity, signal);
-      return { item: current.entry ? { ...item, ...current.entry } : null, version: current.row_version ?? null };
-    })),
+    queryFn: async ({ signal }) => {
+      const rows = new Map((await readRows(catalog, selection.map(item => item.identity), signal))
+        .map(row => [row.identity, row]));
+      return selection.map(item => {
+        const current = rows.get(item.identity);
+        return { item: current?.entry ? { ...item, ...current.entry } : null, version: current?.row_version ?? null };
+      });
+    },
     staleTime: 0,
     refetchOnWindowFocus: false,
+    // Between two parts the selection was just saved; the prepared changes stay as they are.
+    enabled: !parts,
   });
   const first = selection[0]!;
   const sameArea = selection.every(row => row.scope === first.scope && row.media_type === first.media_type
@@ -48,12 +57,26 @@ export function BulkEdit({ selection, catalog, onClose, onSaved }: {
   const possible = action === 'group' ? sameArea && !!target : action === 'detach' ? selection.some(item => item.master_identity) :
     action === 'kind' ? kind !== undefined : valueChosen;
   const guard = useEditorGuard(possible || writer.busy, onClose, writer.busy);
-  const loading = read.isPending || read.isFetching;
+  const loading = !parts && (read.isPending || read.isFetching);
   const disabled = writer.busy || !!writer.locked || loading || read.isError;
+  const partCount = parts ? Math.ceil(parts.rows.length / PART_SIZE) : 0;
+  const checkPart = (rows: Change[], index: number) => {
+    const part = rows.slice(index * PART_SIZE, (index + 1) * PART_SIZE);
+    void writer.check(catalog, {
+      ...rowsRequest(catalog),
+      changes: part.map(row => row.change),
+      row_versions: Object.fromEntries(part.map(row => [row.identity, row.version])),
+    }, () => {
+      if ((index + 1) * PART_SIZE < rows.length) { setParts({ rows, next: index + 1 }); return; }
+      guard.finish();
+      onSaved();
+    }, failure => setError(describeError(failure)));
+  };
   const prepare = () => {
+    if (writer.busy || writer.locked) return;
+    if (parts) { checkPart(parts.rows, parts.next); return; }
     if (disabled) return;
-    const versions: Record<string, number | null> = {};
-    const changes: RowChange[] = [];
+    const rows: Change[] = [];
     for (const { item, version } of read.data ?? []) {
       if (!item || item.tombstone) { setError(t('mediathek.selectionChanged')); return; }
       const change: RowChange = rowChange(item);
@@ -77,27 +100,27 @@ export function BulkEdit({ selection, catalog, onClose, onSaved }: {
         if (change.classification === next) continue;
         change.classification = next;
       }
-      versions[item.identity] = version;
-      changes.push(change);
+      rows.push({ identity: item.identity, version, change });
     }
-    if (!changes.length) { setError(t('mediathek.unchanged')); return; }
+    if (!rows.length) { setError(t('mediathek.unchanged')); return; }
     setError('');
-    void writer.check(catalog, { ...rowsRequest(catalog), changes, row_versions: versions }, () => {
-      guard.finish();
-      onSaved();
-    }, failure => setError(describeError(failure)));
+    if (rows.length > PART_SIZE) setParts({ rows, next: 0 });
+    checkPart(rows, 0);
   };
   return <>
     <Dialog open size="lg" title={t('mediathek.bulk')} description={t('mediathek.selected', { count: selection.length })}
       onOpenChange={shown => { if (!shown) guard.requestClose(); }}
       footer={<><Button disabled={writer.busy} onClick={() => guard.requestClose()}>{t('mediathek.cancel')}</Button>
-        <Button variant="primary" disabled={!possible || disabled} onClick={prepare}>{t('mediathek.check')}</Button></>}>
+        <Button variant="primary" disabled={!possible || disabled} onClick={prepare}>{parts ? t('mediathek.checkPart', { part: parts.next + 1, parts: partCount }) : t('mediathek.check')}</Button></>}>
       <div className="space-y-4">
         {loading && <Spinner />}
         {read.isError && <Notice tone="bad">{describeError(read.error)} <Button onClick={() => void read.refetch()}>{t('mediathek.retry')}</Button></Notice>}
         {error && <Notice tone="bad">{error}</Notice>}
-        <ul className="list-disc break-words pl-5 text-sm">{selection.map(item => <li key={titleId(item)}>{nameOf(item)}</li>)}</ul>
-        <Field label={t('mediathek.action')}>{props => <Select {...props} value={action} disabled={disabled}
+        {parts ? <Notice tone="info">{t('mediathek.partSaved', { part: parts.next, parts: partCount })}</Notice>
+          : selection.length > PART_SIZE && <Notice tone="info">{t('mediathek.partsHint', { count: PART_SIZE })}</Notice>}
+        <ul className="list-disc break-words pl-5 text-sm">{selection.slice(0, 100).map(item => <li key={titleId(item)}>{nameOf(item)}</li>)}</ul>
+        {selection.length > 100 && <p className="text-sm text-muted">{t('mediathek.andMore', { count: selection.length - 100 })}</p>}
+        <Field label={t('mediathek.action')}>{props => <Select {...props} value={action} disabled={disabled || !!parts}
           onChange={event => { setAction(event.target.value as Action); setError(''); }}>
           <option value="group">{t('mediathek.group')}</option>
           <option value="detach">{t('mediathek.detach')}</option>
