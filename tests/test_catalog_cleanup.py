@@ -136,7 +136,8 @@ async def test_unselected_new_and_changed_sightings_do_not_block_cleanup_and_are
     answer = await runtime.submit("catalog_cleanup_apply", application(plan))
     assert answer["removed"] == 1
     assert len(runtime.state.tables["catalog_sighting"]) == 3
-    assert all(row["seen_count"] == 0 for row in runtime.state.tables["catalog_sighting"].values())
+    # A reset leaves a dated title at one sighting, never at none (#365 point 9).
+    assert all(row["seen_count"] == 1 for row in runtime.state.tables["catalog_sighting"].values())
 
 
 async def test_selected_sighting_after_preview_keeps_its_new_playback(runtime, config):
@@ -178,7 +179,7 @@ async def test_real_unselected_playback_after_preview_survives_cleanup_with_zero
     answer = await runtime.submit("catalog_cleanup_apply", application(plan))
     assert answer["removed"] == 1
     remaining = list(runtime.state.tables["catalog_sighting"].values())
-    assert len(remaining) == 1 and remaining[0]["seen_count"] == 0
+    assert len(remaining) == 1 and remaining[0]["seen_count"] == 1
     assert remaining[0]["key"] == canonical(["Synthetic Artist A", "Synthetic New Playback"])
 
 

@@ -473,7 +473,12 @@ def record_title(state: Any, pending: dict[str, Any], report: Any, *, count: boo
         **({"hierarchy_master": True} if previous.get("hierarchy_master") else {}),
         "first_seen": previous.get("first_seen", pending["observed_at"]),
         "last_seen": pending["observed_at"],
-        "seen_count": previous.get("seen_count", 0) + int(count),
+        # A recorded title was seen once, even where a report cannot be told from a
+        # playback (Netflix); only an automatic main title may stay without.
+        "seen_count": max(
+            previous.get("seen_count", 0) + int(count),
+            0 if previous.get("hierarchy_master") and not count else 1,
+        ),
         "report": report,
         **({"played_via": pending["played_via"]} if "played_via" in pending else {}),
         "display_name": pending.get("display_name") or previous.get("display_name", ""),

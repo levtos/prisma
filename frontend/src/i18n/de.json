@@ -8588,6 +8588,7 @@
   "mediathek.latest": "Zuletzt genutzt",
   "mediathek.first": "Zuerst erfasst",
   "mediathek.sightings": "Gesehen, gehört, gespielt",
+  "mediathek.seenWithParts": "{count} (mit allem darunter)",
   "mediathek.seenCount": "Sichtungen",
   "mediathek.seenOnce": "1 Sichtung",
   "mediathek.oneEpisode": "1 Folge",

@@ -12,7 +12,7 @@ import { Field, Input, Select } from '@/components/ui/form';
 import { KeyValue, Notice, Spinner } from '@/components/ui/layout';
 import { catalogKey, classWord } from '../pages/data';
 import {
-  appChoice, appLabel, artistOf, deviceLabel, episodeNumber, nameOf, originLabel, readTitle, rowChange, rowsRequest, useSearchText, useTitles,
+  appChoice, appLabel, artistOf, deviceLabel, episodeNumber, nameOf, originLabel, readTitle, rowChange, rowsRequest, useFamily, useSearchText, useTitles,
   type EditorRead, type Kind, type LibraryCatalog, type RowChange, type Title, type Values,
 } from './data';
 import { AppField, EffectField, matchesKind, MediaKindField, ParentPicker, setValue } from './fields';
@@ -99,6 +99,9 @@ function TitleForm({ catalog, entry, read, back, startPicker, reload }: {
   const showArtist = !!artist || kind === 'music' || kind === 'music_video';
   const showNumbers = kind === 'series' || !!reportedSeason || !!reportedEpisode;
   const apps = useTitles(catalog, {}).data?.app_labels;
+  // A main title stands for everything under it, as its line in the list does.
+  const family = useFamily(catalog, entry.identity, { library: 'true' }, !entry.master_key);
+  const whole = family.data?.entry?.variant_count ? family.data.entry : undefined;
   // A music video takes its artist from the song above it, or from the artists already known.
   const clip = kind === 'music_video';
   const above = useQuery({
@@ -190,8 +193,9 @@ function TitleForm({ catalog, entry, read, back, startPicker, reload }: {
         <Section title={t('mediathek.sightings')}>
           <Card><KeyValue items={[
             { label: t('mediathek.first'), value: formatTime(facts.first_seen ?? entry.tc_metadata?.contexts?.[0]?.telemetry?.first_seen) },
-            { label: t('mediathek.latest'), value: formatTime(facts.last_seen ?? entry.tc_metadata?.contexts?.[0]?.telemetry?.last_seen) },
-            { label: t('mediathek.seenCount'), value: facts.seen_count ?? '–' },
+            { label: t('mediathek.latest'), value: formatTime(whole?.family_last_seen || facts.last_seen || entry.tc_metadata?.contexts?.[0]?.telemetry?.last_seen) },
+            { label: t('mediathek.seenCount'), value: whole?.family_seen_count !== undefined
+                ? t('mediathek.seenWithParts', { count: whole.family_seen_count }) : facts.seen_count ?? '–' },
           ]} /></Card>
         </Section>
       </div>
