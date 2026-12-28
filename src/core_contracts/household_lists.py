@@ -76,9 +76,29 @@ class ToolFolder(Model):
         return self
 
 
+class OverviewPins(Model):
+    """The contracts somebody pinned to the overview, in their order (#365 point 13).
+
+    One entry per view: "all" holds for every device; a view for one device can
+    later be another entry.
+    """
+
+    id: ItemId
+    name: Name
+    contracts: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
+        min_length=1, max_length=LIST_LIMIT
+    )
+
+    @model_validator(mode="after")
+    def distinct_contracts(self) -> OverviewPins:
+        if len(set(self.contracts)) != len(self.contracts):
+            raise ValueError("household_list_duplicate")
+        return self
+
+
 class Write(Model):
     expected_version: int = Field(ge=0, strict=True)
-    items: Sequence[SavedFilter | ColourWorld | ToolFolder]
+    items: Sequence[SavedFilter | ColourWorld | ToolFolder | OverviewPins]
 
     @model_validator(mode="after")
     def distinct(self) -> Write:
@@ -107,10 +127,16 @@ class ToolFoldersWrite(Write):
     items: list[ToolFolder] = Field(max_length=LIST_LIMIT)
 
 
-LISTS: dict[str, type[FiltersWrite | ColoursWrite | ToolFoldersWrite]] = {
+class PinsWrite(Write):
+    kind: Literal["overview_pins"]
+    items: list[OverviewPins] = Field(max_length=LIST_LIMIT)
+
+
+LISTS: dict[str, type[FiltersWrite | ColoursWrite | ToolFoldersWrite | PinsWrite]] = {
     "contract_filters": FiltersWrite,
     "colour_worlds": ColoursWrite,
     "tool_folders": ToolFoldersWrite,
+    "overview_pins": PinsWrite,
 }
 
 

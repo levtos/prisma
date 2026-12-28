@@ -1,6 +1,6 @@
 import { appendFileSync } from 'node:fs';
 import { expect, test, type Page, type Request, type Response } from '@playwright/test';
-import { SIZES } from './acceptance';
+import { noSideways, SIZES } from './acceptance';
 import { mediathek } from './mediathek';
 
 /**
@@ -149,5 +149,46 @@ test('Mediathek mit echter Vorschau und PostgreSQL', async ({ page }) => {
   for (const size of WALK_SIZES) await test.step(`${size.width}px`, async () => {
     await page.setViewportSize(size);
     await mediathek(page, size.width);
+  });
+});
+
+/** #365 point 13: pin at the contract, order it, find it again after loading anew. */
+test('angeheftete Verträge stehen auf der Übersicht', async ({ page }) => {
+  test.setTimeout(300_000);
+  page.setDefaultTimeout(30_000);
+  await ready();
+  const { contracts } = await (await page.request.get(`${HOUSE}/api/v1/snapshot`)).json();
+  const ids = ['room.living.brightness', ...Object.keys(contracts).filter(id => id !== 'room.living.brightness')].slice(0, 2);
+  const pinned = page.locator('section', { has: page.getByRole('heading', { name: 'Gerade bei dir', exact: true }) }).locator('.ux-rows .ux-row-main');
+  const firstLines = async () => (await pinned.allInnerTexts()).map(text => text.split('\n')[0]!.trim());
+  for (const size of [{ width: 1366, height: 768 }, { width: 360, height: 780 }]) await test.step(`${size.width}px`, async () => {
+    await page.setViewportSize(size);
+    const titles: string[] = [];
+    for (const id of ids) {
+      await page.goto(`/#/contracts/view/${id}`);
+      await page.getByRole('button', { name: 'An die Übersicht anheften', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Von der Übersicht lösen', exact: true })).toBeVisible();
+      titles.push((await page.getByRole('heading', { level: 1 }).innerText()).trim());
+      await noSideways(page, `Angehefteter Vertrag ${id}`);
+    }
+    await page.goto('/#/');
+    await expect.poll(async () => (await firstLines()).filter(line => titles.includes(line))).toEqual(titles);
+    await page.getByRole('button', { name: 'Auswahl ändern', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Gerade bei dir', exact: true });
+    await dialog.getByRole('button', { name: `${titles[1]} nach oben`, exact: true }).click();
+    await expect(dialog.getByText(`${titles[1]} steht jetzt an Stelle 1.`)).toBeAttached();
+    await noSideways(page, 'Auswahl ändern');
+    await dialog.getByRole('button', { name: 'Fertig', exact: true }).click();
+    await page.reload();
+    await expect.poll(async () => (await firstLines())[0]).toBe(titles[1]);
+    await noSideways(page, 'Übersicht mit angehefteten Verträgen');
+    await page.getByRole('button', { name: 'Auswahl ändern', exact: true }).click();
+    for (let left = ids.length; left > 0; left--) {
+      await expect(dialog.getByRole('listitem')).toHaveCount(left);
+      await dialog.getByRole('button', { name: 'Von der Übersicht lösen', exact: true }).first().click();
+    }
+    await expect(dialog.getByRole('listitem')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Fertig', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Auswahl ändern', exact: true })).toHaveCount(0);
   });
 });

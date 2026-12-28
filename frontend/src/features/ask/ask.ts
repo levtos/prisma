@@ -9,7 +9,7 @@ import { isObject, type JsonObject } from '@/lib/json';
 import type { Envelope, FieldValue, Registry } from '@/lib/types';
 import { contractTitle, contractFieldValue, contractTypeId } from '@/features/contracts/presentation';
 import { problemSources } from '@/features/overview/overviewModel';
-import type { Rest } from '@/features/sources/pages/resting';
+import { restAnswer, type Rest } from '@/features/sources/pages/resting';
 import { coreFields } from '@/features/contracts/outputPresentation';
 import { mediaDetail, type Reports } from './media';
 import { answerWord, isRawName, notApplicableText, shippedText } from './shipped';
@@ -28,6 +28,8 @@ export interface Asked {
   question: string | null;
   title: string;
   answer: string;
+  /** A second question the same contract answers: a window zone is asked about "open" and about "tilted". */
+  also?: { question: string; answer: string; unsure: boolean };
   /** False when there is no usable answer right now. */
   known: boolean;
   /** False while the answer is that there is nothing to answer: the device is off, nothing plays. */
@@ -87,6 +89,21 @@ export function openMembers(contract: JsonObject, context: Pick<AskContext, 'con
   });
 }
 
+const zoneOf = (name: string): 'window' | 'door' | 'any' => /fenster/i.test(name) && !/tür/i.test(name) ? 'window' : /tür/i.test(name) && !/fenster/i.test(name) ? 'door' : 'any';
+
+/** "Is a window open?" and "Is one tilted?" each get their own answer (#365 point 12). */
+function zoneAnswer(kind: 'open' | 'tilted', contract: JsonObject, envelope: Envelope, context: AskContext): string | null {
+  const field = envelope.fields[`any_${kind}`];
+  if (field?.value === true) {
+    const members = openMembers(contract, context).filter(item => item.value === kind);
+    if (members.length > 1) return text(`zone.${kind}Many`, { count: members.length });
+    const place = members[0] && placeInName(members[0].name);
+    return place ? text(`zone.${kind}At`, { place }) : text(`zone.${kind}`);
+  }
+  if (envelope.fields.unclear?.value === true) return text('zone.unclear');
+  return usable(field) ? text('zone.none') : null;
+}
+
 export function questionOf(contract: JsonObject, context: Pick<AskContext, 'config' | 'room'>): string | null {
   const typeId = str(contract.type_id); const name = contractTitle(contract, str(contract.contract_id));
   if (PLAIN[typeId]) return text(`${PLAIN[typeId]}.q`);
@@ -94,7 +111,7 @@ export function questionOf(contract: JsonObject, context: Pick<AskContext, 'conf
     const place = placeInName(name) ?? (context.room ? placePhrase(context.room) : null);
     return place ? text(`${IN_ROOM[typeId]}.q`, { place }) : context.room ? text(`${IN_ROOM[typeId]}.named`, { name: context.room }) : text(`${IN_ROOM[typeId]}.named`, { name });
   }
-  if (typeId === 'opening_zone.facts') return text(/fenster/i.test(name) && !/tür/i.test(name) ? 'zone.window' : /tür/i.test(name) && !/fenster/i.test(name) ? 'zone.door' : 'zone.any');
+  if (typeId === 'opening_zone.facts') return text(`zone.${zoneOf(name)}`);
   if (typeId === 'opening.single_contact' || typeId === 'opening.dual_contact') {
     const noun = openingNoun(name);
     return noun ? text(noun.kind === 'window' ? 'opening.open' : 'opening.closed', { the: noun.the }) : text('opening.named', { name });
@@ -122,15 +139,7 @@ export function questionOfType(typeId: string): string | null {
 /** The answer in everyday words. `null` means that no contract-specific wording exists. */
 function knownAnswer(contract: JsonObject, envelope: Envelope, context: AskContext): string | null {
   const typeId = str(contract.type_id); const fields = envelope.fields; const value = answerField(typeId, envelope)?.value; const yes = (flag: unknown) => text(flag ? 'yes' : 'no');
-  if (typeId === 'opening_zone.facts') {
-    if (fields.any_open?.value === true || fields.any_tilted?.value === true) {
-      const wanted = fields.any_open?.value === true ? 'open' : 'tilted'; const members = openMembers(contract, context).filter(item => item.value === wanted);
-      if (members.length > 1) return text(`zone.${wanted}Many`, { count: members.length });
-      const place = members[0] && placeInName(members[0].name);
-      return place ? text(`zone.${wanted}At`, { place }) : text(`zone.${wanted}`);
-    }
-    return fields.unclear?.value === true ? text('zone.unclear') : text('zone.none');
-  }
+  if (typeId === 'opening_zone.facts') return zoneAnswer('open', contract, envelope, context);
   if (typeId.startsWith('opening.')) {
     const door = openingNoun(contractTitle(contract, '')); const state = str(value);
     if (!hasTranslation(`ux.ask.opening.state.${state}`)) return null;
@@ -169,7 +178,7 @@ function knownAnswer(contract: JsonObject, envelope: Envelope, context: AskConte
 /** The field that carries the answer of this contract type. */
 export function answerField(typeId: string, envelope: Envelope | null | undefined): FieldValue | undefined {
   const fields = envelope?.fields; if (!fields) return undefined;
-  if (typeId === 'opening_zone.facts') return ['any_open', 'any_tilted', 'unclear'].map(name => fields[name]).find(field => field?.value === true) ?? fields.any_open;
+  if (typeId === 'opening_zone.facts') return ['any_open', 'unclear'].map(name => fields[name]).find(field => field?.value === true) ?? fields.any_open;
   if (typeId === 'media.quiet_facts') {
     const both = [fields.entry_door_open, fields.track_muted].filter(field => !!field && field.status !== 'not_applicable') as FieldValue[];
     // One reason is enough for a yes; a no needs both.
@@ -188,7 +197,7 @@ export function restOfContract(id: string, envelope: Envelope, context: Pick<Ask
   if (!context.resting?.size) return null;
   const roots = problemSources(Object.values(envelope.fields).flatMap(field => field.reasons), context.config, id);
   const rests = roots.map(root => context.resting!.get(root));
-  return rests.length && rests.every(Boolean) ? rests.includes('off') ? 'off' : 'idle' : null;
+  return rests.length && rests.every(Boolean) ? rests.includes('off') ? 'off' : rests.includes('idle') ? 'idle' : 'colour' : null;
 }
 
 export function askContract(contract: JsonObject, context: AskContext): Asked {
@@ -204,10 +213,14 @@ export function askContract(contract: JsonObject, context: AskContext): Asked {
   if (!enabled) answer = t('ux.ask.off');
   else if (!envelope || !field) answer = t('ux.ask.unknown');
   else if (field.status === 'not_applicable') answer = notApplicableText(typeId, context.fields?.[fieldName]);
-  else if (rest) answer = t(rest === 'off' ? 'ux.ask.deviceOff' : 'ux.ask.nothingPlays');
+  else if (rest) answer = restAnswer(rest);
   else if (!known) answer = t('ux.ask.unknown');
   else answer = knownAnswer(contract, envelope, context) ?? sentence(contractFieldValue(contractTypeId(envelope), fieldName, field, context.fields?.[fieldName]));
-  return { id, typeId, name, question, title: question ?? name, answer, known, applies, unsure: enabled && !known && context.live !== null && applies, enabled, icon, category, room: context.room ?? '',
+  // Doors rarely tilt: a door zone asks only once one of them is tilted.
+  const tilts = typeId === 'opening_zone.facts' && enabled && !rest && envelope && (zoneOf(name) !== 'door' || envelope.fields.any_tilted?.value === true);
+  const tilted = tilts ? zoneAnswer('tilted', contract, envelope, context) : null;
+  const also = tilts ? { question: text(`zone.${zoneOf(name)}Tilted`), answer: tilted ?? t('ux.ask.unknown'), unsure: !tilted && context.live !== null } : undefined;
+  return { id, typeId, name, question, title: question ?? name, answer, also, known, applies, unsure: enabled && !known && context.live !== null && applies, enabled, icon, category, room: context.room ?? '',
     since: known && field?.since_at ? typeId === 'day.phase' ? wholeMinute(field.since_at) : field.since_at : null, group: ['presence', 'sleep_wake', 'time'].includes(category) || /^(presence|sleep|wake|day)\./.test(typeId) ? 'you' : 'home',
     needsYou: enabled && envelope?.contract_health === 'degraded' && !rest };
 }

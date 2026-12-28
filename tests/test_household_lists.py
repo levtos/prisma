@@ -137,3 +137,26 @@ async def test_own_colour_worlds_stand_beside_the_filters(
         PATH, headers=admin, json={"expected_version": 0, "items": [world("a", "Wald")]}
     )
     assert refused.status == 400
+
+
+async def test_pins_keep_their_order_and_outlast_a_restart(
+    runtime, config, aiohttp_client, tmp_path
+):
+    await activate(runtime, config)
+    _, client, admin = await api_client(runtime, aiohttp_client, tmp_path)
+    path = "/api/v1/household/lists/overview_pins"
+    before = runtime.snapshot()
+
+    async def put(version: int, *contracts: str):
+        item = {"id": "all", "name": "all", "contracts": list(contracts)}
+        response = await client.put(
+            path, headers=admin, json={"expected_version": version, "items": [item]}
+        )
+        return response.status
+
+    assert await put(0, "room.second", "room.first") == 200
+    assert await put(1, "room.first", "room.second") == 200
+    assert await put(2, "room.first", "room.first") == 400
+    stored = (await runtime.store.load()).tables["household_list"]["overview_pins"]
+    assert stored["items"][0]["contracts"] == ["room.first", "room.second"]
+    assert runtime.snapshot() == before
