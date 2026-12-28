@@ -73,9 +73,10 @@ async def care_page(
             except ValueError:
                 raise ValueError("catalog_page_invalid") from None
     definitions = [definition_data(catalog) for catalog in catalogs]
+    # The cursor is only a position. It belongs to the search and its filters, not to
+    # the catalog's state: saving a title must not strand the page it sits on (#365).
     binding = checksum(
         [
-            runtime.state.active_revision,
             [item["scope"] for item in definitions],
             search,
             view,
@@ -96,22 +97,36 @@ async def care_page(
                 raise ValueError()
         except ValueError, KeyError, TypeError, UnicodeError:
             raise ValueError("catalog_page_invalid") from None
-    result: dict[str, Any] = await runtime.store.catalog_care_page(
-        CarePageQuery(
-            definitions,
-            filters,
-            normalize_key(search),
-            view,
-            sort,
-            variants_first,
-            grouped,
-            offset,
-            limit,
-            VERSION_PATTERN,
-            master,
-            queue,
+
+    async def read(start: int) -> dict[str, Any]:
+        page: dict[str, Any] = await runtime.store.catalog_care_page(
+            CarePageQuery(
+                definitions,
+                filters,
+                normalize_key(search),
+                view,
+                sort,
+                variants_first,
+                grouped,
+                start,
+                limit,
+                VERSION_PATTERN,
+                master,
+                queue,
+            )
         )
-    )
+        return page
+
+    def cursor_at(start: int) -> str:
+        return base64.urlsafe_b64encode(
+            canonical({"binding": binding, "offset": start}).encode()
+        ).decode()
+
+    result = await read(offset)
+    if offset and offset >= result["total"]:
+        # Titles left the filter since this cursor was made: show the last page there is.
+        offset = max(result["total"] - 1, 0) // limit * limit
+        result = await read(offset)
     items = result["items"]
     for row in items:
         row["semantic_digest"] = checksum(
@@ -121,13 +136,8 @@ async def care_page(
                 bool(row.get("tombstone")),
             ]
         )
-    cursor_next = (
-        base64.urlsafe_b64encode(
-            canonical({"binding": binding, "offset": offset + limit}).encode()
-        ).decode()
-        if offset + limit < result["total"]
-        else None
-    )
+    cursor_next = cursor_at(offset + limit) if offset + limit < result["total"] else None
+    cursor_previous = cursor_at(max(offset - limit, 0)) if offset else None
     if queue:
         return {
             "groups": result["groups"],
@@ -142,6 +152,9 @@ async def care_page(
         for key, value in {
             **result,
             "next_cursor": cursor_next,
+            "previous_cursor": cursor_previous,
+            "offset": offset,
+            "limit": limit,
             "contexts": sorted(canonical(context) for context in result["contexts"]),
             "context_targets": {
                 key: {"catalog_id": value["catalog_id"], "scope": value["scope"]}

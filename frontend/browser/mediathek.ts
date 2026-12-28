@@ -54,7 +54,42 @@ async function family(page: Page, app: string, name: string) {
   }>;
 }
 
+/** A save must leave the person where they were: on page 3, single and joint (#365 point 14). */
+async function pageThree(page: Page, width: number) {
+  const status = page.getByRole('status').filter({ hasText: /Seite \d+ von \d+/ });
+  const rows = page.locator('ul[aria-label="Alle Titel"] > li');
+  await page.goto(`/#/mediathek?${new URLSearchParams({ app: 'example.archive' })}`);
+  await page.getByRole('combobox', { name: 'Titel pro Seite' }).selectOption('25');
+  for (const number of [2, 3]) {
+    await page.getByRole('button', { name: 'Nächste Seite', exact: true }).click();
+    await expect(status).toContainText(`Seite ${number} von`);
+  }
+  await noSideways(page, 'Mediathek auf Seite 3');
+  const names = (await rows.getByRole('link').allInnerTexts()).map(name => name.trim());
+  expect(names).toHaveLength(25);
+
+  const began = Date.now();
+  await title(page, names[0]!);
+  await page.getByRole('spinbutton', { name: 'Lautstärke', exact: true }).fill(String(-(width % 7) - 1));
+  await checked(page); await save(page);
+  await expect(status).toContainText('Seite 3 von');
+
+  for (const name of names.slice(1, 3)) await page.getByRole('checkbox', { name, exact: true }).check();
+  await page.getByRole('button', { name: 'Gemeinsam ändern', exact: true }).click();
+  const bulk = page.getByRole('dialog', { name: 'Gemeinsam ändern', exact: true });
+  await bulk.getByRole('combobox', { name: 'Was möchtest du ändern?' }).selectOption({ label: 'Wirkung ändern' });
+  await bulk.getByRole('combobox', { name: 'Angabe', exact: true }).selectOption({ label: 'Lautstärke' });
+  await bulk.getByRole('spinbutton').fill(String(-(width % 7) - 11));
+  await checked(page); await save(page);
+  await expect(status).toContainText('Seite 3 von');
+  await page.getByRole('button', { name: 'Vorherige Seite', exact: true }).click();
+  await expect(status).toContainText('Seite 2 von');
+  console.log(`${width}px: einzeln und gemeinsam auf Seite 3 gespeichert in ${Date.now() - began} ms`);
+  await page.getByRole('combobox', { name: 'Titel pro Seite' }).selectOption('50');
+}
+
 export async function mediathek(page: Page, width: number) {
+  await pageThree(page, width);
   const began = Date.now();
   await page.goto('/#/sources/catalogs');
   await expect(page).toHaveURL(/#\/mediathek$/);
