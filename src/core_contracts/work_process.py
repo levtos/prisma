@@ -35,6 +35,15 @@ def encode_frame(payload: bytes) -> bytes:
     return _HEADER.pack(len(payload)) + payload
 
 
+def resident_bytes(pid: int) -> int | None:
+    """The memory a process holds right now; unknown anywhere but Linux."""
+    try:
+        pages = int(Path(f"/proc/{pid}/statm").read_text(encoding="ascii").split()[1])
+        return pages * os.sysconf("SC_PAGE_SIZE")
+    except OSError, ValueError, IndexError, AttributeError:
+        return None
+
+
 def read_frame(stream: BinaryIO) -> bytes:
     encoded = stream.read(_HEADER.size)
     if len(encoded) != _HEADER.size:
