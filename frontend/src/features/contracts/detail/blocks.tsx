@@ -33,6 +33,7 @@ export function AnswerBlock({ detail, children }: { detail: Detail; children?: R
   const trust = stale ? 'old' : held ? 'held' : 'unsure';
   return <Card>
     <Hero as="h2" sub={many || !checked ? since || undefined : [since, t('ux.contract.checked', { when: whenText(checked, now) })].filter(Boolean).join(' · ')}><span className={cn(asked.unsure && 'text-warn')}>{asked.answer}</span></Hero>
+    {asked.also && <div><p className="ux-small">{asked.also.question}</p><p className={cn(asked.also.unsure && 'text-warn')}>{asked.also.answer}</p></div>}
     {many && measured && <p className="ux-small">{[fits ? t('ux.contract.lastReport', { when: whenText(measured, now) }) : t('ux.contract.checked', { when: whenText(checked!, now) }), validUntil && validUntil > now && t('ux.contract.validUntil', { time: clockOf(validUntil) })].filter(Boolean).join(' · ')}</p>}
     {sure ? many ? <span className="ux-badge self-start"><ShieldCheck size={18} strokeWidth={1.75} aria-hidden="true" />{t('ux.contract.trust')}</span> : <p className="text-ok">{t('ux.contract.valid')}</p>
       : (stale || held || asked.known || asked.unsure) && <span className="ux-badge ux-badge-warn self-start"><ShieldAlert size={18} strokeWidth={1.75} aria-hidden="true" />{t(`ux.contract.${trust}`)}</span>}

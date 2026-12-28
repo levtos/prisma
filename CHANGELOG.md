@@ -48,6 +48,12 @@
 - Im Aufräumen ist „Zähler zurücksetzen“ jetzt ausgeschaltet.
 - Neue Vorlage „HomePod direkt: Musik vom iPhone“: zeichnet Titel auf, die ohne Music Assistant laufen, ohne sie beim Wechsel doppelt zu zählen.
 
+**Übersicht und Meldungen**
+
+- Fenster: „Ist ein Fenster offen?“ und „Ist ein Fenster gekippt?“ haben jetzt jeweils eine eigene Antwort.
+- An jedem Vertrag kannst du „An die Übersicht anheften“. Was unter „Gerade bei dir“ steht und in welcher Reihenfolge, bestimmst du, auf allen Geräten gleich. Ohne eigene Auswahl wählt Prisma wie bisher.
+- Eine farbig leuchtende Lampe ruht. Die fehlende Farbtemperatur ist keine Störung mehr.
+
 ## 2.0.0b3
 
 **Mediathek**
