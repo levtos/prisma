@@ -4,7 +4,21 @@
 - Prisma erkennt Orbis und Traber. Lass den bisherigen Eintrag in Home Assistant beim Wechsel deaktiviert stehen. So bleibt der Rückweg möglich.
 - Orbis zeigt je Tasterquelle die Knöpfe „Licht an“, „Licht aus“ und „Arbeitslicht“. Die Taste dafür wählst du im Switch Manager.
 
-## 2.0.0b3 (noch nicht veröffentlicht)
+## 2.0.0b3
+
+**Mediathek**
+
+- Die Mediathek hat einen eigenen Reiter. Du kannst nach Titel, Künstler und Serie suchen und nach App, Gerät und Medienart filtern.
+- Serien zeigen Staffeln und Folgen. Du kannst Fassungen unter einem Haupttitel sammeln oder wieder lösen. Ihre Sichtungen bleiben erhalten.
+- Du siehst pro Angabe, woher sie kommt. Gerät, App und Haupttitel können Werte vorgeben. Eigene Angaben am Titel gehen vor.
+- Prüfe und speichere Lichtwahl, Lautstärke und Medienart gemeinsam. Eine entfallene Lichtwahl bleibt sichtbar. Bis zur Korrektur gilt der geerbte Wert.
+
+**Werkzeuge**
+
+- Mitgelieferte Werkzeuge und Baupläne stehen in Themenordnern. Du kannst eigene Ordner anlegen und auch in Beschreibungen suchen.
+- Auf der Karte siehst du Ein- und Ausgänge und kannst das Werkzeug direkt ausprobieren.
+
+[Auftrag und Abnahme](https://github.com/Levtos/prisma/issues/340)
 
 **Kennung für Plugins**
 
