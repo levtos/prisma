@@ -53,9 +53,9 @@ it('explains a newer revision and only saves a newly checked scope plan', async 
 it('invalidates cleanup confirmation when only a filter changes', async () => {
   const fake = installFakeApi();
   let inspections = 0;
-  fake.routes.push({ match: /^catalogs\/cleanup\/preview$/, respond: () => reply(200, {
+  fake.routes.push({ match: /^catalogs\/cleanup\/preview$/, respond: (_path, body) => reply(200, {
     plan_id: 'synthetic-plan', plan_digest: String(++inspections), counts: {}, items: [],
-    total: 1, filtered: 1, selected: [], reset_counters: true, next_offset: null,
+    total: 1, filtered: 1, selected: [], reset_counters: body.reset_counters, next_offset: null,
     counters_before: 1, catalog_count: 1, sources: [],
   }) });
   fake.routes.push({ match: /^catalogs\/cleanup\/apply$/, respond: () => reply(200, { removed: 0, reset_counters: true }) });
@@ -64,6 +64,12 @@ it('invalidates cleanup confirmation when only a filter changes', async () => {
   await user.click(screen.getByRole('button', { name: t('b20.cleanup.title') }));
   const dialog = within(await screen.findByRole('dialog'));
   // #323: a separate question replaces the confirmation checkbox. It is only offered for a current preview.
+  // #365: the counters stay unless the box is ticked.
+  const counters = await dialog.findByRole('checkbox', { name: /Zähler wieder auf 0/ });
+  expect(counters).not.toBeChecked();
+  expect(dialog.queryByRole('button', { name: 'Aufräumen' })).not.toBeInTheDocument();
+  await user.click(counters);
+  await user.click(dialog.getByRole('button', { name: 'Prüfen' }));
   await dialog.findByRole('button', { name: 'Aufräumen' });
   // #309: the filters stand behind "Genauer suchen".
   await user.click(dialog.getByRole('button', { name: t('b20.cleanup.search') }));
@@ -76,7 +82,7 @@ it('invalidates cleanup confirmation when only a filter changes', async () => {
   await user.click(within(await screen.findByRole('alertdialog', { name: 'Zähler zurücksetzen?' })).getByRole('button', { name: 'Zurücksetzen' }));
   expect(await dialog.findByText(t('b20.cleanup.done', { n: 0 }))).toBeVisible();
   expect(fake.calls.filter(call => call.path === 'catalogs/cleanup/apply').map(call => call.body))
-    .toEqual([expect.objectContaining({ plan_digest: '2', confirmed: true })]);
+    .toEqual([expect.objectContaining({ plan_digest: '3', confirmed: true })]);
 });
 
 it('keeps the catalog view between pages and shows the selected rows behind the primary action', async () => {

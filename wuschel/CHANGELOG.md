@@ -40,6 +40,14 @@
 - Das Zurücksetzen der Zähler im Aufräumen lässt Titel mit Datum auf 1.
 - Netflix-Titel stehen ab der ersten Meldung auf 1. Prisma kann eine Wiedergabe dort nicht sicher von einer Meldung unterscheiden und zählt deshalb nicht weiter.
 
+**Aufzeichnen und Löschen**
+
+- Platzhalter wie „Kein Stream aktiv“ und Texte mit *** werden nicht mehr aufgezeichnet. Musik und Radio nur noch mit Titel und Künstler. Das gilt für neue Meldungen.
+- Titel kannst du löschen, einzeln und gemeinsam, mit Vorschau. Gelöschte Titel kommen nicht wieder.
+- „Gelöscht und Vorschläge“ holt Titel zurück und schlägt Einträge ohne Künstler zum Löschen vor. Prisma löscht nie von selbst.
+- Im Aufräumen ist „Zähler zurücksetzen“ jetzt ausgeschaltet.
+- Neue Vorlage „HomePod direkt: Musik vom iPhone“: zeichnet Titel auf, die ohne Music Assistant laufen, ohne sie beim Wechsel doppelt zu zählen.
+
 ## 2.0.0b3
 
 **Mediathek**

@@ -318,6 +318,8 @@ class EntryChange(Model):
     )
     master_key: str | None = Field(default=None, max_length=1024)
     tombstone: bool = False
+    # Deleted by hand in the Mediathek: stays away even when the source reports it again.
+    deleted: bool = Field(default=False, exclude_if=lambda value: not value)
     display_name: str = Field(default="", max_length=1024)
     display_metadata: (
         dict[Literal["title", "artist"], Annotated[str, Field(max_length=1024)]] | None

@@ -382,7 +382,8 @@ async def test_sightings_count_playbacks_and_assignment_preserves_measurement_ti
         source_id="source.a",
         binding_id="binding.a",
         adapter="ha_state",
-        value_raw="Synthetic First",
+        # Music is recorded only with an artist (#365 point 20).
+        value_raw="Synthetic Artist - Synthetic First",
         observation_kind="live_change",
         ha_time_fired=now,
         received_at=now,
@@ -431,7 +432,10 @@ async def test_sightings_count_playbacks_and_assignment_preserves_measurement_ti
     previous = runtime.state.tables["contract_state_current"]["fixture.echo"]["fields"]["value"]
     assert previous["value"] == "other" and previous["status"] == "valid"
     runtime.clock.advance(10)
-    await runtime.submit("catalog_write", {"request": request(runtime)})
+    await runtime.submit(
+        "catalog_write",
+        {"request": request(runtime, [change("Synthetic Artist - Synthetic First")])},
+    )
     current = runtime.state.tables["contract_state_current"]["fixture.echo"]["fields"]["value"]
     assert current["value"] == "example" and current["measured_at"] == previous["measured_at"]
     assert sum(row["seen_count"] for row in runtime.state.tables["catalog_sighting"].values()) == 1

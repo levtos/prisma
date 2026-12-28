@@ -22,6 +22,7 @@ import {
 } from './data';
 import { className } from './fields';
 import { BulkEdit } from './BulkEdit';
+import { Tidy } from './Tidy';
 import { useLibraryWrite } from './LibraryWrite';
 
 const categories: { id: string; kinds: Kind[]; icon: LucideIcon }[] = [
@@ -59,6 +60,7 @@ export default function LibraryHome({ catalogs }: { catalogs: LibraryCatalog[] }
   const [suggestions, setSuggestions] = useState(false);
   const [selection, setSelection] = useState<Title[]>([]);
   const [bulk, setBulk] = useState(false);
+  const [tidy, setTidy] = useState(false);
   const [selectionNotice, setSelectionNotice] = useState('');
   const byKey = owners(catalogs);
   // "All matches" reads page by page; a changed filter makes its answer worthless.
@@ -138,6 +140,7 @@ export default function LibraryHome({ catalogs }: { catalogs: LibraryCatalog[] }
       <Actions>
         <Button aria-pressed={view === 'open'} onClick={() => changeFilter(setView, view === 'open' ? 'all' : 'open')}>{t('mediathek.open')}</Button>
         <Button disabled={!!writer.locked || !catalogs.length} onClick={() => setSuggestions(true)}>{t('mediathek.similar')}</Button>
+        <Button disabled={!catalogs.length} onClick={() => setTidy(true)}>{t('mediathek.tidy')}</Button>
       </Actions>
     </div>
     <div className="mb-4 grid items-end gap-2 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr]">
@@ -208,6 +211,7 @@ export default function LibraryHome({ catalogs }: { catalogs: LibraryCatalog[] }
           </div>
         </Card>
       </>}
+    {tidy && <Tidy catalogs={catalogs} initial={catalog} onClose={() => setTidy(false)} />}
     {bulk && bulkCatalog && <BulkEdit selection={selection} catalog={bulkCatalog} onClose={() => setBulk(false)}
       onSaved={() => setSelection([])} />}
     {suggestions && <Suggestions catalogs={catalogs} initial={catalog} onClose={() => setSuggestions(false)}

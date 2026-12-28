@@ -157,7 +157,8 @@ def all_rows(
         if sighting["catalog"] != head_key(catalog):
             continue
         key = sighting["identity"]
-        if entries.get(key, {}).get("tombstone") and not sighting.get("after_removal"):
+        entry = entries.get(key, {})
+        if entry.get("tombstone") and (entry.get("deleted") or not sighting.get("after_removal")):
             continue
         metadata = entries.get(key, {}).get("tc_metadata") or {}
         if metadata.get("is_alias"):

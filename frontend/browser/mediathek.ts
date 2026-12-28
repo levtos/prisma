@@ -54,8 +54,33 @@ async function family(page: Page, app: string, name: string) {
   }>;
 }
 
+/** Deleting asks first, and "Gelöscht" brings the title back (#365 point 19). */
+async function deleteAndRestore(page: Page, name: string) {
+  const link = page.getByRole('link', { name, exact: true });
+  await title(page, name);
+  await page.getByRole('button', { name: 'Löschen', exact: true }).click();
+  await expect(dialog(page)).toContainText('Titel, die gelöscht werden: 1');
+  await noSideways(page, 'Löschvorschau');
+  await dialog(page).getByRole('button', { name: 'Löschen', exact: true }).click();
+  await expect(dialog(page)).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByRole('status').filter({ hasText: /Seite 3 von/ })).toBeVisible();
+  await expect(link).toHaveCount(0);
+  await page.getByRole('button', { name: 'Gelöscht und Vorschläge', exact: true }).click();
+  const tidy = page.getByRole('dialog', { name: 'Gelöscht und Vorschläge', exact: true });
+  await tidy.getByRole('checkbox', { name, exact: true }).check();
+  await noSideways(page, 'Gelöscht');
+  await tidy.getByRole('button', { name: 'Zurückholen', exact: true }).click();
+  await save(page);
+  await expect(tidy.getByText('Du hast nichts gelöscht.', { exact: true })).toBeVisible();
+  await tidy.getByRole('button', { name: 'Zurück', exact: true }).click();
+  await expect(link).toBeVisible();
+}
+
 /** A save must leave the person where they were: on page 3, single and joint (#365 point 14). */
 async function pageThree(page: Page, width: number) {
+  // #365 asks for these steps at 1366 px; the desktop round takes that width for them.
+  const usual = page.viewportSize()!;
+  if (width === 1280) await page.setViewportSize({ width: 1366, height: 768 });
   const status = page.getByRole('status').filter({ hasText: /Seite \d+ von \d+/ });
   const rows = page.locator('ul[aria-label="Alle Titel"] > li');
   await page.goto(`/#/mediathek?${new URLSearchParams({ app: 'example.archive' })}`);
@@ -91,10 +116,12 @@ async function pageThree(page: Page, width: number) {
   await bulk.getByRole('spinbutton').fill(String(-(width % 7) - 11));
   await checked(page); await save(page);
   await expect(status).toContainText('Seite 3 von');
+  await deleteAndRestore(page, names[3]!);
   await page.getByRole('button', { name: 'Vorherige Seite', exact: true }).click();
   await expect(status).toContainText('Seite 2 von');
   console.log(`${width}px: einzeln und gemeinsam auf Seite 3 gespeichert in ${Date.now() - began} ms`);
   await page.getByRole('combobox', { name: 'Titel pro Seite' }).selectOption('50');
+  await page.setViewportSize(usual);
 }
 
 export async function mediathek(page: Page, width: number) {
