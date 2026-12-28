@@ -232,4 +232,6 @@ test('Datei einlesen nennt, was verschwindet', async ({ page }) => {
     await expect(page.getByRole('heading', { name: '2 Einträge verschwinden', exact: true })).toHaveCount(0, { timeout: 180_000 });
     await noSideways(page, 'Datei einlesen nur hinzufügen');
   });
+  // A result may still be on its way when the walk is done; that must not count as an error.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
