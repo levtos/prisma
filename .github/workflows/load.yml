@@ -51,15 +51,15 @@ jobs:
     env:
       TEST_DATABASE_DSN: postgresql://core_contracts_test:core_contracts_test@localhost:5432/core_contracts_test
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - if: inputs.probe == 'activation'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: Levtos/traber
           ref: ${{ env.TRABER_TAG }}
           path: .traber
           persist-credentials: false
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           python-version: '3.14.5'
       - run: uv sync --frozen
@@ -79,7 +79,7 @@ jobs:
           uv run python -m tests.load "$PROBE" --sizes "$SIZES" --changes "$CHANGES"
           --days "$DAYS" --rows "$ROWS" --minutes "$MINUTES" --out load-report.json
       - if: always() && inputs.probe != 'activation'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: load-report
           path: load-report.json
