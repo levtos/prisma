@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import type { HTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
@@ -21,6 +22,6 @@ const badge = cva(
 
 export type Tone = NonNullable<VariantProps<typeof badge>['tone']>;
 
-export function Badge({ className, tone, ...props }: HTMLAttributes<HTMLSpanElement> & VariantProps<typeof badge>) {
-  return <span className={cn(badge({ tone }), className)} {...props} />;
+export function Badge({ className, tone, children, ...props }: HTMLAttributes<HTMLSpanElement> & VariantProps<typeof badge>) {
+  return <span className={cn(badge({ tone }), className)} {...props}>{tone === 'warn' && <TriangleAlert size={16} aria-hidden="true" />}{children}</span>;
 }

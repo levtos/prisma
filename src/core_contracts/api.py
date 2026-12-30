@@ -1151,6 +1151,12 @@ class API:
             }
         elif path == "contracts" and method == "GET":
             result = runtime.snapshot()["contracts"]
+            if config and request.query.get("display_names") == "1":
+                names = {c.contract_id: c.display_name for c in config.contracts if c.display_name}
+                result = {
+                    key: {**row, "display_name": names[key]} if key in names else row
+                    for key, row in result.items()
+                }
         elif path.startswith("contracts/") and method == "GET":
             key = resolve_identifier(state, "contract", path.removeprefix("contracts/"))
             if config:

@@ -33,5 +33,5 @@ export const ownViews: View[] = [
   { key: 'werte-falsch', path: `/contracts/view/${BRIGHTNESS}/limits`, sees: 'Dunkel unter 400 lx, hell ab 600 lx.', scenario: brightness, act: page => page.getByRole('spinbutton').first().fill('900') },
   { key: 'farbwelten', path: '/settings/appearance', sees: 'Eigene Farbwelten', scenario: worlds(FOREST), light: true },
   { key: 'farbwelt', path: '/settings/appearance/colours/forest', sees: 'Farbwelt ändern', scenario: worlds(FOREST), light: true },
-  { key: 'farbwelt-unlesbar', path: '/settings/appearance/colours/forest', sees: /schlecht zu lesen/, scenario: worlds(FOREST), act: fill('Akzent', '#777777') },
+  { key: 'farbwelt-unlesbar', path: '/settings/appearance/colours/forest', sees: /schlecht zu lesen/, scenario: worlds(FOREST), act: fill('Schrift', '#777777') },
 ];

@@ -1,9 +1,18 @@
 # Changelog
 
-## Unreleased
+## 2.0.0
+
+Stoppe Prisma vor dem Update. Sichere die Datenbank getrennt von der App. Für den Rückweg brauchst du die alte App und die passende Datenbanksicherung.
+
+- Von 1.3.0 aus bekommst du eine neue Übersicht, Werkzeuge mit Vorschau und eine Mediathek, in der du Titel bearbeiten und zurückholen kannst.
+- Von 2.0.0b4 aus bleiben deine Daten und Einstellungen erhalten.
 
 - Prisma erkennt die HA-Anbindung automatisch. Bei mehreren Treffern trägst du die gewünschte Kennung unter „Verbindung zu Home Assistant“ ein. Bestehende Traber-Verbindungen funktionieren ohne Eintrag weiter.
 - Wenn die Anbindung Funktionsknöpfe unterstützt, stehen je Tasterquelle „Licht an“, „Licht aus“ und „Arbeitslicht“ bereit. Die Taste dafür wählst du im Switch Manager.
+
+- Poppy One hat wieder gelbe Knöpfe. Unter „Aussehen“ kannst du vier Farben für Knöpfe, Hinweise, Erfolge und Fehler getrennt wählen.
+- Bei einer ausgeschalteten Lampe steht jetzt „Lampe ist aus“. Fehlt nur ein Wert, bleibt das Gerät erreichbar.
+- Kaleido kann die Namen der Lichtgruppen aus Prisma anzeigen.
 
 ## 2.0.0b4
 

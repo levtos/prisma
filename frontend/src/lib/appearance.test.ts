@@ -25,10 +25,10 @@ describe('design tokens', () => {
       expect(contrast(t.foreground!, t[surface]!), `foreground on ${surface}`).toBeGreaterThanOrEqual(7);
       expect(contrast(t['muted-foreground']!, t[surface]!), `muted on ${surface}`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(t.faint!, t[surface]!), `faint on ${surface}`).toBeGreaterThanOrEqual(4.5);
-      for (const status of ['success', 'warning', 'error', 'info', 'primary']) expect(contrast(t[status]!, t[surface]!), `${status} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      for (const status of ['success-text', 'warning-text', 'error-text', 'primary-text', 'accent-text']) expect(contrast(t[status]!, t[surface]!), `${status} on ${surface}`).toBeGreaterThanOrEqual(4.5);
     }
-    expect(contrast(t['primary-foreground']!, t.primary!), 'text on primary').toBeGreaterThanOrEqual(4.5);
-    expect(contrast(t.ring!, t.background!), 'focus ring').toBeGreaterThanOrEqual(3);
+    expect(contrast(t['primary-foreground']!, t.button!), 'text on primary button').toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t['accent-text']!, t.background!), 'focus ring').toBeGreaterThanOrEqual(3);
     expect(contrast(t['border-strong']!, t.surface!), 'control border').toBeGreaterThanOrEqual(3);
   });
 });

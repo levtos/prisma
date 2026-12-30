@@ -19,7 +19,7 @@
   --color-fg: var(--foreground);
   --color-muted: var(--muted-foreground);
   --color-faint: var(--faint);
-  --color-accent: var(--primary);
+  --color-accent: var(--accent);
   --color-accent-strong: var(--primary-strong);
   --color-accent-deep: var(--primary-soft);
   --color-soft: var(--primary-soft);
@@ -67,12 +67,9 @@ body {
 
 :focus-visible {
   outline: 3px solid var(--ring);
+  box-shadow: 0 0 0 2px var(--accent-text);
   outline-offset: 2px;
   border-radius: var(--radius-xs);
-}
-
-::selection {
-  background: color-mix(in srgb, var(--color-fg) 25%, transparent);
 }
 
 code,
@@ -123,3 +120,13 @@ pre,
     opacity 120ms ease,
     transform 120ms ease;
 }
+
+
+/* Keep the chosen paint for controls. Text needs its own contrast on the panel. */
+.text-accent, .text-info { color: var(--primary-text); }
+.text-ok { color: var(--success-text); }
+.text-bad { color: var(--error-text); }
+.text-warn { color: var(--warning-text); }
+progress { accent-color: var(--success); }
+progress::-moz-progress-bar { background-color: var(--success); }
+::selection { background: var(--accent); color: var(--primary-foreground); }

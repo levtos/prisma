@@ -27,7 +27,7 @@ export function ColourPreview({ shades, mode }: { shades: Shades; mode: Mode }) 
     <p className="ux-small">{t(`ux.look.mode.${mode}`)}</p>
     <Card className="mt-2 space-y-2">
       <Hero sub={t('ux.look.sample')}>{t('ux.look.answer')}</Hero>
-      <p className="text-ok">{t('ux.contract.valid')}</p><p className="text-warn">{t('ux.look.warning')}</p><p className="text-bad">{t('ux.colours.sampleBad')}</p>
+      <p className="text-info">{t('ux.colours.primary')}</p><p className="text-ok">{t('ux.contract.valid')}</p><p className="text-warn">{t('ux.look.warning')}</p><p className="text-bad">{t('ux.colours.sampleBad')}</p>
       <div><span className="ux-button ux-button-primary inline-flex min-h-11 items-center rounded-md bg-button px-4 text-accent-fg">{t('ux.colours.sampleButton')}</span></div>
     </Card>
   </div>;
@@ -43,7 +43,7 @@ export default function ColourPage() {
   if (id !== 'new' && !known) return <>{head}<PageHead title={t('ux.colours.gone')} sub={t('ux.colours.gone.text')} /></>;
   const origin = list.items.find(item => ownPalette(item.id) === from); const shipped = PALETTES.find(name => name === from) ?? 'poppy';
   const start: ColourWorld = known ?? { id: '', name: freeName(t(origin ? 'ux.colours.copyName' : 'ux.colours.newName', { name: origin?.name ?? '' }), list.items.map(item => item.name.toLocaleLowerCase('de'))), ...(origin ? { light: origin.light, dark: origin.dark } : SHIPPED[shipped]) };
-  return <>{head}<Editor key={`${id}:${from}`} start={start} isNew={!known} list={list} /></>;
+  return <>{head}<Editor key={`${id}:${from}`} start={{ ...start, light: { ...start.light, primary: start.light.primary ?? start.light.accent }, dark: { ...start.dark, primary: start.dark.primary ?? start.dark.accent } }} isNew={!known} list={list} /></>;
 }
 
 function Editor({ start, isNew, list }: { start: ColourWorld; isNew: boolean; list: ReturnType<typeof useColourWorlds> }) {

@@ -26,9 +26,9 @@ it('makes, names and uses an own colour world, with a preview at once (#346)', a
   const name = await screen.findByRole('textbox', { name: 'Name' }); await user.clear(name); await user.type(name, 'Abendrot');
   fireEvent.change(screen.getByLabelText('Hintergrund auswählen'), { target: { value: '#fff4ee' } });
   expect(screen.getByTestId('preview-light')).toHaveStyle({ '--color-canvas': '#fff4ee' });
-  await user.click(screen.getByRole('button', { name: 'Dunkel' })); expect(screen.getByLabelText('Hintergrund auswählen')).toHaveValue('#111419');
+  await user.click(screen.getByRole('button', { name: 'Dunkel' })); expect(screen.getByLabelText('Hintergrund auswählen')).toHaveValue('#000000');
   await user.click(screen.getByRole('button', { name: 'Speichern' }));
-  await waitFor(() => expect(stored()).toHaveLength(1)); expect(stored()[0]).toMatchObject({ name: 'Abendrot', light: { background: '#fff4ee' }, dark: { background: '#111419' } });
+  await waitFor(() => expect(stored()).toHaveLength(1)); expect(stored()[0]).toMatchObject({ name: 'Abendrot', light: { background: '#fff4ee' }, dark: { background: '#000000' } });
   expect(await screen.findByRole('combobox', { name: 'Farben' })).toHaveDisplayValue('Abendrot'); expect(document.documentElement.style.getPropertyValue('--background')).toBe('#fff4ee');
 });
 

@@ -113,3 +113,17 @@ describe('templates of your own (#345)', () => {
     expect(answersOf(template({ type: 'enum', value_catalog: ['late_night', 'zz_unknown'] }))).toEqual([]);
   });
 });
+
+
+it('distinguishes a missing brightness from a missing lamp (#380)', () => {
+  const lamp = { ...config, bindings: [
+    { source_id: 'player.state', adapter: { kind: 'ha_state', ha_entity_id: 'light.example' } },
+    { source_id: 'player.volume', adapter: { kind: 'ha_attribute', ha_entity_id: 'light.example', ha_attribute: 'brightness' } },
+  ] } as unknown as Registry;
+  const item = (state: string, availability: string) => sourceItems(lamp, [
+    reported('player.state', state), reported('player.volume', null, { availability, problem: 'invalid_value' }),
+  ], [], [], now).find(row => row.id === 'player.volume')!;
+  expect(item('off', 'unknown')).toMatchObject({ line: 'Lampe ist aus', problem: undefined });
+  expect(item('on', 'unknown').line).toBe('Gerade kein Wert. Das Gerät ist erreichbar');
+  for (const outage of ['absent', 'unavailable']) expect(item('off', outage).line).toBe('Nicht erreichbar.');
+});
