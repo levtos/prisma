@@ -570,3 +570,15 @@ async def test_the_ui_path_is_only_part_of_info(runtime, aiohttp_client, tmp_pat
     # Diagnostics are handed around for support; the path opens the interface.
     diagnostics = await (await client.get("/api/v1/diagnostics", headers=headers)).text()
     assert "hassio_ingress" not in diagnostics
+
+
+async def test_contract_names_are_opt_in(runtime, config, aiohttp_client, tmp_path):
+    config["contracts"][0]["display_name"] = "Example"
+    await activate(runtime, config)
+    _, client, admin = await api_client(runtime, aiohttp_client, tmp_path)
+    path = "/api/v1/contracts"
+    key = config["contracts"][0]["contract_id"]
+    named = await (await client.get(path + "?display_names=1", headers=admin)).json()
+    assert named[key]["display_name"] == "Example"
+    plain = await (await client.get(path, headers=admin)).json()
+    assert "display_name" not in plain[key]

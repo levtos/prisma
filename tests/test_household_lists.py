@@ -120,7 +120,10 @@ async def test_own_colour_worlds_stand_beside_the_filters(
         body = {"expected_version": version, "items": list(items)}
         return (await client.put(colours, headers=admin, json=body)).status
 
-    assert await put(0, world("a", "Wald"), world("b", "Meer", accent="#0055AA")) == 200
+    assert (
+        await put(0, world("a", "Wald"), world("b", "Meer", accent="#0055AA", primary="#6366dd"))
+        == 200
+    )
     assert await put(0, world("a", "Wald")) == 409
     for wrong in (
         [world("a", "Wald", text="red")],
@@ -132,6 +135,9 @@ async def test_own_colour_worlds_stand_beside_the_filters(
         assert await put(1, *wrong) == 400
     stored = runtime.state.tables["household_list"]
     assert list(stored) == ["colour_worlds"]
+    first, second = stored["colour_worlds"]["items"]
+    assert first["light"]["primary"] == first["light"]["accent"]
+    assert second["light"]["primary"] == "#6366dd"
     assert [row["name"] for row in stored["colour_worlds"]["items"]] == ["Wald", "Meer"]
     refused = await client.put(
         PATH, headers=admin, json={"expected_version": 0, "items": [world("a", "Wald")]}

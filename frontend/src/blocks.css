@@ -30,14 +30,14 @@
   .ux-box { display: grid; place-items: center; width: 36px; height: 36px; flex: none; background: var(--raised); color: var(--muted-foreground); border-radius: 8px; }
 
   .ux-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .ux-text { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; min-width: 44px; padding: 4px 0; color: var(--primary); font-weight: 500; cursor: pointer; }
+  .ux-text { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; min-width: 44px; padding: 4px 0; color: var(--primary-text); font-weight: 500; cursor: pointer; }
   .ux-text:hover { filter: brightness(1.09); }
   .ux-pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px; padding: 8px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 30px; font-size: 14px; font-weight: 500; text-align: center; cursor: pointer; }
   .ux-pill:hover { background: var(--primary-soft); }
-  .ux-pill[aria-pressed='true'], .ux-pill[aria-current] { background: var(--primary-soft); border-color: var(--primary); }
-  .ux-badge { display: inline-flex; align-items: center; gap: 7px; padding: 4px 9px; border-radius: 6px; font-size: 14px; color: var(--success); background: color-mix(in srgb, var(--success) 10%, transparent); }
+  .ux-pill[aria-pressed='true'], .ux-pill[aria-current] { background: var(--primary-soft); border-color: var(--accent); }
+  .ux-badge { display: inline-flex; align-items: center; gap: 7px; padding: 4px 9px; border-radius: 6px; font-size: 14px; color: var(--success-text); background: color-mix(in srgb, var(--success) 10%, transparent); }
   .ux-hatch { background: repeating-linear-gradient(135deg, var(--border-strong) 0 3px, transparent 3px 7px); }
-  .ux-badge-warn { color: var(--warning); background: color-mix(in srgb, var(--warning) 10%, transparent); }
+  .ux-badge-warn { color: var(--warning-text); background: color-mix(in srgb, var(--warning) 10%, transparent); }
 
   .ux-seg { display: flex; flex-wrap: wrap; gap: 3px; width: fit-content; max-width: 100%; padding: 3px; margin-bottom: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; }
   .ux-seg > * { display: grid; place-items: center; min-height: 44px; padding: 0 20px; border-radius: 7px; font-size: 14px; white-space: nowrap; cursor: pointer; }
@@ -50,13 +50,14 @@
 
   .ux-area { display: flex; align-items: center; gap: 5px; min-height: 64px; color: var(--muted-foreground); font-weight: 500; white-space: nowrap; cursor: pointer; }
   .ux-area:hover { color: var(--foreground); }
-  .ux-area[aria-current] { color: var(--foreground); box-shadow: inset 0 -3px var(--primary); font-weight: 600; }
+  .ux-seg > [aria-current], .ux-seg > [aria-selected='true'] { box-shadow: inset 0 -3px var(--accent); }
+  .ux-area[aria-current] { color: var(--foreground); box-shadow: inset 0 -3px var(--accent); font-weight: 600; }
   .ux-icon-button { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 8px; cursor: pointer; }
   .ux-icon-button:hover { background: var(--primary-soft); }
 
   /* Day bar (UX §7.2a): people, sun times and the bar are three separate lanes. */
   .ux-daybar { position: relative; margin-top: 22px; }
-  .ux-now { position: relative; color: var(--primary); font-weight: 650; }
+  .ux-now { position: relative; color: var(--primary-text); font-weight: 650; }
   .ux-now-time { position: relative; display: block; width: max-content; transform: translateX(-50%); font-size: 13px; line-height: 20px; }
   .ux-crowd { display: flex; flex-wrap: wrap; row-gap: 6px; padding-bottom: 6px; }
   .ux-person { position: relative; display: grid; place-items: center; width: 38px; height: 38px; margin: 0 4px; border: 2px solid var(--person); border-radius: 50%; background: var(--primary-soft); color: var(--person); }
@@ -109,7 +110,7 @@
     .ux-seg > * { flex: auto; padding: 0 6px; font-size: 13px; }
     .ux-row-answer { flex-wrap: wrap; gap: 2px 10px; }
     .ux-row-answer .ux-row-main { flex-basis: 70%; }
-    .ux-row-answer .ux-row-value { width: 100%; max-width: none; padding-left: 46px; text-align: left; color: var(--primary); }
+    .ux-row-answer .ux-row-value { width: 100%; max-width: none; padding-left: 46px; text-align: left; color: var(--primary-text); }
     .ux-pill { padding: 8px 11px; }
     .ux-legend { justify-content: space-between; gap: 5px; font-size: 13px; }
     .ux-box { width: 35px; height: 35px; }

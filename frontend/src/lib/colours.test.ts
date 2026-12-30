@@ -11,7 +11,7 @@ describe('own colour worlds (#346)', () => {
   beforeEach(() => { localStorage.clear(); initAppearance(); });
 
   it('starts from the colours the shipped worlds really have and fills every token', () => {
-    const names: Record<string, keyof Shades> = { background: 'background', surface: 'surface', foreground: 'text', primary: 'accent', success: 'good', warning: 'warn', error: 'bad' };
+    const names: Record<string, keyof Shades> = { background: 'background', surface: 'surface', foreground: 'text', primary: 'primary', accent: 'accent', success: 'good', warning: 'warn', error: 'bad' };
     for (const [, palette, mode, body] of css.matchAll(/:root\[data-palette='(\w+)'\]\[data-mode='(\w+)'\]\s*\{([^}]*)\}/g)) {
       const values = Object.fromEntries([...body!.matchAll(/--([\w-]+):\s*([^;]+)/g)].map(match => [match[1], match[2]])); const shades = SHIPPED[palette as 'poppy'][mode as 'light'];
       for (const [name, shade] of Object.entries(names)) expect(shades[shade], `${palette}/${mode} ${name}`).toBe(values[name]);
@@ -26,9 +26,9 @@ describe('own colour worlds (#346)', () => {
     }
   });
   it('says what cannot be read and finds the nearest colours that can', () => {
-    const pale: Shades = { ...SHIPPED.poppy.light, text: '#dddddd', accent: '#c7c3ff' };
-    expect(unreadable(pale)).toMatchObject([{ shade: 'text', on: 'background', darker: true, lost: true }, { shade: 'accent', darker: true, lost: false }]);
-    const fixed = madeReadable(pale); expect(unreadable(fixed)).toEqual([]); expect([fixed.background, fixed.surface, fixed.warn]).toEqual([pale.background, pale.surface, pale.warn]);
+    const pale: Shades = { ...SHIPPED.poppy.light, text: '#dddddd', warn: '#c7c3ff' };
+    expect(unreadable(pale)).toMatchObject([{ shade: 'text', on: 'background', darker: true, lost: true }, { shade: 'warn', darker: true, lost: false }]);
+    const fixed = madeReadable(pale); expect(unreadable(fixed)).toEqual([]); expect([fixed.background, fixed.surface, fixed.accent]).toEqual([pale.background, pale.surface, pale.accent]);
     // Black beside white: no text can be read on both, so the surface gives way.
     expect(unreadable(madeReadable({ ...pale, background: '#000000', surface: '#ffffff' }))).toEqual([]);
     for (let grey = 0; grey < 256; grey += 15) { const tone = `#${grey.toString(16).padStart(2, '0').repeat(3)}`; expect(unreadable(madeReadable({ ...pale, background: tone, surface: tone })), tone).toEqual([]); }
@@ -37,8 +37,8 @@ describe('own colour worlds (#346)', () => {
     setAppearance({ mode: 'light' }); chooseWorld(forest);
     expect(token('background')).toBe('#eef5ee'); expect(parseAppearance(localStorage.getItem(APPEARANCE_KEY)).palette).toBe('own:forest');
     // The next start has the colours before Prisma answers.
-    root.removeAttribute('style'); initAppearance(); expect(token('primary')).toBe('#1f6b3a');
-    followWorlds([{ ...forest, light: { ...forest.light, accent: '#7a1f1f' } }]); expect(token('primary')).toBe('#7a1f1f');
+    root.removeAttribute('style'); initAppearance(); expect(token('accent')).toBe('#1f6b3a');
+    followWorlds([{ ...forest, light: { ...forest.light, accent: '#7a1f1f' } }]); expect(token('accent')).toBe('#7a1f1f');
     setAppearance({ palette: 'graphit' }); expect(token('primary')).toBe(''); expect(root.dataset.palette).toBe('graphit');
     chooseWorld(forest); followWorlds([]); expect(root.dataset.palette).toBe('poppy'); expect(token('background')).toBe(''); expect(parseAppearance(localStorage.getItem(APPEARANCE_KEY)).palette).toBe('poppy');
   });

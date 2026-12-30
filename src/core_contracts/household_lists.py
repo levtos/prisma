@@ -45,6 +45,7 @@ class Shades(Model):
     surface: Colour
     text: Colour
     accent: Colour
+    primary: Colour = Field(default_factory=lambda data: data["accent"])
     good: Colour
     warn: Colour
     bad: Colour

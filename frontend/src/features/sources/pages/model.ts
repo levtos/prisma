@@ -108,7 +108,8 @@ export function sourceItems(config: Registry | null | undefined, current: Curren
     const manual = source.origin === 'manual';
     const calendar = adapter.kind === 'ha_calendar';
     const sensorKind = source.sensor_kind_origin ? str(source.sensor_kind) : '';
-    const rest = restOf(adapter, current?.find(item => item.source_id === id), entity?.current_value ?? states.get(entityId ?? ''));
+    const state = entity?.current_value ?? states.get(entityId ?? '');
+    const rest = restOf(adapter, current?.find(item => item.source_id === id), state);
     const openKind = !manual && !calendar && !sensorKind;
     const report = current?.find(item => item.source_id === id);
     const rule = effectiveRule(config, source);
@@ -120,18 +121,26 @@ export function sourceItems(config: Registry | null | undefined, current: Curren
     // An exception that is only entered when needed is fine while empty or over.
     const onDemand = source.manual_structured_schema === 'wake_exception_v1';
     const idle = onDemand && (!report || until !== null && until <= now);
+    const gone = report?.availability === 'unavailable' || report?.availability === 'absent';
+    const emptyDetail = adapter.kind === 'ha_attribute' && report?.value === null && !gone && !report.forecast_points
+      && (report.availability === 'available' || !!report.problem || !!state && !['unknown', 'unavailable'].includes(state));
+    const lampOff = emptyDetail && state === 'off' && entityId?.startsWith('light.');
+    const explanation = lampOff
+      ? t('ux.sources.lampOff') : emptyDetail && !rest ? t('ux.sources.detailMissing') : undefined;
     const fault = idle ? undefined : calendar
       ? status?.error_code ? t('ux.sources.problem.calendar') : status?.coverage?.gap ? t('ux.sources.problem.coverage') : undefined
       : current === undefined ? undefined
       : !report ? t(manual ? 'ux.sources.problem.empty' : 'ux.sources.problem.silent')
-      : report.availability !== 'available' ? t('ux.sources.problem.gone')
+      : gone ? t('ux.sources.problem.gone')
+      : report.availability !== 'available' && !report.problem ? t('ux.sources.noValue')
       : report.problem ? t('ux.sources.problem.invalid')
       : report.assumed === 'refused' ? t('ux.sources.problem.assumed')
       : until !== null && until <= now ? t(manual ? 'ux.sources.problem.ended' : 'ux.sources.problem.old')
       : undefined;
     // Only a value that is missing or old needs the explanation; a value that counts speaks for itself.
-    const resting = fault && rest && report?.assumed !== 'refused' ? restText(rest, adapter) : undefined;
-    const problem = resting ? undefined : fault;
+    const resting = !gone && report?.assumed !== 'refused'
+      ? lampOff ? explanation : fault && rest ? restText(rest, adapter) : undefined : undefined;
+    const problem = resting ? undefined : explanation ?? fault;
     const line = problem ?? resting ?? (idle ? t('ux.sources.noException') : calendar ? t('ux.sources.calendarAnswers')
       : manual && until !== null ? t('ux.sources.validUntil', { time: whenText(until, now) })
       : value !== null && at !== null ? `${value} · ${agoText(at, now)}` : t('ux.sources.noValue'));
@@ -143,7 +152,7 @@ export function sourceItems(config: Registry | null | undefined, current: Curren
       icon: calendar ? problem ? CalendarX2 : Calendar : manual ? Pencil : openKind ? CircleHelp : sensorKind === 'contact' ? Grid2x2 : sensorKind === 'door' ? DoorClosed : Radio,
       manual, calendar, openKind, entityId,
       bindingId: str(own[0]?.binding_id) || undefined,
-      value, at, until,
+      value: explanation ?? value, at, until,
       contracts: consumersOfSource(config, id).contracts.map(contract => ({ id: contract, name: contractTitle(contractRows.find(row => row.contract_id === contract), contract) })),
       assumed: report?.assumed, resting, problem, line,
     };

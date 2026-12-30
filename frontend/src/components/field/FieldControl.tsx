@@ -47,7 +47,7 @@ export function FieldControl({ model, value, errors = [], onChange, inputRef, di
     {helpOpen && <p id={helpId} className="rounded-[var(--radius-sm)] border border-line bg-sunken px-3 py-2 text-sm text-muted">{model.help}</p>}
     {model.kind === 'bool'
       ? <div className="flex min-h-11 items-center">
-        <input {...common} ref={inputRef as Ref<HTMLInputElement>} type="checkbox" checked={value === true} onChange={event => onChange(event.target.checked)} className="size-5 accent-[var(--primary)]" />
+        <input {...common} ref={inputRef as Ref<HTMLInputElement>} type="checkbox" checked={value === true} onChange={event => onChange(event.target.checked)} className="size-5 accent-[var(--accent)]" />
       </div>
       : model.kind === 'yesno'
         // An explicit choice: nothing is assumed until you decide.

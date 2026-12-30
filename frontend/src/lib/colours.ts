@@ -1,21 +1,24 @@
 /**
- * Own colour worlds (#346). A person picks seven colours for light and for dark;
+ * Own colour worlds (#346). A person picks eight colours for light and for dark;
  * every other token follows from them, so that borders, quiet text and buttons
  * stay readable whatever was picked.
  */
-export const SHADES = ['background', 'surface', 'text', 'accent', 'good', 'warn', 'bad'] as const;
+export const SHADES = ['background', 'surface', 'text', 'accent', 'good', 'warn', 'bad', 'primary'] as const;
 export type Shade = typeof SHADES[number];
 export type Shades = Record<Shade, string>;
 export type Mode = 'light' | 'dark';
 export interface ColourWorld { id: string; name: string; light: Shades; dark: Shades }
 
-/** The seven colours of the shipped worlds, as a start for an own one. The same values stand in tokens.css. */
+/** The eight colours of the shipped worlds, as a start for an own one. The same values stand in tokens.css. */
 const shadesOf = (...colours: string[]) => Object.fromEntries(SHADES.map((shade, index) => [shade, colours[index]!])) as Shades;
-const LIGHT = shadesOf('#fcfcfd', '#ffffff', '#191a22', '#4f46e5', '#13704f', '#925000', '#b52c38');
-const DARK = shadesOf('#111419', '#1a212b', '#f2f3f7', '#a5b4fc', '#5ee1ba', '#ffcc77', '#ff9eab');
+const LIGHT = shadesOf('#f7f9f3', '#ffffff', '#191a22', '#f59e0b', '#14b8a6', '#925000', '#ef4444', '#4f46e5');
+const DARK = shadesOf('#000000', '#1a212b', '#f2f3f7', '#fcd34d', '#2dd4bf', '#ffcc77', '#f87171', '#818cf8');
 export const SHIPPED: Record<'poppy' | 'graphit', { light: Shades; dark: Shades }> = {
   poppy: { light: LIGHT, dark: DARK },
-  graphit: { light: { ...LIGHT, accent: '#465369' }, dark: { ...DARK, accent: '#ced8e7' } },
+  graphit: {
+    light: shadesOf('#fcfcfd', '#ffffff', '#191a22', '#465369', '#13704f', '#925000', '#b52c38', '#465369'),
+    dark: shadesOf('#111419', '#1a212b', '#f2f3f7', '#ced8e7', '#5ee1ba', '#ffcc77', '#ff9eab', '#ced8e7'),
+  },
 };
 
 export const isColour = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
@@ -42,19 +45,23 @@ const steps = Array.from({ length: 21 }, (_, index) => index / 20);
 /** Every token of tokens.css that carries a colour. */
 export function tokensOf(shades: Shades, mode: Mode): Record<string, string> {
   const { background, surface, text, accent, good, warn, bad } = shades;
+  const primary = shades.primary ?? accent;
+  const ink = (colour: string) => steps.map(share => mix(colour, text, share))
+    .find(candidate => [background, surface, mix(surface, colour, 0.12)].every(base => contrast(candidate, base) >= READABLE)) ?? text;
   const quiet = [...steps].reverse().map(share => mix(text, surface, share * 0.32)).find(colour => onBoth(colour, shades) >= READABLE) ?? text;
   const strong = steps.map(share => mix(surface, text, share)).find(colour => contrast(colour, surface) >= LOST) ?? text;
   const onAccent = contrast('#ffffff', accent) >= contrast('#0b0d14', accent) ? '#ffffff' : '#0b0d14';
   return {
-    background, sunken: background, side: mix(background, text, 0.035), foreground: text, surface, popover: surface,
+    background, sunken: background, side: shades === LIGHT || shades === DARK ? background : mix(background, text, 0.035), foreground: text, surface, popover: surface,
     raised: mix(surface, text, 0.06), bar: mix(surface, text, 0.18), 'muted-foreground': quiet, faint: quiet,
-    border: mix(surface, text, 0.14), 'border-strong': strong, primary: accent, button: accent, 'primary-strong': mix(accent, text, 0.15),
-    'primary-foreground': onAccent, 'primary-soft': mix(surface, accent, 0.12), success: good, warning: warn, error: bad, info: accent, ring: accent,
+    border: mix(surface, text, 0.14), 'border-strong': strong, primary, accent, button: accent,
+    'accent-text': ink(accent), 'primary-text': ink(primary), 'success-text': ink(good), 'error-text': ink(bad), 'warning-text': ink(warn), 'primary-strong': mix(accent, text, 0.15),
+    'primary-foreground': onAccent, 'primary-soft': mix(surface, accent, 0.12), success: good, warning: warn, error: bad, info: primary, ring: accent,
     'shadow-popover': [`0 12px 40px -8px rgb(0 0 0 / ${mode === 'dark' ? 0.65 : 0.25}),`, '0 0 0 1px', mix(surface, text, 0.14)].join(' '),
   };
 }
 /** Tailwind resolves its names once at the root, so a preview inside the page has to set both. */
-const VARIABLES: Record<string, string> = { canvas: 'background', panel: 'surface', raised: 'raised', popover: 'popover', sunken: 'sunken', line: 'border', 'line-strong': 'border-strong', fg: 'foreground', muted: 'muted-foreground', faint: 'faint', accent: 'primary', 'accent-strong': 'primary-strong', 'accent-deep': 'primary-soft', soft: 'primary-soft', side: 'side', button: 'button', 'accent-fg': 'primary-foreground', ok: 'success', warn: 'warning', bad: 'error', info: 'info' };
+const VARIABLES: Record<string, string> = { canvas: 'background', panel: 'surface', raised: 'raised', popover: 'popover', sunken: 'sunken', line: 'border', 'line-strong': 'border-strong', fg: 'foreground', muted: 'muted-foreground', faint: 'faint', accent: 'accent', 'accent-strong': 'primary-strong', 'accent-deep': 'primary-soft', soft: 'primary-soft', side: 'side', button: 'button', 'accent-fg': 'primary-foreground', ok: 'success', warn: 'warning', bad: 'error', info: 'info' };
 export function previewStyle(shades: Shades, mode: Mode): Record<string, string> {
   const tokens = tokensOf(shades, mode);
   return { ...Object.fromEntries(Object.entries(tokens).map(([name, value]) => [`--${name}`, value])), ...Object.fromEntries(Object.entries(VARIABLES).map(([name, token]) => [`--color-${name}`, tokens[token]!])), colorScheme: mode, background: tokens.background!, color: tokens.foreground! };
@@ -63,7 +70,7 @@ export function previewStyle(shades: Shades, mode: Mode): Record<string, string>
 export interface Unreadable { shade: Shade; on: 'background' | 'surface'; ratio: number; /** The colour has to become darker, not lighter. */ darker: boolean; lost: boolean }
 /** Which of the chosen colours cannot be read, and in which direction the way out lies. */
 export function unreadable(shades: Shades): Unreadable[] {
-  return (['text', 'accent', 'good', 'warn', 'bad'] as const).flatMap(shade => {
+  return (['text', 'warn'] as const).flatMap(shade => {
     const on = contrast(shades[shade], shades.background) <= contrast(shades[shade], shades.surface) ? 'background' : 'surface';
     const ratio = contrast(shades[shade], shades[on]);
     return ratio >= READABLE ? [] : [{ shade, on, ratio, darker: luminance(shades[on]) > 0.18, lost: shade === 'text' && ratio < LOST }];
@@ -74,12 +81,12 @@ export function madeReadable(chosen: Shades): Shades {
   const best = (shades: Shades) => (['#000000', '#ffffff'] as const).map(end => ({ end, ratio: onBoth(end, shades) })).sort((a, b) => b.ratio - a.ratio)[0]!;
   const shades = best(chosen).ratio >= READABLE ? { ...chosen } : { ...chosen, surface: chosen.background };
   const { end } = best(shades);
-  for (const shade of ['text', 'accent', 'good', 'warn', 'bad'] as const) shades[shade] = steps.map(share => mix(chosen[shade], end, share)).find(colour => onBoth(colour, shades) >= READABLE) ?? end;
+  for (const shade of ['text', 'warn'] as const) shades[shade] = steps.map(share => mix(chosen[shade], end, share)).find(colour => onBoth(colour, shades) >= READABLE) ?? end;
   return shades;
 }
 
 export function parseWorld(value: unknown): ColourWorld | null {
   const world = value as Partial<ColourWorld> | null;
-  const whole = (shades: unknown) => SHADES.every(shade => isColour((shades as Partial<Shades> | undefined)?.[shade]));
+  const whole = (shades: unknown) => SHADES.every(shade => (shade === 'primary' && (shades as Partial<Shades>)?.primary === undefined) || isColour((shades as Partial<Shades> | undefined)?.[shade]));
   return world && typeof world.id === 'string' && typeof world.name === 'string' && whole(world.light) && whole(world.dark) ? world as ColourWorld : null;
 }
