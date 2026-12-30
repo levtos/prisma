@@ -29,9 +29,10 @@ def assert_increasing(fake):
         assert ids == list(range(1, len(ids) + 1))
 
 
+@pytest.mark.parametrize("domain", ["orbis", "traber", "synthetic_bridge"])
 @pytest.mark.parametrize("linked", [False, True])
 async def test_connected_snapshot_readiness_protocol_version_and_service_id(
-    runtime, config, aiohttp_server, linked
+    runtime, config, aiohttp_server, linked, domain
 ):
     if not linked:
         config["sources"] = []
@@ -54,6 +55,7 @@ async def test_connected_snapshot_readiness_protocol_version_and_service_id(
             }
         },
         v2=True,
+        domain=domain,
     )
     server = await aiohttp_server(fake.application())
     async with aiohttp.ClientSession() as session:
@@ -67,6 +69,8 @@ async def test_connected_snapshot_readiness_protocol_version_and_service_id(
             assert runtime.ready and runtime.service_state()["ready"]
             assert runtime.bridge_protocol_selected == 2
             assert runtime.bridge_version == "test"
+            assert runtime.system_state()["bridge_domain"] == domain
+            assert runtime.system_state()["bridge_version"] == "test"
             if linked:
                 assert field(runtime)["value"] is True, field(runtime)
             previous = max(request["id"] for request in fake.requests)
@@ -78,6 +82,7 @@ async def test_connected_snapshot_readiness_protocol_version_and_service_id(
             )
             assert all(reply["outcome"] == "completed" for reply in replies)
             assert all(request["id"] > previous for request in fake.requests[-3:])
+            assert [r["type"] for r in fake.requests[-3:]] == [f"{domain}/service_call"] * 3
             assert_increasing(fake)
         finally:
             runtime.resubscribe.set()
@@ -136,9 +141,10 @@ async def test_stop_disconnect_reconnect_resets_ids_and_snapshot_does_not_revive
             await asyncio.gather(task, return_exceptions=True)
 
 
+@pytest.mark.parametrize("domain", ["traber", "orbis", "synthetic_bridge"])
 @pytest.mark.parametrize("registry_error", [None, "unknown_command", "unauthorized"])
 async def test_discovery_preview_and_metadata_use_connection_local_ids(
-    runtime, aiohttp_server, registry_error
+    runtime, aiohttp_server, registry_error, domain
 ):
     fake = FakeHA(
         {f"sensor.test_{i}": {"state": "1", "attributes": {}} for i in range(401)},
@@ -147,6 +153,7 @@ async def test_discovery_preview_and_metadata_use_connection_local_ids(
             for kind in ("area", "device", "entity")
         },
         v2=True,
+        domain=domain,
     )
     server = await aiohttp_server(fake.application())
     async with aiohttp.ClientSession() as session:
@@ -154,7 +161,7 @@ async def test_discovery_preview_and_metadata_use_connection_local_ids(
         assert len(await adapter.discover(preview=True)) == 401
         assert len(await adapter.discover()) == 401
     assert len(fake.connections) == 2
-    assert [r["type"] for r in fake.connections[0]].count("traber/source_metadata") == 3
+    assert [r["type"] for r in fake.connections[0]].count(f"{domain}/source_metadata") == 3
     assert_increasing(fake)
 
 
@@ -212,3 +219,48 @@ def test_arbitrary_remote_error_data_is_not_logged(caplog):
     assert error.ha_error_code == "unknown_error"
     assert "private" not in caplog.text
     assert "private" not in str(vars(caplog.records[-1]))
+
+
+async def test_ambiguity_stops_before_binding_and_explicit_choice_never_falls_back(
+    runtime, config, aiohttp_server
+):
+    from core_contracts.adapters.bridge import DiscoveryError, discover
+
+    seen = []
+
+    async def ask(command):
+        seen.append(command["type"])
+        if command["type"] == "get_services":
+            return {
+                "success": True,
+                "result": {
+                    "alpha": {"register_context": {}},
+                    "other": {"switch": {}},
+                    "beta": {"register_context": {}},
+                },
+            }
+        return {"success": True, "result": {"protocol_version": 1, "bridge_version": "example"}}
+
+    with pytest.raises(DiscoveryError, match="ambiguous"):
+        await discover(ask, "")
+    assert seen == ["get_services", "alpha/info", "beta/info"]
+    await activate(runtime, config)
+    fake = FakeHA(domain="alpha", v2=True)
+    fake.providers.append("beta")
+    server = await aiohttp_server(fake.application())
+    async with aiohttp.ClientSession() as session:
+        adapter = BridgeAdapter(
+            runtime, session, str(server.make_url("/websocket")), "synthetic", ha_connection="beta"
+        )
+        with pytest.raises(DiscoveryError, match="missing"):
+            await adapter.connect(runtime.config)
+        assert [r["type"] for r in fake.requests] == ["beta/info"]
+        adapter.ha_connection = "alpha"
+        task = asyncio.create_task(adapter.connect(runtime.config))
+        try:
+            await until(lambda: any(r["type"] == "alpha/subscribe" for r in fake.requests))
+            assert [r["type"] for r in fake.requests[1:3]] == ["alpha/info", "alpha/negotiate"]
+            assert runtime.bridge_domain == "alpha"
+        finally:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)

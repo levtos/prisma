@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Prisma erkennt die HA-Anbindung automatisch. Bei mehreren Treffern trägst du die gewünschte Kennung unter „Verbindung zu Home Assistant“ ein. Bestehende Traber-Verbindungen funktionieren ohne Eintrag weiter.
+- Wenn die Anbindung Funktionsknöpfe unterstützt, stehen je Tasterquelle „Licht an“, „Licht aus“ und „Arbeitslicht“ bereit. Die Taste dafür wählst du im Switch Manager.
+
 ## 2.0.0b4
 
 Sichere vor dem Update die Datenbank. 2.0.0b3 kennt neu vergebene Medienarten und gelöschte Titel nicht.

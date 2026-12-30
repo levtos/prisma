@@ -51,10 +51,10 @@ export default function SystemStatePage() {
           <KeyValue items={[
             { label: t('b26.system.database'), value: connectionLabel(state.persistence) },
             { label: t('b26.system.ha'), value: connectionLabel(state.ha) },
-            { label: t('b26.system.traber'), value: connectionLabel(state.bridge) },
+            { label: state.bridge_domain || t('b26.system.connection'), value: connectionLabel(state.bridge) },
             { label: t('b26.system.mqtt'), value: connectionLabel(state.mqtt) },
             { label: t('b26.system.version'), value: state.version },
-            { label: t('b26.system.traberVersion'), value: state.traber_version ?? t('b26.system.unknown') },
+            { label: t('b26.system.connectionVersion'), value: state.bridge_version ?? state.traber_version ?? t('b26.system.unknown') },
             { label: t('b26.system.sequence'), value: formatNumber(state.publication_seq) },
             { label: t('b26.system.confirmed'), value: t(state.publication_confirmed ? 'b26.system.yes' : 'b26.system.no') },
           ]} />

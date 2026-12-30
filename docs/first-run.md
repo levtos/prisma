@@ -1,7 +1,7 @@
 # First-Run-Wizard (Issue #8)
 
 Alpha 8: Wuschel ist eine Neuinstallation mit eigenem Slug, leerem `/data`, eigener
-DB/Rolle und eigener Traber-Integration. Für die konkrete Anlage gilt zuerst das
+DB/Rolle und eigener HA-Anbindung. Für die konkrete Anlage gilt zuerst das
 [vorbereitete Wuschel-Runbook](operations/wuschel-new-database.md); Durchführung erst
 nach Teil-B-Go. Terra und alte Bridge bleiben erhalten. Die folgenden Schritte
 beschreiben den weiterhin unterstützten Einrichtungsmechanismus.
@@ -93,20 +93,24 @@ Mount, keinen Docker-Socket und läuft als UID/GID 10001. HA REST/WS bietet kein
 Installations-Endpunkt für Custom-Integration-Dateien. Kein Umgehen durch Root,
 manager-Rechte, Hostzugriff oder Schreiben in Supervisor-Dateien.
 
-Der Wizard prüft `traber/info` und bei fehlendem Command HA's
-`/api/config/config_entries/flow_handlers`. Aktive kompatible Bridge,
+Der Assistent erkennt aktive Verbindungen am Dienstkatalog und an den Antworten
+auf `info` und `negotiate`. Lass **Verbindung zu Home Assistant** dafür leer.
+Bei mehreren Treffern trägst du die gewünschte Domain ein. Eine installierte,
+noch nicht eingerichtete Integration meldet keine Fähigkeiten. Füge sie direkt in HA hinzu
+oder gib die Domain an. Für diese prüft Prisma die verfügbaren Einrichtungsdialoge
+über `/api/config/config_entries/flow_handlers`. Aktive kompatible Bridge,
 entdeckter Config-Flow und noch nicht entdeckte Integration werden unterschieden.
 Nicht gescannte Dateien sind über diese API nicht sichtbar: daher ausdrücklich
 „fehlt oder Neustart ausstehend“, keine erfundene Dateisystemdiagnose.
 
-Traber steht in [Levtos/traber](https://github.com/Levtos/traber) bereit. Die
+Orbis steht in [Levtos/traber](https://github.com/Levtos/traber) bereit. Die
 Installations- und Wechselanleitung steht dort im README. Sobald der Config-Flow erkannt wird, kann der Wizard nach
 ausdrücklicher Bestätigung den einzelnen leeren Bridge-Eintrag über die offizielle
 HA-Config-Flow-API anlegen. Vorhandene Einträge werden nicht geändert oder erneut
-angelegt. Alternativ Traber in HA hinzufügen.
+angelegt. Beim Wechsel zu Orbis den alten Eintrag deaktivieren und Orbis direkt in HA hinzufügen.
 Der Wizard verlinkt den normalen HA-Config-Flow und führt keinen Neustart aus.
-Neustart unterbricht auch die produktive Legacy vorübergehend. Nur die Domain
-`core_contracts_bridge`; niemals `benni_core_contracts` ersetzen/entladen.
+Der Assistent startet nur den ausdrücklich gewählten Dialog nach Bestätigung.
+Er ersetzt keine vorhandenen Einträge.
 
 **SELF-INSTALL-01 bleibt Release-Blocker:** HACS-Downloadbarkeit des vorgesehenen
 Quellstands sowie echte Installation/Neustart/Config-Flow sind noch zu belegen;

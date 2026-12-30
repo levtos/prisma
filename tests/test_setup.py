@@ -264,11 +264,13 @@ async def test_unauthenticated_reachability_uses_ssl_request_only(reply, tls):
         ({"protocol_version": 1, "bridge_version": "1.0.0a9", "negotiated": 2}, [], "active"),
         ({"protocol_version": 2}, [], "incompatible"),
         (None, ["traber"], "installed_not_configured"),
+        (None, ["orbis"], "installed_not_configured"),
         (None, [], "missing_or_restart_pending"),
     ],
 )
+@pytest.mark.parametrize("domain", ["traber", "orbis"])
 async def test_bridge_detection_readonly_and_no_false_filesystem_claim(
-    monkeypatch, info, handlers, expected
+    monkeypatch, info, handlers, expected, domain
 ):
     commands = []
     messages = [
@@ -281,6 +283,12 @@ async def test_bridge_detection_readonly_and_no_false_filesystem_claim(
             "error": {"code": "unknown_command"},
         },
     ]
+
+    configured = handlers[0] if handlers else ""
+    if not configured:
+        messages.insert(2, {"success": True, "result": {domain: {"register_context": {}}}})
+    for number, reply in enumerate(messages[2:], start=1):
+        reply["id"] = number
 
     class Socket:
         async def __aenter__(self):
@@ -326,12 +334,15 @@ async def test_bridge_detection_readonly_and_no_false_filesystem_claim(
             return Response()
 
     monkeypatch.setattr(setup_control.aiohttp, "ClientSession", Session)
-    result = await setup_control.bridge_status("ephemeral-supervisor-token")
+    result = await setup_control.bridge_status(
+        "ephemeral-supervisor-token", ha_connection=configured
+    )
     assert result["state"] == expected
     assert result["release_blocker"] == (expected != "active")
-    assert [command["type"] for command in commands] == ["auth", "traber/info"] + (
-        ["traber/negotiate"] if expected == "active" else []
-    )
+    assert [command["type"] for command in commands] == ["auth"] + (
+        [] if configured else ["get_services"]
+    ) + [f"{configured or domain}/info"] + ([f"{domain}/negotiate"] if expected == "active" else [])
+    assert [cmd["id"] for cmd in commands[1:]] == list(range(1, len(commands)))
     if expected == "active":
         assert result["protocol_selected"] == info.get("negotiated", 1)
 
@@ -340,11 +351,13 @@ async def test_bridge_detection_readonly_and_no_false_filesystem_claim(
     "existing,handler,expected_posts",
     [
         (True, "traber", 0),
+        (True, "orbis", 0),
+        (False, "orbis", 2),
         (False, "traber", 2),
         (False, "other_domain", 1),
     ],
 )
-async def test_supported_bridge_flow_is_fixed_domain_and_preserves_existing_entries(
+async def test_supported_bridge_flow_is_selected_domain_and_preserves_existing_entries(
     monkeypatch, existing, handler, expected_posts
 ):
     posts = []
@@ -356,7 +369,7 @@ async def test_supported_bridge_flow_is_fixed_domain_and_preserves_existing_entr
             "flow_id": "test_flow",
             "data_schema": [],
         },
-        {"type": "create_entry", "handler": "traber"},
+        {"type": "create_entry", "handler": handler},
     ]
 
     class Response:
@@ -385,24 +398,30 @@ async def test_supported_bridge_flow_is_fixed_domain_and_preserves_existing_entr
             pass
 
         def get(self, url, **kwargs):
-            assert url.endswith("/entry?domain=traber")
-            return Response([{"domain": "traber"}] if existing else [])
+            if url.endswith("/flow_handlers"):
+                return Response(["traber", "orbis"] if handler == "orbis" else ["traber"])
+            assert url.endswith("/entry")
+            return Response([{"domain": handler}] if existing else [])
 
         def post(self, url, **kwargs):
             posts.append((url, kwargs["json"]))
             return Response(values.pop(0))
 
     monkeypatch.setattr(setup_control.aiohttp, "ClientSession", Session)
-    if handler != "traber":
+    with pytest.raises(ValueError, match="bridge_not_discovered"):
+        await setup_control.configure_bridge("ephemeral-token")
+    assert posts == []
+    requested = "traber" if handler == "other_domain" else handler
+    if handler not in {"traber", "orbis"}:
         with pytest.raises(ValueError, match="bridge_flow_changed"):
-            await setup_control.configure_bridge("ephemeral-token")
+            await setup_control.configure_bridge("ephemeral-token", ha_connection=requested)
     else:
-        assert (await setup_control.configure_bridge("ephemeral-token"))["created"] == (
-            not existing
-        )
+        assert (await setup_control.configure_bridge("ephemeral-token", ha_connection=requested))[
+            "created"
+        ] == (not existing)
     assert len(posts) == expected_posts
     if posts:
-        assert posts[0][1] == {"handler": "traber"}
+        assert posts[0][1] == {"handler": "orbis" if handler == "orbis" else "traber"}
     if len(posts) == 2:
         assert posts[1][0].endswith("/flow/test_flow") and posts[1][1] == {}
 

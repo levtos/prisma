@@ -202,8 +202,8 @@ class OperationsSettings(Model):
         1,
         60,
         "s",
-        "Einrichtung: Traber-Prüffrist",
-        "So lange wartet die Einrichtung auf den Zustand von Traber.",
+        "Einrichtung: Prüffrist der HA-Anbindung",
+        "So lange wartet die Einrichtung auf den Zustand der HA-Anbindung.",
     )
     title_connect_timeout_s: float = setting(
         5,
@@ -473,7 +473,7 @@ class OperationsSettings(Model):
         120,
         "s",
         "HA-Ausgabe: Antwortfrist",
-        "So lange wartet Prisma auf die Bestätigung von Traber.",
+        "So lange wartet Prisma auf die Bestätigung der HA-Anbindung.",
     )
     projection_heartbeat_s: float = setting(
         5,

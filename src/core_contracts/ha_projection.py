@@ -1,8 +1,9 @@
-"""Only explicitly selected, already published values cross the Traber boundary."""
+"""Only explicitly selected, already published values cross the HA bridge boundary."""
 
 from dataclasses import dataclass
 from typing import Any
 
+from . import slots
 from .registry import Contract, RegistryConfig, registry_types
 from .schema import PRIMARY_FIELDS as PRIMARY_FIELDS
 from .schema import primary_field as primary_field
@@ -21,12 +22,52 @@ def retains_legacy_projection(contract: Contract) -> bool:
     return contract.enabled and contract.ha_projection
 
 
+def command_buttons(config: RegistryConfig | None, types: Any) -> list[dict[str, Any]]:
+    """Describe the functions allowed by the same settings as button_gesture."""
+    if config is None:
+        return []
+    owners = [
+        item
+        for item in config.contracts
+        if item.enabled and item.type_id == "sleep.flow" and "wake_settings" in item.parameters
+    ]
+    if len(owners) != 1:
+        return []
+    flow = owners[0]
+    declaration = registry_types(config, types).get(flow.type_id, flow.type_version)
+    if "button_gesture" not in declaration.commands or len(flow.contract_id) > 128:
+        return []
+    settings = (
+        slots.PARAMETER_MODELS["wake_planning_v2"]
+        .model_validate(flow.parameters["wake_settings"])
+        .model_dump()
+    )
+    functions = (
+        ("light_on", "Licht an", "on_key", "short"),
+        ("light_off", "Licht aus", "off_key", "short"),
+        ("work_light", "Arbeitslicht", "on_key", "long"),
+    )
+    return [
+        {
+            "key": f"{source}:{key}",
+            "name": f"{source} · {name}",
+            "available": button in allowed and gesture in settings["gestures"],
+            "contract_id": flow.contract_id,
+            "command": "button_gesture",
+            "arguments": {"source": source, "button": button, "gesture": gesture},
+        }
+        for source, allowed in sorted(settings["button_sources"].items())
+        for key, name, button, gesture in functions
+    ]
+
+
 class ProjectionCache:
     """Reuse rows from the last acknowledged snapshot on this connection."""
 
     def __init__(self) -> None:
         self._config: RegistryConfig | None = None
         self._fields: list[ProjectionFields] = []
+        self._buttons: list[dict[str, Any]] | None = None
         self._mode: tuple[str, bool, bool] | None = None
         self._acknowledged: dict[str, tuple[Any, dict[str, Any]]] = {}
         self._pending: dict[str, tuple[Any, dict[str, Any]]] = {}
@@ -37,13 +78,21 @@ class ProjectionCache:
         self.rebuilt = 0
         self.fields_rebuilt = 0
 
-    def snapshot(self, runtime: Any, *, include_fields: bool = True) -> dict[str, Any]:
+    def snapshot(
+        self,
+        runtime: Any,
+        *,
+        include_fields: bool = True,
+        domain: str = "ha",
+        include_buttons: bool = False,
+    ) -> dict[str, Any]:
         config = runtime.config
         mode = (runtime.state.epoch_id, runtime.confirmed, include_fields)
         if config is not self._config:
             # An object save swaps the configuration object but keeps every
             # unchanged contract object: only changed rows are rebuilt and resent.
             self._config = config
+            self._buttons = None
             self._fields, changed = self._refresh_fields(runtime)
             for key in changed:
                 self._acknowledged.pop(key, None)
@@ -65,8 +114,11 @@ class ProjectionCache:
                 rows[key] = (envelope, row)
                 self.rebuilt += 1
         self._pending = rows
+        if include_buttons and self._buttons is None:
+            self._buttons = command_buttons(config, runtime.types)
         return {
-            "type": "traber/project_contracts",
+            **({"buttons": self._buttons if runtime.confirmed else []} if include_buttons else {}),
+            "type": f"{domain}/project_contracts",
             "installation_id": runtime.installation_id,
             "epoch_id": runtime.state.epoch_id,
             "publication_seq": runtime.state.publication_seq,

@@ -24,7 +24,7 @@ Regeln:
 | **Kartusche openings** | `openings` |
 | **testing – Testhilfen** | `testing`, `testing.authoring`, `testing.contract_types`, `testing.contract_types.evaluate` |
 | **management – Entwürfe, Prüfung, Import/Export, Einrichtung** | `authoring`, `capabilities`, `editorial`, `management`, `manual_restart`, `portable`, `provision`, `reconfiguration`, `revision_plan`, `setup`, `validation` |
-| **adapters – HA, MQTT, Dienstkanal** | `adapters.ha`, `adapters.mqtt`, `ha_projection`, `mqtt_restore`, `service_jobs` |
+| **adapters – HA, MQTT, Dienstkanal** | `adapters.bridge`, `adapters.ha`, `adapters.mqtt`, `ha_projection`, `mqtt_restore`, `service_jobs` |
 | **lane – die eine Schreibreihenfolge** | `load_guard` (b26 #132), `observation_block`, `retention_ops`, `runtime` |
 | **rules – Konfigurationsmodell, Regelsprache, Steckplätze** | `adapters`, `calendar_cache`, `calendar_coverage`, `calendar_inputs`, `calendar_rules`, `dated_rules`, `declarative`, `engines`, `environment_formulas`, `instance_parameters`, `notifications`, `producer`, `refresh_plan`, `registry`, `slots`, `validation_cache` |
 | **store – Zustand und Speicher** | `history`, `persistence`, `retention` |
@@ -56,7 +56,7 @@ layers = [
     "core_contracts.wiring : core_contracts.app : core_contracts.apple_tv_package : core_contracts.contract_types : core_contracts.fact_package : core_contracts.stash_package",
     "core_contracts.api : core_contracts.security",
     "core_contracts.apple_tv_catalog : core_contracts.catalog_care : core_contracts.catalog_cleanup : core_contracts.catalog_hierarchy : core_contracts.catalog_operations : core_contracts.catalog_models : core_contracts.catalog_playback : core_contracts.catalog_scope : core_contracts.interface_upgrade : core_contracts.managed_catalog : core_contracts.openings : core_contracts.stash_catalog : core_contracts.testing : core_contracts.title_import : core_contracts.title_reader : core_contracts.title_sync : core_contracts.title_sync_runs : core_contracts.title_transfer : core_contracts.wake",
-    "core_contracts.adapters.ha : core_contracts.adapters.mqtt : core_contracts.authoring : core_contracts.capabilities : core_contracts.editorial : core_contracts.ha_projection : core_contracts.management : core_contracts.manual_restart : core_contracts.mqtt_restore : core_contracts.portable : core_contracts.provision : core_contracts.reconfiguration : core_contracts.revision_plan : core_contracts.service_jobs : core_contracts.setup : core_contracts.validation",
+    "core_contracts.adapters.bridge : core_contracts.adapters.ha : core_contracts.adapters.mqtt : core_contracts.authoring : core_contracts.capabilities : core_contracts.editorial : core_contracts.ha_projection : core_contracts.management : core_contracts.manual_restart : core_contracts.mqtt_restore : core_contracts.portable : core_contracts.provision : core_contracts.reconfiguration : core_contracts.revision_plan : core_contracts.service_jobs : core_contracts.setup : core_contracts.validation",
     "core_contracts.observation_block : core_contracts.retention_ops : core_contracts.runtime",
     "core_contracts.calendar_cache : core_contracts.calendar_coverage : core_contracts.calendar_inputs : core_contracts.calendar_rules : core_contracts.dated_rules : core_contracts.declarative : core_contracts.engines : core_contracts.environment_formulas : core_contracts.instance_parameters : core_contracts.notifications : core_contracts.producer : core_contracts.refresh_plan : core_contracts.registry : core_contracts.slots : core_contracts.validation_cache",
     "core_contracts.history : core_contracts.persistence : core_contracts.retention",
@@ -103,6 +103,7 @@ ignore_imports = [
 name = "Kern importiert keine Kartusche"
 type = "forbidden"
 source_modules = [
+    "core_contracts.adapters.bridge",
     "core_contracts.adapters.ha",
     "core_contracts.adapters.mqtt",
     "core_contracts.api",
@@ -351,6 +352,7 @@ source_modules = [
     "core_contracts.wake",
 ]
 forbidden_modules = [
+    "core_contracts.adapters.bridge",
     "core_contracts.adapters.ha",
     "core_contracts.adapters.mqtt",
     "core_contracts.api",
@@ -368,6 +370,7 @@ name = "Testhilfen nur über die Zusammensteckung"
 type = "forbidden"
 allow_indirect_imports = true
 source_modules = [
+    "core_contracts.adapters.bridge",
     "core_contracts.adapters.ha",
     "core_contracts.adapters.mqtt",
     "core_contracts.api",
