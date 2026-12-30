@@ -1,5 +1,6 @@
 """Application type registry: production types are independent of test evaluators."""
 
+from core_contracts.extensions.catalog.direct_player import register as register_direct_player
 from core_contracts.extensions.openings import register
 
 from .manual_change import register as register_manual_change
@@ -14,4 +15,5 @@ def type_registry(*, include_test_types: bool = False) -> TypeRegistry:
         registry = fixture_types()
     register(registry)
     register_manual_change(registry)
+    register_direct_player(registry)
     return registry

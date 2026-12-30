@@ -5,6 +5,66 @@
 - Prisma erkennt die HA-Anbindung automatisch. Bei mehreren Treffern trägst du die gewünschte Kennung unter „Verbindung zu Home Assistant“ ein. Bestehende Traber-Verbindungen funktionieren ohne Eintrag weiter.
 - Wenn die Anbindung Funktionsknöpfe unterstützt, stehen je Tasterquelle „Licht an“, „Licht aus“ und „Arbeitslicht“ bereit. Die Taste dafür wählst du im Switch Manager.
 
+## 2.0.0b4
+
+Sichere vor dem Update die Datenbank. 2.0.0b3 kennt neu vergebene Medienarten und gelöschte Titel nicht.
+
+**Speicher**
+
+- Der Arbeitsprozess gibt den Speicher nach jedem Auftrag wieder frei. Vorher wuchs er mit jedem Auftrag, bis dem Home-Assistant-Rechner der Arbeitsspeicher ausgehen konnte.
+- Zur Sicherheit startet Prisma einen Verarbeiter neu, der viel mehr Speicher belegt als beim Start. Das passiert nur, wenn er nichts zu tun hat. Die Grenze stellst du unter „Speicher je Verarbeiter“ ein.
+
+**Mediathek**
+
+- Nach dem Speichern bleibst du auf deiner Seite, auch beim gemeinsamen Ändern.
+- Du blätterst jetzt auch zurück, siehst „Seite 3 von 6“ und wählst 25, 50, 100 oder 250 Titel pro Seite. Prisma merkt sich deine Wahl.
+- „Alle markieren“ bleibt sichtbar. Neu ist „Alle Treffer markieren“ über alle Seiten.
+- Mehr als 500 Titel speicherst du in Teilen, jeden mit eigener Vorschau.
+- Statt interner Fehlercodes siehst du deutsche Meldungen.
+
+**Medienarten und Zuordnung**
+
+- Neu sind die Medienarten „Porno“, „YouTube-Video“, „Live-TV“, „Trailer“ und „Bonusmaterial“, einzeln und gemeinsam wählbar.
+- Live-TV, YouTube auf Fernseher und Handy sowie Serienfolgen erkennt Prisma selbst, wenn bisher nichts bekannt war. Von dir gesetzte Medienarten bleiben.
+- Ein Musikvideo lässt sich dem Lied zuordnen, Trailer und Bonusmaterial dem Film oder der Serie, auch aus einer anderen App.
+- Trailer und Bonusmaterial zählen nicht als Sichtung des Films.
+- Beim Musikvideo übernimmst du den Künstler vom Haupttitel oder wählst einen bekannten.
+- Im Browser auf dem PC nennt die Quelle die Seite nicht; dort setzt du „YouTube-Video“ von Hand.
+
+**Alles änderbar**
+
+- Die App eines Titels änderst du jetzt, einzeln und gemeinsam. Vorgaben für Lautstärke und Licht richten sich weiter nach der gemeldeten App.
+- Musik zeigt „Music Assistant“ statt „Unbekannte App“, über den AirPlay-Empfänger von Music Assistant „AirPlay“.
+- Staffel und Folge setzt du von Hand, am Titel und gemeinsam. Neue Meldungen überschreiben deine Werte nicht.
+- Serien sehen ruhiger aus: alle Titel stehen bündig, eingerückt ist nur, was unter einem Titel liegt. „Ohne Staffel“ entfällt.
+- Bei Lautstärke und Inhalt steht jetzt in Worten, was sie bewirken.
+
+**Sichtungen**
+
+- Titel mit „zuletzt genutzt“, aber 0 Sichtungen, stehen nach dem Update einmal auf 1. Die Zahl der geänderten Titel steht im Protokoll.
+- Haupttitel zeigen auch auf ihrer Seite die Summe mit allem darunter.
+- Das Zurücksetzen der Zähler im Aufräumen lässt Titel mit Datum auf 1.
+- Netflix-Titel stehen ab der ersten Meldung auf 1. Prisma kann eine Wiedergabe dort nicht sicher von einer Meldung unterscheiden und zählt deshalb nicht weiter.
+
+**Aufzeichnen und Löschen**
+
+- Platzhalter wie „Kein Stream aktiv“ und Texte mit *** werden nicht mehr aufgezeichnet. Musik und Radio nur noch mit Titel und Künstler. Das gilt für neue Meldungen.
+- Titel kannst du löschen, einzeln und gemeinsam, mit Vorschau. Gelöschte Titel kommen nicht wieder.
+- „Gelöscht und Vorschläge“ holt Titel zurück und schlägt Einträge ohne Künstler zum Löschen vor. Prisma löscht nie von selbst.
+- Im Aufräumen ist „Zähler zurücksetzen“ jetzt ausgeschaltet.
+- Neue Vorlage „HomePod direkt: Musik vom iPhone“: zeichnet Titel auf, die ohne Music Assistant laufen, ohne sie beim Wechsel doppelt zu zählen.
+
+**Übersicht und Meldungen**
+
+- Fenster: „Ist ein Fenster offen?“ und „Ist ein Fenster gekippt?“ haben jetzt jeweils eine eigene Antwort.
+- An jedem Vertrag kannst du „An die Übersicht anheften“. Was unter „Gerade bei dir“ steht und in welcher Reihenfolge, bestimmst du, auf allen Geräten gleich. Ohne eigene Auswahl wählt Prisma wie bisher.
+- Eine farbig leuchtende Lampe ruht. Die fehlende Farbtemperatur ist keine Störung mehr.
+
+**Datei einlesen**
+
+- Ersetzt eine Datei deinen Bestand, steht oben groß, wie viele Einträge verschwinden. Entfernt wird erst, wenn du das eigens bestätigst.
+- Neu ist „Nur hinzufügen“: Was es schon gibt, bleibt unverändert.
+
 ## 2.0.0b3
 
 **Mediathek**

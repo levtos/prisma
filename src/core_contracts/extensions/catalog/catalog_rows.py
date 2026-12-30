@@ -14,7 +14,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 from uuid import UUID, uuid4
 
 from pydantic import Field, model_validator
@@ -43,7 +43,78 @@ OPTIONAL_FIELDS = (
     "display_metadata",
     "catalog_metadata",
     "media_kind_override",
+    "app_override",
+    "season_override",
+    "episode_override",
 )
+
+
+class RowsRead(Model):
+    catalog_id: str
+    definition_version: int = Field(ge=1)
+    identities: tuple[str, ...] = Field(min_length=1, max_length=500)
+
+
+async def read_rows(runtime: Runtime, body: RowsRead) -> dict[str, Any]:
+    """Many titles as the editor reads one, so a selection needs no request per title."""
+    from .managed_catalog import definition, head_key, row_entry_view
+
+    if getattr(runtime.store, "object_storage", False) is not True:
+        raise AuthoringError("catalog_rows_unavailable")
+    catalog = definition(runtime.config, body.catalog_id, body.definition_version)
+    found = await runtime.store.catalog_editor_rows_many(head_key(catalog), body.identities)
+    items = []
+    for key, rows in zip(body.identities, found, strict=True):
+        view = row_entry_view(rows, catalog, key)
+        items.append({"identity": key, "entry": view["entry"], "row_version": view["row_version"]})
+    return {"items": items}
+
+
+class TidyRead(Model):
+    catalog_id: str
+    definition_version: int = Field(ge=1)
+    view: Literal["deleted", "suggested"]
+    offset: int = Field(default=0, ge=0, strict=True)
+
+
+def tidy_rows(runtime: Runtime, body: TidyRead) -> dict[str, Any]:
+    """Deleted titles, and recorded texts that look like no title (#365 points 19 and 20)."""
+    from .catalog_playback import recordable
+    from .managed_catalog import definition, head, head_key
+
+    catalog = definition(runtime.config, body.catalog_id, body.definition_version)
+    catalog_key = head_key(catalog)
+    entries = head(runtime.state, catalog)["entries"]
+    sightings = {
+        row["identity"]: row
+        for row in runtime.state.tables["catalog_sighting"].values()
+        if row["catalog"] == catalog_key
+    }
+    items = []
+    for key in entries.keys() | sightings.keys():
+        entry, sighting = entries.get(key, {}), sightings.get(key, {})
+        row = {**sighting, **entry}
+        if body.view == "deleted":
+            if not entry.get("deleted"):
+                continue
+        elif entry.get("tombstone") or recordable(
+            row.get("media_type", ""), row.get("signal_type", ""), row.get("key", "")
+        ):
+            continue
+        shown = {
+            **(sighting.get("display_metadata") or {}),
+            **(entry.get("display_metadata") or {}),
+        }
+        items.append(
+            {
+                "identity": key,
+                "title": entry.get("display_name") or shown.get("title") or row.get("key", ""),
+                "artist": shown.get("artist", ""),
+                "last_seen": sighting.get("last_seen", ""),
+            }
+        )
+    items.sort(key=lambda item: (item["title"].casefold(), item["identity"]))
+    return {"items": items[body.offset : body.offset + 100], "total": len(items)}
 
 
 class RowsRequest(Model):
@@ -105,14 +176,21 @@ class RowsPreview:
 class _View:
     """Entry lookups for ``effective``/``semantic``: overlay, head, discovered sighting."""
 
-    def __init__(self, *layers: Mapping[str, Any]) -> None:
+    def __init__(
+        self, *layers: Mapping[str, Any], sightings: Mapping[str, Any] | None = None
+    ) -> None:
         self.layers = layers
+        self.sightings = layers[-1] if sightings is None else sightings
 
     def get(self, key: str, default: Any = None) -> Any:
         for layer in self.layers:
             if key in layer:
                 return layer[key]
         return default
+
+    def sighted(self, key: str) -> Mapping[str, Any]:
+        """What only the sighting knows; a saved entry does not carry it."""
+        return cast(Mapping[str, Any], self.sightings.get(key, {}))
 
     def __contains__(self, key: object) -> bool:
         return any(key in layer for layer in self.layers)
@@ -147,7 +225,7 @@ def title_view(
     entries: _View, key: str, catalog: ManagedCatalog, defaults: dict[str, Any]
 ) -> dict[str, Any]:
     from .managed_catalog import class_view, effective
-    from .media_metadata import media_view
+    from .media_metadata import app_view, media_view, numbered
 
     row = entries.get(key, {})
     master = row.get("master_identity")
@@ -158,7 +236,14 @@ def title_view(
             "effective_classification": value,
             "legacy_origin": ("inherited" if master else "explicit") if complete else "default",
         }
+    kind = media_view(row, entries.get(master, {}) if master else {})
+    number = numbered(row).get("catalog_metadata") or row.get("catalog_metadata") or {}
     return {
+        "app": app_view(
+            {**row, "played_via": entries.sighted(key).get("played_via")}, kind["media_kind"]
+        ).get("shown_app_name"),
+        "season": number.get("media_season"),
+        "episode": number.get("media_episode"),
         "title": row.get("display_name")
         or (row.get("display_metadata") or {}).get("title")
         or row.get("key"),
@@ -172,9 +257,10 @@ def title_view(
         else None,
         "artist": (row.get("display_metadata") or {}).get("artist"),
         "reviewed": bool(row.get("reviewed_at")),
+        "deleted": bool(row.get("deleted")),
         **legacy,
         **class_view(entries, key, catalog, preferences=defaults),
-        **media_view(row, entries.get(master, {}) if master else {}),
+        **kind,
     }
 
 
@@ -305,6 +391,15 @@ async def gather(runtime: Runtime, catalog_key: str, request: RowsRequest) -> Co
         sighting = runtime.state.peek("catalog_sighting", f"{catalog_key}:{key}")
         if sighting:
             discovered[key] = sighting
+    if any(change.deleted for change in request.changes):
+        # Everything under a deleted title is written too, so its version is checked.
+        below = sorted((set(children) | discovered.keys()) - versions.keys())
+        found = await store.object_rows(
+            [ObjectKey(ObjectKind.CATALOG_ENTRY, key, catalog_key) for key in below]
+        )
+        versions.update(dict.fromkeys(below))
+        for target, row in found.items():
+            versions[target.key] = row.version
     return Context(versions, frozenset(children), discovered)
 
 
@@ -326,7 +421,7 @@ def compute(
         meaning,
         trace_key,
     )
-    from .media_metadata import media_view
+    from .media_metadata import KINDS_ABOVE, kind_fits, media_view
 
     old = head(state, catalog)
     if old["definition_digest"] != definition_digest(catalog):
@@ -339,9 +434,30 @@ def compute(
     discovered = {
         key: discovered_entry(row) for key, row in context.discovered.items() if key not in entries
     }
-    before_view = _View(entries, discovered)
+    before_view = _View(entries, discovered, sightings=context.discovered)
     changes = list(request.changes)
     requested = {identity_of(change) for change in changes}
+
+    def add(key: str, deleted: bool) -> None:
+        kept = {k: v for k, v in before_view[key].items() if k in EntryChange.model_fields}
+        changes.append(
+            EntryChange.model_validate({**kept, "tombstone": deleted, "deleted": deleted})
+        )
+        requested.add(key)
+
+    for change in request.changes:
+        key = identity_of(change)
+        if change.deleted:
+            # Deleting a main title takes everything under it; the preview names each.
+            for child in sorted((set(context.children) | discovered.keys()) - requested):
+                row = before_view.get(child, {})
+                if row.get("master_identity") == key and not row.get("tombstone"):
+                    add(child, True)
+        elif entries.get(key, {}).get("deleted") and change.master_key:
+            # Bringing a part back brings its deleted main title back too.
+            parent = next(iter(masters_of([change])))
+            if parent not in requested and entries.get(parent, {}).get("deleted"):
+                add(parent, False)
     for change in request.changes:
         if change.master_key:
             parent = next(iter(masters_of([change])))
@@ -391,7 +507,7 @@ def compute(
         row["master_identity"] = next(iter(masters_of([change]))) if change.master_key else None
         row["normalized_key"] = normalize_key(change.key)
         rows[key] = row
-    after_view = _View(rows, entries, discovered)
+    after_view = _View(rows, entries, discovered, sightings=context.discovered)
     candidates = (
         set(rows)
         | set(context.children)
@@ -408,11 +524,15 @@ def compute(
                     child_app = (row.get("catalog_metadata") or {}).get("app_id")
                     parent_row = after_view.get(parent, {})
                     parent_app = (parent_row.get("catalog_metadata") or {}).get("app_id")
-                    if child_app and parent_app and child_app != parent_app:
-                        raise ValueError("catalog_master_scope_mismatch")
                     child_kind = media_view(row, {})["media_kind"]
                     parent_kind = media_view(parent_row, {})["media_kind"]
-                    if "unknown" not in (child_kind, parent_kind) and child_kind != parent_kind:
+                    # A music video or trailer often comes from another app than its song or film.
+                    across = child_kind != parent_kind and parent_kind in KINDS_ABOVE.get(
+                        child_kind, ()
+                    )
+                    if child_app and parent_app and child_app != parent_app and not across:
+                        raise ValueError("catalog_master_scope_mismatch")
+                    if not kind_fits(child_kind, parent_kind):
                         raise ValueError("catalog_master_scope_mismatch")
                 effective(cast(dict[str, Any], after_view), key, catalog)
         traces = {

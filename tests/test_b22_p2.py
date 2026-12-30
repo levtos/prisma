@@ -510,6 +510,8 @@ async def test_listing_builds_rows_once_and_keeps_paging_filters(runtime, config
         "scope": ["example"],
         "media_type": ["music"],
         "signal_type": ["title"],
+        # Music without a reported app is filterable as Music Assistant (#365 point 4).
+        "app": ["music_assistant"],
     }
 
 

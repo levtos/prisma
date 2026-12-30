@@ -4,12 +4,28 @@ import { describeError } from '@/lib/api';
 import { Actions, Row, Rows, SearchField } from '@/components/ui/blocks';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { Field, Select } from '@/components/ui/form';
+import { Field, Input, Select } from '@/components/ui/form';
 import { Notice, Spinner } from '@/components/ui/layout';
 import { ClassField, classLabel, type ClassDefinition, type ClassValue } from '../ClassFields';
-import { appLabel, compatibleParent, kindLabel, kinds, nameOf, originLabel, useSearchText, useTitles, type Kind, type LibraryCatalog, type Origin, type Title, type Values } from './data';
+import { appLabel, compatibleParent, kindLabel, kinds, kindsAbove, nameOf, originLabel, useSearchText, useTitles, type Kind, type LibraryCatalog, type Origin, type Title, type Values } from './data';
 
 export const className = (definition: ClassDefinition) => definition.class_key === 'light_look' ? t('mediathek.lightLook') : definition.display_name;
+/** What an effect does, in words; the names come from the files and say little on their own. */
+export const classHelp = (key: string) => key === 'content' ? t('mediathek.contentHelp')
+  : key === 'volume_offset' ? t('mediathek.volumeHelp') : '';
+
+/** The known apps as suggestions; any other name may be typed. */
+export function AppField({ id, value, known, onChange, disabled, hint }: {
+  id: string; value: string; known?: Record<string, string | null>; onChange: (value: string) => void; disabled?: boolean; hint?: string;
+}) {
+  const names = [...new Set(Object.values(known ?? {}).filter((name): name is string => !!name))].sort((a, b) => a.localeCompare(b, 'de'));
+  return <>
+    <Field label={t('mediathek.app')} hint={hint}>{props => <Input {...props} list={id} value={value} maxLength={1024}
+      disabled={disabled} onChange={event => onChange(event.target.value)} />}</Field>
+    <datalist id={id}>{names.map(name => <option key={name} value={name} />)}</datalist>
+  </>;
+}
+
 export const matchesKind = (key: string, kind?: Kind) => {
   if (key === 'sound_mode') return kind !== 'music' && kind !== 'music_video' && kind !== 'radio';
   if (key === 'game_kind' || key === 'game_type') return kind === 'game' || kind === 'unknown';
@@ -51,6 +67,7 @@ export function EffectField({ definition, value, effective, origin, onChange, di
   return <div className="min-w-0 space-y-1">
     <ClassField definition={definition} label={name} value={unavailable ? undefined : value}
       disabled={disabled} emptyLabel={t('mediathek.inherit')} onChange={onChange} hint={current} />
+    {classHelp(definition.class_key) && <p className="text-xs text-muted">{classHelp(definition.class_key)}</p>}
     {unavailable && <Notice tone="warn">{t('mediathek.missingLight', { name: value })}</Notice>}
     {value !== undefined && <Button variant="ghost" size="sm" disabled={disabled} onClick={() => onChange()} aria-label={t('mediathek.resetField', { name })}>
       {t('mediathek.reset')}
@@ -72,9 +89,12 @@ export function ParentPicker({ catalog, children, onChoose, onClose }: {
   const [query, setQuery] = useState('');
   const [after, setAfter] = useState('');
   const q = useSearchText(query);
+  const above = kindsAbove(first.media_kind);
+  const across = above.length > 0 && children.every(child => child.media_kind === first.media_kind);
   const titles = useTitles(catalog, {
     q, after, scope: first.scope, media_type: first.media_type, signal_type: first.signal_type,
-    app: first.catalog_metadata?.app_id ?? '', grouped: 'false', sort: 'title',
+    app: across ? '' : first.catalog_metadata?.app_id ?? '', grouped: 'false', sort: 'title',
+    ...(across ? { media_kind: [...above, 'unknown'].join(',') } : {}),
   });
   const choices = titles.data?.items.filter(row => children.every(child => compatibleParent(child, row))) ?? [];
   return <Dialog open size="lg" title={t('mediathek.chooseParent')} onOpenChange={shown => { if (!shown) onClose(); }}>

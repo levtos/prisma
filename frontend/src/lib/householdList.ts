@@ -5,7 +5,7 @@ interface Stored<T> { version: number; items: T[] }
 
 /** A small list the whole household shares. It is written as a whole, on top of the version you saw: a longer
  * edit keeps that version from its start, because the list is loaded again in between. */
-export function useHouseholdList<T>(name: 'contract_filters' | 'colour_worlds' | 'tool_folders', enabled = true) {
+export function useHouseholdList<T>(name: 'contract_filters' | 'colour_worlds' | 'tool_folders' | 'overview_pins', enabled = true) {
   const client = useQueryClient(); const key = ['household', name] as const; const path = `household/lists/${name}`;
   const query = useQuery({ queryKey: key, queryFn: () => api<Partial<Stored<T>>>(path), refetchInterval: 300_000, enabled });
   const save = useMutation({

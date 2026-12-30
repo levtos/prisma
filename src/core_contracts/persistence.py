@@ -8,7 +8,15 @@ import hashlib
 import json
 import logging
 import ssl
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator, Mapping
+from collections.abc import (
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Iterable,
+    Iterator,
+    Mapping,
+    Sequence,
+)
 from contextlib import asynccontextmanager, contextmanager
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -1639,6 +1647,16 @@ class PostgresStore:
         async with self.pool.acquire() as connection:
             async with connection.transaction(isolation="repeatable_read", readonly=True):
                 return await read_catalog_editor_rows(connection, catalog, key)
+
+    async def catalog_editor_rows_many(
+        self, catalog: str, keys: Sequence[str]
+    ) -> list[CatalogEditorRows]:
+        """Several titles as one editor reads them, all from the same moment."""
+        if not self.object_storage or not isinstance(self.pool, asyncpg.Pool):
+            raise PersistenceUnavailable("persistence_unavailable")
+        async with self.pool.acquire() as connection:
+            async with connection.transaction(isolation="repeatable_read", readonly=True):
+                return [await read_catalog_editor_rows(connection, catalog, key) for key in keys]
 
     async def catalog_object_page(self, query: CatalogPageQuery) -> dict[str, Any]:
         if self.pool is None or not self.object_storage:

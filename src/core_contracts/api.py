@@ -5,8 +5,9 @@ import logging
 import re
 import secrets
 from collections.abc import Awaitable, Callable, Collection, Mapping
+from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 import aiohttp
@@ -213,6 +214,20 @@ def live_delta(
     result["contracts"] = {key: contracts[key] for key in touched if key in contracts}
     result["removed"] = [key for key in touched if key not in contracts]
     return result
+
+
+class WrappedRoutes:
+    """Looks like an app to whoever adds routes; each handler runs inside ``wrap``."""
+
+    def __init__(self, app: web.Application, wrap: Callable[..., Any]) -> None:
+        self._routes, self._wrap = app.router, wrap
+        self.router = self
+
+    def add_route(self, method: str, path: str, handler: Callable[..., Any]) -> None:
+        self._routes.add_route(method, path, partial(self._wrap, handler=handler))
+
+    def add_get(self, path: str, handler: Callable[..., Any]) -> None:
+        self._routes.add_get(path, partial(self._wrap, handler=handler))
 
 
 class API:
@@ -530,18 +545,25 @@ class API:
             )
             return response
 
-        app = web.Application(middlewares=[boundary], client_max_size=50 * 1024 * 1024)
+        # A work process builds one app per job. aiohttp keeps every handler it has
+        # wrapped in app middlewares, and the app with it, in a cache for the whole
+        # process, so no job's state was ever released (#366). Without middlewares
+        # it keeps nothing; there the same boundary wraps each route itself.
+        app = web.Application(
+            middlewares=[] if work_actor else [boundary], client_max_size=50 * 1024 * 1024
+        )
+        routes = cast(web.Application, WrappedRoutes(app, boundary)) if work_actor else app
         app.on_shutdown.append(self.close_sockets)
-        app.router.add_get("/health/live", self.health)
-        app.router.add_get("/health/ready", self.health)
-        app.router.add_get("/api/v1/ws", self.websocket)
+        routes.router.add_get("/health/live", self.health)
+        routes.router.add_get("/health/ready", self.health)
+        routes.router.add_get("/api/v1/ws", self.websocket)
         if ingress and self.setup:
-            app.router.add_route("*", "/api/v1/setup/{operation}", self.setup_dispatch)
+            routes.router.add_route("*", "/api/v1/setup/{operation}", self.setup_dispatch)
         for register in slots.ROUTES:
-            register(app, self)
-        app.router.add_route("*", "/api/v1/{path:.*}", self.dispatch)
+            register(routes, self)
+        routes.router.add_route("*", "/api/v1/{path:.*}", self.dispatch)
         if ingress:
-            app.router.add_get("/{path:.*}", self.static)
+            routes.router.add_get("/{path:.*}", self.static)
         return app
 
     async def setup_dispatch(self, request: web.Request) -> web.Response:

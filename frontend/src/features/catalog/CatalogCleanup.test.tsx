@@ -11,9 +11,9 @@ afterEach(() => vi.unstubAllGlobals());
 it('names selected entries changed since preview and blocks another apply until rechecked', async () => {
   const fake = installFakeApi();
   const row = { identity: 'synthetic.changed', key: '["Synthetic Artist","Synthetic Changed Title"]', kind: 'unclear', protected: false, first_seen: null, seen_count: 1, source: 'synthetic' };
-  fake.routes.push({ match: /^catalogs\/cleanup\/preview$/, respond: () => reply(200, {
+  fake.routes.push({ match: /^catalogs\/cleanup\/preview$/, respond: (_path, body) => reply(200, {
     plan_id: 'synthetic-plan', plan_digest: 'synthetic-digest', items: [row], counts: { unclear: 1 },
-    total: 1, filtered: 1, selected: [row.identity], reset_counters: true, next_offset: null,
+    total: 1, filtered: 1, selected: [row.identity], reset_counters: body.reset_counters, next_offset: null,
     counters_before: 1, catalog_count: 1, sources: ['synthetic'],
   }) });
   fake.routes.push({ match: /^catalogs\/cleanup\/apply$/, respond: () => reply(409, {
@@ -48,7 +48,7 @@ it('offers filtered bulk selection for unclear rows but never selects protected 
   fake.routes.push({ match: /^catalogs\/cleanup\/preview$/, method: 'POST', respond: (_path, body) => reply(200, {
     plan_id: 'synthetic-plan', plan_digest: body.select_filtered ? 'selected-digest' : 'empty-digest',
     items: rows, counts: { unclear: 1, protected: 1 }, total: 2, filtered: 2,
-    selected: body.select_filtered ? ['unclear'] : body.selected ?? [], reset_counters: true,
+    selected: body.select_filtered ? ['unclear'] : body.selected ?? [], reset_counters: body.reset_counters,
     next_offset: null, counters_before: 2, catalog_count: 7, sources: ['synthetic'],
   }) });
   fake.routes.push({ match: /^catalogs\/cleanup\/apply$/, method: 'POST', respond: () => reply(200, { removed: 1, reset_counters: true }) });

@@ -462,6 +462,11 @@ class BridgeAdapter:
                 "app_name": attributes.get("app_name")
                 if isinstance(attributes.get("app_name"), str)
                 else None,
+                **(
+                    {"source_name": attributes["source"][:256]}
+                    if isinstance(attributes.get("source"), str)
+                    else {}
+                ),
             }
             catalog_frame["event"] = checksum([catalog_frame, (state or {}).get("last_updated")])
             if profile := slots.SOURCE_PROFILES.get(binding.adapter.catalog_profile or ""):

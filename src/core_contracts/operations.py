@@ -44,6 +44,15 @@ class OperationsSettings(Model):
         "Prisma richtet die Zahl nach den verfügbaren Rechenkernen. Einer steht bereit. "
         "Weitere kommen hinzu, wenn Aufträge warten. Mit 0 stellst du die Obergrenze automatisch ein.",
     )
+    work_memory_growth_mb: int = setting(
+        512,
+        64,
+        8192,
+        "MB",
+        "Speicher je Verarbeiter",
+        "Belegt ein Verarbeiter nach einem Auftrag so viel mehr als beim Start, "
+        "startet Prisma ihn neu, sobald er nichts zu tun hat.",
+    )
     load_lag_ms_strained: float = setting(
         100,
         1,

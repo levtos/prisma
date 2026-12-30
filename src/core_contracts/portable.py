@@ -514,7 +514,14 @@ def preview(
         for key, value in resolutions.items()
     ):
         raise ValueError("import_format_unknown")
-    choices = request.get("editorial_choices", {})
+    # "Only add" (#365 point 21): the file never changes or removes what is there.
+    only_add = request.get("only_add") is True
+    merge = only_add or package["scope"] == "contract"
+    if only_add:
+        for key in conflicts:
+            if not isinstance(resolutions.get(key), dict):
+                resolutions[key] = "keep"
+    choices = {} if only_add else request.get("editorial_choices", {})
     if not isinstance(choices, dict) or any(
         not isinstance(key, str) or value not in ("keep", "file") for key, value in choices.items()
     ):
@@ -591,7 +598,7 @@ def preview(
             )
             if key in conflicts and resolutions.get(key) == "keep":
                 rows[index] = copy.deepcopy(old_objects[key])
-        if package["scope"] == "contract":
+        if merge:
             identities = {(r[field], r.get("type_version")) for r in rows}
             rows = [
                 *copy.deepcopy(
@@ -605,11 +612,11 @@ def preview(
             ]
         if group in document or rows:
             document[group] = rows
-    if package["scope"] == "contract":
+    if merge:
         for name in ("notifications", "history_retention"):
             if name in existing:
                 document[name] = existing[name]
-            else:
+            elif not only_add:
                 document.pop(name, None)
         document["config_schema_version"] = max(
             incoming_doc["config_schema_version"], existing.get("config_schema_version", 1)
@@ -681,6 +688,10 @@ def preview(
     catalog_migrations, heads = slots.PORTABLE["catalog_preview"](
         state, package, incoming, conflicts, unresolved, resolutions
     )
+    if only_add:
+        # Titles that differ stay as they are.
+        resolutions.update({key: "keep" for key in unresolved})
+        unresolved.clear()
     editorial_versions = {
         ObjectRef.model_validate(row["object"]).key: state.tables["editorial_current"]
         .get(ObjectRef.model_validate(row["object"]).key, {})
@@ -718,7 +729,10 @@ def preview(
         "catalog_heads": heads,
         "editorial_versions": editorial_versions,
         "editorial_changed": editorial_changed,
-        "editorial_choices": request.get("editorial_choices", {}),
+        "editorial_choices": choices,
+        # What the active state holds and the planned one no longer does.
+        "removed": sorted(old_objects.keys() - objects(document).keys()),
+        "only_add": only_add,
         "resolutions": resolutions,
         "freshness_choices": freshness_choices,
         "catalog_entries": sum(len(content["entries"]) for content in package["catalog_contents"]),
