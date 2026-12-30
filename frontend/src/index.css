@@ -67,12 +67,9 @@ body {
 
 :focus-visible {
   outline: 3px solid var(--ring);
+  box-shadow: 0 0 0 2px var(--accent-text);
   outline-offset: 2px;
   border-radius: var(--radius-xs);
-}
-
-::selection {
-  background: color-mix(in srgb, var(--color-fg) 25%, transparent);
 }
 
 code,

@@ -13,7 +13,7 @@ import { caps, Stateful, wrap } from '../../test/harness';
 type RGB = [number, number, number];
 const css = readFileSync('src/tokens.css', 'utf8');
 /** Tailwind colour name -> semantic token (see @theme in index.css). */
-const alias: Record<string, string> = { canvas: 'background', panel: 'surface', raised: 'raised', sunken: 'sunken', fg: 'foreground', muted: 'muted-foreground', faint: 'faint', accent: 'primary', 'accent-strong': 'primary-strong', 'accent-fg': 'primary-foreground', ok: 'success', warn: 'warning', bad: 'error', info: 'info' };
+const alias: Record<string, string> = { canvas: 'background', panel: 'surface', raised: 'raised', sunken: 'sunken', fg: 'foreground', muted: 'muted-foreground', faint: 'faint', accent: 'button', 'ok-text': 'success-text', 'warn-text': 'warning-text', 'bad-text': 'error-text', 'info-text': 'primary-text', 'accent-strong': 'primary-strong', 'accent-fg': 'primary-foreground', ok: 'success', warn: 'warning', bad: 'error', info: 'info' };
 /** Every palette x mode set from tokens.css, keyed by its Tailwind colour name. */
 const themes = [...css.matchAll(/:root\[data-palette='(\w+)'\]\[data-mode='(\w+)'\]\s*\{([^}]*)\}/g)].map(match => {
   const values = Object.fromEntries([...match[3]!.matchAll(/--([\w-]+):\s*(#[\da-f]{6});/g)].map(item => [item[1], item[2]!]));
@@ -29,8 +29,8 @@ it('meets WCAG AA for small status-chip text on all used surfaces and the primar
   for (const { name, tokens } of themes) {
     for (const background of ['canvas', 'panel', 'raised', 'sunken']) {
       for (const tone of ['ok', 'warn', 'bad', 'info']) {
-        const foreground = rgb(tokens[tone]!);
-        expect(contrast(foreground, blend(foreground, rgb(tokens[background]!), 0.1)), `${name}: ${tone} on ${background}`).toBeGreaterThanOrEqual(4.5);
+        const foreground = rgb(tokens[tone + '-text']!);
+        expect(contrast(foreground, blend(rgb(tokens[tone]!), rgb(tokens[background]!), 0.1)), `${name}: ${tone} on ${background}`).toBeGreaterThanOrEqual(4.5);
       }
       for (const label of ['fg', 'muted', 'faint']) expect(contrast(rgb(tokens[label]!), rgb(tokens[background]!)), `${name}: ${label} on ${background}`).toBeGreaterThanOrEqual(4.5);
     }

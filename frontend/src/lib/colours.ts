@@ -46,16 +46,18 @@ const steps = Array.from({ length: 21 }, (_, index) => index / 20);
 export function tokensOf(shades: Shades, mode: Mode): Record<string, string> {
   const { background, surface, text, accent, good, warn, bad } = shades;
   const primary = shades.primary ?? accent;
+  const surfaces = [background, surface, mix(surface, text, 0.06)];
   const ink = (colour: string) => steps.map(share => mix(colour, text, share))
-    .find(candidate => [background, surface, mix(surface, colour, 0.12)].every(base => contrast(candidate, base) >= READABLE)) ?? text;
+    .find(candidate => surfaces.every(base => contrast(candidate, base) >= READABLE && contrast(candidate, mix(base, colour, 0.12)) >= READABLE)) ?? text;
   const quiet = [...steps].reverse().map(share => mix(text, surface, share * 0.32)).find(colour => onBoth(colour, shades) >= READABLE) ?? text;
   const strong = steps.map(share => mix(surface, text, share)).find(colour => contrast(colour, surface) >= LOST) ?? text;
-  const onAccent = contrast('#ffffff', accent) >= contrast('#0b0d14', accent) ? '#ffffff' : '#0b0d14';
+  const onAccent = contrast('#ffffff', accent) >= contrast('#000000', accent) ? '#ffffff' : '#000000';
+  const hover = mix(accent, text, 0.15);
   return {
     background, sunken: background, side: shades === LIGHT || shades === DARK ? background : mix(background, text, 0.035), foreground: text, surface, popover: surface,
     raised: mix(surface, text, 0.06), bar: mix(surface, text, 0.18), 'muted-foreground': quiet, faint: quiet,
     border: mix(surface, text, 0.14), 'border-strong': strong, primary, accent, button: accent,
-    'accent-text': ink(accent), 'primary-text': ink(primary), 'success-text': ink(good), 'error-text': ink(bad), 'warning-text': ink(warn), 'primary-strong': mix(accent, text, 0.15),
+    'accent-text': ink(accent), 'primary-text': ink(primary), 'success-text': ink(good), 'error-text': ink(bad), 'warning-text': ink(warn), 'primary-strong': contrast(onAccent, hover) >= READABLE ? hover : accent,
     'primary-foreground': onAccent, 'primary-soft': mix(surface, accent, 0.12), success: good, warning: warn, error: bad, info: primary, ring: accent,
     'shadow-popover': [`0 12px 40px -8px rgb(0 0 0 / ${mode === 'dark' ? 0.65 : 0.25}),`, '0 0 0 1px', mix(surface, text, 0.14)].join(' '),
   };
